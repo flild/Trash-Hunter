@@ -21,18 +21,41 @@ namespace TrashHunter
 
         private readonly List<UnityEngine.UI.Button> topicButtons = new();
         private UnityEngine.UI.Button returnFocus;
+        private UnityEngine.UI.Button confirmButton;
+        private Text confirmLabel;
+        private Vector2 footerAnchorMax;
+        private Vector2 footerOffsetMax;
+        private Action confirm;
         private string closeLabel;
         private Action close;
+        private Action showTopics;
 
-        private void Awake() => footer.onClick.AddListener(Back);
+        private void Awake()
+        {
+            var footerRect = (RectTransform)footer.transform;
+            footerAnchorMax = footerRect.anchorMax;
+            footerOffsetMax = footerRect.offsetMax;
+            confirmButton = Instantiate(footer, panel);
+            confirmButton.name = "Confirm";
+            confirmLabel = confirmButton.GetComponentInChildren<Text>();
+            var confirmRect = (RectTransform)confirmButton.transform;
+            confirmRect.anchorMin = new Vector2(0.5f, footerRect.anchorMin.y);
+            confirmRect.anchorMax = new Vector2(1f, footerAnchorMax.y);
+            confirmRect.offsetMin = new Vector2(6f, footerRect.offsetMin.y);
+            confirmRect.offsetMax = new Vector2(-footerRect.offsetMin.x, footerOffsetMax.y);
+            confirmButton.gameObject.SetActive(false);
+            confirmButton.onClick.AddListener(() => confirm?.Invoke());
+            footer.onClick.AddListener(Back);
+        }
 
         internal void Open(string speakerName, string endLabel, string hint, Action onClose,
-            IReadOnlyList<(string Label, Action Choose)> choices)
+            IReadOnlyList<(string Label, Action Choose)> choices, Action onShowTopics)
         {
             speaker.text = speakerName;
             navigationHint.text = hint;
             closeLabel = endLabel;
             close = onClose;
+            showTopics = onShowTopics;
             foreach (var button in topicButtons)
             {
                 button.gameObject.SetActive(false);
@@ -58,7 +81,8 @@ namespace TrashHunter
             ShowTopics();
         }
 
-        internal void ShowReply(string question, string message, string backLabel)
+        internal void ShowReply(string question, string message, string backLabel,
+            (string Label, Action Choose)? action = null)
         {
             topics.gameObject.SetActive(false);
             navigationHint.enabled = false;
@@ -70,8 +94,10 @@ namespace TrashHunter
             replyScroll.StopMovement();
             replyScroll.verticalNormalizedPosition = 1f;
             footerLabel.text = backLabel;
-            Link(footer, null, null);
-            Select(footer);
+            SetConfirmation(action);
+            Link(footer, null, null, right: action.HasValue ? confirmButton : null);
+            Link(confirmButton, null, null, left: footer);
+            Select(action.HasValue ? confirmButton : footer);
         }
 
         internal void Back()
@@ -101,15 +127,19 @@ namespace TrashHunter
                 events.SetSelectedGameObject(null);
             gameObject.SetActive(false);
             close = null;
+            showTopics = null;
+            SetConfirmation(null);
         }
 
         private void ShowTopics()
         {
+            showTopics?.Invoke();
             replyScroll.gameObject.SetActive(false);
             topics.gameObject.SetActive(true);
             navigationHint.enabled = true;
             panel.anchorMin = new Vector2(panel.anchorMin.x, 0.35f);
             footerLabel.text = closeLabel;
+            SetConfirmation(null);
             for (var i = 0; i < topicButtons.Count; i++)
                 Link(topicButtons[i], i > 0 ? topicButtons[i - 1] : null,
                     i + 1 < topicButtons.Count ? topicButtons[i + 1] : footer);
@@ -117,13 +147,27 @@ namespace TrashHunter
             Select(returnFocus);
         }
 
-        private static void Link(Selectable button, Selectable up, Selectable down)
+        private void SetConfirmation((string Label, Action Choose)? action)
+        {
+            confirm = action?.Choose;
+            var footerRect = (RectTransform)footer.transform;
+            footerRect.anchorMax = action.HasValue ? new Vector2(0.5f, footerAnchorMax.y) : footerAnchorMax;
+            footerRect.offsetMax = action.HasValue ? new Vector2(-6f, footerOffsetMax.y) : footerOffsetMax;
+            confirmButton.gameObject.SetActive(action.HasValue);
+            if (action.HasValue)
+                confirmLabel.text = action.Value.Label;
+        }
+
+        private static void Link(Selectable button, Selectable up, Selectable down,
+            Selectable left = null, Selectable right = null)
         {
             button.navigation = new Navigation
             {
                 mode = Navigation.Mode.Explicit,
                 selectOnUp = up,
-                selectOnDown = down
+                selectOnDown = down,
+                selectOnLeft = left,
+                selectOnRight = right
             };
         }
 

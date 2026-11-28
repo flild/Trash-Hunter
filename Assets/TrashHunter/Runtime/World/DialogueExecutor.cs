@@ -11,22 +11,24 @@ namespace TrashHunter
             this.catalog = catalog;
         }
 
-        internal bool TrySelect(string topicId)
+        internal DialogueTopic FindVisibleTopic(string topicId)
         {
             foreach (var topic in catalog.VisibleTopics(state))
+                if (topic.id == topicId)
+                    return topic;
+
+            return null;
+        }
+
+        internal bool TrySelect(string topicId)
+        {
+            var topic = FindVisibleTopic(topicId);
+            return topic?.action switch
             {
-                if (topic.id != topicId)
-                    continue;
-
-                return topic.action switch
-                {
-                    DialogueAction.AcceptQuest => state.Quests.Accept(topic.availableQuestId),
-                    DialogueAction.AskAboutBatch => state.AskAboutBatch(),
-                    _ => false
-                };
-            }
-
-            return false;
+                DialogueAction.AcceptQuest => state.Quests.Accept(topic.availableQuestId),
+                DialogueAction.AskAboutBatch => state.AskAboutBatch(),
+                _ => false
+            };
         }
     }
 }

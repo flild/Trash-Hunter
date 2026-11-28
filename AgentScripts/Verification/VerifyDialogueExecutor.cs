@@ -81,6 +81,7 @@ public static class VerifyDialogueExecutor
 
         var settlement = Object.FindAnyObjectByType<SettlementSession>();
         var state = settlement.GetComponentInParent<SearchSceneScope>().Container.Resolve<GameState>();
+        var dialoguePanel = Object.FindAnyObjectByType<TraderDialogueView>(FindObjectsInactive.Include).transform.Find("Panel");
         var dialogue = typeof(SettlementSession).GetField("dialogue", Members).GetValue(settlement);
         var snapshot = typeof(GameState).GetProperty("Snapshot", Members);
         var primary = Path.Combine(folder, "slot.json");
@@ -110,12 +111,12 @@ public static class VerifyDialogueExecutor
             }
             else
             {
-                await VerifyChoice(Key.J, "Quest", next =>
+                await VerifyChoice(OpenTurntable, "Dialogue", next =>
                     next["quests"] = new JArray(new JObject
                     {
                         ["id"] = Quest, ["step"] = "show-turntable", ["acceptedExpedition"] = state.Expedition
                     }));
-                await VerifyChoice(Key.G, "Lead", next => next["story"] = 7);
+                await VerifyChoice(() => Tap(Key.G), "Lead", next => next["story"] = 7);
             }
 
             var before = Capture();
@@ -132,14 +133,30 @@ public static class VerifyDialogueExecutor
                 previousKeyboard.MakeCurrent();
         }
 
-        async Task VerifyChoice(Key key, string screen, Action<JObject> applyExpected)
+        async Task OpenTurntable()
+        {
+            await Tap(Key.F);
+            await Tap(Key.DownArrow);
+            await Tap(Key.DownArrow);
+            await Tap(Key.Enter);
+        }
+
+        async Task CloseChoice(string screen)
+        {
+            if (Mode() == screen)
+                await Tap(Key.Escape);
+            if (Mode() == "Dialogue")
+                await Tap(Key.Escape);
+        }
+
+        async Task VerifyChoice(Func<Task> open, string screen, Action<JObject> applyExpected)
         {
             var before = Capture();
-            await Tap(key);
+            await open();
             Check(Mode() == screen && Capture() == before, screen + " opens without writing.");
-            await Tap(Key.Escape);
+            await CloseChoice(screen);
             Check(Mode() == "Trader" && Capture() == before, screen + " cancellation preserves memory and slot files.");
-            await Tap(key);
+            await open();
             using (var blockade = new FileStream(pending, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None))
             {
                 await Tap(Key.Enter);
@@ -157,10 +174,11 @@ public static class VerifyDialogueExecutor
                 JToken.DeepEquals(saved, JObject.Parse(Memory())) && File.ReadAllText(backup) == before.primary,
                 screen + " retry records only the expected change in exactly one revision.");
             var after = Capture();
+            Check(screen != "Dialogue" || !dialoguePanel.Find("Confirm").gameObject.activeInHierarchy,
+                screen + " removes confirmation after accepting the request.");
             await Tap(Key.Enter);
             Check(Capture() == after, screen + " repeated confirmation performs no write.");
-            if (Mode() != "Trader")
-                await Tap(Key.Escape);
+            await CloseChoice(screen);
         }
 
         string Mode() => typeof(SettlementSession).GetField("mode", Members).GetValue(settlement).ToString();

@@ -112,9 +112,9 @@ public static class VerifyTraderDialogue
 
             await Tap(Key.F);
             var buttons = choices.GetComponentsInChildren<Button>().ToArray();
-            Check(Mode() == "Dialogue" && !hud.Expedition.gameObject.activeInHierarchy && buttons.Length == 2 &&
+            Check(Mode() == "Dialogue" && !hud.Expedition.gameObject.activeInHierarchy && buttons.Length == 3 &&
                 events.currentSelectedGameObject == buttons[0].gameObject,
-                "F opens two topics with keyboard focus on the first.");
+                "F opens the topics with keyboard focus on the first.");
             Canvas.ForceUpdateCanvases();
             var hint = window.Find("NavigationHint").GetComponent<Text>();
             Check(hint.text.Contains(russian ? "Открыть" : "Open") &&
@@ -176,7 +176,8 @@ public static class VerifyTraderDialogue
                 "Clicking End restores stock, hides the window, and clears its keyboard focus.");
 
             await Tap(Key.F);
-            Check(choices.GetComponentsInChildren<Button>().Length == 2, "Reopening does not duplicate topics.");
+            Check(choices.GetComponentsInChildren<Button>().Length == 3, "Reopening does not duplicate topics.");
+            await Tap(Key.DownArrow);
             await Tap(Key.DownArrow);
             await Tap(Key.DownArrow);
             await Tap(Key.Enter);

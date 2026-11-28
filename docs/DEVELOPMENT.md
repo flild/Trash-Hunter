@@ -538,7 +538,8 @@ unity command script eval @pipeline -- --file AgentScripts/Verification/VerifyQu
 и `finished` после перезапуска из слота с завершённым квестом. Фаза выбирается
 переменной `TRASH_HUNTER_CHECK`. Для `offer` подготовить seed с двумя пропусками,
 для `offer-early` — с двумя появлениями. Команды, подготовка и результаты
-даны в [отчёте I-180](sessions/2026-11-27-i180-trader-turntable.md).
+для текущего входа через F даны в [отчёте I-280](sessions/2026-11-28-i280-turntable-dialogue.md).
+Ранние варианты seed описаны в [отчёте I-180](sessions/2026-11-27-i180-trader-turntable.md).
 
 ## Проверка переходов и квеста в Windows Player
 

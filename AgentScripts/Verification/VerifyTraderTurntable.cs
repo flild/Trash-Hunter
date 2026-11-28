@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using Newtonsoft.Json.Linq;
 using TrashHunter;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.LowLevel;
 using UnityEngine.SceneManagement;
@@ -24,6 +25,7 @@ if (!Application.isPlaying || string.IsNullOrEmpty(folder) || !Path.IsPathRooted
     throw new InvalidOperationException("Enter Play Mode with an isolated slot.");
 
 var primary = Path.Combine(folder, "slot.json");
+var backup = Path.Combine(folder, "slot.backup.json");
 var phase = Option("-trash-hunter-check", "TRASH_HUNTER_CHECK");
 var english = Option("-trash-hunter-locale", "TRASH_HUNTER_LOCALE") == "en";
 var original = File.ReadAllText(primary);
@@ -65,8 +67,10 @@ try
         case "finished":
             Check(state.Quests.HasContact("repairer") && state.Home.Count(item => item.key == model) == 1,
                 "Cold trader start restores the completed quest and the original item");
-            await Tap(Key.J);
+            var finishedSlot = CaptureSlot();
+            await OpenTurntable();
             CheckResult();
+            Check(CaptureSlot() == finishedSlot, "Reopening a completed request preserves both slot files");
             break;
         default:
             throw new InvalidOperationException($"Unknown phase '{phase}'.");
@@ -87,28 +91,41 @@ return new { phase, locale = english ? "en" : "ru", passed = checks.Count, check
 async Task OfferAndSearch(bool earlyFinds)
 {
     Check(state.Location == RunLocation.Trader && !state.Quests.IsAvailable(quest), "Before first sale no request is offered");
+    var initial = CaptureSlot();
     await Tap(Key.J);
-    Check(Mode() == "Trader", "J does not open the unavailable request");
+    Check(Mode() == "Trader", "J does not open a separate trader request screen");
+    await OpenTurntable();
+    Check(!ConfirmVisible() && Reply().Contains(english ? "sell first" : "Сначала принесите") && CaptureSlot() == initial,
+        "Before the sale the topic explains the condition and leaves the slot intact");
+    await CloseDialogue();
     await Tap(Key.Enter);
     Check(Mode() == "Sale", "Enter still shows the normal sale");
     await Tap(Key.Enter);
-    Check(state.Quests.IsAvailable(quest) && Text("Actions").Contains("J"), "First sale exposes the request");
+    Check(state.Quests.IsAvailable(quest) && Text("Actions").Contains("F"), "First sale exposes the request in conversation");
     Fits();
-    await Tap(Key.J);
-    CheckBrief();
-    Check(Text("Actions").Contains("Enter"), "Offer can be accepted");
-    var before = File.ReadAllText(primary);
+    var before = CaptureSlot();
+    var revision = (long)Saved()["revision"];
+    await OpenTurntable();
+    Check(ConfirmVisible() && Reply().Contains(english ? "RP-07 turntable in the yard container" : "РП-07 в контейнере во дворе"),
+        "The offer explains where to find the model and asks for confirmation");
+    await Tap(Key.Escape);
+    Check(!ReplyVisible() && EventSystem.current.currentSelectedGameObject == TurntableTopic().gameObject &&
+        CaptureSlot() == before, "Escape cancels acceptance and restores the topic focus without writing");
+    await Tap(Key.Enter);
+    Check(ConfirmVisible() && CaptureSlot() == before, "Reopening the offer does not accept it");
     using (new FileStream(Path.Combine(folder, "slot.pending"), FileMode.OpenOrCreate, FileAccess.Write, FileShare.None))
         await Tap(Key.Enter);
-    Check(state.Quests.IsAvailable(quest) && File.ReadAllText(primary) == before && Text("Feedback").Length > 0,
+    Check(state.Quests.IsAvailable(quest) && CaptureSlot() == before && ConfirmVisible() &&
+        Reply().Contains(english ? "Could not save" : "Не удалось сохранить"),
         "A failed accept leaves the offer and slot unchanged");
     await Tap(Key.Enter);
     Check(state.Quests.TryGetProgress(quest, out var next) && next == step &&
-        (int)Saved()["quests"].Single()["acceptedExpedition"] == state.Expedition,
-        "Acceptance publishes the starting expedition and active step");
-    Check(!Text("Actions").Contains("Enter"), "The active request is read-only");
-    Fits();
-    await Tap(Key.Escape);
+        (int)Saved()["quests"].Single()["acceptedExpedition"] == state.Expedition &&
+        (long)Saved()["revision"] == revision + 1 && File.ReadAllText(backup) == before.primary,
+        "Acceptance publishes the starting expedition and active step once");
+    Check(!ConfirmVisible() && Reply().Contains(english ? "All right." : "Договорились."),
+        "Accepted request without the item gives a read-only reminder");
+    await CloseDialogue();
     await Travel(Key.E, RunLocation.Home);
     await Tap(Key.J);
     CheckBrief();
@@ -179,7 +196,7 @@ async Task CollectAndPresent()
                 break;
         }
         Check(Field<SearchItem>(Session(), "aimedItem") == turntable, "The generated find is reachable by the normal aim ray");
-        await Click(Vector2.zero);
+        await MouseAt(Vector2.zero, true);
         Check(state.HeldItemId == model, $"LMB picks up the generated world instance (error: {state.Error})");
     }
     finally
@@ -192,6 +209,7 @@ async Task CollectAndPresent()
         "The localized inspection identifies the requested model");
     await Tap(Key.Q);
     await Tap(Key.Tab);
+    await MouseAt(Vector2.zero, false);
     var grid = Field<RectTransform>(Hud().Bag, "grid");
     var pointer = RectTransformUtility.WorldToScreenPoint(null,
         grid.TransformPoint(new Vector3(grid.rect.xMin + 15, grid.rect.yMax - 15)));
@@ -208,32 +226,41 @@ async Task CollectAndPresent()
     await Travel(Key.T, RunLocation.Trader);
 
     var stock = state.Home.ToArray();
-    var bytes = File.ReadAllText(primary);
+    var before = CaptureSlot();
+    var revision = (long)Saved()["revision"];
     Check(stock[0].key != model, "Fixture keeps an unrelated item before the turntable");
     await Tap(Key.P);
-    Check(Mode() == "Trader" && File.ReadAllText(primary) == bytes, "The wrong selected item cannot be presented");
-    await Tap(Key.DownArrow);
-    Fits();
-    Check(Text("Actions").Contains("P"), "The matching selection advertises presentation");
-    await Tap(Key.P);
-    Check(Mode() == "Present" && Text("Details") == (english ? "The turntable stays with you." : "Проигрыватель останется у вас."),
-        "The confirmation says the item stays with the player");
-    Fits();
+    Check(Mode() == "Trader" && CaptureSlot() == before, "P does not open a separate presentation screen");
+    await OpenTurntable();
+    Check(ConfirmVisible() && Reply().Contains(english ? "The turntable stays with you." : "Проигрыватель останется у вас.") &&
+        Reply().Contains(english ? $"trip {item.expedition}" : $"вылазка {item.expedition}"),
+        "The confirmation identifies the matching instance and says it stays with the player");
+    var back = Panel().Find("BackOrEnd").GetComponent<Button>();
+    await Tap(Key.LeftArrow);
+    Check(EventSystem.current.currentSelectedGameObject == back.gameObject, "Left selects Back from confirmation");
+    await Tap(Key.Enter);
+    Check(!ReplyVisible() && CaptureSlot() == before && !state.Quests.HasContact("repairer"),
+        "Back cancels presentation without writing or unlocking the contact");
+    await Tap(Key.Enter);
     using (new FileStream(Path.Combine(folder, "slot.pending"), FileMode.OpenOrCreate, FileAccess.Write, FileShare.None))
         await Tap(Key.Enter);
-    Check(Mode() == "Present" && state.Home.SequenceEqual(stock) && !state.Quests.HasContact("repairer") &&
-        File.ReadAllText(primary) == bytes, "A failed presentation writes neither completion nor contact");
+    Check(ConfirmVisible() && state.Home.SequenceEqual(stock) && !state.Quests.HasContact("repairer") &&
+        CaptureSlot() == before && Reply().Contains(english ? "Could not save" : "Не удалось сохранить"),
+        "A failed presentation writes neither completion nor contact");
     var balance = state.Balance;
-    await Tap(Key.Enter);
+    var confirm = (RectTransform)Panel().Find("Confirm");
+    await Click(RectTransformUtility.WorldToScreenPoint(null, confirm.TransformPoint(confirm.rect.center)));
     Check(state.Home.SequenceEqual(stock) && state.Balance == balance && state.Quests.HasContact("repairer") &&
-        Saved()["contacts"].Values<string>().SequenceEqual(new[] { "repairer" }),
+        Saved()["contacts"].Values<string>().SequenceEqual(new[] { "repairer" }) &&
+        (long)Saved()["revision"] == revision + 1 && File.ReadAllText(backup) == before.primary &&
+        state.Trade.RepairPrice(item) == 25,
         "Presentation keeps both instances and balance and persists one contact");
     CheckResult();
-    bytes = File.ReadAllText(primary);
-    await Tap(Key.Enter);
-    await Tap(Key.Escape);
-    await Tap(Key.P);
-    Check(Mode() == "Trader" && File.ReadAllText(primary) == bytes, "Repeat input cannot publish the finished quest again");
+    var finished = CaptureSlot();
+    await CloseDialogue();
+    await OpenTurntable();
+    CheckResult();
+    Check(CaptureSlot() == finished, "Repeat input cannot publish the finished quest again");
 }
 
 void CheckPile(JObject saved, bool checkPose = true)
@@ -257,11 +284,54 @@ void CheckBrief()
 
 void CheckResult()
 {
-    Check(Mode() == "Quest" && Text("Summary") == (english ? "Contact unlocked: repairer" : "Открыт контакт мастера") &&
-        Text("Details").StartsWith(english ? "The platter does not spin." : "Диск не вращается.", StringComparison.Ordinal),
+    Check(ReplyVisible() && !ConfirmVisible() &&
+        Reply().StartsWith(english ? "The platter does not spin." : "Диск не вращается.", StringComparison.Ordinal),
         "The result reports the fault and the new contact");
-    Fits();
 }
+
+Transform Panel() => Hud().GetComponentInChildren<TraderDialogueView>(true).transform.Find("Panel");
+Button TurntableTopic() => Panel().Find("Topics").GetComponentsInChildren<Button>()
+    .Single(button => button.GetComponentInChildren<Text>().text == (english ? "The RP-07 request" : "Поручение о РП-07"));
+bool ReplyVisible() => Panel().Find("Reply").gameObject.activeInHierarchy;
+bool ConfirmVisible() => Panel().Find("Confirm").gameObject.activeInHierarchy;
+string Reply() => Panel().Find("Reply/Viewport/Content/Answer").GetComponent<Text>().text;
+
+async Task OpenTurntable()
+{
+    await Tap(Key.F);
+    var topic = TurntableTopic();
+    var panel = Panel();
+    var footer = (RectTransform)panel.Find("BackOrEnd");
+    Canvas.ForceUpdateCanvases();
+    var topicRect = (RectTransform)topic.transform;
+    Check(topicRect.TransformPoint(new Vector3(0, topicRect.rect.yMin)).y >
+        footer.TransformPoint(new Vector3(0, footer.rect.yMax)).y, "The request topic fits above the footer");
+    await Tap(Key.DownArrow);
+    await Tap(Key.DownArrow);
+    Check(EventSystem.current.currentSelectedGameObject == topic.gameObject, "The request is reachable by keyboard");
+    await Tap(Key.Enter);
+    Check(Mode() == "Dialogue" && ReplyVisible(), "The request opens in the conversation");
+    if (ConfirmVisible())
+    {
+        var confirm = panel.Find("Confirm").GetComponent<Button>();
+        var label = confirm.GetComponentInChildren<Text>();
+        Check(EventSystem.current.currentSelectedGameObject == confirm.gameObject &&
+            label.preferredWidth <= label.rectTransform.rect.width &&
+            footer.TransformPoint(new Vector3(footer.rect.xMax, 0)).x <
+                confirm.transform.TransformPoint(new Vector3(((RectTransform)confirm.transform).rect.xMin, 0)).x,
+            "Confirmation receives focus and fits beside Back");
+    }
+}
+
+async Task CloseDialogue()
+{
+    await Tap(Key.Escape);
+    await Tap(Key.Escape);
+    Check(Mode() == "Trader", "Escape returns from the reply through topics to stock");
+}
+
+(string primary, string backup) CaptureSlot() =>
+    (File.ReadAllText(primary), File.Exists(backup) ? File.ReadAllText(backup) : null);
 
 async Task LeaveYard()
 {
@@ -289,9 +359,14 @@ async Task Tap(Key key)
 
 async Task Click(Vector2 pointer)
 {
-    InputSystem.QueueStateEvent(mouse, new MouseState { position = pointer, buttons = 1 });
-    await Frames();
-    InputSystem.QueueStateEvent(mouse, new MouseState { position = pointer });
+    await MouseAt(pointer, true);
+    await MouseAt(pointer, false);
+}
+
+async Task MouseAt(Vector2 pointer, bool pressed)
+{
+    var inputState = new MouseState { position = pointer };
+    InputSystem.QueueStateEvent(mouse, pressed ? inputState.WithButton(MouseButton.Left) : inputState);
     await Frames();
 }
 

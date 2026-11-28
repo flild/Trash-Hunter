@@ -8,7 +8,8 @@ namespace TrashHunter
     {
         private const int VisibleRows = 5;
         private const string QuestId = QuestCatalog.TraderTurntable;
-        private enum Mode { Home, Trader, Sale, Pause, Continue, Quest, Present, Bench, Repair, Backpack, Lead, Evidence, Dialogue }
+        private const string TurntableOffer = "trader-turntable-offer";
+        private enum Mode { Home, Trader, Sale, Pause, Continue, Quest, Bench, Repair, Backpack, Lead, Evidence, Dialogue }
 
         [SerializeField] private Workbench workbench;
         [SerializeField] private CounterDisplay counter;
@@ -26,8 +27,6 @@ namespace TrashHunter
         private Mode mode;
         private int selection;
         private SaleOffer offer;
-        private HomeItem presentedItem;
-        private string presentationStep;
         private string receipt;
         private bool reverseEvidence;
         private bool quitting;
@@ -103,11 +102,6 @@ namespace TrashHunter
                 case Mode.Quest:
                     if (cancel)
                         ShowStock();
-                    else if (confirm && AtTrader && state.Quests.IsAvailable(QuestId))
-                    {
-                        dialogue.TrySelect("trader-turntable-offer");
-                        ShowQuest();
-                    }
                     break;
                 case Mode.Lead:
                     if (cancel || confirm && state.Knows(StoryFact.Lead))
@@ -125,17 +119,6 @@ namespace TrashHunter
                     {
                         reverseEvidence = !reverseEvidence;
                         ShowEvidence();
-                    }
-                    break;
-                case Mode.Present:
-                    if (cancel)
-                        ShowStock();
-                    else if (confirm)
-                    {
-                        if (state.Trade.Present(QuestId, presentationStep, presentedItem))
-                            ShowQuest();
-                        else
-                            ShowPresentation();
                     }
                     break;
                 case Mode.Bench:
@@ -217,12 +200,6 @@ namespace TrashHunter
                 ShowQuest();
             else if (AtTrader && state.Knows(StoryFact.Tag) && keyboard.gKey.wasPressedThisFrame)
                 ShowLead();
-            else if (AtTrader && keyboard.pKey.wasPressedThisFrame && state.Home.Count > 0 &&
-                state.Quests.TryGetPresentationStep(QuestId, state.Home[selection], out presentationStep))
-            {
-                presentedItem = state.Home[selection];
-                ShowPresentation();
-            }
             else if (AtTrader && !state.HasBackpack && keyboard.kKey.wasPressedThisFrame)
                 ShowBackpack();
             else if (AtTrader && keyboard.eKey.wasPressedThisFrame)
@@ -352,14 +329,14 @@ namespace TrashHunter
         {
             mode = Mode.Dialogue;
             view.Hide();
-            counter?.Hide();
             var window = hud.TraderDialogue;
             window.Open(Title, strings.Get("dialogue.trader.end"), strings.Get("dialogue.trader.keys"),
                 () => ShowStock(), new[]
             {
                 Topic("dialogue.trade"),
-                Topic("dialogue.backpack")
-            });
+                Topic("dialogue.backpack"),
+                (strings.Get("dialogue.trader.turntable"), () => ShowTurntableReply())
+            }, () => counter?.Hide());
 
             (string Label, System.Action Choose) Topic(string key)
             {
@@ -369,28 +346,74 @@ namespace TrashHunter
             }
         }
 
-        private bool CanViewQuest => AtTrader
-            ? state.Quests.IsAvailable(QuestId) || state.Quests.TryGetProgress(QuestId, out _)
-            : state.Quests.IsActive(QuestId);
+        private void ShowTurntableReply(string failure = null)
+        {
+            counter?.Hide();
+            var question = strings.Get("dialogue.trader.turntable");
+            var back = strings.Get("dialogue.trader.back");
+            var window = hud.TraderDialogue;
+            var available = dialogue.FindVisibleTopic(TurntableOffer);
+            if (available != null)
+            {
+                window.ShowReply(question, WithFailure(strings.Get(available.replyKey)), back,
+                    (strings.Get("dialogue.turntable.accept"), () => Confirm(() => dialogue.TrySelect(available.id))));
+            }
+            else if (!state.Quests.TryGetProgress(QuestId, out var step))
+                window.ShowReply(question, WithFailure(strings.Get("dialogue.turntable.beforeSale")), back);
+            else if (string.IsNullOrEmpty(step))
+                window.ShowReply(question, WithFailure(strings.Get("quest.result")), back);
+            else if (TryGetTurntable(out var item, out var itemStep))
+            {
+                counter?.Show(item);
+                var message = $"{ItemLabel(item)}\n{strings.Get("quest.presentDetail")}";
+                window.ShowReply(question, WithFailure(message), back,
+                    (strings.Get("dialogue.turntable.present"), () => Confirm(() => state.Trade.Present(QuestId, itemStep, item))));
+            }
+            else
+                window.ShowReply(question, WithFailure(strings.Get("dialogue.turntable.active")), back);
+
+            string WithFailure(string message) => failure == null ? message : $"{message}\n\n{strings.Get(failure)}";
+
+            void Confirm(System.Func<bool> execute)
+            {
+                if (execute())
+                    ShowTurntableReply();
+                else
+                    ShowTurntableReply(state.Error == null ? null : "dialogue.turntable.saveFailed");
+            }
+        }
+
+        private bool TryGetTurntable(out HomeItem item, out string step)
+        {
+            if (state.Home.Count > 0 &&
+                state.Quests.TryGetPresentationStep(QuestId, state.Home[selection], out step))
+            {
+                item = state.Home[selection];
+                return true;
+            }
+
+            foreach (var candidate in state.Home)
+            {
+                if (!state.Quests.TryGetPresentationStep(QuestId, candidate, out step))
+                    continue;
+
+                item = candidate;
+                return true;
+            }
+
+            item = default;
+            step = null;
+            return false;
+        }
+
+        private bool CanViewQuest => !AtTrader && state.Quests.IsActive(QuestId);
 
         private void ShowQuest()
         {
             mode = Mode.Quest;
             counter?.Hide();
-            var available = AtTrader && state.Quests.IsAvailable(QuestId);
-            var finished = state.Quests.TryGetProgress(QuestId, out var step) && string.IsNullOrEmpty(step);
-            view.Show(strings.Get("quest.title"), strings.Get(finished ? "quest.contact" : "quest.trader"),
-                strings.Get(finished ? "quest.result" : "quest.condition"),
-                strings.Get(available ? "quest.acceptActions" : "quest.closeActions"),
-                state.Error, state.Error != null);
-        }
-
-        private void ShowPresentation()
-        {
-            mode = Mode.Present;
-            counter?.Show(presentedItem);
-            view.Show(strings.Get("quest.title"), ItemLabel(presentedItem), strings.Get("quest.presentDetail"),
-                strings.Get("quest.presentActions"), state.Error, state.Error != null, homeStock: counter != null);
+            view.Show(strings.Get("quest.title"), strings.Get("quest.trader"), strings.Get("quest.condition"),
+                strings.Get("quest.closeActions"), state.Error, state.Error != null);
         }
 
         private void ShowLead()
@@ -461,12 +484,10 @@ namespace TrashHunter
             else if (!AtTrader && state.Knows(StoryFact.Lead))
                 keys = $"{strings.Get("story.yardKey")}\n{keys}";
             if (CanViewQuest)
-                keys = $"{strings.Get(state.Quests.IsAvailable(QuestId) ? "quest.offer" : "quest.view")}     {keys}";
+                keys = $"{strings.Get("quest.view")}     {keys}";
             if (AtTrader && count > 0)
             {
-                var itemAction = state.Quests.TryGetPresentationStep(QuestId, state.Home[selection], out _)
-                    ? $"     {strings.Get("quest.present")}" : string.Empty;
-                var trade = $"{strings.Get("trader.offer")}{itemAction}";
+                var trade = strings.Get("trader.offer");
                 if (GameState.IsEvidence(state.Home[selection].key))
                     trade += $"     {strings.Get("story.inspectKey")}";
                 keys = $"{trade}\n{keys}";

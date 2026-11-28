@@ -144,21 +144,21 @@ public static class VerifyTradeAndBackpack
                     await Sell(Radio, 26);
                     Check(state.Balance == 68 && state.Home.Contains(OtherLamp) && state.Quests.IsAvailable(Quest),
                         "First sales fund either purchase and open the request.");
-                    await Tap(Key.J);
-                    await Tap(Key.Enter);
-                    Check(state.Quests.TryGetProgress(Quest, out var step) && step == "show-turntable", "The trader offers the existing RP-07 quest.");
-                    await Tap(Key.Escape);
                     await Select(Player);
                     Fits();
-                    await Tap(Key.P);
-                    Check(Mode() == "Present" && Displayed() == Turntable, "Presentation shows the selected physical RP-07.");
-                    Fits();
+                    await Tap(Key.F);
+                    await Tap(Key.DownArrow);
+                    await Tap(Key.DownArrow);
+                    await Tap(Key.Enter);
+                    await Tap(Key.Enter);
+                    Check(state.Quests.TryGetProgress(Quest, out var step) && step == "show-turntable", "The trader offers the existing RP-07 quest.");
+                    Check(Mode() == "Dialogue" && Displayed() == Turntable, "Presentation shows the selected physical RP-07.");
                     await Tap(Key.Enter);
                     Check(state.Quests.HasContact(Repairer) && state.Home.Contains(Player) &&
                         state.Trade.RepairPrice(Player) == 25 && state.Trade.RepairPrice(OtherLamp) == 0 && state.Balance == 68,
                         "Presentation opens one contact and keeps the same RP-07, with a 25 ₽ repair offer.");
                     await Tap(Key.Escape);
-
+                    await Tap(Key.Escape);
 
                     if (!en)
                     {
