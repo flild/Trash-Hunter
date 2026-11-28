@@ -1,5 +1,12 @@
 {
   "entries": [
+    {"key": "dialogue.trader.end", "value": "Esc   Закончить разговор"},
+    {"key": "dialogue.trader.back", "value": "Esc   К темам"},
+    {"key": "dialogue.trader.keys", "value": "↑ / ↓   Выбор     Enter   Открыть"},
+    {"key": "dialogue.trade.question", "value": "Как продать находку?"},
+    {"key": "dialogue.trade.reply", "value": "Выберите вещь в списке и положите её на прилавок. Я назову цену, а вы решите, продавать или забрать вещь обратно. Пока не подтвердите продажу, она останется у вас.\n\nСостояние вещи влияет на цену. Если нашли грязную лампу, можете сперва вымыть её дома на верстаке. Там же можно проверить, работает ли она. Если лампе нужна деталь, оцените, стоит ли чинить её до продажи. Приносить вещь можно и как есть."},
+    {"key": "dialogue.backpack.question", "value": "Как унести больше вещей?"},
+    {"key": "dialogue.backpack.reply", "value": "У меня можно купить рюкзак. С ним на следующей вылазке у вас будет сумка с сеткой 3 × 3."},
     {"key": "dialogue.trader.turntable", "value": "Поручение о РП-07"},
     {"key": "dialogue.trader.homeTag", "value": "Спросить о метке"},
     {"key": "quest.offer", "value": "J  Новое поручение"},
@@ -55,7 +62,7 @@
     {"key": "stock.item", "value": "{0} (вылазка {1})"},
     {"key": "trader.title", "value": "Старьёвщик"},
     {"key": "trader.offer", "value": "↑ / ↓  Выбрать     Enter / ЛКМ  На прилавок"},
-    {"key": "trader.actions", "value": "E  Домой     Esc  Пауза"},
+    {"key": "trader.actions", "value": "F  Поговорить     E  Домой     Esc  Пауза"},
     {"key": "pause.trader", "value": "Игра продолжится у старьёвщика."},
     {"key": "sale.title", "value": "Продать вещь?"},
     {"key": "sale.actions", "value": "Enter  Продать     Esc  Отмена"},

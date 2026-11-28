@@ -8,7 +8,7 @@ namespace TrashHunter
     {
         private const int VisibleRows = 5;
         private const string QuestId = QuestCatalog.TraderTurntable;
-        private enum Mode { Home, Trader, Sale, Pause, Continue, Quest, Present, Bench, Repair, Backpack, Lead, Evidence }
+        private enum Mode { Home, Trader, Sale, Pause, Continue, Quest, Present, Bench, Repair, Backpack, Lead, Evidence, Dialogue }
 
         [SerializeField] private Workbench workbench;
         [SerializeField] private CounterDisplay counter;
@@ -31,6 +31,7 @@ namespace TrashHunter
         private string receipt;
         private bool reverseEvidence;
         private bool quitting;
+        private int dialogueClosedFrame = -1;
 
         private bool AtTrader => location == RunLocation.Trader;
         private string Title => strings.Get(AtTrader ? "trader.title" : "home.title");
@@ -69,7 +70,7 @@ namespace TrashHunter
         private void Update()
         {
             var keyboard = Keyboard.current;
-            if (scenes == null || !scenes.HasControl || keyboard == null)
+            if (scenes == null || !scenes.HasControl || keyboard == null || Time.frameCount == dialogueClosedFrame)
                 return;
 
             var confirm = keyboard.enterKey.wasPressedThisFrame || keyboard.numpadEnterKey.wasPressedThisFrame;
@@ -90,6 +91,14 @@ namespace TrashHunter
                         ShowStock();
                     else if (keyboard.qKey.wasPressedThisFrame && SaveBeforeQuit())
                         Application.Quit();
+                    break;
+                case Mode.Dialogue:
+                    if (cancel)
+                        hud.TraderDialogue.Back();
+                    else if (keyboard.pageUpKey.wasPressedThisFrame)
+                        hud.TraderDialogue.ScrollReply(1);
+                    else if (keyboard.pageDownKey.wasPressedThisFrame)
+                        hud.TraderDialogue.ScrollReply(-1);
                     break;
                 case Mode.Quest:
                     if (cancel)
@@ -202,6 +211,8 @@ namespace TrashHunter
                 if (!scenes.SaveAndTravel(state.Save))
                     ShowStock();
             }
+            else if (AtTrader && keyboard.fKey.wasPressedThisFrame)
+                OpenDialogue();
             else if (keyboard.jKey.wasPressedThisFrame && CanViewQuest)
                 ShowQuest();
             else if (AtTrader && state.Knows(StoryFact.Tag) && keyboard.gKey.wasPressedThisFrame)
@@ -337,6 +348,27 @@ namespace TrashHunter
                 ? $"{visible}\n{strings.Get("bench.specialist")}" : visible;
         }
 
+        private void OpenDialogue()
+        {
+            mode = Mode.Dialogue;
+            view.Hide();
+            counter?.Hide();
+            var window = hud.TraderDialogue;
+            window.Open(Title, strings.Get("dialogue.trader.end"), strings.Get("dialogue.trader.keys"),
+                () => ShowStock(), new[]
+            {
+                Topic("dialogue.trade"),
+                Topic("dialogue.backpack")
+            });
+
+            (string Label, System.Action Choose) Topic(string key)
+            {
+                var question = strings.Get(key + ".question");
+                return (question, () => window.ShowReply(question, strings.Get(key + ".reply"),
+                    strings.Get("dialogue.trader.back")));
+            }
+        }
+
         private bool CanViewQuest => AtTrader
             ? state.Quests.IsAvailable(QuestId) || state.Quests.TryGetProgress(QuestId, out _)
             : state.Quests.IsActive(QuestId);
@@ -402,6 +434,7 @@ namespace TrashHunter
         internal void ShowStock(string error = null)
         {
             CloseBench();
+            CloseDialogue();
             if (mode == Mode.Evidence)
             {
                 hud.Inspection.Hide();
@@ -526,9 +559,19 @@ namespace TrashHunter
             hud.ShowError(null);
         }
 
+        private void CloseDialogue()
+        {
+            if (mode != Mode.Dialogue)
+                return;
+
+            hud.TraderDialogue.Hide();
+            dialogueClosedFrame = Time.frameCount;
+        }
+
         private void Pause()
         {
             CloseBench();
+            CloseDialogue();
             counter?.Hide();
             mode = Mode.Pause;
             view.Show(strings.Get("pause.title"), string.Empty,

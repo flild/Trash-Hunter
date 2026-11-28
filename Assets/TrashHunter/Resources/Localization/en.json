@@ -1,5 +1,12 @@
 {
   "entries": [
+    {"key": "dialogue.trader.end", "value": "Esc   End conversation"},
+    {"key": "dialogue.trader.back", "value": "Esc   Back to topics"},
+    {"key": "dialogue.trader.keys", "value": "↑ / ↓   Select     Enter   Open"},
+    {"key": "dialogue.trade.question", "value": "How do I sell a find?"},
+    {"key": "dialogue.trade.reply", "value": "Choose an item from the list and put it on the counter. I’ll name a price, and you can decide whether to sell it or take it back. It stays yours until you confirm the sale.\n\nThe item’s condition affects the price. If you find a dirty lamp, you can wash it first at your workbench at home. You can also check whether it works. If it needs a part, think about whether it’s worth fixing before you sell. You can always bring it in as it is."},
+    {"key": "dialogue.backpack.question", "value": "How can I carry more?"},
+    {"key": "dialogue.backpack.reply", "value": "I sell backpacks. Get one here and you’ll have a 3 × 3 inventory grid on your next trip."},
     {"key": "dialogue.trader.turntable", "value": "The RP-07 request"},
     {"key": "dialogue.trader.homeTag", "value": "Ask about the tag"},
     {"key": "quest.offer", "value": "J  New request"},
@@ -55,7 +62,7 @@
     {"key": "stock.item", "value": "{0} (trip {1})"},
     {"key": "trader.title", "value": "Trader"},
     {"key": "trader.offer", "value": "↑ / ↓  Select     Enter / LMB  Place on counter"},
-    {"key": "trader.actions", "value": "E  Home     Esc  Pause"},
+    {"key": "trader.actions", "value": "F  Talk     E  Home     Esc  Pause"},
     {"key": "pause.trader", "value": "The game will resume at the trader."},
     {"key": "sale.title", "value": "Sell this item?"},
     {"key": "sale.actions", "value": "Enter  Sell     Esc  Cancel"},

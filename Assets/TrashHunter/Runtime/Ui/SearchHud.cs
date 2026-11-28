@@ -14,6 +14,7 @@ namespace TrashHunter
         [SerializeField] private BagView bag;
         [SerializeField] private ItemInspectionView inspection;
         [SerializeField] private ExpeditionView expedition;
+        [SerializeField] private TraderDialogueView traderDialogue;
         [SerializeField] private Text feedback;
 
         private static readonly Color IdleTint = new Color32(255, 246, 222, 255);
@@ -23,6 +24,7 @@ namespace TrashHunter
         public BagView Bag => bag;
         internal ItemInspectionView Inspection => inspection;
         public ExpeditionView Expedition => expedition;
+        internal TraderDialogueView TraderDialogue => traderDialogue;
         public void ShowError(string error) => feedback.text = error ?? string.Empty;
 
         internal void ToggleControls() => controls.enabled = !controls.enabled;
