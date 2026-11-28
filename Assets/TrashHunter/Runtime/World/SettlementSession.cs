@@ -16,6 +16,7 @@ namespace TrashHunter
         private GameState state;
         private LootCatalog catalog;
         private SceneCoordinator scenes;
+        private DialogueExecutor dialogue;
         private ExpeditionView view;
         private SearchHud hud;
         private Camera viewCamera;
@@ -35,11 +36,13 @@ namespace TrashHunter
         private string Title => strings.Get(AtTrader ? "trader.title" : "home.title");
 
         internal void Initialize(GameState gameState, LootCatalog lootCatalog, SceneCoordinator coordinator,
-            RunLocation sceneLocation, PlayerPose spawn, SearchPlayer player, SearchHud searchHud)
+            RunLocation sceneLocation, PlayerPose spawn, SearchPlayer player, SearchHud searchHud,
+            DialogueExecutor dialogueExecutor)
         {
             state = gameState;
             catalog = lootCatalog;
             scenes = coordinator;
+            dialogue = dialogueExecutor;
             location = sceneLocation;
             hud = searchHud;
             view = hud.Expedition;
@@ -93,7 +96,7 @@ namespace TrashHunter
                         ShowStock();
                     else if (confirm && AtTrader && state.Quests.IsAvailable(QuestId))
                     {
-                        state.Quests.Accept(QuestId);
+                        dialogue.TrySelect("trader-turntable-offer");
                         ShowQuest();
                     }
                     break;
@@ -102,7 +105,7 @@ namespace TrashHunter
                         ShowStock();
                     else if (confirm)
                     {
-                        state.AskAboutBatch();
+                        dialogue.TrySelect("trader-home-tag");
                         ShowLead();
                     }
                     break;

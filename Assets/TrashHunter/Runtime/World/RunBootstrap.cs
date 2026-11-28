@@ -28,8 +28,12 @@ namespace TrashHunter
             }, "Application Scope");
             Object.DontDestroyOnLoad(application.gameObject);
             RunScope = application.CreateChild(builder =>
+            {
                 builder.Register(resolver => new GameState(resolver.Resolve<LootCatalog>(),
-                    resolver.Resolve<QuestCatalog>()), Lifetime.Singleton), "Run Scope");
+                    resolver.Resolve<QuestCatalog>()), Lifetime.Singleton);
+                builder.Register(resolver => new DialogueExecutor(resolver.Resolve<GameState>(),
+                    DialogueCatalog.Load(quests)), Lifetime.Singleton);
+            }, "Run Scope");
             Scenes = application.gameObject.AddComponent<SceneCoordinator>();
             Scenes.Initialize(RunScope.Container.Resolve<GameState>(), catalog);
         }

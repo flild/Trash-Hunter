@@ -69,7 +69,8 @@ namespace TrashHunter
                 if (location == RunLocation.Search)
                     session.Initialize(state, catalog, RunBootstrap.Scenes, EntryPose, player, hud);
                 else
-                    settlement.Initialize(state, catalog, RunBootstrap.Scenes, location, EntryPose, player, hud);
+                    settlement.Initialize(state, catalog, RunBootstrap.Scenes, location, EntryPose, player, hud,
+                        location == RunLocation.Trader ? resolver.Resolve<DialogueExecutor>() : null);
             });
         }
 
