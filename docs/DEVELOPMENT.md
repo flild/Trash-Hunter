@@ -580,6 +580,44 @@ Pipeline Runtime и копией уведомления о лицензии. Р�
 
 ## Редактор сюжетного эпизода
 
+Основной рабочий процесс для ИИ-агента — [править файлы напрямую](#авторинг-через-файлы).
+Окно Unity подходит для ручной работы.
+
+### Авторинг через файлы
+
+1. Менять темы в [TraderDialogue.json](../Assets/TrashHunter/Resources/TraderDialogue.json).
+   Для новой темы с записью факта взять за образец `trader-home-tag`. Задать
+   уникальный `id`, условие `condition` и ссылку `grantsFact` на существующий
+   факт из [ChapterStory.json](../Assets/TrashHunter/Resources/ChapterStory.json).
+   Определения фактов, правила вещдоков и условие доступа во двор мастерских
+   править в `ChapterStory.json`. Сохранять занятые пары ID и `saveBit`.
+   Ключи реплик должны быть в таблицах [RU](../Assets/TrashHunter/Resources/Localization/ru.json)
+   и [EN](../Assets/TrashHunter/Resources/Localization/en.json).
+2. Сохранить JSON в UTF-8. После прямой записи в файл проверить синтаксис,
+   ссылки и ключи по [контракту](ARCHITECTURE.md#сюжетные-данные-первой-главы-i-300).
+   У окна есть собственные проверки при сохранении. Для прямых правок
+   диагностика с запуском из сценария или CLI запланирована в
+   [I-320](BACKLOG.md#декабрь-2026).
+3. Дождаться импорта ресурсов в Unity. Из терминала импорт изменённого
+   каталога можно выполнить в подключённом Editor через Pipeline. Затем
+   проверить изменённый шаг в новой Play-сессии на изолированном слоте.
+   [Проверка правки JSON через Pipeline](sessions/2026-11-29-i300-chapter-story.md#свежие-проверки).
+
+Пример проверки синтаксиса и импорта одного каталога из корня проекта.
+Для другого изменённого каталога подставить его путь в `$catalogPath`.
+
+```powershell
+$catalogPath = 'Assets/TrashHunter/Resources/TraderDialogue.json'
+Get-Content -LiteralPath $catalogPath -Raw -Encoding UTF8 |
+    ConvertFrom-Json -ErrorAction Stop | Out-Null
+
+$pipeline = @('--caller','plugin','--skill','unity-pipeline','--project-path','F:/UnityProjects/Trash-Hunter','--format','json')
+$import = 'AssetDatabase.ImportAsset(\"{0}\", ImportAssetOptions.ForceSynchronousImport); return AssetDatabase.LoadAssetAtPath<TextAsset>(\"{0}\").text == System.IO.File.ReadAllText(\"{0}\");' -f $catalogPath
+unity command script eval @pipeline -- $import
+```
+
+### Работа через окно Unity
+
 В Edit Mode открыть **Tools → Trash Hunter → Story Episode**. Окно меняет
 темы разговора со старьёвщиком в [TraderDialogue.json](../Assets/TrashHunter/Resources/TraderDialogue.json).
 Списки фактов и поручений берутся из [ChapterStory.json](../Assets/TrashHunter/Resources/ChapterStory.json)
