@@ -1,16 +1,18 @@
-# I-290 · Тема домашней метки
+# I-300 · Сюжетные данные первой главы
 
 Взять один этап по [текущей передаче](relay/HANDOFF.md). Сверить
-[инструкции проекта](../AGENTS.md), состояние Git, [бэклог декабря](BACKLOG.md#декабрь-2026),
-[контекст](relay/CONTEXT.md) и [отчёт I-280](sessions/2026-11-28-i280-turntable-dialogue.md).
+[инструкции проекта](../AGENTS.md), состояние Git,
+[бэклог декабря](BACKLOG.md#декабрь-2026), [контекст](relay/CONTEXT.md)
+и [проверку I-290](sessions/2026-11-29-i290-home-tag-dialogue.md).
 
-Первое действие — сопоставить `ShowLead` и ветку G в
-[SettlementSession](../Assets/TrashHunter/Runtime/World/SettlementSession.cs)
-с темой `trader-home-tag` в
-[TraderDialogue.json](../Assets/TrashHunter/Resources/TraderDialogue.json)
-и [правилами улик](design/STORY.md).
+Первое действие — выписать факты, условия и переходы первой главы по
+[GameState](../Assets/TrashHunter/Runtime/Run/GameState.cs),
+[RunSnapshot](../Assets/TrashHunter/Runtime/Run/RunSnapshot.cs),
+[TraderDialogue](../Assets/TrashHunter/Resources/TraderDialogue.json)
+и [правилам улик](design/STORY.md). Сопоставить их с загрузкой автослота
+в [SaveSlot](../Assets/TrashHunter/Runtime/Run/SaveSlot.cs).
 
-После чтения обеих сторон метки дать игроку выбор между темой РП-07 и вопросом
-о номере партии в окне по F. Наводка открывает второй двор. Пройти обе
-очередности из одного входа в разговор и проверить продолжение из автослота.
-Обновить очередь и передачу по результату I-290.
+Вынести условия, факты и переходы первой главы в сюжетные данные.
+Проверить, что осмотр подтверждает только прочитанную сторону, а
+автослот формата 6 продолжает с теми же фактами. Редактор сюжетных
+данных предусмотрен отдельным этапом I-310.

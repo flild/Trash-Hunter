@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Text;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -9,7 +10,8 @@ namespace TrashHunter
         private const int VisibleRows = 5;
         private const string QuestId = QuestCatalog.TraderTurntable;
         private const string TurntableOffer = "trader-turntable-offer";
-        private enum Mode { Home, Trader, Sale, Pause, Continue, Quest, Bench, Repair, Backpack, Lead, Evidence, Dialogue }
+        private const string HomeTagTopic = "trader-home-tag";
+        private enum Mode { Home, Trader, Sale, Pause, Continue, Quest, Bench, Repair, Backpack, Evidence, Dialogue }
 
         [SerializeField] private Workbench workbench;
         [SerializeField] private CounterDisplay counter;
@@ -103,15 +105,6 @@ namespace TrashHunter
                     if (cancel)
                         ShowStock();
                     break;
-                case Mode.Lead:
-                    if (cancel || confirm && state.Knows(StoryFact.Lead))
-                        ShowStock();
-                    else if (confirm)
-                    {
-                        dialogue.TrySelect("trader-home-tag");
-                        ShowLead();
-                    }
-                    break;
                 case Mode.Evidence:
                     if (cancel || keyboard.qKey.wasPressedThisFrame)
                         ShowStock();
@@ -198,8 +191,6 @@ namespace TrashHunter
                 OpenDialogue();
             else if (keyboard.jKey.wasPressedThisFrame && CanViewQuest)
                 ShowQuest();
-            else if (AtTrader && state.Knows(StoryFact.Tag) && keyboard.gKey.wasPressedThisFrame)
-                ShowLead();
             else if (AtTrader && !state.HasBackpack && keyboard.kKey.wasPressedThisFrame)
                 ShowBackpack();
             else if (AtTrader && keyboard.eKey.wasPressedThisFrame)
@@ -330,13 +321,21 @@ namespace TrashHunter
             mode = Mode.Dialogue;
             view.Hide();
             var window = hud.TraderDialogue;
-            window.Open(Title, strings.Get("dialogue.trader.end"), strings.Get("dialogue.trader.keys"),
-                () => ShowStock(), new[]
+            var topics = new List<(string Label, System.Action Choose)>
             {
                 Topic("dialogue.trade"),
                 Topic("dialogue.backpack"),
                 (strings.Get("dialogue.trader.turntable"), () => ShowTurntableReply())
-            }, () => counter?.Hide());
+            };
+            var tag = dialogue.FindVisibleTopic(HomeTagTopic);
+            if (tag != null || state.Knows(StoryFact.Lead))
+            {
+                var question = strings.Get(tag?.textKey ?? "dialogue.trader.homeTag");
+                var directions = strings.Get(tag?.replyKey ?? "story.directions");
+                topics.Add((question, () => ShowHomeTagReply(question, directions)));
+            }
+            window.Open(Title, strings.Get("dialogue.trader.end"), strings.Get("dialogue.trader.keys"),
+                () => ShowStock(), topics, () => counter?.Hide());
 
             (string Label, System.Action Choose) Topic(string key)
             {
@@ -416,15 +415,25 @@ namespace TrashHunter
                 strings.Get("quest.closeActions"), state.Error, state.Error != null);
         }
 
-        private void ShowLead()
+        private void ShowHomeTagReply(string question, string directions, bool saveFailed = false)
         {
-            mode = Mode.Lead;
-            var hasLead = state.Knows(StoryFact.Lead);
+            var window = hud.TraderDialogue;
+            var back = strings.Get("dialogue.trader.back");
+            if (state.Knows(StoryFact.Lead))
+            {
+                window.ShowReply(question, directions, back);
+                return;
+            }
+
             var details = $"{strings.Get("story.address")}\n{strings.Get("story.batch")}";
-            if (hasLead)
-                details += $"\n{strings.Get("story.directions")}";
-            view.Show(strings.Get("story.title"), string.Empty, details,
-                strings.Get(hasLead ? "quest.closeActions" : "story.askActions"), state.Error, state.Error != null);
+            if (saveFailed)
+                details += $"\n\n{strings.Get("dialogue.homeTag.saveFailed")}";
+            window.ShowReply(question, details, back,
+                (strings.Get("dialogue.homeTag.ask"), () =>
+                {
+                    var saved = dialogue.TrySelect(HomeTagTopic);
+                    ShowHomeTagReply(question, directions, !saved && state.Error != null);
+                }));
         }
 
         private void BeginStockInspection()
@@ -479,9 +488,7 @@ namespace TrashHunter
             var keys = strings.Get(AtTrader ? "trader.actions" : "home.actions");
             if (AtTrader && !state.HasBackpack)
                 keys = $"{strings.Get("backpack.open")}     {keys}";
-            if (AtTrader && state.Knows(StoryFact.Tag))
-                keys = $"{strings.Get("story.askKey")}\n{keys}";
-            else if (!AtTrader && state.Knows(StoryFact.Lead))
+            if (!AtTrader && state.Knows(StoryFact.Lead))
                 keys = $"{strings.Get("story.yardKey")}\n{keys}";
             if (CanViewQuest)
                 keys = $"{strings.Get("quest.view")}     {keys}";

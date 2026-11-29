@@ -78,6 +78,9 @@ public static class VerifyChapterEvidence
         var file = Path.Combine(folder, "slot.json");
         var pending = Path.Combine(folder, "slot.pending");
         var checks = new List<string>();
+        Transform DialoguePanel() => Object.FindAnyObjectByType<TraderDialogueView>().transform.Find("Panel");
+        int TopicCount() => DialoguePanel().Find("Topics").GetComponentsInChildren<UnityEngine.UI.Button>().Length;
+        string DialogueAnswer() => DialoguePanel().Find("Reply/Viewport/Content/Answer").GetComponent<Text>().text;
         var settings = InputSystem.settings;
         var background = settings.backgroundBehavior;
         var inputBehavior = settings.editorInputBehaviorInPlayMode;
@@ -145,8 +148,10 @@ public static class VerifyChapterEvidence
                     await GoHome();
                     Check(state.Home.Count == 0 && HasStory(1), "Leaving without the tag keeps the address and loses the item.");
                     await GoTrader();
-                    await Tap(Key.G);
-                    Check(Mode() == "Trader" && !HasStory(4), "The trader cannot use half the evidence.");
+                    await Tap(Key.F);
+                    Check(Mode() == "Dialogue" && TopicCount() == 3 && !HasStory(4),
+                        "The house tag topic is absent when the player knows only the address.");
+                    await Tap(Key.Escape);
                     await BackHome();
                     await Depart();
                     Check(state.Expedition == 3 && WorldCount(Tag) == 1, "One replacement tag appears on the next eligible expedition.");
@@ -169,14 +174,18 @@ public static class VerifyChapterEvidence
                     await Tap(Key.Q);
                     await GoHome();
                     await GoTrader();
-                    await Tap(Key.G);
-                    Check(Mode() == "Lead" && ExpeditionText("Details").Contains("17-Б") && state.Home.Count == 0,
+                    await Tap(Key.F);
+                    Check(Mode() == "Dialogue" && TopicCount() == 4, "Both facts make the house tag topic available.");
+                    for (var topic = 0; topic < 3; topic++)
+                        await Tap(Key.DownArrow);
+                    await Tap(Key.Enter);
+                    Check(DialogueAnswer().Contains("17-Б") && state.Home.Count == 0,
                         "The trader can compare recorded facts after the player leaves the tag behind.");
                     await Tap(Key.Enter);
-                    Check(HasStory(7) && ExpeditionText("Details").Contains(IsEnglish() ? "workshop yard" : "двор мастерских"),
+                    Check(HasStory(7) && DialogueAnswer().Contains(IsEnglish() ? "workshop yard" : "двор мастерских"),
                         "Showing the address and batch opens the workshop yard.");
-                    Fits();
-                    await Tap(Key.Enter);
+                    await Tap(Key.Escape);
+                    await Tap(Key.Escape);
                     await BackHome();
                     before = File.ReadAllText(file);
                     Check(ExpeditionText("Actions").Contains("V"), "The shelter offers the new destination.");

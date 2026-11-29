@@ -137,7 +137,7 @@ namespace TrashHunter
             replyScroll.gameObject.SetActive(false);
             topics.gameObject.SetActive(true);
             navigationHint.enabled = true;
-            panel.anchorMin = new Vector2(panel.anchorMin.x, 0.35f);
+            panel.anchorMin = new Vector2(panel.anchorMin.x, topicButtons.Count > 3 ? 0.29f : 0.35f);
             footerLabel.text = closeLabel;
             SetConfirmation(null);
             for (var i = 0; i < topicButtons.Count; i++)
