@@ -10,7 +10,7 @@ namespace TrashHunter.Authoring
 {
     internal static class StoryEpisodeDocument
     {
-        private const string ResourceFolder = "Assets/TrashHunter/Resources/";
+        internal const string ResourceFolder = "Assets/TrashHunter/Resources/";
         internal const string DialoguePath = ResourceFolder + "TraderDialogue.json";
         private const string StoryPath = ResourceFolder + "ChapterStory.json";
         private const string QuestPath = ResourceFolder + "QuestCatalog.json";

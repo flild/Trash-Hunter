@@ -593,25 +593,42 @@ Pipeline Runtime и копией уведомления о лицензии. Р�
    править в `ChapterStory.json`. Сохранять занятые пары ID и `saveBit`.
    Ключи реплик должны быть в таблицах [RU](../Assets/TrashHunter/Resources/Localization/ru.json)
    и [EN](../Assets/TrashHunter/Resources/Localization/en.json).
-2. Сохранить JSON в UTF-8. После прямой записи в файл проверить синтаксис,
-   ссылки и ключи по [контракту](ARCHITECTURE.md#сюжетные-данные-первой-главы-i-300).
-   У окна есть собственные проверки при сохранении. Для прямых правок
-   диагностика с запуском из сценария или CLI запланирована в
-   [I-320](BACKLOG.md#декабрь-2026).
+2. Сохранить JSON в UTF-8 и выполнить [диагностику главы](#диагностика-сюжетных-данных).
+   Исправить ошибки и повторить команду до успешного результата.
 3. Дождаться импорта ресурсов в Unity. Из терминала импорт изменённого
    каталога можно выполнить в подключённом Editor через Pipeline. Затем
    проверить изменённый шаг в новой Play-сессии на изолированном слоте.
    [Проверка правки JSON через Pipeline](sessions/2026-11-29-i300-chapter-story.md#свежие-проверки).
 
-Пример проверки синтаксиса и импорта одного каталога из корня проекта.
-Для другого изменённого каталога подставить его путь в `$catalogPath`.
+### Диагностика сюжетных данных
+
+Запустить команду в PowerShell с подключённым Editor. Проверка читает
+файлы с диска до импорта и до входа в Play Mode.
+
+```powershell
+$pipeline = @('--caller','plugin','--skill','unity-pipeline','--project-path','F:/UnityProjects/Trash-Hunter','--format','json')
+unity command script eval @pipeline -- 'return TrashHunter.Authoring.StoryEpisodeDiagnostics.Check();'
+```
+
+Для проверки копии передать путь к папке ресурсов. В ней нужны
+`ChapterStory.json`, `TraderDialogue.json`, `QuestCatalog.json`,
+`LootCatalog.json`, `Localization/ru.json` и `Localization/en.json`.
+
+```powershell
+unity command script eval @pipeline -- 'return TrashHunter.Authoring.StoryEpisodeDiagnostics.Check(\"Logs/I-320/copy\");'
+```
+
+Код 0 означает, что проверка прошла. При ошибке данных CLI возвращает 6,
+а сообщение указывает главу, каталог и проблемную запись. Если парсер
+отклоняет каталог, сначала исправить указанную запись и повторить запуск.
+При структурно целых данных проверка собирает ошибки доступности, текста
+и пар ID с битами формата 6. [Отчёт I-320](sessions/2026-11-29-i320-story-diagnostics.md).
+
+После успешной проверки и при необходимости принудительного импорта
+подставить путь изменённого в проекте каталога.
 
 ```powershell
 $catalogPath = 'Assets/TrashHunter/Resources/TraderDialogue.json'
-Get-Content -LiteralPath $catalogPath -Raw -Encoding UTF8 |
-    ConvertFrom-Json -ErrorAction Stop | Out-Null
-
-$pipeline = @('--caller','plugin','--skill','unity-pipeline','--project-path','F:/UnityProjects/Trash-Hunter','--format','json')
 $import = 'AssetDatabase.ImportAsset(\"{0}\", ImportAssetOptions.ForceSynchronousImport); return AssetDatabase.LoadAssetAtPath<TextAsset>(\"{0}\").text == System.IO.File.ReadAllText(\"{0}\");' -f $catalogPath
 unity command script eval @pipeline -- $import
 ```

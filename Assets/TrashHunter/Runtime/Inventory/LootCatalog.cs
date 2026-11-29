@@ -71,10 +71,11 @@ namespace TrashHunter
                     throw new InvalidOperationException($"Invalid package content in LootCatalog: '{id}'.");
         }
 
-        public static LootCatalog Load()
+        public static LootCatalog Load() => Parse(Resources.Load<TextAsset>("LootCatalog")?.text);
+
+        internal static LootCatalog Parse(string json)
         {
-            var asset = Resources.Load<TextAsset>("LootCatalog");
-            var data = asset != null ? JsonUtility.FromJson<Data>(asset.text) : null;
+            var data = json != null ? JsonUtility.FromJson<Data>(json) : null;
             if (data?.items is not { Length: > 0 })
                 throw new InvalidOperationException("LootCatalog is missing or empty.");
 

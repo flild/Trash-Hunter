@@ -54,22 +54,33 @@ namespace TrashHunter
         private DialogueCatalog(DialogueTopic[] topics, QuestCatalog quests, StoryCatalog story)
         {
             var ids = new HashSet<string>(StringComparer.Ordinal);
-            foreach (var topic in topics)
+            for (var i = 0; i < topics.Length; i++)
             {
-                if (string.IsNullOrWhiteSpace(topic?.id) || !ids.Add(topic.id) ||
+                var topic = topics[i];
+                var record = $"topics[{i}] ('{topic?.id}')";
+                if (string.IsNullOrWhiteSpace(topic?.id) ||
                     string.IsNullOrWhiteSpace(topic.textKey) || string.IsNullOrWhiteSpace(topic.replyKey) ||
                     !Enum.IsDefined(typeof(DialogueAction), topic.action))
-                    throw new InvalidOperationException("Invalid or duplicate trader dialogue topic.");
+                    throw new InvalidOperationException($"{record}: invalid ID, text key or action.");
+                if (!ids.Add(topic.id))
+                    throw new InvalidOperationException($"{record}: duplicate ID.");
 
                 if ((!string.IsNullOrEmpty(topic.availableQuestId) || topic.action == DialogueAction.AcceptQuest) &&
                     !quests.TryGet(topic.availableQuestId, out _))
-                    throw new InvalidOperationException($"Invalid quest in dialogue topic '{topic.id}'.");
+                    throw new InvalidOperationException($"{record}: unknown quest '{topic.availableQuestId}'.");
 
                 if (topic.action == DialogueAction.RecordStoryFact &&
                     (string.IsNullOrWhiteSpace(topic.confirmKey) || string.IsNullOrWhiteSpace(topic.failureKey)))
-                    throw new InvalidOperationException($"Missing story confirmation text in dialogue topic '{topic.id}'.");
+                    throw new InvalidOperationException($"{record}: missing story confirmation text.");
 
-                topic.Bind(story);
+                try
+                {
+                    topic.Bind(story);
+                }
+                catch (InvalidOperationException error)
+                {
+                    throw new InvalidOperationException($"{record}: {error.Message}", error);
+                }
             }
 
             this.topics = topics;
@@ -82,10 +93,12 @@ namespace TrashHunter
         {
             var data = json == null ? null : JsonUtility.FromJson<Data>(json);
             if (data?.topics is not { Length: > 0 })
-                throw new InvalidOperationException("TraderDialogue is missing or invalid.");
+                throw new InvalidOperationException("topics: missing dialogue topics.");
 
             return new DialogueCatalog(data.topics, quests, story);
         }
+
+        internal IReadOnlyList<DialogueTopic> Topics => topics;
 
         internal IEnumerable<DialogueTopic> VisibleTopics(GameState state)
         {

@@ -79,27 +79,48 @@ namespace TrashHunter
 
         private StoryCatalog(Data data, LootCatalog loot)
         {
-            foreach (var fact in data.facts)
+            for (var i = 0; i < data.facts.Length; i++)
             {
-                if (string.IsNullOrWhiteSpace(fact?.id) || string.IsNullOrWhiteSpace(fact.textKey) ||
-                    fact.saveBit <= 0 || (fact.saveBit & (fact.saveBit - 1)) != 0 ||
-                    (knownBits & fact.saveBit) != 0 || !facts.TryAdd(fact.id, fact))
-                    throw new InvalidOperationException("Invalid or duplicate story fact.");
+                var fact = data.facts[i];
+                if (string.IsNullOrWhiteSpace(fact?.id) || string.IsNullOrWhiteSpace(fact.textKey))
+                    throw new InvalidOperationException($"facts[{i}] ('{fact?.id}'): missing ID or text key.");
+                if (facts.ContainsKey(fact.id))
+                    throw new InvalidOperationException($"facts[{i}] ('{fact.id}'): duplicate ID.");
+                if (fact.saveBit <= 0 || (fact.saveBit & (fact.saveBit - 1)) != 0 || (knownBits & fact.saveBit) != 0)
+                    throw new InvalidOperationException($"facts[{i}] ('{fact.id}'): invalid or occupied saveBit {fact.saveBit}.");
 
+                facts.Add(fact.id, fact);
                 knownBits |= fact.saveBit;
             }
 
-            foreach (var rule in data.evidence)
+            for (var i = 0; i < data.evidence.Length; i++)
             {
+                var rule = data.evidence[i];
                 if (string.IsNullOrWhiteSpace(rule?.item) || !loot.OptionalLayoutKeys.Contains(rule.item) ||
-                    string.IsNullOrWhiteSpace(rule.saleBlockKey) || !evidence.TryAdd(rule.item, rule))
-                    throw new InvalidOperationException("Invalid or duplicate story evidence.");
+                    string.IsNullOrWhiteSpace(rule.saleBlockKey))
+                    throw new InvalidOperationException($"evidence[{i}] ('{rule?.item}'): invalid item or sale text key.");
+                if (!evidence.TryAdd(rule.item, rule))
+                    throw new InvalidOperationException($"evidence[{i}] ('{rule.item}'): duplicate item ID.");
 
-                rule.Bind(this);
+                try
+                {
+                    rule.Bind(this);
+                }
+                catch (InvalidOperationException error)
+                {
+                    throw new InvalidOperationException($"evidence[{i}] ('{rule.item}'): {error.Message}", error);
+                }
             }
 
             secondYard = data.secondYard;
-            secondYard.Bind(this);
+            try
+            {
+                secondYard.Bind(this);
+            }
+            catch (InvalidOperationException error)
+            {
+                throw new InvalidOperationException($"secondYard: {error.Message}", error);
+            }
         }
 
         internal static StoryCatalog Load(LootCatalog loot) =>
@@ -108,11 +129,18 @@ namespace TrashHunter
         internal static StoryCatalog Parse(string json, LootCatalog loot)
         {
             var data = json == null ? null : JsonUtility.FromJson<Data>(json);
-            if (data?.facts is not { Length: > 0 } || data.evidence == null || data.secondYard == null)
-                throw new InvalidOperationException("ChapterStory is missing or invalid.");
+            if (data?.facts is not { Length: > 0 })
+                throw new InvalidOperationException("facts: missing fact definitions.");
+            if (data.evidence == null)
+                throw new InvalidOperationException("evidence: missing evidence list.");
+            if (data.secondYard == null)
+                throw new InvalidOperationException("secondYard: missing yard transition.");
 
             return new StoryCatalog(data, loot);
         }
+
+        internal IEnumerable<StoryFact> Facts => facts.Values;
+        internal IEnumerable<StoryEvidence> EvidenceRules => evidence.Values;
 
         internal StoryFact Fact(string id)
         {
