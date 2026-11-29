@@ -17,6 +17,32 @@ public static class AuthorTraderDialogue
     private static readonly Color32 Ink = new(255, 246, 222, 255);
     private static readonly Color32 Accent = new(240, 199, 118, 255);
 
+    public static object ApplyTopicScrolling()
+    {
+        if (EditorApplication.isPlayingOrWillChangePlaymode)
+            throw new InvalidOperationException("Author the dialogue in Edit Mode.");
+
+        var hudRoot = PrefabUtility.LoadPrefabContents(HudPath);
+        try
+        {
+            var topics = (RectTransform)hudRoot.transform.Find("TraderDialogue/Panel/Topics");
+            if (topics.GetComponent<ScrollRect>() != null)
+                return new { prefab = HudPath, changed = false };
+
+            var template = (RectTransform)topics.Find("TopicButton");
+            UnityEngine.Object.DestroyImmediate(topics.GetComponent<VerticalLayoutGroup>());
+            template.SetParent(AddTopicScroll(topics), false);
+            if (PrefabUtility.SaveAsPrefabAsset(hudRoot, HudPath) == null)
+                throw new InvalidOperationException("Could not save the dialogue prefab.");
+
+            return new { prefab = HudPath, changed = true };
+        }
+        finally
+        {
+            PrefabUtility.UnloadPrefabContents(hudRoot);
+        }
+    }
+
     public static object Apply()
     {
         if (EditorApplication.isPlayingOrWillChangePlaymode ||
@@ -78,12 +104,8 @@ public static class AuthorTraderDialogue
             font, 28, Accent, TextAnchor.MiddleLeft);
         title.fontStyle = FontStyle.Bold;
 
-        var topics = Rect(panel, "Topics", new(0, 1), Vector2.one, new(28, -200), new(-28, -76));
-        var topicLayout = topics.gameObject.AddComponent<VerticalLayoutGroup>();
-        topicLayout.spacing = 8;
-        topicLayout.childControlWidth = topicLayout.childControlHeight = topicLayout.childForceExpandWidth = true;
-        topicLayout.childForceExpandHeight = false;
-        var topic = Button(Rect(topics, "TopicButton", Vector2.zero, Vector2.one), font, out _);
+        var topics = Rect(panel, "Topics", Vector2.zero, Vector2.one, new(28, 66), new(-28, -76));
+        var topic = Button(Rect(AddTopicScroll(topics), "TopicButton", Vector2.zero, Vector2.one), font, out _);
         topic.gameObject.AddComponent<LayoutElement>().preferredHeight = 44;
         topic.gameObject.SetActive(false);
 
@@ -136,6 +158,31 @@ public static class AuthorTraderDialogue
 
         void Assign(string property, UnityEngine.Object value) =>
             serialized.FindProperty(property).objectReferenceValue = value;
+    }
+
+    private static RectTransform AddTopicScroll(RectTransform topics)
+    {
+        topics.anchorMin = Vector2.zero;
+        topics.offsetMin = new Vector2(28, 66);
+        Fill(topics, Color.clear, raycast: true);
+        topics.gameObject.AddComponent<RectMask2D>();
+
+        var content = Rect(topics, "Content", new(0, 1), Vector2.one);
+        content.pivot = new Vector2(0.5f, 1);
+        var layout = content.gameObject.AddComponent<VerticalLayoutGroup>();
+        layout.spacing = 8;
+        layout.childControlWidth = layout.childControlHeight = layout.childForceExpandWidth = true;
+        layout.childForceExpandHeight = false;
+        content.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+
+        var scroll = topics.gameObject.AddComponent<ScrollRect>();
+        scroll.viewport = topics;
+        scroll.content = content;
+        scroll.horizontal = false;
+        scroll.inertia = false;
+        scroll.movementType = ScrollRect.MovementType.Clamped;
+        scroll.scrollSensitivity = 52;
+        return content;
     }
 
     private static UnityEngine.UI.Button Button(RectTransform rect, Font font, out Text label)

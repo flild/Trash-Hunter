@@ -20,6 +20,8 @@ namespace TrashHunter
         [SerializeField] private Text footerLabel;
 
         private readonly List<UnityEngine.UI.Button> topicButtons = new();
+        private ScrollRect topicScroll;
+        private GameObject revealedSelection;
         private UnityEngine.UI.Button returnFocus;
         private UnityEngine.UI.Button confirmButton;
         private Text confirmLabel;
@@ -51,6 +53,7 @@ namespace TrashHunter
         internal void Open(string speakerName, string endLabel, string hint, Action onClose,
             IReadOnlyList<(string Label, Action Choose)> choices, Action onShowTopics)
         {
+            topicScroll = topics.GetComponent<ScrollRect>();
             speaker.text = speakerName;
             navigationHint.text = hint;
             closeLabel = endLabel;
@@ -65,7 +68,7 @@ namespace TrashHunter
 
             foreach (var choice in choices)
             {
-                var button = Instantiate(topicTemplate, topics);
+                var button = Instantiate(topicTemplate, topicScroll.content);
                 button.GetComponentInChildren<Text>(true).text = choice.Label;
                 button.onClick.AddListener(() =>
                 {
@@ -77,6 +80,8 @@ namespace TrashHunter
             }
 
             gameObject.SetActive(true);
+            topicScroll.StopMovement();
+            topicScroll.content.anchoredPosition = Vector2.zero;
             returnFocus = topicButtons.Count > 0 ? topicButtons[0] : footer;
             ShowTopics();
         }
@@ -145,6 +150,31 @@ namespace TrashHunter
                     i + 1 < topicButtons.Count ? topicButtons[i + 1] : footer);
             Link(footer, topicButtons.Count > 0 ? topicButtons[^1] : null, null);
             Select(returnFocus);
+            revealedSelection = null;
+        }
+
+        private void LateUpdate()
+        {
+            if (topicScroll == null || !topics.gameObject.activeInHierarchy)
+                return;
+
+            var selection = EventSystem.current?.currentSelectedGameObject;
+            if (selection == revealedSelection)
+                return;
+
+            revealedSelection = selection;
+            if (selection == null || !selection.transform.IsChildOf(topicScroll.content))
+                return;
+
+            var bounds = RectTransformUtility.CalculateRelativeRectTransformBounds(topics, selection.transform);
+            var viewport = topics.rect;
+            var offset = Mathf.Max(0, viewport.yMin - bounds.min.y) -
+                Mathf.Max(0, bounds.max.y - viewport.yMax);
+            if (Mathf.Approximately(offset, 0))
+                return;
+
+            topicScroll.StopMovement();
+            topicScroll.content.anchoredPosition += Vector2.up * offset;
         }
 
         private void SetConfirmation((string Label, Action Choose)? action)
