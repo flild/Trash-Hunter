@@ -33,6 +33,13 @@ namespace TrashHunter
     }
 
     [Serializable]
+    internal sealed class StoryJournalGoal
+    {
+        public string textKey;
+        public StoryCondition condition;
+    }
+
+    [Serializable]
     internal sealed class StoryEvidence
     {
         public string item;
@@ -70,15 +77,19 @@ namespace TrashHunter
             public StoryFact[] facts;
             public StoryEvidence[] evidence;
             public StoryCondition secondYard;
+            public StoryJournalGoal[] journalGoals;
         }
 
         private readonly Dictionary<string, StoryFact> facts = new(StringComparer.Ordinal);
         private readonly Dictionary<string, StoryEvidence> evidence = new(StringComparer.Ordinal);
+        private readonly StoryFact[] factsInOrder;
+        private readonly StoryJournalGoal[] journalGoals;
         private readonly StoryCondition secondYard;
         private readonly int knownBits;
 
         private StoryCatalog(Data data, LootCatalog loot)
         {
+            factsInOrder = data.facts;
             for (var i = 0; i < data.facts.Length; i++)
             {
                 var fact = data.facts[i];
@@ -121,6 +132,24 @@ namespace TrashHunter
             {
                 throw new InvalidOperationException($"secondYard: {error.Message}", error);
             }
+
+            journalGoals = data.journalGoals ?? Array.Empty<StoryJournalGoal>();
+            for (var i = 0; i < journalGoals.Length; i++)
+            {
+                var goal = journalGoals[i];
+                if (goal?.condition == null || goal.textKey == null ||
+                    (goal.textKey.Length > 0 && string.IsNullOrWhiteSpace(goal.textKey)))
+                    throw new InvalidOperationException($"journalGoals[{i}]: missing condition or invalid text key.");
+
+                try
+                {
+                    goal.condition.Bind(this);
+                }
+                catch (InvalidOperationException error)
+                {
+                    throw new InvalidOperationException($"journalGoals[{i}]: {error.Message}", error);
+                }
+            }
         }
 
         internal static StoryCatalog Load(LootCatalog loot) =>
@@ -139,8 +168,18 @@ namespace TrashHunter
             return new StoryCatalog(data, loot);
         }
 
-        internal IEnumerable<StoryFact> Facts => facts.Values;
+        internal IEnumerable<StoryFact> Facts => factsInOrder;
         internal IEnumerable<StoryEvidence> EvidenceRules => evidence.Values;
+        internal IReadOnlyList<StoryJournalGoal> JournalGoals => journalGoals;
+
+        internal string JournalGoal(RunSnapshot run)
+        {
+            foreach (var goal in journalGoals)
+                if (goal.condition.Allows(run))
+                    return goal.textKey.Length == 0 ? null : goal.textKey;
+
+            return null;
+        }
 
         internal StoryFact Fact(string id)
         {

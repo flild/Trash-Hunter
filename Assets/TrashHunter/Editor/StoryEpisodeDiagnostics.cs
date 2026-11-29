@@ -34,6 +34,11 @@ namespace TrashHunter.Authoring
                 // JsonUtility can supply an empty condition when this property is omitted.
                 if (document["secondYard"] is not JObject)
                     throw new InvalidOperationException("secondYard: отсутствует условие перехода во двор.");
+                if (document["journalGoals"] is JArray goals)
+                    for (var i = 0; i < goals.Count; i++)
+                        if (goals[i] is not JObject goal || goal["condition"] is not JObject ||
+                            goal["textKey"]?.Type != JTokenType.String)
+                            throw new InvalidOperationException($"journalGoals[{i}]: проверьте condition и textKey.");
 
                 return StoryCatalog.Parse(json, loot);
             });
@@ -47,7 +52,7 @@ namespace TrashHunter.Authoring
                 if (!facts.TryGetValue(id, out var fact) || fact.saveBit != bit)
                     errors.Add(Message(StoryFile, $"facts['{id}']: формат 6 требует saveBit {bit}."));
 
-            CheckTextKeys(folder, facts.Values, evidence, dialogue.Topics, errors);
+            CheckTextKeys(folder, story, evidence, dialogue.Topics, errors);
             CheckReachability(story, quests, dialogue.Topics, evidence, errors);
 
             if (errors.Count > 0)
@@ -75,7 +80,7 @@ namespace TrashHunter.Authoring
 
         private static string Message(string file, string detail) => $"Глава 1 · {file} · {detail}";
 
-        private static void CheckTextKeys(string folder, IEnumerable<StoryFact> facts,
+        private static void CheckTextKeys(string folder, StoryCatalog story,
             StoryEvidence[] evidence, IReadOnlyList<DialogueTopic> topics, List<string> errors)
         {
             foreach (var locale in new[] { "ru", "en" })
@@ -91,8 +96,14 @@ namespace TrashHunter.Authoring
                         .Values<string>("key").ToHashSet(StringComparer.Ordinal);
                 });
 
-                foreach (var fact in facts)
+                foreach (var fact in story.Facts)
                     CheckKey(StoryFile, $"facts['{fact.id}'].textKey", fact.textKey);
+                for (var i = 0; i < story.JournalGoals.Count; i++)
+                {
+                    var key = story.JournalGoals[i].textKey;
+                    if (key.Length > 0)
+                        CheckKey(StoryFile, $"journalGoals[{i}].textKey", key);
+                }
                 foreach (var rule in evidence)
                     CheckKey(StoryFile, $"evidence['{rule.item}'].saleBlockKey", rule.saleBlockKey);
                 foreach (var topic in topics)

@@ -22,5 +22,12 @@
       "saleBlockKey": "story.saleRecorderBlocked"
     }
   ],
-  "secondYard": { "requiresFacts": ["workshop-lead"] }
+  "secondYard": { "requiresFacts": ["workshop-lead"] },
+  "journalGoals": [
+    { "textKey": "", "condition": { "requiresFacts": ["recorder-batch"] } },
+    { "textKey": "story.goal.workshopYard", "condition": { "requiresFacts": ["workshop-lead"] } },
+    { "textKey": "story.goal.askAboutTag", "condition": { "requiresFacts": ["house-address", "tag-batch"] } },
+    { "textKey": "story.goal.readOtherSide", "condition": { "requiresFacts": ["house-address"] } },
+    { "textKey": "story.goal.readOtherSide", "condition": { "requiresFacts": ["tag-batch"] } }
+  ]
 }

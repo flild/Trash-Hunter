@@ -33,6 +33,17 @@ namespace TrashHunter
             return index >= 0;
         }
 
+        internal JournalRequest? ReadRequest()
+        {
+            const string id = QuestCatalog.TraderTurntable;
+            if (!TryGetProgress(id, out var step))
+                return null;
+
+            return string.IsNullOrEmpty(step)
+                ? new JournalRequest(id, null, "quest.title", "quest.result")
+                : new JournalRequest(id, step, "quest.title", "quest.condition");
+        }
+
         public bool HasContact(string id) =>
             state.HasRun && !string.IsNullOrWhiteSpace(id) && Array.IndexOf(state.Snapshot.contacts, id) >= 0;
 

@@ -50,6 +50,21 @@ namespace TrashHunter
         internal PlayerPose Player => current.player;
         internal double LastWriteMs { get; private set; }
 
+        internal JournalState ReadJournal() => new(Quests.ReadRequest(), Story.JournalGoal(current), ReadJournalClues());
+
+        private IReadOnlyList<JournalClue> ReadJournalClues()
+        {
+            if (!HasRun)
+                return Array.Empty<JournalClue>();
+
+            var clues = new List<JournalClue>();
+            foreach (var fact in Story.Facts)
+                if (Knows(fact))
+                    clues.Add(new JournalClue(fact.id, fact.textKey));
+
+            return clues.AsReadOnly();
+        }
+
         internal bool LoadSlot()
         {
             if (SlotLoaded)
