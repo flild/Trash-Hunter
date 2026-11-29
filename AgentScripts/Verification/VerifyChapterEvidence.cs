@@ -142,8 +142,9 @@ public static class VerifyChapterEvidence
                     break;
                 case "lead":
                 case "player-lead":
-                    Check(state.Expedition == 2 && state.HeldItemId == Tag && WorldCount(Tag) == 1 &&
-                        HasStory(1) && !HasStory(2), "The player holds the tag and knows exactly one fact.");
+                    CheckRestoredSnapshot(1);
+                    Check(state.Expedition == 2 && state.HeldItemId == Tag && WorldCount(Tag) == 1,
+                        "The player holds the same tag after loading one fact.");
                     await Tap(phase == "lead" ? Key.Enter : Key.Q);
                     await GoHome();
                     Check(state.Home.Count == 0 && HasStory(1), "Leaving without the tag keeps the address and loses the item.");
@@ -223,15 +224,9 @@ public static class VerifyChapterEvidence
                         Mode() == "Continue" && state.HeldItemId == Recorder && WorldCount(Recorder) == 1 &&
                         HasStory(15) && state.Balance == 23 && state.Bag.Height == 3 && (int)Saved()["format"] == 6,
                         "A new Play session loads the workshop yard, held recorder, facts, money and backpack.");
-#if !UNITY_EDITOR
-                    var saved = Saved();
-                    var loaded = JObject.Parse(JsonUtility.ToJson(state.Snapshot));
-                    Check(new[] { "format", "runId", "revision", "expedition", "secondYard", "story", "world", "held", "home" }
-                        .All(key => JToken.DeepEquals(loaded[key], saved[key])),
-                        $"The loaded snapshot matches run {saved["runId"]}, revision {saved["revision"]}, story and all {saved["world"].Count()} world entries.");
+                    CheckRestoredSnapshot(15);
                     Check(Object.FindObjectsByType<SearchItem>().Count(item => item.Id == Recorder) == 1,
                         "Exactly one physical recorder is mounted in the restored scene.");
-#endif
                     await Tap(Key.Enter);
                     Check(Mode() == "Search" && Hud().gameObject.activeInHierarchy, "Continue hands control back in the workshop yard.");
                     await Tap(Key.Q);
@@ -280,6 +275,17 @@ public static class VerifyChapterEvidence
         bool IsEnglish() => Environment.GetEnvironmentVariable(LocaleVariable) == "en";
         JObject Saved() => JObject.Parse((string)JObject.Parse(File.ReadAllText(file))["payload"]);
         bool HasStory(int mask) => ((int)Saved()["story"] & mask) == mask;
+
+        void CheckRestoredSnapshot(int story)
+        {
+            var saved = Saved();
+            var snapshot = typeof(GameState).GetProperty("Snapshot", Fields).GetValue(state);
+            var loaded = JObject.Parse(JsonUtility.ToJson(snapshot));
+            Check((int)saved["format"] == 6 && (int)saved["story"] == story &&
+                new[] { "format", "runId", "revision", "expedition", "secondYard", "story", "world", "held", "home" }
+                    .All(key => JToken.DeepEquals(loaded[key], saved[key])),
+                $"The loaded format 6 snapshot matches run {saved["runId"]}, revision {saved["revision"]}, exact story mask {story} and all {saved["world"].Count()} world entries.");
+        }
         int WorldCount(string id) => Saved()["world"].Count(row => (string)row["key"] == id);
 
         async Task Sell(HomeItem item, int price)

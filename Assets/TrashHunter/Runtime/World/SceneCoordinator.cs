@@ -72,7 +72,7 @@ namespace TrashHunter
 
         internal void Depart(bool secondYard = false)
         {
-            if (HasControl && state.AtHome && (!secondYard || state.Knows(StoryFact.Lead)))
+            if (HasControl && state.AtHome && (!secondYard || state.CanVisitSecondYard))
                 BeginMove(RunLocation.Search, state.Expedition, secondYard: secondYard);
         }
 

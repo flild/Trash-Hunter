@@ -10,17 +10,16 @@ namespace TrashHunter
     public sealed class GameState : IDisposable
     {
         private const string CabinetId = "cabinet-a";
-        internal const string HomeTag = "home-tag";
-        internal const string BatchRecorder = "batch-recorder";
         private static readonly string[] LegacyLayout = { "crate-a", "lamp-a", "radio-a", "strip-a", "dial-a" };
         private readonly LootCatalog catalog;
         private RunSnapshot current;
         private SaveSlot slot;
         private BagInventory bag = new();
 
-        internal GameState(LootCatalog catalog, QuestCatalog quests)
+        internal GameState(LootCatalog catalog, QuestCatalog quests, StoryCatalog story)
         {
             this.catalog = catalog;
+            Story = story;
             Trade = new TradeCounter(this, catalog);
             Quests = new QuestJournal(this, quests);
         }
@@ -35,7 +34,9 @@ namespace TrashHunter
         public string HeldItemId => string.IsNullOrEmpty(current.held) ? null : current.held;
         internal bool HeldInWorld => current.heldInWorld;
         internal bool AtSecondYard => current?.secondYard == true;
-        internal bool Knows(StoryFact fact) => HasRun && (current.story & fact) == fact;
+        internal StoryCatalog Story { get; }
+        internal bool Knows(StoryFact fact) => HasRun && (current.story & fact.saveBit) != 0;
+        internal bool CanVisitSecondYard => Story.CanVisitSecondYard(current);
         public bool HeldItemRotated { get; set; }
         public int Expedition => current.expedition;
         public RunLocation Location => current?.location ?? RunLocation.Search;
@@ -374,44 +375,28 @@ namespace TrashHunter
             return Quests.ApplyFact(next, QuestAction.Sell, item.key) && Publish(next);
         }
 
-        internal string SaleBlock(HomeItem item) => item.key switch
-        {
-            HomeTag when !Knows(StoryFact.Tag) => "story.saleTagBlocked",
-            BatchRecorder => "story.saleRecorderBlocked",
-            _ => null
-        };
+        internal string SaleBlock(HomeItem item) => Story.SaleBlock(current, item.key);
 
-        internal static bool IsEvidence(string key) => key is HomeTag or BatchRecorder;
+        internal bool ReadHeldEvidence(bool reverse) => HasRun && Location == RunLocation.Search &&
+            SaveStoryFact(Story.Evidence(HeldItemId)?.FactOn(reverse), HeldItemRotated);
 
-        internal bool ReadHeldEvidence(StoryFact fact)
-        {
-            if (Location != RunLocation.Search || !EvidenceMatches(HeldItemId, fact))
-                return false;
-
-            return SaveStoryFact(fact, HeldItemRotated);
-        }
-
-        internal bool ReadStockEvidence(HomeItem item, StoryFact fact) =>
+        internal bool ReadStockEvidence(HomeItem item, bool reverse) => HasRun &&
             Location == RunLocation.Trader && TryGetHomeItem(item, out _) &&
-            EvidenceMatches(item.key, fact) && SaveStoryFact(fact, false);
+            SaveStoryFact(Story.Evidence(item.key)?.FactOn(reverse), false);
 
-        internal bool AskAboutBatch() => Location == RunLocation.Trader && Knows(StoryFact.Tag) &&
-            SaveStoryFact(StoryFact.Lead, false);
-
-        private static bool EvidenceMatches(string key, StoryFact fact) => key switch
-        {
-            HomeTag => fact is StoryFact.Address or StoryFact.Batch,
-            BatchRecorder => fact == StoryFact.Recorder,
-            _ => false
-        };
+        internal bool RecordDialogueFact(DialogueTopic topic) =>
+            Location == RunLocation.Trader && topic.IsAvailable(this) &&
+            SaveStoryFact(topic.GrantedFact, false);
 
         private bool SaveStoryFact(StoryFact fact, bool heldRotated)
         {
+            if (fact == null)
+                return false;
             if (Knows(fact))
                 return true;
 
             var next = current.Copy();
-            next.story |= fact;
+            next.story |= fact.saveBit;
             next.heldRotated = heldRotated;
             return Publish(next);
         }
@@ -419,7 +404,7 @@ namespace TrashHunter
         internal RunSnapshot PrepareDeparture(int previousExpedition, SearchPile pile, PlayerPose spawn, bool secondYard)
         {
             if (!AtHome || Expedition != previousExpedition || Expedition == int.MaxValue ||
-                (secondYard && !Knows(StoryFact.Lead)))
+                (secondYard && !CanVisitSecondYard))
                 return null;
 
             var next = current.Copy();
@@ -483,7 +468,7 @@ namespace TrashHunter
                 data.pileGeneratorVersion is < 0 or > SearchPile.GeneratorVersion ||
                 !Finite(data.player.position) || !float.IsFinite(data.player.yaw) ||
                 !float.IsFinite(data.player.pitch) || Mathf.Abs(data.player.pitch) > 82f ||
-                !Quests.Validate(data) || !ValidStory(data))
+                !Quests.Validate(data) || !Story.ValidateSnapshot(data))
                 return false;
 
             var stored = new HashSet<HomeItem>();
@@ -550,22 +535,6 @@ namespace TrashHunter
             return keys.SetEquals(layoutKeys) || keys.SetEquals(LegacyLayout) || beforeCabinet;
         }
 
-        private static bool ValidStory(RunSnapshot data)
-        {
-            var story = data.story;
-            var hasLead = (story & StoryFact.Lead) != 0;
-            return (story & ~(StoryFact.Tag | StoryFact.Lead | StoryFact.Recorder)) == 0 &&
-                (story == StoryFact.None || data.hasSold) &&
-                (!hasLead || (story & StoryFact.Tag) == StoryFact.Tag) &&
-                ((story & StoryFact.Recorder) == 0 || hasLead) &&
-                (!data.secondYard || (data.location == RunLocation.Search && hasLead &&
-                    data.pileGeneratorVersion >= 3)) &&
-                !Array.Exists(data.world, item => item.key == HomeTag && (!data.hasSold || data.secondYard) ||
-                    item.key == BatchRecorder && !data.secondYard) &&
-                !Array.Exists(data.home, item => item.key == HomeTag && !data.hasSold ||
-                    item.key == BatchRecorder && !hasLead);
-        }
-
         private static bool Finite(Vector3 value) =>
             float.IsFinite(value.x) && float.IsFinite(value.y) && float.IsFinite(value.z);
 
@@ -582,7 +551,7 @@ namespace TrashHunter
             var runSeed = BitConverter.ToInt32(Guid.ParseExact(snapshot.runId, "N").ToByteArray(), 0);
             snapshot.pileSeed = unchecked(runSeed + snapshot.expedition * 1009);
             var questFind = snapshot.secondYard ? null : Quests.ExpeditionFind(snapshot);
-            var evidence = ExpeditionEvidence(snapshot);
+            var evidence = Story.ExpeditionEvidence(snapshot);
             snapshot.pileGeneratorVersion = questFind == null && evidence == null && !snapshot.secondYard
                 ? SearchPile.BaseGeneratorVersion : SearchPile.GeneratorVersion;
             try
@@ -596,16 +565,6 @@ namespace TrashHunter
                 Error = exception.Message;
                 return false;
             }
-        }
-
-        private static string ExpeditionEvidence(RunSnapshot snapshot)
-        {
-            if (snapshot.secondYard)
-                return Array.Exists(snapshot.home, item => item.key == BatchRecorder) ? null : BatchRecorder;
-            if (!snapshot.hasSold || (snapshot.story & StoryFact.Tag) == StoryFact.Tag ||
-                Array.Exists(snapshot.home, item => item.key == HomeTag))
-                return null;
-            return HomeTag;
         }
 
         internal static int LayoutIndex(int expedition) => (expedition - 1) % 3;

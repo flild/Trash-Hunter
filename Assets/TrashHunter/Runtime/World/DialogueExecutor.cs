@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+
 namespace TrashHunter
 {
     internal sealed class DialogueExecutor
@@ -10,6 +12,8 @@ namespace TrashHunter
             this.state = state;
             this.catalog = catalog;
         }
+
+        internal IEnumerable<DialogueTopic> StoryTopics() => catalog.StoryTopics(state);
 
         internal DialogueTopic FindVisibleTopic(string topicId)
         {
@@ -26,7 +30,7 @@ namespace TrashHunter
             return topic?.action switch
             {
                 DialogueAction.AcceptQuest => state.Quests.Accept(topic.availableQuestId),
-                DialogueAction.AskAboutBatch => state.AskAboutBatch(),
+                DialogueAction.RecordStoryFact => state.RecordDialogueFact(topic),
                 _ => false
             };
         }

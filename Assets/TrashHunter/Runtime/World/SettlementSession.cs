@@ -10,7 +10,6 @@ namespace TrashHunter
         private const int VisibleRows = 5;
         private const string QuestId = QuestCatalog.TraderTurntable;
         private const string TurntableOffer = "trader-turntable-offer";
-        private const string HomeTagTopic = "trader-home-tag";
         private enum Mode { Home, Trader, Sale, Pause, Continue, Quest, Bench, Repair, Backpack, Evidence, Dialogue }
 
         [SerializeField] private Workbench workbench;
@@ -108,7 +107,7 @@ namespace TrashHunter
                 case Mode.Evidence:
                     if (cancel || keyboard.qKey.wasPressedThisFrame)
                         ShowStock();
-                    else if (keyboard.rKey.wasPressedThisFrame && state.Home[selection].key == GameState.HomeTag)
+                    else if (keyboard.rKey.wasPressedThisFrame && state.Story.Evidence(state.Home[selection].key)?.Back != null)
                     {
                         reverseEvidence = !reverseEvidence;
                         ShowEvidence();
@@ -167,7 +166,7 @@ namespace TrashHunter
                                 ShowStock();
                         }
                     }
-                    else if (keyboard.qKey.wasPressedThisFrame && GameState.IsEvidence(offer.Item.key))
+                    else if (keyboard.qKey.wasPressedThisFrame && state.Story.Evidence(offer.Item.key) != null)
                         BeginStockInspection();
                     else if (keyboard.mKey.wasPressedThisFrame && state.Trade.RepairPrice(offer.Item) > 0)
                         ShowRepair();
@@ -199,7 +198,7 @@ namespace TrashHunter
                 Travel(RunLocation.Trader);
             else if (!AtTrader && keyboard.eKey.wasPressedThisFrame)
                 scenes.Depart();
-            else if (!AtTrader && keyboard.vKey.wasPressedThisFrame && state.Knows(StoryFact.Lead))
+            else if (!AtTrader && keyboard.vKey.wasPressedThisFrame && state.CanVisitSecondYard)
                 scenes.Depart(secondYard: true);
             else if (!AtTrader && CanUseBench && (keyboard.bKey.wasPressedThisFrame || ClickedBench()))
             {
@@ -210,7 +209,7 @@ namespace TrashHunter
             }
             else if (state.Home.Count > 0)
             {
-                if (AtTrader && keyboard.qKey.wasPressedThisFrame && GameState.IsEvidence(state.Home[selection].key))
+                if (AtTrader && keyboard.qKey.wasPressedThisFrame && state.Story.Evidence(state.Home[selection].key) != null)
                 {
                     BeginStockInspection();
                     return;
@@ -327,13 +326,8 @@ namespace TrashHunter
                 Topic("dialogue.backpack"),
                 (strings.Get("dialogue.trader.turntable"), () => ShowTurntableReply())
             };
-            var tag = dialogue.FindVisibleTopic(HomeTagTopic);
-            if (tag != null || state.Knows(StoryFact.Lead))
-            {
-                var question = strings.Get(tag?.textKey ?? "dialogue.trader.homeTag");
-                var directions = strings.Get(tag?.replyKey ?? "story.directions");
-                topics.Add((question, () => ShowHomeTagReply(question, directions)));
-            }
+            foreach (var topic in dialogue.StoryTopics())
+                topics.Add((strings.Get(topic.textKey), () => ShowStoryReply(topic)));
             window.Open(Title, strings.Get("dialogue.trader.end"), strings.Get("dialogue.trader.keys"),
                 () => ShowStock(), topics, () => counter?.Hide());
 
@@ -415,24 +409,25 @@ namespace TrashHunter
                 strings.Get("quest.closeActions"), state.Error, state.Error != null);
         }
 
-        private void ShowHomeTagReply(string question, string directions, bool saveFailed = false)
+        private void ShowStoryReply(DialogueTopic topic, bool saveFailed = false)
         {
             var window = hud.TraderDialogue;
+            var question = strings.Get(topic.textKey);
             var back = strings.Get("dialogue.trader.back");
-            if (state.Knows(StoryFact.Lead))
+            if (topic.IsComplete(state))
             {
-                window.ShowReply(question, directions, back);
+                window.ShowReply(question, strings.Get(topic.replyKey), back);
                 return;
             }
 
-            var details = $"{strings.Get("story.address")}\n{strings.Get("story.batch")}";
+            var details = string.Join("\n", System.Array.ConvertAll(topic.Details, fact => strings.Get(fact.textKey)));
             if (saveFailed)
-                details += $"\n\n{strings.Get("dialogue.homeTag.saveFailed")}";
+                details += $"\n\n{strings.Get(topic.failureKey)}";
             window.ShowReply(question, details, back,
-                (strings.Get("dialogue.homeTag.ask"), () =>
+                (strings.Get(topic.confirmKey), () =>
                 {
-                    var saved = dialogue.TrySelect(HomeTagTopic);
-                    ShowHomeTagReply(question, directions, !saved && state.Error != null);
+                    var saved = dialogue.TrySelect(topic.id);
+                    ShowStoryReply(topic, !saved && state.Error != null);
                 }));
         }
 
@@ -448,12 +443,11 @@ namespace TrashHunter
         private void ShowEvidence()
         {
             var item = state.Home[selection];
-            var face = item.key == GameState.HomeTag
-                ? reverseEvidence ? StoryFact.Batch : StoryFact.Address : StoryFact.Recorder;
-            counter?.Inspect(viewCamera, item.key, reverseEvidence);
-            state.ReadStockEvidence(item, face);
-            hud.Inspection.ShowEvidence(state, strings, ItemLabel(item), item.key, face);
-            hud.Show(string.Empty, strings.Get(item.key == GameState.HomeTag
+            var evidence = state.Story.Evidence(item.key);
+            counter?.Inspect(viewCamera, evidence, reverseEvidence);
+            state.ReadStockEvidence(item, reverseEvidence);
+            hud.Inspection.ShowEvidence(state, strings, ItemLabel(item), item.key, evidence.FactOn(reverseEvidence));
+            hud.Show(string.Empty, strings.Get(evidence.Back != null
                 ? "story.stockTagControls" : "story.stockInspect"), false);
         }
 
@@ -488,14 +482,14 @@ namespace TrashHunter
             var keys = strings.Get(AtTrader ? "trader.actions" : "home.actions");
             if (AtTrader && !state.HasBackpack)
                 keys = $"{strings.Get("backpack.open")}     {keys}";
-            if (!AtTrader && state.Knows(StoryFact.Lead))
+            if (!AtTrader && state.CanVisitSecondYard)
                 keys = $"{strings.Get("story.yardKey")}\n{keys}";
             if (CanViewQuest)
                 keys = $"{strings.Get("quest.view")}     {keys}";
             if (AtTrader && count > 0)
             {
                 var trade = strings.Get("trader.offer");
-                if (GameState.IsEvidence(state.Home[selection].key))
+                if (state.Story.Evidence(state.Home[selection].key) != null)
                     trade += $"     {strings.Get("story.inspectKey")}";
                 keys = $"{trade}\n{keys}";
             }
@@ -533,7 +527,7 @@ namespace TrashHunter
             var condition = Describe(offer.Item, catalog[offer.Item.key], offer.Condition, false);
             var saleBlock = state.Trade.SaleBlock(offer.Item);
             var keys = strings.Get(saleBlock == null ? "sale.actions" : "trade.cancel");
-            if (GameState.IsEvidence(offer.Item.key))
+            if (state.Story.Evidence(offer.Item.key) != null)
                 keys = $"{strings.Get("story.inspectKey")}     {keys}";
             if (state.Trade.RepairPrice(offer.Item) > 0)
                 keys = $"{strings.Get("repair.open")}     {keys}";

@@ -201,7 +201,7 @@ namespace TrashHunter
                     if (snapshot?.format is >= 1 and <= 5)
                     {
                         snapshot.secondYard = false;
-                        snapshot.story = StoryFact.None;
+                        snapshot.story = 0;
                         snapshot.format = RunSnapshot.CurrentFormat;
                     }
                     if (snapshot != null && validate(snapshot))

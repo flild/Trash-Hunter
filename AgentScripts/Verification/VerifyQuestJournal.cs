@@ -19,6 +19,8 @@ var assembly = typeof(GameState).Assembly;
 var lootType = assembly.GetType("TrashHunter.LootCatalog", true);
 var questType = assembly.GetType("TrashHunter.QuestCatalog", true);
 var loot = lootType.GetMethod("Load").Invoke(null, null);
+var story = assembly.GetType("TrashHunter.StoryCatalog", true)
+    .GetMethod("Load", BindingFlags.Static | BindingFlags.NonPublic).Invoke(null, new[] { loot });
 var catalog = questType.GetMethod("Parse", BindingFlags.Static | BindingFlags.NonPublic).Invoke(null,
     new[] { File.ReadAllText("AgentScripts/Fixtures/i170-quests.json"), loot });
 var root = Path.GetFullPath(Path.Combine(
@@ -169,7 +171,7 @@ return new { passed = checks.Count, checks, root };
 GameState Load(string directory)
 {
     Environment.SetEnvironmentVariable(slotVariable, directory);
-    var state = (GameState)Activator.CreateInstance(typeof(GameState), members, null, new[] { loot, catalog }, null);
+    var state = (GameState)Activator.CreateInstance(typeof(GameState), members, null, new[] { loot, catalog, story }, null);
     if (Call(state, "LoadSlot"))
         return state;
     state.Dispose();

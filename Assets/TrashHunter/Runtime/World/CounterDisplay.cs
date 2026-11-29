@@ -56,7 +56,7 @@ namespace TrashHunter
             }
         }
 
-        internal void Inspect(Camera camera, string key, bool reverse)
+        internal void Inspect(Camera camera, StoryEvidence evidence, bool reverse)
         {
             if (displayed == null)
                 return;
@@ -64,7 +64,7 @@ namespace TrashHunter
             var view = camera.transform;
             var rotation = reverse ? Quaternion.Euler(0f, 180f, 0f) : Quaternion.identity;
             displayed.transform.SetPositionAndRotation(view.TransformPoint(new Vector3(0f, -0.035f, 0.88f)),
-                view.rotation * ItemInspectionView.EvidenceRotation(key, rotation));
+                view.rotation * ItemInspectionView.EvidenceRotation(evidence, rotation));
         }
 
         internal void Hide()

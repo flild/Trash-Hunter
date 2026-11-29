@@ -42,6 +42,7 @@ namespace TrashHunter
         private string rejectedDrop;
         private UiStrings strings;
         private Quaternion inspectRotation;
+        private StoryEvidence inspectedEvidence;
         private StoryFact visibleEvidence;
         private Mode mode;
         private bool inspecting;
@@ -257,7 +258,7 @@ namespace TrashHunter
             if (inspecting)
             {
                 inspectRotation = Quaternion.Euler(delta.y * 0.55f, -delta.x * 0.55f, 0f) * inspectRotation;
-                if (held.Id == GameState.HomeTag && keyboard?.rKey.wasPressedThisFrame == true)
+                if (inspectedEvidence?.Back != null && keyboard?.rKey.wasPressedThisFrame == true)
                     inspectRotation = Vector3.Dot(inspectRotation * Vector3.forward, Vector3.forward) >= 0
                         ? Quaternion.Euler(0f, 180f, 0f) : Quaternion.identity;
                 InspectEvidence();
@@ -359,34 +360,35 @@ namespace TrashHunter
             }
 
             inspecting = true;
-            visibleEvidence = StoryFact.None;
-            inspectRotation = GameState.IsEvidence(held.Id) ? Quaternion.identity : held.InspectionStartRotation();
+            inspectedEvidence = state.Story.Evidence(held.Id);
+            visibleEvidence = null;
+            inspectRotation = inspectedEvidence != null ? Quaternion.identity : held.InspectionStartRotation();
             held.BeginInspection();
             var label = ItemName(held);
             if (knowsLootTiers && held.Definition.Tier > 0)
                 label = string.Format(strings.Get("search.inspectedTier"), label, held.Definition.Tier);
             hud.Inspection.Show(label, strings.Get($"item.{held.Id}.condition", string.Empty));
-            hud.Show(string.Empty, strings.Get(held.Id == GameState.HomeTag
+            hud.Show(string.Empty, strings.Get(inspectedEvidence?.Back != null
                 ? "story.tagControls" : "search.inspectControls"), false);
             InspectEvidence();
         }
 
         private void InspectEvidence()
         {
-            if (!GameState.IsEvidence(held.Id))
+            if (inspectedEvidence == null)
                 return;
 
             var facing = Vector3.Dot(inspectRotation * Vector3.forward, Vector3.forward);
-            var face = facing >= 0.82f ? held.Id == GameState.HomeTag ? StoryFact.Address : StoryFact.Recorder
-                : facing <= -0.82f && held.Id == GameState.HomeTag ? StoryFact.Batch : StoryFact.None;
+            var reverse = facing <= -0.82f;
+            var face = facing >= 0.82f || reverse ? inspectedEvidence.FactOn(reverse) : null;
             if (visibleEvidence == face)
                 return;
 
             visibleEvidence = face;
-            if (face != StoryFact.None && !state.Knows(face))
+            if (face != null && !state.Knows(face))
             {
                 CaptureWorld();
-                state.ReadHeldEvidence(face);
+                state.ReadHeldEvidence(reverse);
                 UpdateError();
             }
             hud.Inspection.ShowEvidence(state, strings, ItemName(held), held.Id, face);
@@ -892,7 +894,7 @@ namespace TrashHunter
             var view = player.ViewCamera.transform;
             var offset = inspecting ? new Vector3(0f, -0.035f, Mathf.Max(0.88f, 2f * held.HalfSize.magnitude)) :
                 new Vector3(0.37f, -0.27f, 0.82f);
-            var rotation = inspecting ? ItemInspectionView.EvidenceRotation(held.Id, inspectRotation) : Quaternion.identity;
+            var rotation = inspecting ? ItemInspectionView.EvidenceRotation(inspectedEvidence, inspectRotation) : Quaternion.identity;
             held.Present(view.TransformPoint(offset), view.rotation * rotation);
         }
 

@@ -27,7 +27,7 @@ namespace TrashHunter
         public long cash;
         public bool hasSold;
         public bool secondYard;
-        public StoryFact story;
+        public int story;
         public QuestProgress[] quests = Array.Empty<QuestProgress>();
         public string[] contacts = Array.Empty<string>();
 
@@ -52,17 +52,6 @@ namespace TrashHunter
             Array.Copy(home, index + 1, remaining, index, home.Length - index - 1);
             home = remaining;
         }
-    }
-
-    [Flags]
-    internal enum StoryFact
-    {
-        None = 0,
-        Address = 1,
-        Batch = 2,
-        Tag = Address | Batch,
-        Lead = 4,
-        Recorder = 8
     }
 
     [Serializable]

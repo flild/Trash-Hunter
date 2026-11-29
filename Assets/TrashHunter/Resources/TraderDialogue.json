@@ -11,8 +11,11 @@
       "id": "trader-home-tag",
       "textKey": "dialogue.trader.homeTag",
       "replyKey": "story.directions",
-      "requiresFacts": 3,
-      "excludesFacts": 4,
+      "condition": { "requiresFacts": ["house-address", "tag-batch"] },
+      "grantsFact": "workshop-lead",
+      "detailFacts": ["house-address", "tag-batch"],
+      "confirmKey": "dialogue.homeTag.ask",
+      "failureKey": "dialogue.homeTag.saveFailed",
       "action": 2
     }
   ]

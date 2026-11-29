@@ -1,0 +1,26 @@
+{
+  "facts": [
+    { "id": "house-address", "saveBit": 1, "textKey": "story.address" },
+    { "id": "tag-batch", "saveBit": 2, "textKey": "story.batch" },
+    { "id": "workshop-lead", "saveBit": 4, "textKey": "story.directions" },
+    { "id": "recorder-batch", "saveBit": 8, "textKey": "story.recorder" }
+  ],
+  "evidence": [
+    {
+      "item": "home-tag",
+      "frontFact": "house-address",
+      "backFact": "tag-batch",
+      "inspectionPitch": -90,
+      "spawn": { "requiresSale": true, "excludesFacts": ["house-address", "tag-batch"] },
+      "saleBlockKey": "story.saleTagBlocked",
+      "saleRequiresFacts": ["house-address", "tag-batch"]
+    },
+    {
+      "item": "batch-recorder",
+      "secondYard": true,
+      "frontFact": "recorder-batch",
+      "saleBlockKey": "story.saleRecorderBlocked"
+    }
+  ],
+  "secondYard": { "requiresFacts": ["workshop-lead"] }
+}
