@@ -55,6 +55,7 @@
     {"key": "bench.stockRepaired", "value": "new mount"},
     {"key": "bench.open", "value": "B / LMB  Place on bench"},
     {"key": "bench.wash", "value": "W  Wash"},
+    {"key": "bench.manualWash", "value": "Hold LMB to wash, RMB to rotate"},
     {"key": "bench.diagnose", "value": "D  Test"},
     {"key": "bench.repair", "value": "R  Make a mount from a straight strip"},
     {"key": "bench.missingPart", "value": "Requires a straight metal strip"},

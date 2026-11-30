@@ -18,9 +18,24 @@ namespace TrashHunter
 
         private static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
         private GameObject displayed;
+        private Quaternion displayRotation;
+        private LampWash lampWash;
+        private HomeItem washingItem;
         private Transform cameraPose;
         private Vector3 roomPosition;
         private Quaternion roomRotation;
+
+        internal bool HasManualWash => lampWash != null;
+
+        internal void RotateLamp(float delta) =>
+            displayed.transform.Rotate(Vector3.up, -delta * 0.55f, Space.World);
+
+        internal void EndWashingStroke() => lampWash.EndStroke();
+
+        internal bool Wash(Camera camera, Vector2 pointer, bool freshPress) =>
+            lampWash.Stroke(camera, pointer, freshPress);
+
+        internal void RestoreFinalContact() => lampWash.RestoreFinalContact();
 
         internal bool IsPointedAt(Camera camera, Vector2 position) =>
             surface.Raycast(camera.ScreenPointToRay(position), out _, camera.farClipPlane);
@@ -51,16 +66,29 @@ namespace TrashHunter
             };
             if (displayed != model)
             {
-                if (displayed != null)
-                    displayed.SetActive(false);
+                HideModel();
                 displayed = model;
                 if (displayed != null)
+                {
+                    displayRotation = displayed.transform.localRotation;
                     displayed.SetActive(true);
+                }
             }
+
+            var manualWash = model != null && model == intactLamp && item.IsDirty;
+            if (lampWash != null && (!manualWash || !washingItem.Equals(item)))
+                ClearWash();
 
             var alternate = GameState.LayoutIndex(item.expedition) == 1;
             if (model != null && model == intactLamp)
-                ApplyFinish(intactShell, alternate ? safetyPaint : lampEnamel, item.Dirt);
+            {
+                ApplyFinish(intactShell, alternate ? safetyPaint : lampEnamel, DirtLevel.Clean);
+                if (manualWash && lampWash == null)
+                {
+                    washingItem = item;
+                    lampWash = new LampWash(model, intactShell, item.Dirt);
+                }
+            }
             else if (model != null && (model == repairedLamp || model == crackedLamp))
                 ApplyFinish(item.IsRepaired ? repairedShell : crackedShell,
                     alternate ? lampEnamel : safetyPaint, item.Dirt);
@@ -80,11 +108,7 @@ namespace TrashHunter
 
         internal void Close()
         {
-            if (displayed != null)
-            {
-                displayed.SetActive(false);
-                displayed = null;
-            }
+            HideModel();
 
             if (cameraPose != null)
             {
@@ -92,5 +116,24 @@ namespace TrashHunter
                 cameraPose = null;
             }
         }
+
+        private void HideModel()
+        {
+            ClearWash();
+            if (displayed == null)
+                return;
+
+            displayed.SetActive(false);
+            displayed.transform.localRotation = displayRotation;
+            displayed = null;
+        }
+
+        private void ClearWash()
+        {
+            lampWash?.Dispose();
+            lampWash = null;
+        }
+
+        private void OnDestroy() => ClearWash();
     }
 }

@@ -32,6 +32,7 @@ namespace TrashHunter
         private bool reverseEvidence;
         private bool quitting;
         private int dialogueClosedFrame = -1;
+        private bool waitForWashPress;
 
         private bool AtTrader => location == RunLocation.Trader;
         private string Title => strings.Get(AtTrader ? "trader.title" : "home.title");
@@ -209,6 +210,7 @@ namespace TrashHunter
             else if (!AtTrader && CanUseBench && (keyboard.bKey.wasPressedThisFrame || ClickedBench()))
             {
                 benchItem = state.Home[selection];
+                waitForWashPress = Mouse.current?.leftButton.isPressed == true;
                 mode = Mode.Bench;
                 workbench.Focus(viewCamera);
                 ShowBench();
@@ -257,13 +259,41 @@ namespace TrashHunter
         private void UpdateBench(Keyboard keyboard)
         {
             var entry = catalog[benchItem.key];
-            if (benchItem.IsDirty && keyboard.wKey.wasPressedThisFrame)
+            if (workbench.HasManualWash && UpdateManualWash())
+                return;
+
+            if (benchItem.IsDirty && !workbench.HasManualWash && keyboard.wKey.wasPressedThisFrame)
                 ApplyWork(HomeWork.Dirty);
             else if (CanDiagnose(benchItem, entry) && keyboard.dKey.wasPressedThisFrame)
                 ApplyWork(HomeWork.Diagnosed);
             else if (NeedsRepair(benchItem, entry) && state.HasRepairPart(entry.repairPart) &&
                 keyboard.rKey.wasPressedThisFrame)
                 ApplyWork(HomeWork.Repaired);
+        }
+
+        private bool UpdateManualWash()
+        {
+            var mouse = Mouse.current;
+            if (mouse == null || !mouse.leftButton.isPressed || mouse.rightButton.isPressed)
+            {
+                workbench.EndWashingStroke();
+                if (mouse?.leftButton.isPressed != true)
+                    waitForWashPress = false;
+                if (mouse?.rightButton.isPressed == true)
+                    workbench.RotateLamp(mouse.delta.ReadValue().x);
+                return false;
+            }
+
+            if (waitForWashPress)
+                return false;
+
+            if (!workbench.Wash(viewCamera, mouse.position.ReadValue(), mouse.leftButton.wasPressedThisFrame))
+                return false;
+
+            if (!state.TreatHomeItem(benchItem, HomeWork.Dirty))
+                workbench.RestoreFinalContact();
+            ShowBench();
+            return true;
         }
 
         private void ApplyWork(HomeWork operation)
@@ -285,7 +315,9 @@ namespace TrashHunter
             view.Hide();
             hud.Inspection.Show(ItemLabel(benchItem), Describe(benchItem, entry, entry.condition, true), twoLines: true);
             var keys = new StringBuilder();
-            if (benchItem.IsDirty)
+            if (workbench.HasManualWash)
+                keys.AppendLine(strings.Get("bench.manualWash"));
+            else if (benchItem.IsDirty)
                 keys.AppendLine(strings.Get("bench.wash"));
             if (CanDiagnose(benchItem, entry))
                 keys.AppendLine(strings.Get("bench.diagnose"));
