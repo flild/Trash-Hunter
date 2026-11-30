@@ -93,7 +93,9 @@ async Task OfferAndSearch(bool earlyFinds)
     Check(state.Location == RunLocation.Trader && !state.Quests.IsAvailable(quest), "Before first sale no request is offered");
     var initial = CaptureSlot();
     await Tap(Key.J);
-    Check(Mode() == "Trader", "J does not open a separate trader request screen");
+    Check(Mode() == "Journal" && JournalContent().Find("Empty").gameObject.activeInHierarchy,
+        "J opens an empty journal at the trader before the request is accepted");
+    await Tap(Key.J);
     await OpenTurntable();
     Check(!ConfirmVisible() && Reply().Contains(english ? "sell first" : "Сначала принесите") && CaptureSlot() == initial,
         "Before the sale the topic explains the condition and leaves the slot intact");
@@ -276,10 +278,12 @@ void CheckPile(JObject saved, bool checkPose = true)
 
 void CheckBrief()
 {
-    Check(Mode() == "Quest" && Text("Summary") == (english ? "Trader" : "Старьёвщик") &&
-        Text("Details").Contains(english ? "RP-07 turntable in the yard container" : "РП-07 в контейнере во дворе"),
-        "The localized request names the model and its search location");
-    Fits();
+    var request = JournalContent().Find("Request");
+    Check(Mode() == "Journal" && request.gameObject.activeInHierarchy &&
+        request.Find("SectionHeading").GetComponent<Text>().text == (english ? "Request" : "Поручение") &&
+        request.Find("Body").GetComponent<Text>().text.Contains(
+            english ? "RP-07 turntable in the yard container" : "РП-07 в контейнере во дворе"),
+        "The localized journal request names the model and its search location");
 }
 
 void CheckResult()
@@ -288,6 +292,8 @@ void CheckResult()
         Reply().StartsWith(english ? "The platter does not spin." : "Диск не вращается.", StringComparison.Ordinal),
         "The result reports the fault and the new contact");
 }
+
+Transform JournalContent() => Hud().transform.Find("Journal/Panel/Entries/Viewport/Content");
 
 Transform Panel() => Hud().GetComponentInChildren<TraderDialogueView>(true).transform.Find("Panel");
 Button TurntableTopic() => Panel().Find("Topics").GetComponentsInChildren<Button>()

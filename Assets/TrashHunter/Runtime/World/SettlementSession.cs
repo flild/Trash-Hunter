@@ -10,7 +10,7 @@ namespace TrashHunter
         private const int VisibleRows = 5;
         private const string QuestId = QuestCatalog.TraderTurntable;
         private const string TurntableOffer = "trader-turntable-offer";
-        private enum Mode { Home, Trader, Sale, Pause, Continue, Quest, Bench, Repair, Backpack, Evidence, Dialogue }
+        private enum Mode { Home, Trader, Sale, Pause, Continue, Journal, Bench, Repair, Backpack, Evidence, Dialogue }
 
         [SerializeField] private Workbench workbench;
         [SerializeField] private CounterDisplay counter;
@@ -100,9 +100,8 @@ namespace TrashHunter
                     else if (keyboard.pageDownKey.wasPressedThisFrame)
                         hud.TraderDialogue.ScrollReply(-1);
                     break;
-                case Mode.Quest:
-                    if (cancel)
-                        ShowStock();
+                case Mode.Journal:
+                    hud.Journal.HandleKeys(keyboard);
                     break;
                 case Mode.Evidence:
                     if (cancel || keyboard.qKey.wasPressedThisFrame)
@@ -188,8 +187,8 @@ namespace TrashHunter
             }
             else if (AtTrader && keyboard.fKey.wasPressedThisFrame)
                 OpenDialogue();
-            else if (keyboard.jKey.wasPressedThisFrame && CanViewQuest)
-                ShowQuest();
+            else if (keyboard.jKey.wasPressedThisFrame)
+                ShowJournal();
             else if (AtTrader && !state.HasBackpack && keyboard.kKey.wasPressedThisFrame)
                 ShowBackpack();
             else if (AtTrader && keyboard.eKey.wasPressedThisFrame)
@@ -399,14 +398,11 @@ namespace TrashHunter
             return false;
         }
 
-        private bool CanViewQuest => !AtTrader && state.Quests.IsActive(QuestId);
-
-        private void ShowQuest()
+        private void ShowJournal()
         {
-            mode = Mode.Quest;
-            counter?.Hide();
-            view.Show(strings.Get("quest.title"), strings.Get("quest.trader"), strings.Get("quest.condition"),
-                strings.Get("quest.closeActions"), state.Error, state.Error != null);
+            mode = Mode.Journal;
+            view.Hide();
+            hud.Journal.Open(state.ReadJournal(), strings, () => ShowStock());
         }
 
         private void ShowStoryReply(DialogueTopic topic, bool saveFailed = false)
@@ -459,6 +455,7 @@ namespace TrashHunter
 
         internal void ShowStock(string error = null)
         {
+            hud.Journal.Hide();
             CloseBench();
             CloseDialogue();
             if (mode == Mode.Evidence)
@@ -484,8 +481,7 @@ namespace TrashHunter
                 keys = $"{strings.Get("backpack.open")}     {keys}";
             if (!AtTrader && state.CanVisitSecondYard)
                 keys = $"{strings.Get("story.yardKey")}\n{keys}";
-            if (CanViewQuest)
-                keys = $"{strings.Get("quest.view")}     {keys}";
+            keys = $"{strings.Get("journal.open")}     {keys}";
             if (AtTrader && count > 0)
             {
                 var trade = strings.Get("trader.offer");
@@ -592,6 +588,7 @@ namespace TrashHunter
 
         private void Pause()
         {
+            hud.Journal.Hide();
             CloseBench();
             CloseDialogue();
             counter?.Hide();
@@ -603,6 +600,7 @@ namespace TrashHunter
 
         internal void ShowTransition(bool failed, bool departure)
         {
+            hud.Journal.Hide();
             if (failed && departure)
                 ShowStock(strings.Get("transition.failed"));
             else

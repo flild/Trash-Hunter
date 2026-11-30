@@ -8,7 +8,7 @@ namespace TrashHunter
 {
     public sealed class SearchSession : MonoBehaviour
     {
-        private enum Mode { Search, Return, Pause, Continue, LoadError, Quest }
+        private enum Mode { Search, Return, Pause, Continue, LoadError, Journal }
 
         [SerializeField] private Transform outside;
         [SerializeField] private Transform yardEntry;
@@ -209,9 +209,9 @@ namespace TrashHunter
                 return;
             }
 
-            if (keyboard?.jKey.wasPressedThisFrame == true && state.Quests.IsActive(QuestCatalog.TraderTurntable))
+            if (keyboard?.jKey.wasPressedThisFrame == true)
             {
-                ShowQuest();
+                ShowJournal();
                 return;
             }
 
@@ -505,13 +505,12 @@ namespace TrashHunter
                             ShowReturn();
                     }
                     break;
-                case Mode.Quest:
-                    if (cancel)
-                        CloseOverlay();
+                case Mode.Journal:
+                    hud.Journal.HandleKeys(keyboard);
                     break;
                 case Mode.Pause:
-                    if (keyboard.jKey.wasPressedThisFrame && state.Quests.IsActive(QuestCatalog.TraderTurntable))
-                        ShowQuest();
+                    if (keyboard.jKey.wasPressedThisFrame)
+                        ShowJournal();
                     else if (cancel || confirm)
                         CloseOverlay();
                     else if (keyboard.qKey.wasPressedThisFrame && SaveBeforeQuit())
@@ -520,12 +519,15 @@ namespace TrashHunter
             }
         }
 
-        private void ShowQuest()
+        private void ShowJournal()
         {
             EndInspection();
-            mode = Mode.Quest;
-            ShowOverlay(strings.Get("quest.title"), strings.Get("quest.trader"), strings.Get("quest.condition"),
-                strings.Get("quest.closeActions"), null);
+            mode = Mode.Journal;
+            hud.Show(string.Empty, string.Empty, false);
+            hud.ShowError(null);
+            hud.Expedition.Hide();
+            hud.Journal.Open(state.ReadJournal(), strings, CloseOverlay);
+            UnlockCursor();
         }
 
         private void ShowReturn()
@@ -549,9 +551,7 @@ namespace TrashHunter
                 CloseBag();
             EndInspection();
             mode = Mode.Pause;
-            var actions = strings.Get("pause.actions");
-            if (state.Quests.IsActive(QuestCatalog.TraderTurntable))
-                actions = $"{actions}\n{strings.Get("quest.view")}";
+            var actions = $"{strings.Get("pause.actions")}\n{strings.Get("journal.open")}";
             ShowOverlay(strings.Get("pause.title"), string.Empty,
                 strings.Get("pause.expedition"), actions, state.Error, state.Error != null);
         }
@@ -568,7 +568,8 @@ namespace TrashHunter
         private void CloseOverlay()
         {
             mode = Mode.Search;
-            hud.Expedition.gameObject.SetActive(false);
+            hud.Journal.Hide();
+            hud.Expedition.Hide();
             LockCursor();
         }
 
@@ -940,6 +941,7 @@ namespace TrashHunter
 
         internal void ShowTransition(bool failed)
         {
+            hud.Journal.Hide();
             ShowOverlay(strings.Get(failed ? "transition.failed" : "transition.loading"),
                 string.Empty, string.Empty, failed ? strings.Get("transition.actions") : string.Empty, null);
         }
