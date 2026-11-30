@@ -17,10 +17,13 @@ namespace TrashHunter
         [SerializeField] private TraderDialogueView traderDialogue;
         [SerializeField] private JournalView journal;
         [SerializeField] private Text feedback;
+        [SerializeField] private GameObject storyGoalBacking;
+        [SerializeField] private Text storyGoal;
 
         private static readonly Color IdleTint = new Color32(255, 246, 222, 255);
         private static readonly Color TargetTint = new Color32(240, 199, 118, 255);
         private bool? previousHasTarget;
+        private RunSnapshot storyGoalSnapshot;
 
         public BagView Bag => bag;
         internal ItemInspectionView Inspection => inspection;
@@ -30,6 +33,20 @@ namespace TrashHunter
         public void ShowError(string error) => feedback.text = error ?? string.Empty;
 
         internal void ToggleControls() => controls.enabled = !controls.enabled;
+
+        internal void UpdateStoryGoal(GameState state, UiStrings strings, bool visible)
+        {
+            if (visible && storyGoalSnapshot != state.Snapshot)
+            {
+                storyGoalSnapshot = state.Snapshot;
+                var key = state.ReadJournal().StoryGoalKey;
+                storyGoal.text = string.IsNullOrEmpty(key) ? string.Empty : strings.Get(key);
+            }
+
+            var show = visible && storyGoal.text.Length > 0;
+            if (storyGoalBacking.activeSelf != show)
+                storyGoalBacking.SetActive(show);
+        }
 
         private void Awake()
         {

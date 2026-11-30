@@ -176,6 +176,13 @@ namespace TrashHunter
             }
         }
 
+        private void LateUpdate()
+        {
+            if (hud != null)
+                hud.UpdateStoryGoal(state, strings, scenes.HasControl &&
+                    mode is Mode.Home or Mode.Trader or Mode.Evidence or Mode.Bench);
+        }
+
         private void UpdateStock(Keyboard keyboard, bool confirm, bool cancel)
         {
             if (cancel)

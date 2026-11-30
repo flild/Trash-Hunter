@@ -869,6 +869,9 @@ namespace TrashHunter
 
         private void LateUpdate()
         {
+            if (hud != null)
+                hud.UpdateStoryGoal(state, strings, mode == Mode.Search && scenes.HasControl);
+
             SetAimHighlight(aimedItem);
             PresentHand();
         }
