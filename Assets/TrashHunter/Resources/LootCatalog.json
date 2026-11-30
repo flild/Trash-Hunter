@@ -21,7 +21,8 @@
       "tier": 3,
       "baseValue": 42,
       "conditionDiscount": 0,
-      "dirtDiscount": 8,
+      "lightDirtDiscount": 4,
+      "heavyDirtDiscount": 8,
       "benchCheck": 1,
       "condition": "Крепление целое, плафон держится.",
       "size": {

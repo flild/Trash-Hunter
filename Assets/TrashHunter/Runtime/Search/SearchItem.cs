@@ -62,7 +62,7 @@ namespace TrashHunter
         internal bool OptionalLayout => entry?.optionalLayout == true;
         internal bool FirstYardOnly => entry?.firstYardOnly == true;
         internal bool LegacyLayoutOnly => entry?.legacyLayoutOnly ?? legacyLayoutOnly;
-        internal bool CanGetDirty => entry.dirtDiscount > 0;
+        internal bool CanGetDirty => entry.heavyDirtDiscount > 0;
 
         internal void Bind(LootCatalog.Entry definition, IReadOnlyDictionary<string, SearchItem> views)
         {

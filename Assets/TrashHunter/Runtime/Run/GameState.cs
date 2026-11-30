@@ -560,7 +560,7 @@ namespace TrashHunter
             float.IsFinite(value.x) && float.IsFinite(value.y) && float.IsFinite(value.z);
 
         private static bool ValidDirt(DirtLevel dirt, LootCatalog.Entry entry) =>
-            dirt == DirtLevel.Clean || dirt is (DirtLevel.Light or DirtLevel.Heavy) && entry.dirtDiscount > 0;
+            dirt == DirtLevel.Clean || entry.DirtDiscount(dirt) > 0;
 
         private static bool ValidHomeWork(HomeItem item, LootCatalog.Entry entry) =>
             (item.work & ~(HomeWork.Dirty | HomeWork.Diagnosed | HomeWork.Repaired)) == 0 &&

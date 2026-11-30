@@ -127,7 +127,7 @@ namespace TrashHunter
                 }
             }
 
-            Price = value - (item.IsDirty ? entry.dirtDiscount : 0);
+            Price = value - entry.DirtDiscount(item.Dirt);
             Condition = condition;
         }
     }

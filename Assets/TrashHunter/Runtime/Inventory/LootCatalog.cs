@@ -16,7 +16,8 @@ namespace TrashHunter
             public int tier;
             public int baseValue;
             public int conditionDiscount;
-            public int dirtDiscount;
+            public int lightDirtDiscount;
+            public int heavyDirtDiscount;
             public BenchCheck benchCheck;
             public string repairPart;
             public int specialistFee;
@@ -29,6 +30,13 @@ namespace TrashHunter
             public string[] contents = Array.Empty<string>();
 
             public LootDefinition Definition => new(name, tier, baseValue, conditionDiscount, condition, size);
+
+            public int DirtDiscount(DirtLevel dirt) => dirt switch
+            {
+                DirtLevel.Light => lightDirtDiscount,
+                DirtLevel.Heavy => heavyDirtDiscount,
+                _ => 0
+            };
         }
 
         [Serializable]
