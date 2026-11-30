@@ -58,6 +58,7 @@ namespace TrashHunter
     internal struct WorldItem
     {
         public string key;
+        public DirtLevel dirt;
         public Vector3 position;
         public Quaternion rotation;
         public string package;
@@ -86,8 +87,11 @@ namespace TrashHunter
         public int expedition;
         public string key;
         [SerializeField] internal HomeWork work;
+        [SerializeField] internal DirtLevel dirt;
 
-        internal bool IsDirty => (work & HomeWork.Dirty) != 0;
+        // Older stock used a single dirty flag and the heavy tint.
+        internal DirtLevel Dirt => dirt == DirtLevel.Clean && (work & HomeWork.Dirty) != 0 ? DirtLevel.Heavy : dirt;
+        internal bool IsDirty => Dirt != DirtLevel.Clean;
         internal bool IsDiagnosed => (work & HomeWork.Diagnosed) != 0;
         internal bool IsRepaired => (work & HomeWork.Repaired) != 0;
 

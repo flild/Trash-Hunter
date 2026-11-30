@@ -112,16 +112,21 @@ namespace TrashHunter
 
         public bool TryGetPose(string id, out (Vector3 Position, Quaternion Rotation) pose)
         {
-            var index = FindWorldItem(id);
-            if (index < 0)
+            if (!TryGetWorldItem(id, out var item))
             {
                 pose = default;
                 return false;
             }
 
-            var item = current.world[index];
             pose = (item.position, item.rotation);
             return true;
+        }
+
+        internal bool TryGetWorldItem(string id, out WorldItem item)
+        {
+            var index = FindWorldItem(id);
+            item = index < 0 ? default : current.world[index];
+            return index >= 0;
         }
 
         internal void RecordPose(string id, Vector3 position, Quaternion rotation)
@@ -267,7 +272,7 @@ namespace TrashHunter
                     {
                         expedition = Expedition,
                         key = item.key,
-                        work = catalog[item.key].dirtDiscount > 0 ? HomeWork.Dirty : HomeWork.None
+                        dirt = item.dirt
                     });
                 }
             }
@@ -320,6 +325,7 @@ namespace TrashHunter
             {
                 case HomeWork.Dirty when stored.IsDirty:
                     stored.work &= ~HomeWork.Dirty;
+                    stored.dirt = DirtLevel.Clean;
                     break;
                 case HomeWork.Diagnosed when !stored.IsDiagnosed &&
                     entry.benchCheck is BenchCheck.Working or BenchCheck.LampHinge:
@@ -513,7 +519,7 @@ namespace TrashHunter
                 var r = item.rotation;
                 if (string.IsNullOrEmpty(item.key) || !catalog.TryGetDefinition(item.key, out var definition) ||
                     !keys.Add(item.key) || !Finite(item.position) || !float.IsFinite(Quaternion.Dot(r, r)) ||
-                    Mathf.Abs(Quaternion.Dot(r, r) - 1f) > 0.02f)
+                    Mathf.Abs(Quaternion.Dot(r, r) - 1f) > 0.02f || !ValidDirt(item.dirt, catalog[item.key]))
                     return false;
                 var isPackage = catalog.PackageKeys.Contains(item.key);
                 var nested = !string.IsNullOrEmpty(item.package);
@@ -553,9 +559,12 @@ namespace TrashHunter
         private static bool Finite(Vector3 value) =>
             float.IsFinite(value.x) && float.IsFinite(value.y) && float.IsFinite(value.z);
 
+        private static bool ValidDirt(DirtLevel dirt, LootCatalog.Entry entry) =>
+            dirt == DirtLevel.Clean || dirt is (DirtLevel.Light or DirtLevel.Heavy) && entry.dirtDiscount > 0;
+
         private static bool ValidHomeWork(HomeItem item, LootCatalog.Entry entry) =>
             (item.work & ~(HomeWork.Dirty | HomeWork.Diagnosed | HomeWork.Repaired)) == 0 &&
-            (!item.IsDirty || entry.dirtDiscount > 0) &&
+            ValidDirt(item.Dirt, entry) &&
             (!item.IsDiagnosed || entry.benchCheck is BenchCheck.Working or BenchCheck.LampHinge ||
                 item.IsRepaired && entry.specialistFee > 0) &&
             (!item.IsRepaired || item.IsDiagnosed && (entry.benchCheck == BenchCheck.LampHinge || entry.specialistFee > 0));
@@ -571,7 +580,7 @@ namespace TrashHunter
                 ? SearchPile.BaseGeneratorVersion : SearchPile.GeneratorVersion;
             try
             {
-                snapshot.world = pile.Generate(snapshot.pileSeed, questFind, evidence);
+                snapshot.world = pile.Generate(snapshot.pileSeed, snapshot.expedition, questFind, evidence);
                 Error = null;
                 return true;
             }

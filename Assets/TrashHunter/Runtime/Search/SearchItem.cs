@@ -39,6 +39,7 @@ namespace TrashHunter
         private Rigidbody body;
         private BoxCollider shape;
         private WorldItem firstPose;
+        private DirtLevel dirt;
         private bool showingInspection;
         private Vector3 inspectionPosition;
         private Quaternion inspectionRotation;
@@ -61,6 +62,7 @@ namespace TrashHunter
         internal bool OptionalLayout => entry?.optionalLayout == true;
         internal bool FirstYardOnly => entry?.firstYardOnly == true;
         internal bool LegacyLayoutOnly => entry?.legacyLayoutOnly ?? legacyLayoutOnly;
+        internal bool CanGetDirty => entry.dirtDiscount > 0;
 
         internal void Bind(LootCatalog.Entry definition, IReadOnlyDictionary<string, SearchItem> views)
         {
@@ -78,7 +80,8 @@ namespace TrashHunter
                 if (!renderer.enabled)
                     continue;
 
-                if (!highlighted)
+                var dusty = dirt != DirtLevel.Clean && Array.IndexOf(lampShell, renderer) >= 0;
+                if (!highlighted && !dusty)
                 {
                     renderer.SetPropertyBlock(null);
                     continue;
@@ -87,7 +90,10 @@ namespace TrashHunter
                 var material = renderer.sharedMaterial;
                 if (material == null || !material.HasProperty(BaseColor))
                     continue;
-                properties.SetColor(BaseColor, Color.Lerp(material.GetColor(BaseColor), AimTint, 0.55f));
+                var paint = material.GetColor(BaseColor);
+                if (dusty)
+                    paint = DirtAppearance.Tint(paint, dirt);
+                properties.SetColor(BaseColor, highlighted ? Color.Lerp(paint, AimTint, 0.55f) : paint);
                 renderer.SetPropertyBlock(properties);
             }
         }
@@ -115,7 +121,7 @@ namespace TrashHunter
         {
             body = GetComponent<Rigidbody>();
             shape = GetComponent<BoxCollider>();
-            if (!state.TryGetPose(Id, out var pose) || state.IsInPackage(Id))
+            if (!state.TryGetWorldItem(Id, out var item) || !string.IsNullOrEmpty(item.package))
             {
                 Store();
                 return;
@@ -127,16 +133,19 @@ namespace TrashHunter
             if (secondLayoutFinish != null && GameState.LayoutIndex(state.Expedition) == 1)
                 foreach (var renderer in lampShell)
                     renderer.sharedMaterial = secondLayoutFinish;
+            dirt = item.dirt;
+            if (lampShell.Length > 0)
+                SetAimHighlight(false, new MaterialPropertyBlock());
 
-            transform.SetPositionAndRotation(pose.Position, pose.Rotation);
-            body.position = pose.Position;
-            body.rotation = pose.Rotation;
+            transform.SetPositionAndRotation(item.position, item.rotation);
+            body.position = item.position;
+            body.rotation = item.rotation;
             if (state.Bag.TryGetPlacement(Id, out _))
                 Store();
             else if (state.HeldItemId == Id)
                 TakeInHand(state.HeldInWorld);
             else
-                Place(pose.Position, pose.Rotation);
+                Place(item.position, item.rotation);
         }
 
         internal void ShowPackageOpened(bool opened)

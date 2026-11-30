@@ -50,7 +50,7 @@ namespace TrashHunter
                 {
                     var alternate = GameState.LayoutIndex(item.expedition) == 1;
                     var enamel = brokenLamp ? alternate : !alternate;
-                    Workbench.ApplyFinish(model.lampShell, enamel ? lampEnamel : safetyPaint, item.IsDirty);
+                    Workbench.ApplyFinish(model.lampShell, enamel ? lampEnamel : safetyPaint, item.Dirt);
                 }
                 break;
             }

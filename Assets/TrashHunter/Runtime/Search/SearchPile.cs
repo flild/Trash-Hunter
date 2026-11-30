@@ -21,6 +21,7 @@ namespace TrashHunter
         private readonly (string Id, Vector3 Size, string[] Contents)[] packages;
         private readonly (string Id, Vector3 Size)[] looseFinds;
         private readonly Dictionary<string, (Vector3 Size, WorldItem Pose)> optionalFinds;
+        private readonly HashSet<string> dirtCandidates;
         private readonly Scene scene;
         private readonly Rect pileArea;
         private readonly float floorHeight;
@@ -30,6 +31,7 @@ namespace TrashHunter
 
         public SearchPile(SearchItem[] items, BoxCollider floorCollider, Vector3 entry, bool secondYard)
         {
+            dirtCandidates = items.Where(item => item.CanGetDirty).Select(item => item.Id).ToHashSet();
             // Capture the authored dimensions and cabinet pose before the finds move.
             var cabinet = items.Single(item => item.Id == "cabinet-a");
             cabinetStart = cabinet.LayoutPose(0);
@@ -53,7 +55,7 @@ namespace TrashHunter
             pileArea = Rect.MinMaxRect(entry.x - 0.62f, entry.z + 0.55f, floor.max.x - 0.30f, floor.max.z - 0.55f);
         }
 
-        public WorldItem[] Generate(int seed, string questFind, string evidence)
+        public WorldItem[] Generate(int seed, int expedition, string questFind, string evidence)
         {
             var random = new Random(seed);
             // System.Random starts opposite signed seeds in the same state.
@@ -117,7 +119,13 @@ namespace TrashHunter
                     placed.Add(PlaceOnFloor(find.Id, find.Size, focus, random, placed));
                 }
             }
-            return placed.Select(placement => placement.Pose).Concat(contents).ToArray();
+            var world = placed.Select(placement => placement.Pose).Concat(contents).ToArray();
+            // The prototype alternates both grades on the same lamp across consecutive trips.
+            var dirt = expedition % 2 == 0 ? DirtLevel.Light : DirtLevel.Heavy;
+            for (var i = 0; i < world.Length; i++)
+                if (dirtCandidates.Contains(world[i].key))
+                    world[i].dirt = dirt;
+            return world;
         }
 
         private Placement PlaceOnFloor(string id, Vector3 size, Vector2 focus, Random random, List<Placement> placed)

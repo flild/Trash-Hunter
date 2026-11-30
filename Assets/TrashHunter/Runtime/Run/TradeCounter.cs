@@ -41,7 +41,7 @@ namespace TrashHunter
         public bool Sell(SaleOffer offer)
         {
             var current = Quote(offer.Item);
-            if (current.Price != offer.Price || current.Item.work != offer.Item.work)
+            if (current.Price != offer.Price || current.Item.work != offer.Item.work || current.Item.Dirt != offer.Item.Dirt)
                 return false;
 
             return state.CompleteSale(current.Item, current.Price);

@@ -17,7 +17,6 @@ namespace TrashHunter
         [SerializeField] private Material lampEnamel;
 
         private static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
-        private static readonly Color DustTint = new(0.41f, 0.32f, 0.22f);
         private GameObject displayed;
         private Transform cameraPose;
         private Vector3 roomPosition;
@@ -61,17 +60,17 @@ namespace TrashHunter
 
             var alternate = GameState.LayoutIndex(item.expedition) == 1;
             if (model != null && model == intactLamp)
-                ApplyFinish(intactShell, alternate ? safetyPaint : lampEnamel, item.IsDirty);
+                ApplyFinish(intactShell, alternate ? safetyPaint : lampEnamel, item.Dirt);
             else if (model != null && (model == repairedLamp || model == crackedLamp))
                 ApplyFinish(item.IsRepaired ? repairedShell : crackedShell,
-                    alternate ? lampEnamel : safetyPaint, false);
+                    alternate ? lampEnamel : safetyPaint, item.Dirt);
         }
 
-        internal static void ApplyFinish(Renderer[] renderers, Material finish, bool dirty)
+        internal static void ApplyFinish(Renderer[] renderers, Material finish, DirtLevel dirt)
         {
             var properties = new MaterialPropertyBlock();
-            if (dirty)
-                properties.SetColor(BaseColor, Color.Lerp(finish.GetColor(BaseColor), DustTint, 0.72f));
+            if (dirt != DirtLevel.Clean)
+                properties.SetColor(BaseColor, DirtAppearance.Tint(finish.GetColor(BaseColor), dirt));
             foreach (var renderer in renderers)
             {
                 renderer.sharedMaterial = finish;

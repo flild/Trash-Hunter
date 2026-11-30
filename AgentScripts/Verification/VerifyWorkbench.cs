@@ -53,6 +53,7 @@ public static class VerifyWorkbench
         source["home"] = new JArray(
             Find(1, Intact), Find(1, Cracked), Find(2, Cracked), Find(1, Strip), Find(2, RecordPlayer));
         var lamp = source["world"].Single(item => (string)item["key"] == Intact);
+        lamp["dirt"] = 2;
         lamp["packed"] = true;
         lamp["column"] = 0;
         lamp["row"] = 0;
