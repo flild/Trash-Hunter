@@ -76,6 +76,7 @@
 | [PROGRESSION_AND_ECONOMY.md](design/PROGRESSION_AND_ECONOMY.md) | Контакты, задания, навыки, ремонт и деньги |
 | [SURVIVAL.md](design/SURVIVAL.md) | Еда, вода, отравления, эффекты и их связь с тайной |
 | [ART_DIRECTION.md](design/ART_DIRECTION.md) | Визуал, звук, UX, доступность и производство ассетов |
+| [BLENDER_MODELS.md](design/BLENDER_MODELS.md) | Общий стиль моделей, список по локациям и предметам, сборка Blender → Unity |
 | [PROTOTYPE.md](design/PROTOTYPE.md) | Проверка поиска в первом рабочем срезе и исследовательские гипотезы |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Архитектура, VContainer, границы систем, данные, сохранения и восстановление |
 | [DESIGN_REVIEW.md](design/DESIGN_REVIEW.md) | Итоговая сверка D-080, сквозной маршрут, покрытие A-01–A-12 и история ревизии |
