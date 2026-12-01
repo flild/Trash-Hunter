@@ -222,7 +222,7 @@ public static class VerifyChapterEvidence
                 case "player-resume":
                     Check(SceneManager.GetActiveScene().name == "SecondYard" &&
                         Mode() == "Continue" && state.HeldItemId == Recorder && WorldCount(Recorder) == 1 &&
-                        HasStory(15) && state.Balance == 23 && state.Bag.Height == 3 && (int)Saved()["format"] == 6,
+                        HasStory(15) && state.Balance == 23 && state.Bag.Height == 3 && (int)Saved()["format"] == 7,
                         "A new Play session loads the workshop yard, held recorder, facts, money and backpack.");
                     CheckRestoredSnapshot(15);
                     Check(Object.FindObjectsByType<SearchItem>().Count(item => item.Id == Recorder) == 1,
@@ -281,10 +281,10 @@ public static class VerifyChapterEvidence
             var saved = Saved();
             var snapshot = typeof(GameState).GetProperty("Snapshot", Fields).GetValue(state);
             var loaded = JObject.Parse(JsonUtility.ToJson(snapshot));
-            Check((int)saved["format"] == 6 && (int)saved["story"] == story &&
+            Check((int)saved["format"] == 7 && (int)saved["story"] == story &&
                 new[] { "format", "runId", "revision", "expedition", "secondYard", "story", "world", "held", "home" }
                     .All(key => JToken.DeepEquals(loaded[key], saved[key])),
-                $"The loaded format 6 snapshot matches run {saved["runId"]}, revision {saved["revision"]}, exact story mask {story} and all {saved["world"].Count()} world entries.");
+                $"The loaded format 7 snapshot matches run {saved["runId"]}, revision {saved["revision"]}, exact story mask {story} and all {saved["world"].Count()} world entries.");
         }
         int WorldCount(string id) => Saved()["world"].Count(row => (string)row["key"] == id);
 

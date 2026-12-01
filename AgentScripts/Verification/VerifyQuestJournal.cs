@@ -136,7 +136,7 @@ try
     using (var state = Load(folder))
     {
         var saved = Payload(File.ReadAllText(slot));
-        Check((int)saved["format"] == 6 && (bool)saved["hasSold"] && saved["contacts"].Count() == 1 &&
+        Check((int)saved["format"] == 7 && (bool)saved["hasSold"] && saved["contacts"].Count() == 1 &&
             AtStep(state, inspectionQuest, "") && AtStep(state, deliveryQuest, "") &&
             state.Quests.HasContact("test-technician") && state.Home.SequenceEqual(new[] { olderRadio }) &&
             state.Balance == (long)saved["cash"], "The current format restores both completed quests and their results");
@@ -146,6 +146,7 @@ try
     seed["hasBackpack"] = true;
     seed.Remove("story");
     seed.Remove("secondYard");
+    seed.Remove("learnedSkills");
     var format5Folder = Path.Combine(root, "format5");
     Directory.CreateDirectory(format5Folder);
     var format5Slot = Path.Combine(format5Folder, "slot.json");
@@ -157,8 +158,9 @@ try
             "Format 5 preserves the backpack, location, stock and contacts");
         Check(Call(state, "Save"), "The migrated slot can be published");
         var saved = Payload(File.ReadAllText(format5Slot));
-        Check((int)saved["format"] == 6 && (int)saved["story"] == 0 && !(bool)saved["secondYard"],
-            "Format 5 migrates without inventing clues or moving the player");
+        Check((int)saved["format"] == 7 && (int)saved["story"] == 0 && !(bool)saved["secondYard"] &&
+            saved["learnedSkills"] is JArray { Count: 0 },
+            "Format 5 migrates without inventing clues, skills or moving the player");
     }
 }
 finally

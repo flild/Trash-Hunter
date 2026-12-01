@@ -6,7 +6,7 @@ namespace TrashHunter
     [Serializable]
     internal sealed class RunSnapshot
     {
-        public const int CurrentFormat = 6;
+        public const int CurrentFormat = 7;
 
         public int format;
         public string runId;
@@ -30,6 +30,7 @@ namespace TrashHunter
         public int story;
         public QuestProgress[] quests = Array.Empty<QuestProgress>();
         public string[] contacts = Array.Empty<string>();
+        public string[] learnedSkills = Array.Empty<string>();
 
         public RunSnapshot Copy()
         {

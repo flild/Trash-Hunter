@@ -202,6 +202,10 @@ namespace TrashHunter
                     {
                         snapshot.secondYard = false;
                         snapshot.story = 0;
+                    }
+                    if (snapshot?.format is >= 1 and <= 6)
+                    {
+                        snapshot.learnedSkills = Array.Empty<string>();
                         snapshot.format = RunSnapshot.CurrentFormat;
                     }
                     if (snapshot != null && validate(snapshot))

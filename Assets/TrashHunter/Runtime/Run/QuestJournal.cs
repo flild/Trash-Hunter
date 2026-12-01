@@ -64,6 +64,9 @@ namespace TrashHunter
         internal bool IsActive(string id) =>
             TryGetProgress(id, out var step) && !string.IsNullOrEmpty(step);
 
+        internal bool IsComplete(string id) =>
+            TryGetProgress(id, out var step) && string.IsNullOrEmpty(step);
+
         internal bool TryGetPresentationStep(string id, HomeItem item, out string step)
         {
             TryGetProgress(id, out step);

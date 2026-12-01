@@ -573,7 +573,7 @@ namespace TrashHunter
             else if (!state.Quests.TryGetProgress(QuestId, out var step))
                 window.ShowReply(question, WithFailure(strings.Get("dialogue.turntable.beforeSale")), back);
             else if (string.IsNullOrEmpty(step))
-                window.ShowReply(question, WithFailure(strings.Get("quest.result")), back);
+                ShowRecognitionTraining();
             else if (TryGetTurntable(out var item, out var itemStep))
             {
                 counter?.Show(item);
@@ -593,6 +593,29 @@ namespace TrashHunter
                 else
                     ShowTurntableReply(state.Error == null ? null : "dialogue.turntable.saveFailed");
             }
+        }
+
+        private void ShowRecognitionTraining(bool saveFailed = false)
+        {
+            var skill = SkillDefinition.TierRecognition;
+            var result = strings.Get("quest.result");
+            var question = strings.Get("dialogue.trader.turntable");
+            var back = strings.Get("dialogue.trader.back");
+            var window = hud.TraderDialogue;
+            if (state.HasLearnedSkill(skill.Id))
+            {
+                window.ShowReply(question, $"{result}\n\n{strings.Get("skill.recognition.learned")}", back);
+                return;
+            }
+
+            var offer = $"{result}\n\n{strings.Get("skill.recognition.offer")}";
+            if (saveFailed)
+                offer += $"\n\n{strings.Get("skill.recognition.saveFailed")}";
+            window.ShowReply(question, offer, back, (strings.Get("skill.recognition.confirm"), () =>
+            {
+                var saved = state.TryLearnSkill(skill);
+                ShowRecognitionTraining(!saved && state.Error != null);
+            }));
         }
 
         private bool TryGetTurntable(out HomeItem item, out string step)

@@ -36,6 +36,7 @@ namespace TrashHunter
         internal bool AtSecondYard => current?.secondYard == true;
         internal StoryCatalog Story { get; }
         internal bool Knows(StoryFact fact) => HasRun && (current.story & fact.saveBit) != 0;
+        internal bool HasLearnedSkill(string id) => HasRun && Array.IndexOf(current.learnedSkills, id) >= 0;
         internal bool CanVisitSecondYard => Story.CanVisitSecondYard(current);
         public bool HeldItemRotated { get; set; }
         public int Expedition => current.expedition;
@@ -420,6 +421,21 @@ namespace TrashHunter
             Location == RunLocation.Trader && topic.IsAvailable(this) &&
             SaveStoryFact(topic.GrantedFact, false);
 
+        internal bool CanLearnSkill(SkillDefinition skill) =>
+            Location == skill.TeacherLocation && Quests.IsComplete(skill.RequiredQuestId) &&
+            !HasLearnedSkill(skill.Id);
+
+        internal bool TryLearnSkill(SkillDefinition skill)
+        {
+            if (!CanLearnSkill(skill))
+                return false;
+
+            var next = current.Copy();
+            Array.Resize(ref next.learnedSkills, next.learnedSkills.Length + 1);
+            next.learnedSkills[^1] = skill.Id;
+            return Publish(next);
+        }
+
         private bool SaveStoryFact(StoryFact fact, bool heldRotated)
         {
             if (fact == null)
@@ -500,8 +516,13 @@ namespace TrashHunter
                 data.pileGeneratorVersion is < 0 or > SearchPile.GeneratorVersion ||
                 !Finite(data.player.position) || !float.IsFinite(data.player.yaw) ||
                 !float.IsFinite(data.player.pitch) || Mathf.Abs(data.player.pitch) > 82f ||
-                !Quests.Validate(data) || !Story.ValidateSnapshot(data))
+                data.learnedSkills == null || !Quests.Validate(data) || !Story.ValidateSnapshot(data))
                 return false;
+
+            var skills = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var id in data.learnedSkills)
+                if (id != SkillDefinition.TierRecognition.Id || !skills.Add(id))
+                    return false;
 
             var stored = new HashSet<HomeItem>();
             foreach (var item in data.home)
