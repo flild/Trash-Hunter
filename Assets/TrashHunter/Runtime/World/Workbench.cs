@@ -20,6 +20,7 @@ namespace TrashHunter
         private GameObject displayed;
         private Quaternion displayRotation;
         private LampWash lampWash;
+        private WorkbenchSurfaces crackedSurfaces;
         private HomeItem washingItem;
         private Transform cameraPose;
         private Vector3 roomPosition;
@@ -27,8 +28,15 @@ namespace TrashHunter
 
         internal bool HasManualWash => lampWash != null;
 
-        internal void RotateLamp(float delta) =>
+        internal void RotateLamp(float delta)
+        {
+            if (delta == 0f)
+                return;
+
             displayed.transform.Rotate(Vector3.up, -delta * 0.55f, Space.World);
+            if (crackedSurfaces != null)
+                Physics.SyncTransforms();
+        }
 
         internal void EndWashingStroke() => lampWash.EndStroke();
 
@@ -36,6 +44,22 @@ namespace TrashHunter
             lampWash.Stroke(camera, pointer, freshPress);
 
         internal void RestoreFinalContact() => lampWash.RestoreFinalContact();
+
+        internal bool PointsAtDamagedMount(Camera camera, Vector2 pointer)
+        {
+            if (displayed != crackedLamp || !camera.pixelRect.Contains(pointer))
+                return false;
+
+            if (crackedSurfaces == null)
+            {
+                crackedSurfaces = new WorkbenchSurfaces(crackedLamp);
+                Physics.SyncTransforms();
+            }
+
+            var surface = crackedSurfaces.Hit(camera.ScreenPointToRay(pointer), camera.farClipPlane, out _);
+            return surface != null &&
+                surface.name is "Hinge upper fragment" or "Hinge lower fragment" or "Exposed hinge pin";
+        }
 
         internal bool IsPointedAt(Camera camera, Vector2 position) =>
             surface.Raycast(camera.ScreenPointToRay(position), out _, camera.farClipPlane);
@@ -120,6 +144,8 @@ namespace TrashHunter
         private void HideModel()
         {
             ClearWash();
+            crackedSurfaces?.Dispose();
+            crackedSurfaces = null;
             if (displayed == null)
                 return;
 
@@ -134,6 +160,54 @@ namespace TrashHunter
             lampWash = null;
         }
 
-        private void OnDestroy() => ClearWash();
+        private void OnDestroy()
+        {
+            ClearWash();
+            crackedSurfaces?.Dispose();
+        }
+    }
+
+    internal sealed class WorkbenchSurfaces : System.IDisposable
+    {
+        private readonly MeshCollider[] surfaces;
+
+        internal WorkbenchSurfaces(GameObject model)
+        {
+            var meshes = model.GetComponentsInChildren<MeshFilter>();
+            surfaces = new MeshCollider[meshes.Length];
+            for (var i = 0; i < meshes.Length; i++)
+            {
+                var probe = new GameObject("Workbench surface") { layer = 2 }; // Ignore Raycast
+                probe.transform.SetParent(meshes[i].transform, false);
+                surfaces[i] = probe.AddComponent<MeshCollider>();
+                surfaces[i].sharedMesh = meshes[i].sharedMesh;
+            }
+        }
+
+        internal Transform Hit(Ray ray, float distance, out Vector3 position)
+        {
+            Transform surface = null;
+            position = Vector3.zero;
+            foreach (var candidate in surfaces)
+            {
+                if (candidate.Raycast(ray, out var hit, distance))
+                {
+                    surface = candidate.transform.parent;
+                    position = hit.point;
+                    distance = hit.distance;
+                }
+            }
+
+            return surface;
+        }
+
+        public void Dispose()
+        {
+            foreach (var surface in surfaces)
+            {
+                surface.gameObject.SetActive(false);
+                Object.Destroy(surface.gameObject);
+            }
+        }
     }
 }

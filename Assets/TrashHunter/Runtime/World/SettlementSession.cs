@@ -10,7 +10,7 @@ namespace TrashHunter
         private const int VisibleRows = 5;
         private const string QuestId = QuestCatalog.TraderTurntable;
         private const string TurntableOffer = "trader-turntable-offer";
-        private enum Mode { Home, Trader, Sale, Pause, Continue, Journal, Bench, Repair, Backpack, Evidence, Dialogue }
+        private enum Mode { Home, Trader, Sale, Pause, Continue, Journal, Bench, BenchParts, Repair, Backpack, Evidence, Dialogue }
 
         [SerializeField] private Workbench workbench;
         [SerializeField] private CounterDisplay counter;
@@ -32,7 +32,12 @@ namespace TrashHunter
         private bool reverseEvidence;
         private bool quitting;
         private int dialogueClosedFrame = -1;
-        private bool waitForWashPress;
+        private bool waitForBenchClick;
+        private bool pointingAtMount;
+        private bool mountFound;
+        private readonly List<HomeItem> railCandidates = new();
+        private int railSelection;
+        private HomeItem? selectedRail;
 
         private bool AtTrader => location == RunLocation.Trader;
         private string Title => strings.Get(AtTrader ? "trader.title" : "home.title");
@@ -118,6 +123,15 @@ namespace TrashHunter
                         ShowStock();
                     else
                         UpdateBench(keyboard);
+                    break;
+                case Mode.BenchParts:
+                    if (cancel)
+                    {
+                        mode = Mode.Bench;
+                        ShowBench();
+                    }
+                    else
+                        UpdateRailSelection(keyboard, confirm);
                     break;
                 case Mode.Repair:
                     if (cancel)
@@ -210,7 +224,7 @@ namespace TrashHunter
             else if (!AtTrader && CanUseBench && (keyboard.bKey.wasPressedThisFrame || ClickedBench()))
             {
                 benchItem = state.Home[selection];
-                waitForWashPress = Mouse.current?.leftButton.isPressed == true;
+                waitForBenchClick = Mouse.current?.leftButton.isPressed == true;
                 mode = Mode.Bench;
                 workbench.Focus(viewCamera);
                 ShowBench();
@@ -259,6 +273,8 @@ namespace TrashHunter
         private void UpdateBench(Keyboard keyboard)
         {
             var entry = catalog[benchItem.key];
+            if (Mouse.current?.leftButton.isPressed != true)
+                waitForBenchClick = false;
             if (workbench.HasManualWash && UpdateManualWash())
                 return;
 
@@ -266,9 +282,8 @@ namespace TrashHunter
                 ApplyWork(HomeWork.Dirty);
             else if (CanDiagnose(benchItem, entry) && keyboard.dKey.wasPressedThisFrame)
                 ApplyWork(HomeWork.Diagnosed);
-            else if (NeedsRepair(benchItem, entry) && state.HasRepairPart(entry.repairPart) &&
-                keyboard.rKey.wasPressedThisFrame)
-                ApplyWork(HomeWork.Repaired);
+            else if (NeedsRepair(benchItem, entry))
+                UpdateMountSearch(keyboard, entry);
         }
 
         private bool UpdateManualWash()
@@ -277,14 +292,12 @@ namespace TrashHunter
             if (mouse == null || !mouse.leftButton.isPressed || mouse.rightButton.isPressed)
             {
                 workbench.EndWashingStroke();
-                if (mouse?.leftButton.isPressed != true)
-                    waitForWashPress = false;
                 if (mouse?.rightButton.isPressed == true)
                     workbench.RotateLamp(mouse.delta.ReadValue().x);
                 return false;
             }
 
-            if (waitForWashPress)
+            if (waitForBenchClick)
                 return false;
 
             if (!workbench.Wash(viewCamera, mouse.position.ReadValue(), mouse.leftButton.wasPressedThisFrame))
@@ -296,13 +309,96 @@ namespace TrashHunter
             return true;
         }
 
+        private void UpdateMountSearch(Keyboard keyboard, LootCatalog.Entry entry)
+        {
+            if (mountFound && keyboard.rKey.wasPressedThisFrame)
+            {
+                railCandidates.Clear();
+                foreach (var item in state.Home)
+                {
+                    if (item.key == "strip-a" || item.key == entry.repairPart)
+                        railCandidates.Add(item);
+                }
+
+                if (railCandidates.Count > 0)
+                {
+                    railSelection = Mathf.Max(0, selectedRail.HasValue ? railCandidates.IndexOf(selectedRail.Value) : 0);
+                    mode = Mode.BenchParts;
+                    hud.Inspection.Hide();
+                    hud.Show(string.Empty, string.Empty, false);
+                    hud.ShowError(null);
+                    ShowRails();
+                }
+                else
+                    ShowBench("bench.noRails");
+                return;
+            }
+
+            var mouse = Mouse.current;
+            if (mouse?.rightButton.isPressed == true)
+                workbench.RotateLamp(mouse.delta.ReadValue().x);
+
+            var pointed = !mountFound && mouse != null && !mouse.rightButton.isPressed &&
+                workbench.PointsAtDamagedMount(viewCamera, mouse.position.ReadValue());
+            if (pointed && !waitForBenchClick && mouse.leftButton.wasPressedThisFrame)
+            {
+                mountFound = true;
+                pointed = false;
+            }
+            else if (pointed == pointingAtMount)
+                return;
+
+            pointingAtMount = pointed;
+            ShowBench();
+        }
+
+        private void UpdateRailSelection(Keyboard keyboard, bool confirm)
+        {
+            if (confirm)
+            {
+                var candidate = railCandidates[railSelection];
+                if (candidate.key != catalog[benchItem.key].repairPart || !state.TryGetHomeItem(candidate, out _))
+                {
+                    ShowRails("bench.railRejected");
+                    return;
+                }
+
+                selectedRail = candidate;
+                mode = Mode.Bench;
+                ShowBench();
+            }
+            else if (keyboard.upArrowKey.wasPressedThisFrame || keyboard.downArrowKey.wasPressedThisFrame)
+            {
+                var step = keyboard.upArrowKey.wasPressedThisFrame ? -1 : 1;
+                railSelection = Mathf.Clamp(railSelection + step, 0, railCandidates.Count - 1);
+                ShowRails();
+            }
+        }
+
+        private void ShowRails(string feedback = null)
+        {
+            var rows = new StringBuilder();
+            var first = Mathf.Clamp(railSelection - VisibleRows / 2, 0, Mathf.Max(0, railCandidates.Count - VisibleRows));
+            for (var i = first; i < Mathf.Min(first + VisibleRows, railCandidates.Count); i++)
+            {
+                var item = railCandidates[i];
+                var condition = strings.Get($"item.{item.key}.saleCondition", catalog[item.key].condition);
+                var label = $"{ItemLabel(item)} · {condition}";
+                rows.AppendLine(i == railSelection ? $"<color=#F0C776>›  {label}</color>" : $"    {label}");
+            }
+
+            view.Show(strings.Get("bench.chooseRail"), ItemLabel(benchItem), rows.ToString().TrimEnd(),
+                strings.Get("bench.railControls"), feedback == null ? null : strings.Get(feedback),
+                isWarning: feedback != null, homeStock: true);
+        }
+
         private void ApplyWork(HomeWork operation)
         {
             state.TreatHomeItem(benchItem, operation);
             ShowBench();
         }
 
-        private void ShowBench()
+        private void ShowBench(string notice = null)
         {
             if (!state.TryGetHomeItem(benchItem, out benchItem))
             {
@@ -321,10 +417,22 @@ namespace TrashHunter
                 keys.AppendLine(strings.Get("bench.wash"));
             if (CanDiagnose(benchItem, entry))
                 keys.AppendLine(strings.Get("bench.diagnose"));
+            var hint = string.Empty;
             if (NeedsRepair(benchItem, entry))
-                keys.AppendLine(strings.Get(state.HasRepairPart(entry.repairPart) ? "bench.repair" : "bench.missingPart"));
+            {
+                keys.AppendLine(strings.Get("bench.rotate"));
+                keys.AppendLine(strings.Get(mountFound ? "bench.pickRail" : "bench.findMount"));
+                if (notice != null)
+                    hint = strings.Get(notice);
+                else if (selectedRail.HasValue)
+                    hint = string.Format(strings.Get("bench.railSelected"), ItemLabel(selectedRail.Value));
+                else if (mountFound)
+                    hint = strings.Get("bench.mountFound");
+                else if (pointingAtMount)
+                    hint = strings.Get("bench.mountTarget");
+            }
             keys.Append(strings.Get("bench.close"));
-            hud.Show(string.Empty, keys.ToString(), false);
+            hud.Show(hint, keys.ToString(), false);
             hud.ShowError(state.Error == null ? null : strings.Get("bench.saveFailed"));
         }
 
@@ -607,9 +715,13 @@ namespace TrashHunter
 
         private void CloseBench()
         {
-            if (mode != Mode.Bench)
+            if (mode is not (Mode.Bench or Mode.BenchParts))
                 return;
 
+            mountFound = false;
+            pointingAtMount = false;
+            selectedRail = null;
+            railCandidates.Clear();
             workbench.Close();
             hud.Inspection.Hide();
             hud.Show(string.Empty, string.Empty, false);

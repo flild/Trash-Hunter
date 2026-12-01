@@ -8,7 +8,7 @@ namespace TrashHunter
     internal sealed class LampWash : IDisposable
     {
         private const float BrushRadius = 0.022f;
-        private readonly MeshCollider[] surfaces;
+        private readonly WorkbenchSurfaces surfaces;
         private readonly MudPatch[] patches;
         private readonly Material mud;
         private MudPatch lastPatch;
@@ -21,15 +21,7 @@ namespace TrashHunter
             mud.SetColor("_BaseColor", new Color(0.23f, 0.15f, 0.085f));
             mud.SetFloat("_Smoothness", 0f);
 
-            var meshes = lamp.GetComponentsInChildren<MeshFilter>();
-            surfaces = new MeshCollider[meshes.Length];
-            for (var i = 0; i < meshes.Length; i++)
-            {
-                var probe = new GameObject("Wash surface") { layer = 2 }; // Ignore Raycast
-                probe.transform.SetParent(meshes[i].transform, false);
-                surfaces[i] = probe.AddComponent<MeshCollider>();
-                surfaces[i].sharedMesh = meshes[i].sharedMesh;
-            }
+            surfaces = new WorkbenchSurfaces(lamp);
 
             var basePanel = shell[0].transform;
             var shade = shell[1].transform;
@@ -79,24 +71,14 @@ namespace TrashHunter
 
         private bool WipeAt(Ray ray, float distance)
         {
-            Collider surface = null;
-            var position = Vector3.zero;
-            foreach (var candidate in surfaces)
-            {
-                if (candidate.Raycast(ray, out var hit, distance))
-                {
-                    surface = candidate;
-                    position = hit.point;
-                    distance = hit.distance;
-                }
-            }
+            var surface = surfaces.Hit(ray, distance, out var position);
 
             if (surface == null)
                 return false;
 
             foreach (var patch in patches)
             {
-                if (patch.Surface != surface.transform.parent)
+                if (patch.Surface != surface)
                     continue;
 
                 var removed = patch.Wipe(position);
@@ -127,11 +109,7 @@ namespace TrashHunter
         {
             foreach (var patch in patches)
                 patch.Dispose();
-            foreach (var surface in surfaces)
-            {
-                surface.gameObject.SetActive(false);
-                Object.Destroy(surface.gameObject);
-            }
+            surfaces.Dispose();
             Object.Destroy(mud);
         }
 

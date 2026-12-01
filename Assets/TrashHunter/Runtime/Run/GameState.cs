@@ -352,8 +352,6 @@ namespace TrashHunter
         private int FindRepairPart(string key) =>
             Array.FindIndex(current.home, item => item.key == key);
 
-        internal bool HasRepairPart(string key) => FindRepairPart(key) >= 0;
-
         internal bool CompleteRepair(HomeItem item, int price)
         {
             if (price <= 0 || Balance < price)
