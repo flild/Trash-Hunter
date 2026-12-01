@@ -1,5 +1,16 @@
 # Уведомления о сторонних компонентах
 
+## Vintage TV и Retro Phone из Retro Office Pack
+
+Автор — RetroBlockStudio. Использованы `TV_Retro.obj`, `TV_Retro.mtl` и
+`Tv Retro_texture.png`, а также `Retro_Phone.obj`, `Retro_Phone.mtl` и
+`RetroPhone_texture.png` из `Exported_Moldels/` в `Retro_Assets_Pack.zip` с itch.io (upload 17336325,
+SHA-256 `168FAADFCEFC746716002F2CCA6759B6E21739390B197701FFC83B7C74EE2AF2`).
+Условия CC0 сверены на странице автора и в `LICENSE:LICENCIA.txt` из этого архива.
+Разрешены коммерческое использование, изменение и распространение. Атрибуция добровольна.
+[Страница автора](https://retroblockstudio.itch.io/retro-office-pack) ·
+[CC0 1.0 Universal](https://creativecommons.org/publicdomain/zero/1.0/).
+
 ## VContainer 1.19.0
 
 Зависимость зафиксирована по коммиту `5401e5a7ebc4980a2b82141ffc26391a6547edd7`.

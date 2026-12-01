@@ -183,6 +183,7 @@
     {"key": "search.goHome", "value": "E  Домой"},
     {"key": "search.holdControls", "value": "Отпустить ЛКМ  Уронить     ПКМ  Бросить\nQ  Осмотреть     Колесо  Дальность     Tab  Сумка     H  Скрыть"},
     {"key": "search.inspectControls", "value": "Мышь  Повернуть     Q / Esc  Закончить     Tab  Сумка"},
+    {"key": "search.radioControls", "value": "← / →  Настроить     Мышь  Повернуть\nQ / Esc  Закончить     Tab  Сумка"},
     {"key": "search.blockedPlacement", "value": "Нужно свободное место"},
     {"key": "item.adapter-a", "value": "Адаптер"},
     {"key": "item.adapter-b", "value": "Адаптер"},

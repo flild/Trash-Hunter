@@ -19033,6 +19033,7 @@ MonoBehaviour:
   - {fileID: 866238998}
   - {fileID: 1630467213}
   starterBag: {fileID: 978394220}
+  radioInspectionPrefab: {fileID: 4261918748164366935, guid: 68addb77976b195448662de036cdcf3e, type: 3}
   rimReach: 1.15
   itemReach: 3
 --- !u!4 &1950966199

@@ -183,6 +183,7 @@
     {"key": "search.goHome", "value": "E  Go home"},
     {"key": "search.holdControls", "value": "Release LMB  Drop     RMB  Throw\nQ  Inspect     Wheel  Distance     Tab  Bag     H  Hide"},
     {"key": "search.inspectControls", "value": "Mouse  Rotate     Q / Esc  Finish     Tab  Bag"},
+    {"key": "search.radioControls", "value": "← / →  Tune     Mouse  Rotate\nQ / Esc  Finish     Tab  Bag"},
     {"key": "search.blockedPlacement", "value": "More space needed"},
     {"key": "item.adapter-a", "value": "Adapter"},
     {"key": "item.adapter-b", "value": "Adapter"},

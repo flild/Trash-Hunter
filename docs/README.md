@@ -6,7 +6,13 @@
 
 ## Порядок чтения
 
-У Blender-эстафеты своя [передача](relay/blender/HANDOFF.md) и [очередь](relay/blender/PLAN.md).
+Blender-эстафета закрыта. Состав моделей, границы игровой проверки и уборка описаны в [отчёте о закрытии](sessions/2026-12-02-blender-relay-closure.md).
+[Отчёт U-030](sessions/2026-12-02-u030-interaction.md) описывает настройку SV-17 и проверку в Play Mode на RU и EN.
+[Отчёт U-020](sessions/2026-12-02-u020-radio-prefab.md) описывает сборку и проверку префаба SV-17 в Unity.
+[Отчёт U-010](sessions/2026-12-02-u010-radio-import.md) содержит результаты переимпорта SV-17 в Unity.
+[Отчёт B-110](sessions/2026-12-02-b110-retro-mobile.md) описывает телефон `RetroMobile`, ремонтную наклейку и проверку FBX.
+[Отчёт B-100](sessions/2026-12-01-b100-vintage-crt.md) описывает модель `VintageCRT`, лицензию исходного набора и проверку FBX.
+[Отчёт B-090](sessions/2026-12-01-b090-record-player.md) описывает РП-07 и проверку подвижных деталей после импорта FBX в Blender.
 [Отчёт B-080](sessions/2026-12-01-b080-folding-lamp.md) описывает SV-04, три состояния крепления и проверку FBX.
 [Отчёт B-070](sessions/2026-12-01-b070-search-sack.md) описывает поисковый мешок и проверку обеих поз FBX.
 [Отчёт B-060](sessions/2026-12-01-b060-cardboard-box.md) описывает картонную коробку и проверку обеих поз FBX.

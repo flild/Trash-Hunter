@@ -1,0 +1,74 @@
+{
+  "asset_id": "RetroMobile",
+  "format": 1,
+  "source_blend": "Assets/TrashHunter/Content/Models/RetroMobile/Source/RetroMobile.blend",
+  "fbx": "Assets/TrashHunter/Content/Models/RetroMobile/Export/RetroMobile.fbx",
+  "materials": [
+    "Mobile_Antenna",
+    "Mobile_Battery_Polymer",
+    "Mobile_Key_Rubber",
+    "Mobile_LCD_Off",
+    "Mobile_Repair_Paper",
+    "Mobile_Shell"
+  ],
+  "textures": [
+    {
+      "source_name": "RetroMobile_RepairLabel.png",
+      "project_path": "Assets/TrashHunter/Content/Models/RetroMobile/Textures/RetroMobile_RepairLabel.png"
+    },
+    {
+      "source_name": "RetroPhone_texture.png",
+      "project_path": "Assets/TrashHunter/Content/Models/RetroMobile/Textures/RetroPhone_texture.png"
+    }
+  ],
+  "unity_note": "Unity .mat assets are created/configured during U-* integration; FBX material slots remain intact.",
+  "pose": "Unpowered handset, deployed antenna, closed battery cover.",
+  "orientation_blender": {
+    "front": "-Y",
+    "up": "+Z",
+    "units": "meters"
+  },
+  "collider_blender": {
+    "center": [
+      0,
+      0.002,
+      0.0015
+    ],
+    "size": [
+      0.048,
+      0.054,
+      0.198
+    ],
+    "excludes": [
+      "Antenna"
+    ]
+  },
+  "parts_blender": {
+    "Antenna": "socket pivot",
+    "Battery_Cover": "separate removable cover carrying Repair_Label",
+    "Key_01 through Key_20": "individual parts, press along +Y"
+  },
+  "inspect_blender": {
+    "repair_label": [
+      0,
+      0.029,
+      -0.022
+    ],
+    "lcd": [
+      0,
+      -0.024,
+      0.077
+    ]
+  },
+  "material_notes": {
+    "Mobile_Battery_Polymer": {
+      "base_color_linear": [
+        0.065,
+        0.078,
+        0.086
+      ],
+      "roughness": 0.56
+    },
+    "Mobile_LCD_Off": "Roughness 0.32, no emission."
+  }
+}

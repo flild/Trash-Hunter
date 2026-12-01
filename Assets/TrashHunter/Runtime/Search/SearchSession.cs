@@ -17,6 +17,7 @@ namespace TrashHunter
         [SerializeField] private Transform exit;
         [SerializeField] private SearchItem[] items = Array.Empty<SearchItem>();
         [SerializeField] private Collider starterBag;
+        [SerializeField] private GameObject radioInspectionPrefab;
         [SerializeField] private float rimReach = 1.15f;
         [SerializeField] private float itemReach = 3f;
 
@@ -42,6 +43,7 @@ namespace TrashHunter
         private string rejectedDrop;
         private UiStrings strings;
         private Quaternion inspectRotation;
+        private RadioInspection radioInspection;
         private StoryEvidence inspectedEvidence;
         private StoryFact visibleEvidence;
         private Mode mode;
@@ -258,6 +260,9 @@ namespace TrashHunter
             if (inspecting)
             {
                 inspectRotation = Quaternion.Euler(delta.y * 0.55f, -delta.x * 0.55f, 0f) * inspectRotation;
+                if (radioInspection != null && keyboard != null)
+                    radioInspection.Tune((keyboard.rightArrowKey.wasPressedThisFrame ? 1 : 0) -
+                        (keyboard.leftArrowKey.wasPressedThisFrame ? 1 : 0));
                 if (inspectedEvidence?.Back != null && keyboard?.rKey.wasPressedThisFrame == true)
                     inspectRotation = Vector3.Dot(inspectRotation * Vector3.forward, Vector3.forward) >= 0
                         ? Quaternion.Euler(0f, 180f, 0f) : Quaternion.identity;
@@ -364,12 +369,18 @@ namespace TrashHunter
             visibleEvidence = null;
             inspectRotation = inspectedEvidence != null ? Quaternion.identity : held.InspectionStartRotation();
             held.BeginInspection();
+            if (radioInspectionPrefab != null && RadioInspection.AppliesTo(held.Id))
+            {
+                radioInspection = new RadioInspection(radioInspectionPrefab, held);
+                inspectRotation = Quaternion.identity;
+            }
             var label = ItemName(held);
             if (knowsLootTiers && held.Definition.Tier > 0)
                 label = string.Format(strings.Get("search.inspectedTier"), label, held.Definition.Tier);
             hud.Inspection.Show(label, strings.Get($"item.{held.Id}.condition", string.Empty));
-            hud.Show(string.Empty, strings.Get(inspectedEvidence?.Back != null
-                ? "story.tagControls" : "search.inspectControls"), false);
+            var controls = radioInspection?.CanTune == true ? "search.radioControls" :
+                inspectedEvidence?.Back != null ? "story.tagControls" : "search.inspectControls";
+            hud.Show(string.Empty, strings.Get(controls), false);
             InspectEvidence();
         }
 
@@ -398,6 +409,7 @@ namespace TrashHunter
             if (!inspecting)
                 return;
             inspecting = false;
+            CloseRadioInspection();
             held.EndInspection();
             hud.Inspection.Hide();
         }
@@ -888,7 +900,17 @@ namespace TrashHunter
                 highlightedItem.SetAimHighlight(true, aimProperties);
         }
 
-        private void OnDisable() => SetAimHighlight(null);
+        private void OnDisable()
+        {
+            CloseRadioInspection();
+            SetAimHighlight(null);
+        }
+
+        private void CloseRadioInspection()
+        {
+            radioInspection?.Close();
+            radioInspection = null;
+        }
 
         private void PresentHand()
         {
@@ -898,6 +920,8 @@ namespace TrashHunter
             var view = player.ViewCamera.transform;
             var offset = inspecting ? new Vector3(0f, -0.035f, Mathf.Max(0.88f, 2f * held.HalfSize.magnitude)) :
                 new Vector3(0.37f, -0.27f, 0.82f);
+            if (radioInspection != null)
+                offset = new Vector3(0f, -0.02f, 0.45f);
             var rotation = inspecting ? ItemInspectionView.EvidenceRotation(inspectedEvidence, inspectRotation) : Quaternion.identity;
             held.Present(view.TransformPoint(offset), view.rotation * rotation);
         }
