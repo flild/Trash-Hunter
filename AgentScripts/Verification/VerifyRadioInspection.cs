@@ -120,4 +120,5 @@ void Check(bool passed, string description)
     checks.Add(description);
 }
 
-Transform Part(SearchItem item, string name) => item.GetComponentsInChildren<Transform>(true).Single(part => part.name == name);
+Transform Part(SearchItem item, string name) => item.transform.Cast<Transform>().Last()
+    .GetComponentsInChildren<Transform>(true).Single(part => part.name == name);

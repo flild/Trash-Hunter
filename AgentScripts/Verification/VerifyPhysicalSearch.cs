@@ -85,6 +85,9 @@ try
     await Buttons(0);
     Check(state.HeldItemId == null && !crate.isKinematic, "Released crate in place");
 
+    // Move around the radio between the fixture's starting pose and the sack.
+    await AimPoint(view.position + Vector3.forward);
+    await Speed(Key.D);
     await Aim("sack-a");
     Check(controls.rectTransform.anchorMin == Vector2.zero && !controls.text.Contains("WASD") &&
         prompt.fontSize <= 18 && prompt.rectTransform.anchoredPosition.y <= -55, "Compact aim and corner bindings");
@@ -104,8 +107,11 @@ try
     await Open("sack-a", "plug-a", "motor-b");
     await Open("parcel-a", "fuse-a", "adapter-a");
     // The spilled motor must be reachable from the same aisle once the pile settles.
-    await Frames(60);
     var find = "motor-b";
+    var motor = items[find].GetComponent<Rigidbody>();
+    await Wait.Until(() => motor.IsSleeping() ||
+        (motor.linearVelocity.sqrMagnitude < 0.0004f && motor.angularVelocity.sqrMagnitude < 0.0016f),
+        because: "the spilled motor settles before aiming");
     await Aim(find);
     Check(!prompt.text.Contains("ЛКМ") && !prompt.text.Contains("LMB"), "Loose find has a name-only caption");
     await Buttons(1);
@@ -163,16 +169,19 @@ try
         Check(contents.All(key => Vector3.Distance(Row(atOpen,key)["position"].ToObject<Vector3>(),
             items[key].GetComponent<Rigidbody>().position) > 0.015f), "Both bodies moved: " + id);
         await Aim(id);
-        var revision = (long)Read()["revision"];
+        var count = Read()["world"].Count();
         await Buttons(1);
         await Buttons(0);
-        Check((long)Read()["revision"] == revision, "Repeated opening made no new write: " + id);
+        var afterClick = Read();
+        Check(Opened(id, afterClick) && afterClick["world"].Count() == count &&
+            contents.All(key => string.IsNullOrEmpty((string)Row(afterClick, key)["package"])),
+            "Repeated click does not restore or duplicate contents: " + id);
     }
 
     async Task Aim(string id)
     {
         var shape = items[id].GetComponent<BoxCollider>();
-        var point = (from y in new[] { 0.43f, 0f, -0.40f }
+        var point = (from y in new[] { 0f, 0.43f, -0.40f }
                      from x in new[] { 0f, -0.42f, 0.42f }
                      from z in new[] { 0f, -0.42f, 0.42f }
                      let target = shape.transform.TransformPoint(shape.center + Vector3.Scale(shape.size, new Vector3(x,y,z)))

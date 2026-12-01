@@ -107,7 +107,7 @@ public static class VerifyLampInstallation
         var cracked = (GameObject)Field(workbench, "crackedLamp");
         var repaired = (GameObject)Field(workbench, "repairedLamp");
         var rail = (BoxCollider)Field(workbench, "repairRail");
-        var installed = repaired.transform.Find("Installed replacement strip").gameObject;
+        var installed = repaired.GetComponentsInChildren<Renderer>(true).Single(renderer => renderer.name == "Replacement_Rail").gameObject;
         var settings = InputSystem.settings;
         var previousBackground = settings.backgroundBehavior;
         var previousEditorInput = settings.editorInputBehaviorInPlayMode;
@@ -244,9 +244,9 @@ public static class VerifyLampInstallation
             var hit = typeof(Workbench).GetMethod("PointsAtDamagedMount", Members);
             for (var turn = 0; turn < 8; turn++)
             {
-                foreach (var name in new[] { "Hinge upper fragment", "Hinge lower fragment", "Exposed hinge pin" })
+                foreach (var name in new[] { "Mount_Upper_Fragment", "Mount_Lower_Fragment", "Shade_Pivot.001" })
                 {
-                    var center = ScreenPoint(cracked.transform.Find(name).GetComponent<Renderer>().bounds.center);
+                    var center = ScreenPoint(cracked.GetComponentsInChildren<Renderer>().Single(renderer => renderer.name == name).bounds.center);
                     for (var x = -12; x <= 12; x += 3)
                     for (var y = -12; y <= 12; y += 3)
                     {

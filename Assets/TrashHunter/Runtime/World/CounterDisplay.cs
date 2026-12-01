@@ -35,7 +35,7 @@ namespace TrashHunter
             var key = item.key == "lamp-a" ? "lamp-cracked" : item.key;
             var brokenLamp = key == "lamp-cracked";
             if (brokenLamp && item.IsRepaired)
-                key = "lamp-intact";
+                key = "lamp-repaired";
 
             foreach (var model in models)
             {

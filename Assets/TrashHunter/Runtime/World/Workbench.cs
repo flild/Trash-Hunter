@@ -68,7 +68,7 @@ namespace TrashHunter
 
             var surface = crackedSurfaces.Hit(camera.ScreenPointToRay(pointer), camera.farClipPlane, out _);
             return surface != null &&
-                surface.name is "Hinge upper fragment" or "Hinge lower fragment" or "Exposed hinge pin";
+                surface.name is "Mount_Upper_Fragment" or "Mount_Lower_Fragment" or "Shade_Pivot.001";
         }
 
         internal void ShowRepairRail(bool visible)
@@ -238,7 +238,7 @@ namespace TrashHunter
             position = Vector3.zero;
             foreach (var candidate in surfaces)
             {
-                if (candidate.Raycast(ray, out var hit, distance))
+                if (candidate.Raycast(ray, out var hit, distance) && (surface == null || hit.distance < distance))
                 {
                     surface = candidate.transform.parent;
                     position = hit.point;
@@ -247,6 +247,15 @@ namespace TrashHunter
             }
 
             return surface;
+        }
+
+        internal bool Project(Transform surface, Ray ray, out RaycastHit hit)
+        {
+            foreach (var candidate in surfaces)
+                if (candidate.transform.parent == surface)
+                    return candidate.Raycast(ray, out hit, 2f);
+            hit = default;
+            return false;
         }
 
         public void Dispose()

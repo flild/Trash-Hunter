@@ -23,17 +23,19 @@ namespace TrashHunter
 
             surfaces = new WorkbenchSurfaces(lamp);
 
-            var basePanel = shell[0].transform;
-            var shade = shell[1].transform;
+            Physics.SyncTransforms();
+            var basePanel = Array.Find(lamp.GetComponentsInChildren<Renderer>(),
+                renderer => renderer.name == "Base_Lower") ?? shell[0];
+            var shade = shell[1];
             var spots = new List<MudPatch>
             {
-                new(basePanel, mud, Vector3.right, Vector3.back, new(-0.28f, 0.23f), new(0.23f, 0.31f)),
-                new(shade, mud, Vector3.right, Vector3.back, new(0.04f, 0.09f), new(0.50f, 0.37f))
+                new(basePanel, lamp.transform, surfaces, mud, Vector3.back, new(-0.17f, 0f), new(0.24f, 0.32f)),
+                new(shade, lamp.transform, surfaces, mud, Vector3.back, new(-0.27f, 0.14f), new(0.24f, 0.27f))
             };
             if (dirt == DirtLevel.Heavy)
             {
-                spots.Add(new MudPatch(shade, mud, Vector3.right, Vector3.up, new(0.01f, 0.02f), new(0.59f, 0.67f)));
-                spots.Add(new MudPatch(basePanel, mud, Vector3.left, Vector3.up, new(0.26f, 0f), new(0.25f, 0.72f)));
+                spots.Add(new MudPatch(shade, lamp.transform, surfaces, mud, Vector3.up, new(0.01f, 0.02f), new(0.59f, 0.67f)));
+                spots.Add(new MudPatch(basePanel, lamp.transform, surfaces, mud, Vector3.forward, new(0.22f, 0f), new(0.25f, 0.32f)));
             }
 
             patches = spots.ToArray();
@@ -125,7 +127,6 @@ namespace TrashHunter
 
             private readonly GameObject mark;
             private readonly Mesh mesh;
-            private readonly Vector3 normal;
             private readonly Vector3[] centers = new Vector3[Pattern.Length];
             private readonly List<int> triangles = new(Pattern.Length * 6);
             private ulong cells;
@@ -133,20 +134,31 @@ namespace TrashHunter
             internal Transform Surface => mark.transform.parent;
             internal bool IsClean => cells == 0;
 
-            internal MudPatch(Transform surface, Material material, Vector3 u, Vector3 v, Vector2 offset, Vector2 size)
+            internal MudPatch(Renderer surface, Transform lamp, WorkbenchSurfaces surfaces, Material material,
+                Vector3 direction, Vector2 offset, Vector2 size)
             {
                 mark = new GameObject("Mud patch");
-                mark.transform.SetParent(surface, false);
+                mark.transform.SetParent(surface.transform, false);
                 mark.AddComponent<MeshRenderer>().sharedMaterial = material;
                 mesh = new Mesh { name = "SV-04 Mud Patch" };
                 mesh.MarkDynamic();
                 mark.AddComponent<MeshFilter>().sharedMesh = mesh;
 
-                normal = Vector3.Cross(u, v);
-                var center = normal * 0.505f + u * offset.x + v * offset.y;
-                var dx = u * (size.x / Columns);
-                var dy = v * (size.y / (Pattern.Length / Columns));
-                var start = center - (u * size.x + v * size.y) * 0.5f;
+                // Project the cells onto the imported mesh so rounded panels remain washable.
+                var normal = lamp.TransformDirection(direction);
+                var u = lamp.right;
+                var v = Vector3.Cross(normal, u);
+                var matrix = lamp.worldToLocalMatrix * surface.localToWorldMatrix;
+                var bounds = surface.localBounds;
+                var localExtents = Abs(matrix.MultiplyVector(Vector3.right * bounds.extents.x)) +
+                    Abs(matrix.MultiplyVector(Vector3.up * bounds.extents.y)) +
+                    Abs(matrix.MultiplyVector(Vector3.forward * bounds.extents.z));
+                var width = 2f * localExtents.x;
+                var height = 2f * (direction.y == 0f ? localExtents.y : localExtents.z);
+                var dx = u * (size.x * width / Columns);
+                var dy = v * (size.y * height / (Pattern.Length / Columns));
+                var center = surface.bounds.center + u * (offset.x * width) + v * (offset.y * height);
+                var start = center - (dx * Columns + dy * (Pattern.Length / Columns)) * 0.5f;
                 var vertices = new Vector3[Pattern.Length * 4];
                 var normals = new Vector3[vertices.Length];
                 for (var i = 0; i < Pattern.Length; i++)
@@ -154,30 +166,34 @@ namespace TrashHunter
                     if (Pattern[i] == ' ')
                         continue;
 
-                    cells |= 1UL << i;
                     var corner = start + dx * (i % Columns) + dy * (i / Columns);
                     var vertex = 4 * i;
-                    vertices[vertex] = corner;
-                    vertices[vertex + 1] = corner + dx;
-                    vertices[vertex + 2] = corner + dx + dy;
-                    vertices[vertex + 3] = corner + dy;
-                    centers[i] = corner + (dx + dy) * 0.5f;
-                    for (var j = 0; j < 4; j++)
-                        normals[vertex + j] = normal;
+                    if (!Project(corner, vertex) || !Project(corner + dx, vertex + 1) ||
+                        !Project(corner + dx + dy, vertex + 2) || !Project(corner + dy, vertex + 3))
+                        continue;
+                    cells |= 1UL << i;
+                    centers[i] = (vertices[vertex] + vertices[vertex + 1] + vertices[vertex + 2] + vertices[vertex + 3]) * .25f;
                 }
 
                 mesh.vertices = vertices;
                 mesh.normals = normals;
                 mesh.RecalculateBounds();
+
+                bool Project(Vector3 point, int index)
+                {
+                    if (!surfaces.Project(surface.transform, new Ray(point + normal, -normal), out var hit))
+                        return false;
+                    vertices[index] = Surface.InverseTransformPoint(hit.point + hit.normal * .0015f);
+                    normals[index] = Surface.InverseTransformDirection(hit.normal);
+                    return true;
+                }
                 Refresh();
             }
 
+            private static Vector3 Abs(Vector3 value) => new(Mathf.Abs(value.x), Mathf.Abs(value.y), Mathf.Abs(value.z));
+
             internal ulong Wipe(Vector3 position)
             {
-                var local = Surface.InverseTransformPoint(position);
-                if (Mathf.Abs(Vector3.Dot(local, normal) - 0.5f) > 0.01f)
-                    return 0;
-
                 ulong removed = 0;
                 for (var i = 0; i < centers.Length; i++)
                 {
