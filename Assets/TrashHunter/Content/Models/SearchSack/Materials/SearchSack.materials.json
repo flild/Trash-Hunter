@@ -1,0 +1,28 @@
+{
+  "asset_id": "SearchSack",
+  "format": 1,
+  "source_blend": "Assets/TrashHunter/Content/Models/SearchSack/Source/SearchSack.blend",
+  "fbx": "Assets/TrashHunter/Content/Models/SearchSack/Export/SearchSack.fbx",
+  "materials": [
+    "Sack_Lining",
+    "Sack_Twine",
+    "Sack_Weave"
+  ],
+  "textures": [
+    {
+      "source_name": "SearchSack_BaseColor.png",
+      "project_path": "Assets/TrashHunter/Content/Models/SearchSack/Textures/SearchSack_BaseColor.png"
+    }
+  ],
+  "unity_note": "Unity .mat assets are created/configured during U-* integration; FBX material slots remain intact.",
+  "poses": {
+    "tied": {
+      "scene": "SearchSack_Tied",
+      "fbx": "Assets/TrashHunter/Content/Models/SearchSack/Export/SearchSack.fbx"
+    },
+    "open": {
+      "scene": "SearchSack_Open",
+      "fbx": "Assets/TrashHunter/Content/Models/SearchSack/Export/SearchSack_Open.fbx"
+    }
+  }
+}
