@@ -320,7 +320,6 @@ namespace TrashHunter
 
             var stored = current.home[index];
             var entry = catalog[stored.key];
-            var partIndex = -1;
             switch (operation)
             {
                 case HomeWork.Dirty when stored.IsDirty:
@@ -331,26 +330,40 @@ namespace TrashHunter
                     entry.benchCheck is BenchCheck.Working or BenchCheck.LampHinge:
                     stored.work |= HomeWork.Diagnosed;
                     break;
-                case HomeWork.Repaired when stored.IsDiagnosed && !stored.IsRepaired && entry.benchCheck == BenchCheck.LampHinge:
-                    partIndex = FindRepairPart(entry.repairPart);
-                    if (partIndex < 0)
-                        return false;
-
-                    stored.work |= HomeWork.Repaired;
-                    break;
                 default:
                     return false;
             }
 
             var next = current.Copy();
             next.SetHomeItem(index, stored);
-            if (partIndex >= 0)
-                next.RemoveHomeItem(partIndex);
             return Publish(next);
         }
 
-        private int FindRepairPart(string key) =>
-            Array.FindIndex(current.home, item => item.key == key);
+        internal bool InstallLampMount(HomeItem lamp, HomeItem rail)
+        {
+            if (!AtHome)
+                return false;
+
+            var lampIndex = Array.IndexOf(current.home, lamp);
+            if (lampIndex < 0)
+                return false;
+
+            var stored = current.home[lampIndex];
+            var entry = catalog[stored.key];
+            if (!stored.IsDiagnosed || stored.IsRepaired || entry.benchCheck != BenchCheck.LampHinge ||
+                rail.key != entry.repairPart)
+                return false;
+
+            var railIndex = Array.IndexOf(current.home, rail);
+            if (railIndex < 0 || railIndex == lampIndex)
+                return false;
+
+            stored.work |= HomeWork.Repaired;
+            var next = current.Copy();
+            next.SetHomeItem(lampIndex, stored);
+            next.RemoveHomeItem(railIndex);
+            return Publish(next);
+        }
 
         internal bool CompleteRepair(HomeItem item, int price)
         {

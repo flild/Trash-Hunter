@@ -38,6 +38,8 @@ namespace TrashHunter
         private readonly List<HomeItem> railCandidates = new();
         private int railSelection;
         private HomeItem? selectedRail;
+        private bool draggingRail;
+        private bool railFitsMount;
 
         private bool AtTrader => location == RunLocation.Trader;
         private string Title => strings.Get(AtTrader ? "trader.title" : "home.title");
@@ -275,6 +277,11 @@ namespace TrashHunter
             var entry = catalog[benchItem.key];
             if (Mouse.current?.leftButton.isPressed != true)
                 waitForBenchClick = false;
+            if (draggingRail)
+            {
+                UpdateRailDrag(Mouse.current);
+                return;
+            }
             if (workbench.HasManualWash && UpdateManualWash())
                 return;
 
@@ -324,6 +331,7 @@ namespace TrashHunter
                 {
                     railSelection = Mathf.Max(0, selectedRail.HasValue ? railCandidates.IndexOf(selectedRail.Value) : 0);
                     mode = Mode.BenchParts;
+                    workbench.ShowRepairRail(false);
                     hud.Inspection.Hide();
                     hud.Show(string.Empty, string.Empty, false);
                     hud.ShowError(null);
@@ -337,6 +345,14 @@ namespace TrashHunter
             var mouse = Mouse.current;
             if (mouse?.rightButton.isPressed == true)
                 workbench.RotateLamp(mouse.delta.ReadValue().x);
+            else if (selectedRail.HasValue && mouse != null && !waitForBenchClick &&
+                mouse.leftButton.wasPressedThisFrame &&
+                workbench.GrabRepairRail(viewCamera, mouse.position.ReadValue()))
+            {
+                draggingRail = true;
+                ShowBench();
+                return;
+            }
 
             var pointed = !mountFound && mouse != null && !mouse.rightButton.isPressed &&
                 workbench.PointsAtDamagedMount(viewCamera, mouse.position.ReadValue());
@@ -350,6 +366,51 @@ namespace TrashHunter
 
             pointingAtMount = pointed;
             ShowBench();
+        }
+
+        private void UpdateRailDrag(Mouse mouse)
+        {
+            var fits = mouse != null && workbench.MoveRepairRail(viewCamera, mouse.position.ReadValue());
+            if (mouse != null && mouse.leftButton.isPressed && !mouse.leftButton.wasReleasedThisFrame)
+            {
+                if (fits != railFitsMount)
+                {
+                    railFitsMount = fits;
+                    ShowBench();
+                }
+                return;
+            }
+
+            draggingRail = false;
+            railFitsMount = false;
+            workbench.ResetRepairRail();
+            var released = mouse?.leftButton.wasReleasedThisFrame == true;
+            if (!released || !fits)
+            {
+                ShowBench(released ? "bench.railMiss" : null);
+                return;
+            }
+
+            if (state.InstallLampMount(benchItem, selectedRail.Value))
+            {
+                selectedRail = null;
+                for (var i = 0; i < state.Home.Count; i++)
+                {
+                    if (state.Home[i].Equals(benchItem))
+                    {
+                        selection = i;
+                        break;
+                    }
+                }
+                ShowBench();
+            }
+            else if (!state.TryGetHomeItem(selectedRail.Value, out _))
+            {
+                selectedRail = null;
+                ShowBench("bench.railUnavailable");
+            }
+            else
+                ShowBench();
         }
 
         private void UpdateRailSelection(Keyboard keyboard, bool confirm)
@@ -408,6 +469,7 @@ namespace TrashHunter
 
             var entry = catalog[benchItem.key];
             workbench.Show(benchItem);
+            workbench.ShowRepairRail(selectedRail.HasValue && NeedsRepair(benchItem, entry));
             view.Hide();
             hud.Inspection.Show(ItemLabel(benchItem), Describe(benchItem, entry, entry.condition, true), twoLines: true);
             var keys = new StringBuilder();
@@ -420,10 +482,21 @@ namespace TrashHunter
             var hint = string.Empty;
             if (NeedsRepair(benchItem, entry))
             {
-                keys.AppendLine(strings.Get("bench.rotate"));
-                keys.AppendLine(strings.Get(mountFound ? "bench.pickRail" : "bench.findMount"));
+                if (selectedRail.HasValue)
+                {
+                    if (!draggingRail)
+                        keys.AppendLine(strings.Get("bench.railOptions"));
+                    keys.AppendLine(strings.Get(draggingRail ? "bench.railRelease" : "bench.railDrag"));
+                }
+                else
+                {
+                    keys.AppendLine(strings.Get("bench.rotate"));
+                    keys.AppendLine(strings.Get(mountFound ? "bench.pickRail" : "bench.findMount"));
+                }
                 if (notice != null)
                     hint = strings.Get(notice);
+                else if (railFitsMount)
+                    hint = strings.Get("bench.railAligned");
                 else if (selectedRail.HasValue)
                     hint = string.Format(strings.Get("bench.railSelected"), ItemLabel(selectedRail.Value));
                 else if (mountFound)
@@ -721,6 +794,8 @@ namespace TrashHunter
             mountFound = false;
             pointingAtMount = false;
             selectedRail = null;
+            draggingRail = false;
+            railFitsMount = false;
             railCandidates.Clear();
             workbench.Close();
             hud.Inspection.Hide();

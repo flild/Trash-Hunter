@@ -73,6 +73,7 @@ public static class AuthorWorkbench
             AddModel(data, station.transform, cracked, "crackedLamp", "crackedShell", "SV-04 Cracked", -12);
             AddModel(data, station.transform, intact, "repairedLamp", "repairedShell", "SV-04 Repaired", -12);
             AddModel(data, station.transform, rp07, "turntable", null, "RP-07", -12);
+            AddRepairRail(data, items["strip-b"]);
             data.ApplyModifiedPropertiesWithoutUndo();
             field.objectReferenceValue = component;
             sessionData.ApplyModifiedPropertiesWithoutUndo();
@@ -90,6 +91,74 @@ public static class AuthorWorkbench
                 EditorSceneManager.CloseScene(home, true);
             if (closeSearch)
                 EditorSceneManager.CloseScene(search, true);
+        }
+    }
+
+    public static object PlaceRepairRail()
+    {
+        if (EditorApplication.isPlayingOrWillChangePlaymode ||
+            Enumerable.Range(0, SceneManager.sceneCount).Select(SceneManager.GetSceneAt).Any(scene => scene.isDirty))
+            throw new InvalidOperationException("Repair rail placement requires saved scenes in Edit Mode.");
+
+        var original = SceneManager.GetActiveScene();
+        var search = Open(SearchPath, out var closeSearch);
+        var home = Open(HomePath, out var closeHome);
+        try
+        {
+            var workbench = home.GetRootGameObjects().SelectMany(root => root.GetComponentsInChildren<Workbench>(true)).Single();
+            var data = new SerializedObject(workbench);
+            if (data.FindProperty("repairRail").objectReferenceValue != null)
+                return new { scene = home.path, changed = false };
+
+            var strip = search.GetRootGameObjects().SelectMany(root => root.GetComponentsInChildren<SearchItem>(true))
+                .Single(item => item.Id == "strip-b");
+            AddRepairRail(data, strip);
+            data.ApplyModifiedPropertiesWithoutUndo();
+            EditorSceneManager.MarkSceneDirty(home);
+            if (!EditorSceneManager.SaveScene(home))
+                throw new InvalidOperationException("Could not save the home scene.");
+            return new { scene = home.path, changed = true };
+        }
+        finally
+        {
+            if (original.isLoaded)
+                SceneManager.SetActiveScene(original);
+            if (closeHome)
+                EditorSceneManager.CloseScene(home, true);
+            if (closeSearch)
+                EditorSceneManager.CloseScene(search, true);
+        }
+    }
+
+    private static void AddRepairRail(SerializedObject data, SearchItem strip)
+    {
+        var station = ((Workbench)data.targetObject).transform;
+        var repairedLamp = (GameObject)data.FindProperty("repairedLamp").objectReferenceValue;
+        var rail = CopyStrip(station, "Replacement strip", new Vector3(.43f, .019f, -.23f),
+            Quaternion.Euler(0, -12, 0), Vector3.one * .38f);
+        rail.layer = 2; // The workbench raycasts directly against the strip.
+        var source = strip.GetComponent<BoxCollider>();
+        var handle = rail.AddComponent<BoxCollider>();
+        handle.center = source.center;
+        handle.size = source.size;
+        handle.isTrigger = true;
+        rail.SetActive(false);
+        data.FindProperty("repairRail").objectReferenceValue = handle;
+
+        CopyStrip(repairedLamp.transform, "Installed replacement strip", new Vector3(-.25f, .03f, .072f),
+            Quaternion.Euler(0, 180, 78), new Vector3(.21f, .65f, .34f)).SetActive(true);
+
+        GameObject CopyStrip(Transform parent, string name, Vector3 position, Quaternion rotation, Vector3 scale)
+        {
+            var copy = Object.Instantiate(strip.gameObject, parent, false);
+            copy.name = name;
+            copy.transform.SetLocalPositionAndRotation(position, rotation);
+            copy.transform.localScale = scale;
+            Object.DestroyImmediate(copy.GetComponent<SearchItem>());
+            Object.DestroyImmediate(copy.GetComponent<Rigidbody>());
+            foreach (var collider in copy.GetComponentsInChildren<Collider>(true))
+                Object.DestroyImmediate(collider);
+            return copy;
         }
     }
 

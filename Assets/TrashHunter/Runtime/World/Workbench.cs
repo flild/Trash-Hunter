@@ -10,6 +10,7 @@ namespace TrashHunter
         [SerializeField] private GameObject crackedLamp;
         [SerializeField] private GameObject repairedLamp;
         [SerializeField] private GameObject turntable;
+        [SerializeField] private BoxCollider repairRail;
         [SerializeField] private Renderer[] intactShell;
         [SerializeField] private Renderer[] crackedShell;
         [SerializeField] private Renderer[] repairedShell;
@@ -25,8 +26,17 @@ namespace TrashHunter
         private Transform cameraPose;
         private Vector3 roomPosition;
         private Quaternion roomRotation;
+        private Vector3 railRestPosition;
+        private Vector2 railGrabOffset;
+        private float railDepth;
 
         internal bool HasManualWash => lampWash != null;
+
+        private void Awake()
+        {
+            if (repairRail != null)
+                railRestPosition = repairRail.transform.localPosition;
+        }
 
         internal void RotateLamp(float delta)
         {
@@ -61,6 +71,39 @@ namespace TrashHunter
                 surface.name is "Hinge upper fragment" or "Hinge lower fragment" or "Exposed hinge pin";
         }
 
+        internal void ShowRepairRail(bool visible)
+        {
+            if (repairRail == null || repairRail.gameObject.activeSelf == visible)
+                return;
+
+            ResetRepairRail();
+            repairRail.gameObject.SetActive(visible);
+        }
+
+        internal bool GrabRepairRail(Camera camera, Vector2 pointer)
+        {
+            if (repairRail == null || !repairRail.gameObject.activeInHierarchy || !camera.pixelRect.Contains(pointer))
+                return false;
+
+            Physics.SyncTransforms();
+            if (!repairRail.Raycast(camera.ScreenPointToRay(pointer), out _, camera.farClipPlane))
+                return false;
+
+            var center = camera.WorldToScreenPoint(repairRail.transform.position);
+            railGrabOffset = (Vector2)center - pointer;
+            railDepth = center.z;
+            return true;
+        }
+
+        internal bool MoveRepairRail(Camera camera, Vector2 pointer)
+        {
+            var center = pointer + railGrabOffset;
+            repairRail.transform.position = camera.ScreenToWorldPoint(new Vector3(center.x, center.y, railDepth));
+            return camera.pixelRect.Contains(pointer) && PointsAtDamagedMount(camera, center);
+        }
+
+        internal void ResetRepairRail() => repairRail.transform.localPosition = railRestPosition;
+
         internal bool IsPointedAt(Camera camera, Vector2 position) =>
             surface.Raycast(camera.ScreenPointToRay(position), out _, camera.farClipPlane);
 
@@ -90,11 +133,15 @@ namespace TrashHunter
             };
             if (displayed != model)
             {
+                var mountRotation = displayed != null && displayed == crackedLamp && model == repairedLamp
+                    ? crackedLamp.transform.rotation : (Quaternion?)null;
                 HideModel();
                 displayed = model;
                 if (displayed != null)
                 {
                     displayRotation = displayed.transform.localRotation;
+                    if (mountRotation.HasValue)
+                        displayed.transform.rotation = mountRotation.Value;
                     displayed.SetActive(true);
                 }
             }
@@ -132,6 +179,7 @@ namespace TrashHunter
 
         internal void Close()
         {
+            ShowRepairRail(false);
             HideModel();
 
             if (cameraPose != null)
