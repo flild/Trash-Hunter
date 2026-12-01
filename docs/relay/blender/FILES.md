@@ -84,6 +84,18 @@
 | Logs/B050/RigStage/Export/WaistBag.fbx | Экспорт рига для проверки перед заменой |
 | Logs/B050/RigStage/Textures/WaistBag_BaseColor.png | Копия атласа для проверки относительных путей |
 
+## Временные файлы B-060
+
+| Путь относительно корня | Назначение |
+|---|---|
+| Logs/B060/build_box.py | Построение модели и экспорт двух поз |
+| Logs/B060/check_box.py | Проверка исходника, FBX и рендер |
+| Logs/B060/build.log | Вывод построения и экспорта |
+| Logs/B060/check.log | Вывод проверки и рендера |
+| Logs/B060/check.stderr.log | Диагностика Blender при проверке |
+| Logs/B060/Box_cold.png | Закрытая коробка в холодном свете |
+| Logs/B060/Box_warm.png | Открытая коробка в тёплом свете |
+
 ## Постоянная документация
 
 Постоянными остаются `docs/design/BLENDER_MODELS.md`,
