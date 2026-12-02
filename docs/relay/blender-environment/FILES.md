@@ -1,0 +1,39 @@
+# Реестр временных файлов Blender-эстафеты окружения
+
+Корень проекта: `F:\UnityProjects\Trash-Hunter`. Уборка только по отдельной
+команде владельца. Этот список не управляет активной Unity-эстафетой или
+старыми моделями.
+
+## Документы и постоянные результаты — сохранять
+
+| Путь относительно корня | Назначение |
+|---|---|
+| docs/relay/blender-environment/PLAN.md | План и критерии новой очереди |
+| docs/relay/blender-environment/CONTEXT.md | Ограничения и решения |
+| docs/relay/blender-environment/HANDOFF.md | Передача этапа |
+| docs/relay/blender-environment/FILES.md | Этот реестр, удалять последним |
+| docs/sessions/2026-12-02-env-020-concrete-wall-kit.md | Постоянный отчёт завершённого этапа ENV-020 |
+| Assets/TrashHunter/Content/Models/ConcreteWallKit/Source/ConcreteWallKit.blend | Постоянный Blender-исходник бетонного набора |
+| Assets/TrashHunter/Content/Models/ConcreteWallKit/Export/*.fbx | Постоянные FBX трёх ENV-020 модулей |
+| Assets/TrashHunter/Content/Models/ConcreteWallKit/Materials/*.materials.json | Постоянные манифесты ENV-020 |
+
+- `docs/relay/PLAN.md`, `CONTEXT.md`, `HANDOFF.md`, `FILES.md` принадлежат
+  активной Unity-эстафете.
+- `docs/design/BLENDER_MODELS.md`, `docs/design/ART_DIRECTION.md`,
+  `docs/DEVELOPMENT.md` и отчёты `docs/sessions/` — документация проекта.
+- Игровые исходники моделей, экспортёр `AgentScripts/Blender/export_asset.py`,
+  сцены и созданные в будущем ассеты окружения — результаты, не временные файлы.
+
+## Позднее добавлять только новые вспомогательные файлы
+
+До создания временного скрипта, тестовой копии сцены, слота или кадра добавить
+точный относительный путь и назначение. Не считать файл временным по имени,
+расширению или расположению. Постоянные ассеты не удалять при уборке.
+
+| Путь относительно корня | Назначение |
+|---|---|
+| Logs/ENV-010/InspectEnvironmentScenes.cs | Временный read-only аудит иерархий, рендер-габаритов и коллайдеров четырех сцен через Editor; удалить после фиксации результатов |
+| Logs/ENV-010/InspectOpenSceneSetup.cs | Временное read-only подтверждение открытого Editor scene setup после аудита; удалить после фиксации результатов |
+| Logs/ENV-010/InspectSceneHierarchy.cs | Временный read-only аудит иерархий и позиций входов/выходов/точек SV-17; удалить после фиксации результатов |
+| Logs/ENV-010/audit-report.txt | Не использовать: пустой/непроверенный отчёт прежней неудачной попытки; файл не был источником выводов |
+| Logs/ENV-010/audit.json | Не использовать: непроверенный результат прежней неудачной попытки; файл не был источником выводов |

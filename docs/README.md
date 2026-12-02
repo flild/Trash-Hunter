@@ -8,6 +8,7 @@
 
 Blender-эстафета закрыта. Состав моделей, границы игровой проверки и уборка описаны в [отчёте о закрытии](sessions/2026-12-02-blender-relay-closure.md).
 Размещение моделей по игровым сценам и оставшиеся проверки приведены в [отчёте об интеграции](sessions/2026-12-02-blender-gameplay-integration.md).
+Новая эстафета окружения — [очередь](relay/blender-environment/PLAN.md), [контекст](relay/blender-environment/CONTEXT.md), [передача ENV-030](relay/blender-environment/HANDOFF.md), [отчёт ENV-020](sessions/2026-12-02-env-020-concrete-wall-kit.md), [отчёт ENV-010](sessions/2026-12-02-env-010-scene-audit.md) и [отчёт подготовки](sessions/2026-12-02-blender-environment-relay.md).
 [Отчёт U-030](sessions/2026-12-02-u030-interaction.md) описывает настройку SV-17 и проверку в Play Mode на RU и EN.
 [Отчёт U-020](sessions/2026-12-02-u020-radio-prefab.md) описывает сборку и проверку префаба SV-17 в Unity.
 [Отчёт U-010](sessions/2026-12-02-u010-radio-import.md) содержит результаты переимпорта SV-17 в Unity.

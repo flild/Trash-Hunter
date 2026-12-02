@@ -1,0 +1,21 @@
+{
+  "asset_id": "Wall_Corner_90deg",
+  "format": 1,
+  "source_blend": "Assets/TrashHunter/Content/Models/ConcreteWallKit/Source/ConcreteWallKit.blend",
+  "fbx": "Assets/TrashHunter/Content/Models/ConcreteWallKit/Export/Wall_Corner_90deg.fbx",
+  "materials": [
+    "Concrete | aged cool grey"
+  ],
+  "textures": [
+    {
+      "source_name": "Concrete.png",
+      "project_path": "Assets/TrashHunter/Content/Search/Textures/Concrete.png"
+    }
+  ],
+  "dimensions_unity_xyz_m": [
+    2.0,
+    3.2,
+    2.0
+  ],
+  "unity_note": "Existing concrete texture: Assets/TrashHunter/Content/Search/Textures/Concrete.png. Reference material: Assets/TrashHunter/Content/Search/Materials/Concrete.mat; use texture repeat (1, 1) with metre UVs on integration; Blender nodes do not transfer via FBX."
+}
