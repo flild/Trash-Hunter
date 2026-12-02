@@ -31,10 +31,12 @@
 | Assets/TrashHunter/Content/Models/WorkshopFacade/Materials/WorkshopFacade.materials.json | Постоянный манифест материалов ENV-050 |
 | docs/sessions/2026-12-02-env-060-furniture.md | Постоянный отчёт завершённого Blender-этапа ENV-060 |
 | docs/sessions/2026-12-02-env-060-furniture-partial.md | Исторический отчёт частичного результата ENV-060; не является текущим статусом |
-| Assets/TrashHunter/Content/Models/HomeWorkbench/ | Завершённый Blender-ассет ENV-060; Unity-интеграция не выполнялась |
-| Assets/TrashHunter/Content/Models/HomeStorageCabinet/ | Завершённый Blender-ассет ENV-060; Unity-интеграция не выполнялась |
-| Assets/TrashHunter/Content/Models/TraderCounter/ | Завершённый Blender-ассет ENV-060; Unity-интеграция не выполнялась |
-| Assets/TrashHunter/Content/Models/TraderStockCabinet/ | Завершённый Blender-ассет ENV-060; Unity-интеграция не выполнялась |
+| Assets/TrashHunter/Content/Models/HomeWorkbench/ | Постоянный ассет ENV-060, подключён в ENV-090 |
+| Assets/TrashHunter/Content/Models/HomeStorageCabinet/ | Постоянный ассет ENV-060, подключён в ENV-090 |
+| Assets/TrashHunter/Content/Models/TraderCounter/ | Постоянный ассет ENV-060, подключён в ENV-090 |
+| Assets/TrashHunter/Content/Models/TraderStockCabinet/ | Постоянный ассет ENV-060, подключён в ENV-090 |
+| AgentScripts/Authoring/AuthorSettlementFurniture.cs | Воспроизводимый авторинг и проверка сохранённой расстановки ENV-090 |
+| docs/sessions/2026-12-02-env-090-settlement-furniture.md | Постоянный отчёт ENV-090 |
 
 - `docs/relay/PLAN.md`, `CONTEXT.md`, `HANDOFF.md`, `FILES.md` принадлежат
   активной Unity-эстафете.
@@ -64,3 +66,5 @@
 | AgentScripts/Blender/verify_env060_roundtrip.py | Независимая проверка source `.blend` и FBX round-trip ENV-060 |
 | AgentScripts/Blender/render_env060_previews.py | Batch-рендер четырёх preview в `Logs/ENV-060/` |
 | Logs/ENV-060/roundtrip.json | Фактический результат последней проверки; локальный лог, не включается в Git |
+| AgentScripts/Diagnostics/InspectSettlementScenes.cs | Read-only аудит импортных bounds/material slots и сцен Home/Trader, включая сериализованные ссылки; сохранён до завершения ENV-090 |
+| Logs/env090-readme-old.tmp | Локальная резервная копия README после замены файла в ENV-090. Удалить после освобождения файла Windows |

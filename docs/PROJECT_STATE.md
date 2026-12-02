@@ -152,9 +152,16 @@ UV, material slots и префиксы mesh: `HomeWorkbench` 12 mesh, 2,35 × 0,
 `HomeStorageCabinet` 11 mesh, 2,00 × 0,80 × 1,80 м; `TraderCounter` 7 mesh,
 3,20 × 0,95 × 0,95 м; `TraderStockCabinet` 11 mesh, 1,50 × 0,65 × 2,00 м.
 Preview осмотрен. `WorkshopFacade.blend` и `ENV060_Furniture.blend` не смешивались;
-Unity-файлы, сцены и `SecondYard` не менялись. Unity integration остаётся ENV-090/100.
+Интеграция четырёх моделей мебели описана ниже в ENV-090.
 [Отчёт ENV-060](sessions/2026-12-02-env-060-furniture.md) ·
 [Передача](relay/blender-environment/HANDOFF.md).
+
+ENV-090 завершил подключение четырёх моделей мебели в `Home` и `Trader`.
+Editor проверил Undo до записи и после открытия сохранённых сцен подтвердил
+FBX-связи, материалы URP/Lit, коллайдеры, высоты рабочих поверхностей и ссылки
+игровых компонентов. Сквозной игровой и визуальный прогон относится к ENV-100.
+[Отчёт ENV-090](sessions/2026-12-02-env-090-settlement-furniture.md) ·
+[передача](relay/blender-environment/HANDOFF.md).
 
 [Список моделей для Blender](design/BLENDER_MODELS.md) сверён со сценами
 двух дворов, убежища и старьёвщика и с каталогом добычи.
