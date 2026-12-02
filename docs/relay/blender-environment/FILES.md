@@ -29,6 +29,11 @@
 | Assets/TrashHunter/Content/Models/WorkshopFacade/Source/WorkshopFacade.blend | Постоянный Blender-исходник фасада мастерской ENV-050 |
 | Assets/TrashHunter/Content/Models/WorkshopFacade/Export/WorkshopFacade.fbx | Постоянный FBX фасада мастерской ENV-050 |
 | Assets/TrashHunter/Content/Models/WorkshopFacade/Materials/WorkshopFacade.materials.json | Постоянный манифест материалов ENV-050 |
+| docs/sessions/2026-12-02-env-060-furniture-partial.md | Постоянный отчёт частичного результата ENV-060 и выявленной ошибки round-trip |
+| Assets/TrashHunter/Content/Models/HomeWorkbench/ | Частичный ENV-060: source/FBX/manifest есть, bounds и mesh names не прошли round-trip; не интегрировать |
+| Assets/TrashHunter/Content/Models/HomeStorageCabinet/ | Частичный ENV-060: source/FBX/manifest есть, bounds и mesh names не прошли round-trip; не интегрировать |
+| Assets/TrashHunter/Content/Models/TraderCounter/ | Частичный ENV-060: source/FBX/manifest есть, bounds и mesh names не прошли round-trip; не интегрировать |
+| Assets/TrashHunter/Content/Models/TraderStockCabinet/ | Частичный ENV-060: source/FBX/manifest есть, bounds и mesh names не прошли round-trip; не интегрировать |
 
 - `docs/relay/PLAN.md`, `CONTEXT.md`, `HANDOFF.md`, `FILES.md` принадлежат
   активной Unity-эстафете.

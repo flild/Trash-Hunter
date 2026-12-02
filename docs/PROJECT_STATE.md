@@ -147,6 +147,15 @@ climb-маркеры `SecondYard` не менялись. ENV-050 завершё�
 [Отчёт ENV-040](sessions/2026-12-02-env-040-roll-off-container.md) ·
 [Передача](relay/blender-environment/HANDOFF.md).
 
+ENV-060 частично выполнен: созданы каталоги `.blend`, FBX и manifests для
+`HomeWorkbench`, `HomeStorageCabinet`, `TraderCounter` и `TraderStockCabinet`.
+Round-trip выявил, что сохранённые библиотеки содержат прежние имена mesh и
+bounds не совпадают с ENV-010; текущие FBX не использовать для Unity.
+В подключённой Blender-сцене появились дубли ENV060-коллекций, сцену не
+сохраняли. Unity-файлы не менялись; исправление необходимо выполнить в чистом
+background Blender процессе. [Частичный отчёт ENV-060](sessions/2026-12-02-env-060-furniture-partial.md) ·
+[Передача](relay/blender-environment/HANDOFF.md).
+
 [Список моделей для Blender](design/BLENDER_MODELS.md) сверён со сценами
 двух дворов, убежища и старьёвщика и с каталогом добычи.
 [Отчёт](sessions/2026-12-01-blender-models.md).

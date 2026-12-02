@@ -1,0 +1,14 @@
+{
+  "asset_id": "HomeStorageCabinet",
+  "format": 1,
+  "source_blend": "TrashHunter/Content/Models/HomeStorageCabinet/Source/HomeStorageCabinet.blend",
+  "fbx": "TrashHunter/Content/Models/HomeStorageCabinet/Export/HomeStorageCabinet.fbx",
+  "materials": [
+    "ENV060 Blackened Steel",
+    "ENV060 Dark Timber",
+    "ENV060 Painted Green",
+    "ENV060 Worn Pine"
+  ],
+  "textures": [],
+  "unity_note": "Unity .mat assets are configured during integration; FBX material slots remain intact."
+}
