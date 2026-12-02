@@ -2,16 +2,35 @@
 
 ## Текущий этап
 
-**ENV-040 — завершён в Blender; Unity-интеграция ожидает ENV-080**. Направление
-знака выхода однозначно показывает наружу по −Y. Корень `F:\\UnityProjects\\Trash-Hunter`,
-ветка `main`; commit не создавался. При начале уже были изменены документы
-`NEXT_SESSION.md`, `PROJECT_STATE.md`, `README.md`, relay-документы, а также
-untracked `RollOffContainer/` и отчёт ENV-040; эти ранее существовавшие изменения
-сохранены. Текущие изменения обновлены поверх них. Оставшиеся untracked/modified
-пути перечислены в Git status; дерево не чистое.
+**ENV-050 — завершён в Blender; Unity-интеграция ожидает ENV-080**. Корень
+`F:\\UnityProjects\\Trash-Hunter`, ветка `main`; commit не создавался. Перед
+ENV-050 дерево было чистым. Созданы ассет `WorkshopFacade` и документация этого
+этапа; другие прежние файлы не изменялись.
 
 ENV-040 продолжен по прямому запросу пользователя. Unity-сцены и повторные
 climb-маркеры `SecondYard` не менялись.
+
+ENV-050 выполнен отдельным Blender-ассетом. Unity-сцены и повторные маркеры
+`SecondYard` не менялись.
+
+## Результат ENV-050
+
+- Созданы `Assets/TrashHunter/Content/Models/WorkshopFacade/Source/WorkshopFacade.blend`,
+  `Export/WorkshopFacade.fbx` и `Materials/WorkshopFacade.materials.json`.
+- Исходник содержит одну сцену `ENV-050 | Workshop facade`, одну коллекцию
+  `WorkshopFacade` и 31 mesh. Фасадная плоскость имеет ширину 8 м, высоту 3,2 м;
+  это производственное допущение, поскольку ENV-010 не измерял точный фасадный
+  пролёт. Роллета — проём 3,38 м с 13 горизонтальными ламелями, рамой и корпусом
+  вала. Стойки и перекладина въездных ворот сделаны отдельными объектами.
+- Blender bounds всего набора: X `[-4; 7,87]`, Y `[-0,23; 0,16]`,
+  Z `[0; 3,2]` м. Полная ширина 11,87 м включает стойки ворот, вынесенные
+  вправо от фасадной плоскости; при интеграции их следует размещать независимо.
+- Материалы: бетон, состаренная зелёная сталь, сталь роллеты, дерево и тёмная
+  ниша. Внешние текстуры и сторонние материалы не использованы.
+- Ограничение визуального блокаута: створка ворот не изготовлена; комплект
+  содержит только запрошенные стойку и перекладину. Фактическая посадка в
+  существующие ворота и композиция фасада предстоят в ENV-080.
+- Отчёт: [ENV-050](../../sessions/2026-12-02-env-050-workshop-facade.md).
 
 ## Результат ENV-040
 
@@ -52,20 +71,18 @@ climb-маркеры `SecondYard` не менялись.
 
 ## Следующий этап
 
-ENV-050 — следующий ID. Интеграцию RollOffContainer не начинать до ENV-080. `Source/RollOffContainer.blend1`
+ENV-060 — следующий ID: мебель убежища и лавки. Интеграцию RollOffContainer и
+WorkshopFacade не начинать до ENV-080. `Source/RollOffContainer.blend1`
 оставлен резервом и внесён в FILES; не удалять без отдельного решения владельца.
 
 ## Сверка Git и проверки
 
-Фактический начальный `git status --short`: изменены `docs/NEXT_SESSION.md`,
-`docs/PROJECT_STATE.md`, `docs/README.md`, relay PLAN/CONTEXT/HANDOFF/FILES;
-untracked `Assets/TrashHunter/Content/Models/RollOffContainer/` и
-`docs/sessions/2026-12-02-env-040-roll-off-container.md`. Все сохранены.
-В этой сессии обновлены HANDOFF, отчёт ENV-040, CONTEXT, PLAN, NEXT_SESSION,
-PROJECT_STATE, README и FILES. Свежая проверка: preview и round-trip успешны
-по направлению, count, UV, material slots и envelope. Unity import/Editor и
-игровая проходимость не проверялись. Итоговые `git diff --check` и сверка ссылок
-выполнены отдельно; дерево содержит исходные и новые изменения.
+Перед ENV-050 `git status --short --branch` показывал чистую ветку
+`main...origin/main`. После создания ассета единственным изменением была
+untracked папка `WorkshopFacade/`; Unity-файлы не менялись. В ходе этапа
+обновлены PLAN, CONTEXT, HANDOFF, FILES, NEXT_SESSION, PROJECT_STATE, README,
+BACKLOG и добавлен отчёт ENV-050. Проверки этапа перечислены ниже; финальная
+сверка `git diff --check`, ссылок и статуса выполнена после документации.
 
 ## Проверки и ограничения
 
@@ -78,9 +95,24 @@ PROJECT_STATE, README и FILES. Свежая проверка: preview и round-
 - Работал подключённый Blender 5.3.0; Unity Editor не запускался. Зарегистрированные
   helper-файлы в `Logs/ENV-040/` остаются вне Git и учитываются в FILES.
 
-Готовый промпт следующего чата: «Продолжи Blender-эстафету в
-`F:\\UnityProjects\\Trash-Hunter`. Прочитай `AGENTS.md`, `docs/NEXT_SESSION.md`
-и `docs/relay/blender-environment/{PLAN,CONTEXT,HANDOFF,FILES}.md`. Выполни один
-этап ENV-050 — двор мастерских; сверь handoff с Git и фактическими файлами,
-сохрани все ранее существовавшие изменения. Не меняй Unity-сцены и повторные
-climb-маркеры `SecondYard`. Обнови документы и подготовь передачу».
+Свежий статус после ENV-050 и список изменённых путей проверить при следующем
+возобновлении; Unity-сцены в этой сессии не редактировались.
+
+## Проверки ENV-050
+
+- Подключённый Blender 5.3.0: сохранён исходник и экспортирован FBX. Preview
+  спереди, в перспективе и справа осмотрен.
+- Round-trip импортировал 31 mesh; все 31 сохраняют UV и material slot.
+  Временные импортированные копии удалены, исходная сцена не пересохранялась.
+- Unity Editor, Unity FBX importer, URP-материалы, коллайдеры и игровой маршрут
+  не запускались/не проверялись. Файлы сцен `ContainerSearch`, `SecondYard`,
+  `Home`, `Trader`, `Startup` и маркеры `SecondYard` не менялись.
+- Для нового этапа ручная проверка в Blender выполнена визуально; Unity проверка
+  остаётся интеграционному этапу ENV-080.
+
+Готовый промпт следующего чата: «Продолжи Blender-эстафету окружения в
+`F:\\UnityProjects\\Trash-Hunter` с ENV-060 — мебель убежища и лавки. Прочитай
+`AGENTS.md`, `docs/NEXT_SESSION.md` и
+`docs/relay/blender-environment/{PLAN,CONTEXT,HANDOFF,FILES}.md`; сверь Git,
+сцены и готовые ассеты. Сохрани все прежние изменения. Не меняй Unity-сцены и
+маркеры `SecondYard`; обнови документы и передачу по фактическим проверкам».

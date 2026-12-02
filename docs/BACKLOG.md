@@ -5,9 +5,9 @@
 Последний завершённый объём — [первая игровая глава](#первая-игровая-глава). Следующая задача определяется по [NEXT_SESSION](NEXT_SESSION.md).
 
 Blender-эстафета B-010–B-110 и U-010–U-030 закрыта. Итоги и границы интеграции зафиксированы в [отчёте о закрытии](sessions/2026-12-02-blender-relay-closure.md). Актуальные требования к моделям находятся в [каталоге моделей](design/BLENDER_MODELS.md).
-Новая эстафета окружения ENV-010–ENV-100 выполняется: ENV-010 завершён, ENV-020
-создан набор бетонных модулей, интеграция в Unity остаётся в следующих этапах.
-[Очередь](relay/blender-environment/PLAN.md) · [Передача](relay/blender-environment/HANDOFF.md) · [Отчёт ENV-020](sessions/2026-12-02-env-020-concrete-wall-kit.md).
+Новая эстафета окружения ENV-010–ENV-100 выполняется: ENV-010–ENV-050 завершены
+на Blender-этапах; интеграция в Unity остаётся в ENV-080–ENV-100.
+[Очередь](relay/blender-environment/PLAN.md) · [Передача](relay/blender-environment/HANDOFF.md) · [Отчёт ENV-050](sessions/2026-12-02-env-050-workshop-facade.md).
 Последний готовый ассет Blender — телефон `RetroMobile` из коллекции «На связи». [Отчёт B-110](sessions/2026-12-02-b110-retro-mobile.md).
 
 - Игровая интеграция восьми моделей — `in_progress`. Физический поиск с упаковками проверен. Открыта визуальная проверка. [Результаты](sessions/2026-12-02-blender-gameplay-integration.md)

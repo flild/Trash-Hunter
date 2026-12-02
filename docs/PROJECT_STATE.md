@@ -139,8 +139,11 @@ round-trip в Blender 5.3; Unity импорт и сцены не затраги�
 ENV-040 завершён на Blender-этапе: знак `RollOffContainer` получил объёмную
 стрелку наружу по −Y. Preview осмотрен; свежий FBX round-trip подтвердил 24 меша,
 24/24 UV/material slots и envelope 4,75 × 6,49 × 1,64 м. Сцены и повторные
-climb-маркеры `SecondYard` не менялись. Следующая сессия продолжает ENV-050;
-Unity импорт и игровая проходимость относятся к ENV-080/ENV-100.
+climb-маркеры `SecondYard` не менялись. ENV-050 завершён в Blender:
+`WorkshopFacade` содержит 31 mesh, round-trip подтвердил UV/material slots у всех.
+Фасадная ширина 8 м — производственное допущение; фактический проём ворот не
+измерен. Unity импорт, URP и размещение остаются для ENV-080.
+[Отчёт ENV-050](sessions/2026-12-02-env-050-workshop-facade.md) ·
 [Отчёт ENV-040](sessions/2026-12-02-env-040-roll-off-container.md) ·
 [Передача](relay/blender-environment/HANDOFF.md).
 

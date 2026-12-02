@@ -25,6 +25,10 @@
 | Assets/TrashHunter/Content/Models/RollOffContainer/Export/RollOffContainer.fbx | Постоянный FBX контейнера ENV-040 |
 | Assets/TrashHunter/Content/Models/RollOffContainer/Materials/RollOffContainer.materials.json | Постоянный манифест материалов ENV-040 |
 | Assets/TrashHunter/Content/Models/RollOffContainer/Source/RollOffContainer.blend1 | Blender backup предыдущей версии исходника; сохранён как резерв, автоматической уборке не подлежит |
+| docs/sessions/2026-12-02-env-050-workshop-facade.md | Постоянный отчёт Blender-этапа ENV-050 |
+| Assets/TrashHunter/Content/Models/WorkshopFacade/Source/WorkshopFacade.blend | Постоянный Blender-исходник фасада мастерской ENV-050 |
+| Assets/TrashHunter/Content/Models/WorkshopFacade/Export/WorkshopFacade.fbx | Постоянный FBX фасада мастерской ENV-050 |
+| Assets/TrashHunter/Content/Models/WorkshopFacade/Materials/WorkshopFacade.materials.json | Постоянный манифест материалов ENV-050 |
 
 - `docs/relay/PLAN.md`, `CONTEXT.md`, `HANDOFF.md`, `FILES.md` принадлежат
   активной Unity-эстафете.
