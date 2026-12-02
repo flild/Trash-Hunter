@@ -1,12 +1,22 @@
-# Следующая задача — ENV-070, реквизит дворов
+# Следующая задача — ENV-100, сквозная проверка окружения
 
-Прочитать `AGENTS.md`, карту `README`, состояние `PROJECT_STATE` и [передачу эстафеты окружения](relay/blender-environment/HANDOFF.md). Сверить Git status, [очередь](relay/blender-environment/PLAN.md), [контекст](relay/blender-environment/CONTEXT.md) и [аудит ENV-010](sessions/2026-12-02-env-010-scene-audit.md).
+Прочитать `AGENTS.md`, `README.md`, `PROJECT_STATE.md`, `DEVELOPMENT.md`,
+[передачу окружения](relay/blender-environment/HANDOFF.md),
+[очередь](relay/blender-environment/PLAN.md), [контекст](relay/blender-environment/CONTEXT.md)
+и отчёты [ENV-080](sessions/2026-12-02-env-080-yard-integration.md) и
+[ENV-090](sessions/2026-12-02-env-090-settlement-furniture.md).
 
-ENV-070 готовит переиспользуемый поддон, обрезки досок, листовой металл, деревянный ящик и старый металлический шкаф. Проверить готовые модели и лицензии, сверить габариты с аудитом, проверить исходники и экспорт. Расстановка в Unity относится к ENV-080. Проверка игрового маршрута `Home` и `Trader` относится к ENV-100.
+Сверить Git и подключённый Editor. На русской локали проверить в Play Mode
+`ContainerSearch`, `SecondYard`, `Home` и `Trader` с изолированным слотом.
+Подтвердить проход через ворота, вход и выход контейнера, опоры и коллизии
+физического поиска, доступность верстака, хранения и прилавка. Оценить
+читаемость и свет по нужным кадрам. Использовать существующие проверки, где
+они покрывают маршрут. Обновить передачу по итогам свежих проверок.
 
 **Промпт**
 
 ```text
-/relay env070
-Продолжи эстафету окружения в F:\UnityProjects\Trash-Hunter. Прочитай docs/NEXT_SESSION.md и связанные документы, сверь состояние Git. Выполни только ENV-070 и обнови передачу по итогам проверок.
+$relay Продолжи эстафету окружения в F:\UnityProjects\Trash-Hunter.
+Прочитай docs/NEXT_SESSION.md и связанные документы.
+Сверь Git, выполни только ENV-100 и обнови передачу по итогам проверок.
 ```

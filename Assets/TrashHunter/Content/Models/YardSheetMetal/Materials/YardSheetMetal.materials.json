@@ -1,0 +1,12 @@
+{
+  "asset_id": "YardSheetMetal",
+  "format": 1,
+  "source_blend": "Assets/TrashHunter/Content/Models/YardSheetMetal/Source/YardSheetMetal.blend",
+  "fbx": "Assets/TrashHunter/Content/Models/YardSheetMetal/Export/YardSheetMetal.fbx",
+  "materials": [
+    "ENV070 Oxide",
+    "ENV070 Sheet Steel"
+  ],
+  "textures": [],
+  "unity_note": "Unity .mat assets are created/configured during U-* integration; FBX material slots remain intact."
+}

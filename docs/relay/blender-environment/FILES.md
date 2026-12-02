@@ -36,7 +36,17 @@
 | Assets/TrashHunter/Content/Models/TraderCounter/ | Постоянный ассет ENV-060, подключён в ENV-090 |
 | Assets/TrashHunter/Content/Models/TraderStockCabinet/ | Постоянный ассет ENV-060, подключён в ENV-090 |
 | AgentScripts/Authoring/AuthorSettlementFurniture.cs | Воспроизводимый авторинг и проверка сохранённой расстановки ENV-090 |
+| AgentScripts/Authoring/AuthorSearchYards.cs | Воспроизводимый авторинг и проверка сохранённых сцен ENV-080 |
+| docs/sessions/2026-12-02-env-080-yard-integration.md | Постоянный отчёт ENV-080 |
 | docs/sessions/2026-12-02-env-090-settlement-furniture.md | Постоянный отчёт ENV-090 |
+| AgentScripts/Blender/build_env070.py | Воспроизводимый Blender-авторинг пяти моделей ENV-070 |
+| AgentScripts/Blender/verify_env070.py | Проверка source/FBX round-trip и рендер листа ENV-070 |
+| docs/sessions/2026-12-02-env-070-yard-props.md | Постоянный отчёт ENV-070 |
+| Assets/TrashHunter/Content/Models/YardPallet/ | Постоянный ассет ENV-070: поддон |
+| Assets/TrashHunter/Content/Models/YardBoardOffcuts/ | Постоянный ассет ENV-070: обрезки досок |
+| Assets/TrashHunter/Content/Models/YardSheetMetal/ | Постоянный ассет ENV-070: листовой металл |
+| Assets/TrashHunter/Content/Models/YardWoodenCrate/ | Постоянный ассет ENV-070: ящик |
+| Assets/TrashHunter/Content/Models/YardMetalCabinet/ | Постоянный ассет ENV-070: металлический шкаф |
 
 - `docs/relay/PLAN.md`, `CONTEXT.md`, `HANDOFF.md`, `FILES.md` принадлежат
   активной Unity-эстафете.
@@ -68,3 +78,15 @@
 | Logs/ENV-060/roundtrip.json | Фактический результат последней проверки; локальный лог, не включается в Git |
 | AgentScripts/Diagnostics/InspectSettlementScenes.cs | Read-only аудит импортных bounds/material slots и сцен Home/Trader, включая сериализованные ссылки; сохранён до завершения ENV-090 |
 | Logs/env090-readme-old.tmp | Локальная резервная копия README после замены файла в ENV-090. Удалить после освобождения файла Windows |
+| Logs/ENV-070/yard-props.png | Локальный лист визуальной проверки пяти моделей ENV-070 |
+| Logs/ENV-080/InspectYards.cs | Read-only сверка импорта и исходной геометрии ENV-080 |
+| Logs/ENV-080/audit.json | Результат аудита исходных сцен и FBX |
+| Logs/ENV-080/ContainerSearch.before.unity | Локальный снимок сцены до ENV-080 |
+| Logs/ENV-080/SecondYard.before.unity | Локальный снимок сцены до ENV-080 |
+| Logs/ENV-080/preview.json | Проверка авторинга на копиях сцен |
+| Logs/ENV-080/apply.json | Результат применения и сохранения двух сцен |
+| Logs/ENV-080/verify.json | Результат проверки повторно открытых сцен |
+| Logs/ENV-080/verify_scene_diff.py | Read-only сверка структуры сцен до и после ENV-080 |
+| Logs/ENV-080/InspectYardView.cs | Временное кадрирование Scene View и восстановление состояния |
+| Logs/ENV-080/scene-view-state.json | Исходное состояние открытых сцен и Scene View перед снимком |
+| Logs/ENV-080/workshop-fit.png | Кадр стыков контейнера, фасада и ворот SecondYard |
