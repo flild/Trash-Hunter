@@ -3,8 +3,8 @@
 ## Проверено
 
 Подключённый Editor: Unity 6000.6.9f1, Pipeline 1.0.0. Исходный read-only аудит
-сцен расширен в `AgentScripts/Diagnostics/InspectSettlementScenes.cs` и успешно
-выполнен через `script run`. Сцены загружались additive, закрывались без сохранения;
+сцен выполнен через `script run`. Историческая версия скрипта есть в
+Git (`c2d41ef`, класс `InspectSettlementScenes`). Сцены загружались additive, закрывались без сохранения;
 `dirty=false`.
 
 | FBX | Renderers / slots | Unity bounds X × Y × Z, м |
@@ -47,8 +47,8 @@ Windows `Blender could not be found` от открытия `.blend` через �
 
 Не откатывать изменение `ProjectSettings/URPProjectSettings.asset`
 (`m_ProjectSettingFolderPath: URPDefaultResources`). Не удалять чужие untracked
-`WorkshopFacade`, `ENV060_Furniture` и прочие ENV-файлы. Диагностический файл
-оставлен намеренно и занесён в `docs/relay/blender-environment/FILES.md`.
+`WorkshopFacade`, `ENV060_Furniture` и прочие ENV-файлы. Итоговая проверка сохранённых сцен и расстановки
+описана в [завершённом ENV-090](2026-12-02-env-090-settlement-furniture.md).
 
 ## Свежие проверки
 

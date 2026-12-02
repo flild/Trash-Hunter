@@ -9,7 +9,7 @@
 Blender-эстафета закрыта. Состав моделей, границы игровой проверки и уборка описаны в [отчёте о закрытии](sessions/2026-12-02-blender-relay-closure.md).
 [Отчёт P-013](sessions/2026-12-02-p013-brand-tiers.md) фиксирует добавление идеи брендов предметов и расширенного окна осмотра в бэклог без утверждения деталей.
 Размещение моделей по игровым сценам и оставшиеся проверки приведены в [отчёте об интеграции](sessions/2026-12-02-blender-gameplay-integration.md).
-Эстафета окружения продолжает ENV-100. [ENV-080](sessions/2026-12-02-env-080-yard-integration.md) · [ENV-070](sessions/2026-12-02-env-070-yard-props.md) · [ENV-090](sessions/2026-12-02-env-090-settlement-furniture.md) · [очередь](relay/blender-environment/PLAN.md), [контекст](relay/blender-environment/CONTEXT.md), [передача](relay/blender-environment/HANDOFF.md), [реестр файлов](relay/blender-environment/FILES.md), [отчёт ENV-060](sessions/2026-12-02-env-060-furniture.md), [отчёт ENV-050](sessions/2026-12-02-env-050-workshop-facade.md), [отчёт ENV-040](sessions/2026-12-02-env-040-roll-off-container.md), [отчёт ENV-030](sessions/2026-12-02-env-030-door-floor-kit.md), [отчёт ENV-020](sessions/2026-12-02-env-020-concrete-wall-kit.md), [отчёт ENV-010](sessions/2026-12-02-env-010-scene-audit.md) и [отчёт подготовки](sessions/2026-12-02-blender-environment-relay.md).
+Эстафета окружения ENV-010–ENV-100 закрыта. Состав интеграции, ограничения и отчёты этапов собраны в [итогах закрытия](sessions/2026-12-03-environment-relay-closure.md).
 [Отчёт U-030](sessions/2026-12-02-u030-interaction.md) описывает настройку SV-17 и проверку в Play Mode на RU и EN.
 [Отчёт U-020](sessions/2026-12-02-u020-radio-prefab.md) описывает сборку и проверку префаба SV-17 в Unity.
 [Отчёт U-010](sessions/2026-12-02-u010-radio-import.md) содержит результаты переимпорта SV-17 в Unity.
@@ -98,6 +98,7 @@ Blender-эстафета закрыта. Состав моделей, грани
 | [SURVIVAL.md](design/SURVIVAL.md) | Еда, вода, отравления, эффекты и их связь с тайной |
 | [ART_DIRECTION.md](design/ART_DIRECTION.md) | Визуал, звук, UX, доступность и производство ассетов |
 | [BLENDER_MODELS.md](design/BLENDER_MODELS.md) | Общий стиль моделей, список по локациям и предметам, сборка Blender → Unity |
+| [Закрытие эстафеты окружения](sessions/2026-12-03-environment-relay-closure.md) | Результаты ENV-010–ENV-100, ограничения и уборка |
 | [PROTOTYPE.md](design/PROTOTYPE.md) | Проверка поиска в первом рабочем срезе и исследовательские гипотезы |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Архитектура, VContainer, границы систем, данные, сохранения и восстановление |
 | [DESIGN_REVIEW.md](design/DESIGN_REVIEW.md) | Итоговая сверка D-080, сквозной маршрут, покрытие A-01–A-12 и история ревизии |

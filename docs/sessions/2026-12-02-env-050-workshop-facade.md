@@ -46,6 +46,6 @@ Z `[0; 3,2]` м. Общая ширина 11,87 м включает выступ�
 - Unity importer, URP-материалы, Unity-сцены, коллайдеры, реальные размеры ворот
   и игровая проходимость не проверялись. Эти проверки относятся к ENV-080/ENV-100.
 
-Следующий этап — ENV-060, мебель убежища и лавки. Текущая передача находится в
-[HANDOFF](../relay/blender-environment/HANDOFF.md), полный состав и границы —
-в [CONTEXT](../relay/blender-environment/CONTEXT.md) и [PLAN](../relay/blender-environment/PLAN.md).
+Размещение и фактический размер проезда описаны в
+[ENV-080](2026-12-02-env-080-yard-integration.md). Проход через ворота
+подтверждён в [ENV-100](2026-12-03-env-100-environment-verification.md).

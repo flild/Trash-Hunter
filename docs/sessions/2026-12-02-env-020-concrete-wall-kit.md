@@ -47,5 +47,5 @@ FBX-модули `Wall_Straight_2m`, `Wall_Corner_90deg`, `Wall_DoorOpening_2m`
 или бетонные стыковые модули; Poly Haven Concrete Wall 008 — это текстура,
 CC0, 2,7 м шириной и доступна до 8K, не набор мешей. Импорт не выполнялся.
 
-Следующий этап — ENV-030. Подробная передача — в
-[`HANDOFF.md`](../relay/blender-environment/HANDOFF.md).
+Раму и порог для этого проёма подготовили в [ENV-030](2026-12-02-env-030-door-floor-kit.md).
+Прямые секции использованы в обоих дворах в [ENV-080](2026-12-02-env-080-yard-integration.md).
