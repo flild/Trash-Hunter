@@ -1,0 +1,16 @@
+{
+  "asset_id": "RollOffContainer",
+  "format": 1,
+  "source_blend": "Assets/TrashHunter/Content/Models/RollOffContainer/Source/RollOffContainer.blend",
+  "fbx": "Assets/TrashHunter/Content/Models/RollOffContainer/Export/RollOffContainer.fbx",
+  "materials": [
+    "Container | dark interior steel",
+    "Container | oxidised rim",
+    "Container | worn blue-green steel.001",
+    "Drain | cast iron",
+    "Exit sign | faded safety yellow",
+    "Steps | stained concrete"
+  ],
+  "textures": [],
+  "unity_note": "Unity .mat assets are created/configured during U-* integration; FBX material slots remain intact."
+}

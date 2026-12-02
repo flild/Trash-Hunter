@@ -1,20 +1,18 @@
-# ENV-040: контейнер первого двора
+# ENV-050: фасад двора мастерских
 
-Продолжить Blender-эстафету окружения со следующего этапа — ENV-040, контейнер
-первого двора. Сначала прочитать AGENTS.md, docs/README.md,
-docs/PROJECT_STATE.md, этот файл, docs/DEVELOPMENT.md, PLAN/CONTEXT/HANDOFF
-в docs/relay/blender-environment и отчёты ENV-010, ENV-020, ENV-030.
+Продолжить Blender-эстафету окружения со следующего ID — ENV-050. Перед началом
+прочитать AGENTS.md, docs/README.md, docs/PROJECT_STATE.md,
+docs/DEVELOPMENT.md и docs/relay/blender-environment/{PLAN,CONTEXT,HANDOFF,FILES}.md;
+сверить Git status и фактические сцены. ENV-040 завершён в Blender:
+RollOffContainer содержит одну сцену/коллекцию, 24 меша; знак — объёмная
+стрелка выхода наружу по −Y. Свежие preview и FBX round-trip подтверждены
+(24/24 UV/material slots, envelope соответствует измерению). Unity-сцены,
+коллайдеры и маркеры `SecondYard` не менялись. Не начинать Unity-интеграцию
+RollOffContainer до ENV-080.
 
-Создать только корпус, борта и внутренний объём контейнера, наружную/внутреннюю
-ступени, сливную решётку и знак выхода согласно фактическим измерениям ENV-010.
-Не перестраивать сцены и маршрут, сохранить доступ к куче и вход/выход; не менять
-повторные climb-маркеры `SecondYard`. Ширина 2 м была допущением только набора
-стен ENV-020; не считать её глобальной сеткой. Сохранить все рабочие изменения.
-
-**Готовый промпт нового чата:** «Продолжи эстафету окружения с ENV-040.
-Прочитай AGENTS.md, docs/README.md, docs/PROJECT_STATE.md, docs/NEXT_SESSION.md,
-docs/relay/blender-environment/PLAN.md, CONTEXT.md, HANDOFF.md, отчёты ENV-010,
-ENV-020 и ENV-030 и docs/DEVELOPMENT.md. Сверь передачу с текущими файлами и
-Git status. Используй фактические bounds контейнера из ENV-010; не меняй сцены,
-планировку и повторные climb-маркеры SecondYard. Выполни только ENV-040,
-обнови документы и проверки, сохрани рабочие изменения».
+**Готовый промпт нового чата:** «Продолжи Blender-эстафету окружения в
+`F:\\UnityProjects\\Trash-Hunter` с ENV-050 — фасад двора мастерских. Прочитай
+`AGENTS.md`, `docs/NEXT_SESSION.md` и
+`docs/relay/blender-environment/{PLAN,CONTEXT,HANDOFF,FILES}.md`; сверь Git и
+сцены перед работой. Сохрани все прежние изменения. Не меняй Unity-сцены и
+маркеры `SecondYard`; обнови документы и передачу по фактическим проверкам».

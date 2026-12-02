@@ -136,6 +136,14 @@ ENV-030 завершён: создан `DoorFloorKit` с дверным поло
 round-trip в Blender 5.3; Unity импорт и сцены не затрагивались. [Отчёт ENV-030](sessions/2026-12-02-env-030-door-floor-kit.md) ·
 [Передача ENV-040](relay/blender-environment/HANDOFF.md).
 
+ENV-040 завершён на Blender-этапе: знак `RollOffContainer` получил объёмную
+стрелку наружу по −Y. Preview осмотрен; свежий FBX round-trip подтвердил 24 меша,
+24/24 UV/material slots и envelope 4,75 × 6,49 × 1,64 м. Сцены и повторные
+climb-маркеры `SecondYard` не менялись. Следующая сессия продолжает ENV-050;
+Unity импорт и игровая проходимость относятся к ENV-080/ENV-100.
+[Отчёт ENV-040](sessions/2026-12-02-env-040-roll-off-container.md) ·
+[Передача](relay/blender-environment/HANDOFF.md).
+
 [Список моделей для Blender](design/BLENDER_MODELS.md) сверён со сценами
 двух дворов, убежища и старьёвщика и с каталогом добычи.
 [Отчёт](sessions/2026-12-01-blender-models.md).

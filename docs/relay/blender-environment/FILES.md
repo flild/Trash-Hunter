@@ -20,6 +20,11 @@
 | Assets/TrashHunter/Content/Models/DoorFloorKit/Source/DoorFloorKit.blend | Постоянный Blender-исходник двери и модулей пола ENV-030 |
 | Assets/TrashHunter/Content/Models/DoorFloorKit/Export/DoorFloorKit.fbx | Постоянный FBX ENV-030 с отдельными объектами комплекта |
 | Assets/TrashHunter/Content/Models/DoorFloorKit/Materials/DoorFloorKit.materials.json | Постоянный манифест материалов ENV-030 |
+| docs/sessions/2026-12-02-env-040-roll-off-container.md | Постоянный отчёт завершённого Blender-этапа ENV-040 |
+| Assets/TrashHunter/Content/Models/RollOffContainer/Source/RollOffContainer.blend | Постоянный Blender-исходник контейнера ENV-040 |
+| Assets/TrashHunter/Content/Models/RollOffContainer/Export/RollOffContainer.fbx | Постоянный FBX контейнера ENV-040 |
+| Assets/TrashHunter/Content/Models/RollOffContainer/Materials/RollOffContainer.materials.json | Постоянный манифест материалов ENV-040 |
+| Assets/TrashHunter/Content/Models/RollOffContainer/Source/RollOffContainer.blend1 | Blender backup предыдущей версии исходника; сохранён как резерв, автоматической уборке не подлежит |
 
 - `docs/relay/PLAN.md`, `CONTEXT.md`, `HANDOFF.md`, `FILES.md` принадлежат
   активной Unity-эстафете.
@@ -41,3 +46,7 @@
 | Logs/ENV-010/InspectSceneHierarchy.cs | Временный read-only аудит иерархий и позиций входов/выходов/точек SV-17; удалить после фиксации результатов |
 | Logs/ENV-010/audit-report.txt | Не использовать: пустой/непроверенный отчёт прежней неудачной попытки; файл не был источником выводов |
 | Logs/ENV-010/audit.json | Не использовать: непроверенный результат прежней неудачной попытки; файл не был источником выводов |
+| Logs/ENV-040/inspect_rolloff.py | Одноразовая read-only инвентаризация сохранённого Blender-исходника, сцены и bounds; удалить после завершения ENV-040 |
+| Logs/ENV-040/isolate_rolloff.py | Одноразовый скрипт удаления лишних сцен из RollOffContainer.blend; удалить после завершения ENV-040 |
+| Logs/ENV-040/verify_roundtrip.py | Одноразовая проверка чистого FBX round-trip; при повторном применении обновить ожидание Y до min −3.245 м и использовать отдельный процесс |
+| Logs/ENV-040/render_preview.py | Неудачный вспомогательный рендер-скрипт; для визуальной проверки использован подключённый Blender look, скрипт не запускался |
