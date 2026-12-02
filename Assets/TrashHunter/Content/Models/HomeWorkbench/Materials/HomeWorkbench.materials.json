@@ -1,8 +1,8 @@
 {
   "asset_id": "HomeWorkbench",
   "format": 1,
-  "source_blend": "TrashHunter/Content/Models/HomeWorkbench/Source/HomeWorkbench.blend",
-  "fbx": "TrashHunter/Content/Models/HomeWorkbench/Export/HomeWorkbench.fbx",
+  "source_blend": "Assets/TrashHunter/Content/Models/HomeWorkbench/Source/HomeWorkbench.blend",
+  "fbx": "Assets/TrashHunter/Content/Models/HomeWorkbench/Export/HomeWorkbench.fbx",
   "materials": [
     "ENV060 Blackened Steel",
     "ENV060 Dark Timber",

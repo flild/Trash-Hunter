@@ -146,14 +146,14 @@ climb-маркеры `SecondYard` не менялись. ENV-050 завершё�
 [Отчёт ENV-050](sessions/2026-12-02-env-050-workshop-facade.md) ·
 [Отчёт ENV-040](sessions/2026-12-02-env-040-roll-off-container.md) ·
 [Передача](relay/blender-environment/HANDOFF.md).
-
-ENV-060 частично выполнен: созданы каталоги `.blend`, FBX и manifests для
-`HomeWorkbench`, `HomeStorageCabinet`, `TraderCounter` и `TraderStockCabinet`.
-Round-trip выявил, что сохранённые библиотеки содержат прежние имена mesh и
-bounds не совпадают с ENV-010; текущие FBX не использовать для Unity.
-В подключённой Blender-сцене появились дубли ENV060-коллекций, сцену не
-сохраняли. Unity-файлы не менялись; исправление необходимо выполнить в чистом
-background Blender процессе. [Частичный отчёт ENV-060](sessions/2026-12-02-env-060-furniture-partial.md) ·
+ENV-060 завершён на Blender-этапе: четыре отдельных ассета пересозданы в чистом
+background Blender 5.3.0 процессе. Round-trip подтвердил bounds, mesh count,
+UV, material slots и префиксы mesh: `HomeWorkbench` 12 mesh, 2,35 × 0,90 × 0,85 м;
+`HomeStorageCabinet` 11 mesh, 2,00 × 0,80 × 1,80 м; `TraderCounter` 7 mesh,
+3,20 × 0,95 × 0,95 м; `TraderStockCabinet` 11 mesh, 1,50 × 0,65 × 2,00 м.
+Preview осмотрен. `WorkshopFacade.blend` и `ENV060_Furniture.blend` не смешивались;
+Unity-файлы, сцены и `SecondYard` не менялись. Unity integration остаётся ENV-090/100.
+[Отчёт ENV-060](sessions/2026-12-02-env-060-furniture.md) ·
 [Передача](relay/blender-environment/HANDOFF.md).
 
 [Список моделей для Blender](design/BLENDER_MODELS.md) сверён со сценами

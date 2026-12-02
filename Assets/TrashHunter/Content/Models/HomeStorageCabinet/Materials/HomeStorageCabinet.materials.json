@@ -1,8 +1,8 @@
 {
   "asset_id": "HomeStorageCabinet",
   "format": 1,
-  "source_blend": "TrashHunter/Content/Models/HomeStorageCabinet/Source/HomeStorageCabinet.blend",
-  "fbx": "TrashHunter/Content/Models/HomeStorageCabinet/Export/HomeStorageCabinet.fbx",
+  "source_blend": "Assets/TrashHunter/Content/Models/HomeStorageCabinet/Source/HomeStorageCabinet.blend",
+  "fbx": "Assets/TrashHunter/Content/Models/HomeStorageCabinet/Export/HomeStorageCabinet.fbx",
   "materials": [
     "ENV060 Blackened Steel",
     "ENV060 Dark Timber",

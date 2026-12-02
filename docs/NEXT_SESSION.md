@@ -1,9 +1,9 @@
-# ENV-060: исправление round-trip мебели убежища и лавки
+# Следующая задача: ENV-090 — интеграция мебели убежища и лавки
 
-Завершить незакрытый Blender-этап ENV-060. Прочитать
-`AGENTS.md`, `docs/README.md`, `docs/PROJECT_STATE.md`, `docs/DEVELOPMENT.md` и
-`docs/relay/blender-environment/{PLAN,CONTEXT,HANDOFF,FILES}.md`. Перед началом
-сверить Git status, реальные сцены, имеющиеся модели и локальные инструкции.
+ENV-060 завершён на Blender-этапе. Перед началом прочитать `AGENTS.md`,
+`docs/README.md`, `docs/PROJECT_STATE.md`, `docs/DEVELOPMENT.md` и
+`docs/relay/blender-environment/{PLAN,CONTEXT,HANDOFF,FILES}.md`; сверить Git
+status и подключённый Unity Editor.
 
 Нужны верстак со свободной рабочей поверхностью, домашний шкаф/полка,
 прилавок и шкаф товара; светильник включать только при основании в аудите.
@@ -19,21 +19,17 @@ ENV-050 завершён в Blender: `WorkshopFacade` содержит 31 меш
 не утверждённый проектный стандарт. [Отчёт ENV-050](sessions/2026-12-02-env-050-workshop-facade.md) ·
 [Передача](relay/blender-environment/HANDOFF.md) · [Очередь](relay/blender-environment/PLAN.md).
 
-В текущей сессии созданы четыре каталога ENV-060, но round-trip подтвердил
-старые имена mesh и неверные bounds: верстак 2,35 × 0,952 × 0,85 м;
-шкаф 1,96 × 0,812 × 1,76 м; прилавок 3,20 × 0,95 × 0,782 м;
-шкаф товара 1,44 × 0,64 × 1,94 м. Не использовать эти FBX в Unity.
-В открытой Blender-сцене возникли дубли ENV060-коллекций; не удалять их и не
-сохранять сцену. Повторить производство в чистом background Blender процессе,
-проверить изолированные `.blend` и FBX по фактическим bounds, UV и material slots.
-Unity Editor 6000.6.9f1 оставлен остановленным; игровые сцены не менялись.
-Подробности: [частичный отчёт ENV-060](sessions/2026-12-02-env-060-furniture-partial.md).
-
-**Готовый промпт нового чата:** «Заверши Blender-этап ENV-060 в
-`F:\\UnityProjects\\Trash-Hunter`: прочитай
-`AGENTS.md`, `docs/NEXT_SESSION.md` и
-`docs/relay/blender-environment/{PLAN,CONTEXT,HANDOFF,FILES}.md`; сверь Git,
-сцены и четыре частичных ассета. Пересоздай/исправь мебель в чистом Blender,
-проверь round-trip FBX bounds, UV и material slots. Не используй нынешние FBX,
-не удаляй дубли в открытой ENV-050 сцене и не меняй Unity-сцены или маркеры
+Четыре готовых ассета прошли source/FBX round-trip: `HomeWorkbench` 12 mesh,
+2,35 × 0,90 × 0,85 м; `HomeStorageCabinet` 11 mesh, 2,00 × 0,80 × 1,80 м;
+`TraderCounter` 7 mesh, 3,20 × 0,95 × 0,95 м; `TraderStockCabinet` 11 mesh,
+1,50 × 0,65 × 2,00 м. У всех проверены UV, material slots и имена mesh.
+Preview осмотрен. Unity Editor оставлен остановленным; игровые сцены не менялись.
+Подробности: [отчёт ENV-060](sessions/2026-12-02-env-060-furniture.md).
+**Готовый промпт нового чата:** «Продолжи ENV-090 в
+`F:\\UnityProjects\\Trash-Hunter`: прочитай `AGENTS.md`,
+`docs/NEXT_SESSION.md`, `docs/PROJECT_STATE.md`, `docs/DEVELOPMENT.md` и
+`docs/relay/blender-environment/{PLAN,CONTEXT,HANDOFF,FILES}.md`. Используй
+прошедшие round-trip ассеты ENV-060, импортируй их только через Unity Editor,
+настрой URP-материалы/простые коллайдеры и замени мебельные блок-ауты в Home и
+Trader, сохранив интерактивные точки. Не меняй `SecondYard` без основания».
 `SecondYard`; обнови документы и handoff по фактическим проверкам».

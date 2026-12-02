@@ -29,11 +29,12 @@
 | Assets/TrashHunter/Content/Models/WorkshopFacade/Source/WorkshopFacade.blend | Постоянный Blender-исходник фасада мастерской ENV-050 |
 | Assets/TrashHunter/Content/Models/WorkshopFacade/Export/WorkshopFacade.fbx | Постоянный FBX фасада мастерской ENV-050 |
 | Assets/TrashHunter/Content/Models/WorkshopFacade/Materials/WorkshopFacade.materials.json | Постоянный манифест материалов ENV-050 |
-| docs/sessions/2026-12-02-env-060-furniture-partial.md | Постоянный отчёт частичного результата ENV-060 и выявленной ошибки round-trip |
-| Assets/TrashHunter/Content/Models/HomeWorkbench/ | Частичный ENV-060: source/FBX/manifest есть, bounds и mesh names не прошли round-trip; не интегрировать |
-| Assets/TrashHunter/Content/Models/HomeStorageCabinet/ | Частичный ENV-060: source/FBX/manifest есть, bounds и mesh names не прошли round-trip; не интегрировать |
-| Assets/TrashHunter/Content/Models/TraderCounter/ | Частичный ENV-060: source/FBX/manifest есть, bounds и mesh names не прошли round-trip; не интегрировать |
-| Assets/TrashHunter/Content/Models/TraderStockCabinet/ | Частичный ENV-060: source/FBX/manifest есть, bounds и mesh names не прошли round-trip; не интегрировать |
+| docs/sessions/2026-12-02-env-060-furniture.md | Постоянный отчёт завершённого Blender-этапа ENV-060 |
+| docs/sessions/2026-12-02-env-060-furniture-partial.md | Исторический отчёт частичного результата ENV-060; не является текущим статусом |
+| Assets/TrashHunter/Content/Models/HomeWorkbench/ | Завершённый Blender-ассет ENV-060; Unity-интеграция не выполнялась |
+| Assets/TrashHunter/Content/Models/HomeStorageCabinet/ | Завершённый Blender-ассет ENV-060; Unity-интеграция не выполнялась |
+| Assets/TrashHunter/Content/Models/TraderCounter/ | Завершённый Blender-ассет ENV-060; Unity-интеграция не выполнялась |
+| Assets/TrashHunter/Content/Models/TraderStockCabinet/ | Завершённый Blender-ассет ENV-060; Unity-интеграция не выполнялась |
 
 - `docs/relay/PLAN.md`, `CONTEXT.md`, `HANDOFF.md`, `FILES.md` принадлежат
   активной Unity-эстафете.
@@ -59,3 +60,7 @@
 | Logs/ENV-040/isolate_rolloff.py | Одноразовый скрипт удаления лишних сцен из RollOffContainer.blend; удалить после завершения ENV-040 |
 | Logs/ENV-040/verify_roundtrip.py | Одноразовая проверка чистого FBX round-trip; при повторном применении обновить ожидание Y до min −3.245 м и использовать отдельный процесс |
 | Logs/ENV-040/render_preview.py | Неудачный вспомогательный рендер-скрипт; для визуальной проверки использован подключённый Blender look, скрипт не запускался |
+| AgentScripts/Blender/build_env060_clean.py | Воспроизводимый чистый background builder четырёх ENV-060 ассетов |
+| AgentScripts/Blender/verify_env060_roundtrip.py | Независимая проверка source `.blend` и FBX round-trip ENV-060 |
+| AgentScripts/Blender/render_env060_previews.py | Batch-рендер четырёх preview в `Logs/ENV-060/` |
+| Logs/ENV-060/roundtrip.json | Фактический результат последней проверки; локальный лог, не включается в Git |
