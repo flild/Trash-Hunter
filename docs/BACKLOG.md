@@ -8,6 +8,8 @@ Blender-эстафета B-010–B-110 и U-010–U-030 закрыта. Итог
 Эстафета окружения ENV-010–ENV-100 закрыта после проверки дворов, убежища и
 лавки в Play Mode на RU. [Итоги закрытия](sessions/2026-12-03-environment-relay-closure.md) ·
 [Отчёт ENV-100](sessions/2026-12-03-env-100-environment-verification.md).
+Последующее исправление мерцания фасадов двух шкафов завершено.
+[Проверка шкафов](sessions/2026-12-03-cabinet-z-fighting.md).
 Последний готовый ассет Blender — телефон `RetroMobile` из коллекции «На связи». [Отчёт B-110](sessions/2026-12-02-b110-retro-mobile.md).
 
 - Игровая интеграция восьми моделей — `in_progress`. Физический поиск с упаковками проверен. Открыта визуальная проверка. [Результаты](sessions/2026-12-02-blender-gameplay-integration.md)
