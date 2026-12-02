@@ -16,6 +16,10 @@
 | Assets/TrashHunter/Content/Models/ConcreteWallKit/Source/ConcreteWallKit.blend | Постоянный Blender-исходник бетонного набора |
 | Assets/TrashHunter/Content/Models/ConcreteWallKit/Export/*.fbx | Постоянные FBX трёх ENV-020 модулей |
 | Assets/TrashHunter/Content/Models/ConcreteWallKit/Materials/*.materials.json | Постоянные манифесты ENV-020 |
+| docs/sessions/2026-12-02-env-030-door-floor-kit.md | Постоянный отчёт завершённого этапа ENV-030 |
+| Assets/TrashHunter/Content/Models/DoorFloorKit/Source/DoorFloorKit.blend | Постоянный Blender-исходник двери и модулей пола ENV-030 |
+| Assets/TrashHunter/Content/Models/DoorFloorKit/Export/DoorFloorKit.fbx | Постоянный FBX ENV-030 с отдельными объектами комплекта |
+| Assets/TrashHunter/Content/Models/DoorFloorKit/Materials/DoorFloorKit.materials.json | Постоянный манифест материалов ENV-030 |
 
 - `docs/relay/PLAN.md`, `CONTEXT.md`, `HANDOFF.md`, `FILES.md` принадлежат
   активной Unity-эстафете.
