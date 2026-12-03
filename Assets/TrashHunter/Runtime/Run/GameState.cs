@@ -379,10 +379,31 @@ namespace TrashHunter
             if (railIndex < 0 || railIndex == lampIndex)
                 return false;
 
-            stored.work |= HomeWork.Repaired;
+            return PublishBenchRepair(lampIndex, railIndex);
+        }
+
+        internal bool InstallRadioDial(HomeItem radio, HomeItem dial)
+        {
+            if (!AtHome || !LootCatalog.IsRadioDial(dial.key))
+                return false;
+
+            var radioIndex = Array.IndexOf(current.home, radio);
+            var dialIndex = Array.IndexOf(current.home, dial);
+            if (radioIndex < 0 || dialIndex < 0)
+                return false;
+
+            var stored = current.home[radioIndex];
+            return catalog[stored.key].benchCheck == BenchCheck.RadioDial && !stored.IsRepaired &&
+                PublishBenchRepair(radioIndex, dialIndex);
+        }
+
+        private bool PublishBenchRepair(int itemIndex, int partIndex)
+        {
+            var stored = current.home[itemIndex];
+            stored.work |= HomeWork.Diagnosed | HomeWork.Repaired;
             var next = current.Copy();
-            next.SetHomeItem(lampIndex, stored);
-            next.RemoveHomeItem(railIndex);
+            next.SetHomeItem(itemIndex, stored);
+            next.RemoveHomeItem(partIndex);
             return Publish(next);
         }
 
@@ -656,8 +677,9 @@ namespace TrashHunter
             (item.work & ~(HomeWork.Dirty | HomeWork.Diagnosed | HomeWork.Repaired)) == 0 &&
             ValidDirt(item.Dirt, entry) &&
             (!item.IsDiagnosed || entry.benchCheck is BenchCheck.Working or BenchCheck.LampHinge ||
-                item.IsRepaired && entry.specialistFee > 0) &&
-            (!item.IsRepaired || item.IsDiagnosed && (entry.benchCheck == BenchCheck.LampHinge || entry.specialistFee > 0));
+                item.IsRepaired && (entry.benchCheck == BenchCheck.RadioDial || entry.specialistFee > 0)) &&
+            (!item.IsRepaired || item.IsDiagnosed &&
+                (entry.benchCheck is BenchCheck.LampHinge or BenchCheck.RadioDial || entry.specialistFee > 0));
 
         private bool TryGeneratePile(RunSnapshot snapshot, SearchPile pile)
         {

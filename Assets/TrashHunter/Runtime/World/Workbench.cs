@@ -4,12 +4,20 @@ namespace TrashHunter
 {
     public sealed class Workbench : MonoBehaviour
     {
+        [System.Serializable]
+        private struct StockModel
+        {
+            public string key;
+            public GameObject view;
+        }
+
         [SerializeField] private Collider surface;
         [SerializeField] private Transform viewingPoint;
         [SerializeField] private GameObject intactLamp;
         [SerializeField] private GameObject crackedLamp;
         [SerializeField] private GameObject repairedLamp;
         [SerializeField] private GameObject turntable;
+        [SerializeField] private StockModel[] stockModels = System.Array.Empty<StockModel>();
         [SerializeField] private BoxCollider repairRail;
         [SerializeField] private Renderer[] intactShell;
         [SerializeField] private Renderer[] crackedShell;
@@ -20,6 +28,7 @@ namespace TrashHunter
         private static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
         private GameObject displayed;
         private Quaternion displayRotation;
+        private WorkbenchInspection inspection;
         private LampWash lampWash;
         private WorkbenchSurfaces crackedSurfaces;
         private HomeItem washingItem;
@@ -27,10 +36,42 @@ namespace TrashHunter
         private Vector3 roomPosition;
         private Quaternion roomRotation;
         private Vector3 railRestPosition;
-        private Vector2 railGrabOffset;
-        private float railDepth;
+        private GameObject repairDial;
+        private Vector3 dialRestPosition;
+        private Vector3 dialRestScale;
+        private Vector3 dialDisplayPosition;
+        private Vector3 dialLocalCenter;
+        private Transform dialMount;
+        private MeshRenderer installedDial;
+        private RadioTuning radioTuning;
+        private Vector2 partGrabOffset;
+        private float partDepth;
 
         internal bool HasManualWash => lampWash != null;
+        internal bool CanTuneRadio => radioTuning != null;
+
+        internal void TuneRadio(int direction) => radioTuning?.Tune(direction);
+
+        internal bool BeginInspection(Camera camera)
+        {
+            if (displayed == null)
+                return false;
+
+            lampWash?.EndStroke();
+            ShowRepairRail(false);
+            HideRepairDial();
+            inspection = new WorkbenchInspection(displayed.transform, camera);
+            return true;
+        }
+
+        internal void MoveInspection(Vector2 delta, bool roll, float scroll) =>
+            inspection.Move(delta, roll, scroll);
+
+        internal void EndInspection()
+        {
+            inspection?.Restore();
+            inspection = null;
+        }
 
         private void Awake()
         {
@@ -80,26 +121,101 @@ namespace TrashHunter
             repairRail.gameObject.SetActive(visible);
         }
 
-        internal bool GrabRepairRail(Camera camera, Vector2 pointer)
+        internal bool ShowRepairDial(string key, Camera camera)
         {
-            if (repairRail == null || !repairRail.gameObject.activeInHierarchy || !camera.pixelRect.Contains(pointer))
+            var model = FindStockModel(key);
+            if (model == null || dialMount == null || installedDial == null)
                 return false;
+            if (repairDial == model)
+                return true;
 
-            Physics.SyncTransforms();
-            if (!repairRail.Raycast(camera.ScreenPointToRay(pointer), out _, camera.farClipPlane))
-                return false;
-
-            var center = camera.WorldToScreenPoint(repairRail.transform.position);
-            railGrabOffset = (Vector2)center - pointer;
-            railDepth = center.z;
+            HideRepairDial();
+            repairDial = model;
+            dialRestPosition = model.transform.localPosition;
+            dialRestScale = model.transform.localScale;
+            var radioBounds = VisibleBounds(displayed);
+            model.SetActive(true);
+            var dialBounds = VisibleBounds(model);
+            var surfaceHeight = dialBounds.min.y;
+            var installedSize = installedDial.bounds.size.magnitude;
+            if (installedSize > 0f)
+            {
+                model.transform.localScale *= installedSize / dialBounds.size.magnitude;
+                dialBounds = VisibleBounds(model);
+            }
+            var right = camera.transform.right;
+            // Leave a gap between the radio and the loose part at the table's resting height.
+            var side = radioBounds.center + right * (Vector3.Dot(radioBounds.extents + dialBounds.extents,
+                new Vector3(Mathf.Abs(right.x), 0f, Mathf.Abs(right.z))) + 0.045f);
+            side.y = surfaceHeight + dialBounds.extents.y;
+            model.transform.position += side - dialBounds.center;
+            dialDisplayPosition = model.transform.localPosition;
+            dialLocalCenter = model.transform.InverseTransformPoint(side);
             return true;
         }
 
-        internal bool MoveRepairRail(Camera camera, Vector2 pointer)
+        internal void HideRepairDial()
         {
-            var center = pointer + railGrabOffset;
-            repairRail.transform.position = camera.ScreenToWorldPoint(new Vector3(center.x, center.y, railDepth));
+            if (repairDial == null)
+                return;
+            repairDial.SetActive(false);
+            repairDial.transform.localPosition = dialRestPosition;
+            repairDial.transform.localScale = dialRestScale;
+            repairDial = null;
+        }
+
+        internal bool GrabRepairPart(Camera camera, Vector2 pointer)
+        {
+            if (!camera.pixelRect.Contains(pointer))
+                return false;
+
+            Vector3 center;
+            if (repairDial != null)
+            {
+                var bounds = VisibleBounds(repairDial);
+                center = camera.WorldToScreenPoint(bounds.center);
+                if (!bounds.IntersectRay(camera.ScreenPointToRay(pointer)))
+                    return false;
+            }
+            else
+            {
+                if (repairRail == null || !repairRail.gameObject.activeInHierarchy)
+                    return false;
+                Physics.SyncTransforms();
+                if (!repairRail.Raycast(camera.ScreenPointToRay(pointer), out _, camera.farClipPlane))
+                    return false;
+                center = camera.WorldToScreenPoint(repairRail.transform.position);
+            }
+
+            partGrabOffset = (Vector2)center - pointer;
+            partDepth = center.z;
+            return true;
+        }
+
+        internal bool MoveRepairPart(Camera camera, Vector2 pointer)
+        {
+            var center = pointer + partGrabOffset;
+            var position = camera.ScreenToWorldPoint(new Vector3(center.x, center.y, partDepth));
+            if (repairDial != null)
+            {
+                var part = repairDial.transform;
+                part.position += position - part.TransformPoint(dialLocalCenter);
+                var mount = camera.WorldToScreenPoint(dialMount.position);
+                var tolerance = camera.pixelHeight * 0.016f;
+                return camera.pixelRect.Contains(pointer) && mount.z > 0f &&
+                    (center - (Vector2)mount).sqrMagnitude <= tolerance * tolerance;
+            }
+
+            repairRail.transform.position = position;
             return camera.pixelRect.Contains(pointer) && PointsAtDamagedMount(camera, center);
+        }
+
+        internal void ResetRepairPart()
+        {
+            if (repairDial != null)
+                repairDial.transform.localPosition = dialDisplayPosition;
+            else
+                ResetRepairRail();
         }
 
         internal void ResetRepairRail() => repairRail.transform.localPosition = railRestPosition;
@@ -129,7 +245,7 @@ namespace TrashHunter
                 "lamp-intact" => intactLamp,
                 "lamp-cracked" or "lamp-a" => item.IsRepaired ? repairedLamp : crackedLamp,
                 "turntable-rp07" => turntable,
-                _ => null
+                _ => FindStockModel(item.key)
             };
             if (displayed != model)
             {
@@ -145,6 +261,9 @@ namespace TrashHunter
                     displayed.SetActive(true);
                 }
             }
+
+            if (model != null && RadioInspection.AppliesTo(item.key))
+                ShowRadio(model, item);
 
             var manualWash = model != null && model == intactLamp && item.IsDirty;
             if (lampWash != null && (!manualWash || !washingItem.Equals(item)))
@@ -165,6 +284,34 @@ namespace TrashHunter
                     alternate ? lampEnamel : safetyPaint, item.Dirt);
         }
 
+        private GameObject FindStockModel(string key) =>
+            System.Array.Find(stockModels, model => model.key == key).view;
+
+        private void ShowRadio(GameObject model, HomeItem item)
+        {
+            var radio = model.transform.Find("RadioSV17");
+            if (radio == null)
+                return;
+            var knob = RadioTuning.FindKnob(radio.gameObject);
+            if (knob == null)
+                return;
+
+            knob.gameObject.SetActive(item.key != "radio-b" || item.IsRepaired);
+            dialMount = radio.Find("InteractionPoints/TuningKnobMount");
+            installedDial = knob.GetComponentInChildren<MeshRenderer>(true);
+            if (knob.gameObject.activeSelf && radioTuning == null)
+                radioTuning = new RadioTuning(radio.gameObject, knob);
+        }
+
+        private static Bounds VisibleBounds(GameObject model)
+        {
+            var renderers = model.GetComponentsInChildren<MeshRenderer>();
+            var bounds = renderers[0].bounds;
+            for (var i = 1; i < renderers.Length; i++)
+                bounds.Encapsulate(renderers[i].bounds);
+            return bounds;
+        }
+
         internal static void ApplyFinish(Renderer[] renderers, Material finish, DirtLevel dirt)
         {
             var properties = new MaterialPropertyBlock();
@@ -179,6 +326,7 @@ namespace TrashHunter
 
         internal void Close()
         {
+            EndInspection();
             ShowRepairRail(false);
             HideModel();
 
@@ -191,6 +339,11 @@ namespace TrashHunter
 
         private void HideModel()
         {
+            HideRepairDial();
+            radioTuning?.Dispose();
+            radioTuning = null;
+            dialMount = null;
+            installedDial = null;
             ClearWash();
             crackedSurfaces?.Dispose();
             crackedSurfaces = null;
@@ -210,6 +363,7 @@ namespace TrashHunter
 
         private void OnDestroy()
         {
+            radioTuning?.Dispose();
             ClearWash();
             crackedSurfaces?.Dispose();
         }

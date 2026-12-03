@@ -129,7 +129,9 @@ namespace TrashHunter
                 else
                 {
                     value = entry.baseValue;
-                    condition = "Крепление заменено. Плафон держится.";
+                    condition = entry.benchCheck == BenchCheck.RadioDial
+                        ? "Ручка установлена. Настройка работает."
+                        : "Крепление заменено. Плафон держится.";
                 }
             }
 

@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace TrashHunter
 {
-    internal enum BenchCheck { None, Working, LampHinge, Specialist }
+    internal enum BenchCheck { None, Working, LampHinge, Specialist, RadioDial }
 
     internal sealed class LootCatalog
     {
@@ -92,6 +92,8 @@ namespace TrashHunter
         }
 
         public Entry this[string id] => entries[id];
+
+        internal static bool IsRadioDial(string id) => id is "dial-a" or "dial-b";
 
         public bool TryGetDefinition(string id, out LootDefinition definition)
         {

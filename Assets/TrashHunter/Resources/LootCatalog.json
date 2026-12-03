@@ -292,6 +292,7 @@
       "name": "Карманный радиоприёмник",
       "tier": 2,
       "baseValue": 26,
+      "benchCheck": 4,
       "conditionDiscount": 14,
       "condition": "Ручки настройки нет.",
       "size": {

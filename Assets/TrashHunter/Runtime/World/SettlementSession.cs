@@ -10,7 +10,7 @@ namespace TrashHunter
         private const int VisibleRows = 5;
         private const string QuestId = QuestCatalog.TraderTurntable;
         private const string TurntableOffer = "trader-turntable-offer";
-        private enum Mode { Home, Trader, Sale, SaleTable, Pause, Continue, Journal, Bench, BenchParts, Repair, Backpack, Evidence, Dialogue }
+        private enum Mode { Home, Trader, Sale, SaleTable, Pause, Continue, Journal, Bench, BenchInspect, BenchParts, Repair, Backpack, Evidence, Dialogue }
 
         [SerializeField] private Workbench workbench;
         [SerializeField] private CounterDisplay counter;
@@ -36,11 +36,11 @@ namespace TrashHunter
         private bool waitForBenchClick;
         private bool pointingAtMount;
         private bool mountFound;
-        private readonly List<HomeItem> railCandidates = new();
-        private int railSelection;
-        private HomeItem? selectedRail;
-        private bool draggingRail;
-        private bool railFitsMount;
+        private readonly List<HomeItem> partCandidates = new();
+        private int partSelection;
+        private HomeItem? selectedPart;
+        private bool draggingPart;
+        private bool partFits;
 
         private bool AtTrader => location == RunLocation.Trader;
         private string Title => strings.Get(AtTrader ? "trader.title" : "home.title");
@@ -124,10 +124,29 @@ namespace TrashHunter
                     }
                     break;
                 case Mode.Bench:
-                    if (cancel)
+                    if (cancel && selectedPart.HasValue && NeedsDial(benchItem, catalog[benchItem.key]))
+                    {
+                        selectedPart = null;
+                        draggingPart = false;
+                        partFits = false;
+                        waitForBenchClick = Mouse.current?.leftButton.isPressed == true;
+                        ShowBench();
+                    }
+                    else if (cancel)
                         ShowStock();
                     else
                         UpdateBench(keyboard);
+                    break;
+                case Mode.BenchInspect:
+                    if (cancel || keyboard.qKey.wasPressedThisFrame)
+                    {
+                        workbench.EndInspection();
+                        waitForBenchClick = Mouse.current?.leftButton.isPressed == true;
+                        mode = Mode.Bench;
+                        ShowBench();
+                    }
+                    else
+                        UpdateBenchInspection(keyboard);
                     break;
                 case Mode.BenchParts:
                     if (cancel)
@@ -136,7 +155,7 @@ namespace TrashHunter
                         ShowBench();
                     }
                     else
-                        UpdateRailSelection(keyboard, confirm);
+                        UpdatePartSelection(keyboard, confirm);
                     break;
                 case Mode.Repair:
                     if (cancel)
@@ -204,7 +223,7 @@ namespace TrashHunter
         {
             if (hud != null)
                 hud.UpdateGoals(state, strings, scenes.HasControl &&
-                    mode is Mode.Home or Mode.Trader or Mode.Evidence or Mode.Bench);
+                    mode is Mode.Home or Mode.Trader or Mode.Evidence or Mode.Bench or Mode.BenchInspect);
         }
 
         private void UpdateStock(Keyboard keyboard, bool confirm, bool cancel)
@@ -269,8 +288,7 @@ namespace TrashHunter
                 counter.IsPointedAt(viewCamera, mouse.position.ReadValue());
         }
 
-        private bool CanUseBench => workbench != null && state.Home.Count > 0 &&
-            catalog[state.Home[selection].key].benchCheck != BenchCheck.None;
+        private bool CanUseBench => workbench != null && state.Home.Count > 0;
 
         private bool ClickedBench()
         {
@@ -284,9 +302,18 @@ namespace TrashHunter
             var entry = catalog[benchItem.key];
             if (Mouse.current?.leftButton.isPressed != true)
                 waitForBenchClick = false;
-            if (draggingRail)
+            if (draggingPart)
             {
-                UpdateRailDrag(Mouse.current);
+                UpdatePartDrag(Mouse.current);
+                return;
+            }
+            if (keyboard.qKey.wasPressedThisFrame && workbench.BeginInspection(viewCamera))
+            {
+                mode = Mode.BenchInspect;
+                var controls = strings.Get("bench.inspectControls");
+                if (workbench.CanTuneRadio)
+                    controls += "     " + strings.Get("bench.tuneRadio");
+                hud.Show(string.Empty, controls, false);
                 return;
             }
             if (workbench.HasManualWash && UpdateManualWash())
@@ -298,7 +325,29 @@ namespace TrashHunter
                 ApplyWork(HomeWork.Diagnosed);
             else if (NeedsRepair(benchItem, entry))
                 UpdateMountSearch(keyboard, entry);
+            else if (NeedsDial(benchItem, entry))
+            {
+                if (keyboard.rKey.wasPressedThisFrame)
+                    BeginPartSelection(entry, radio: true);
+                else
+                    TryGrabPart();
+            }
+            else
+                TuneRadio(keyboard);
         }
+
+        private void UpdateBenchInspection(Keyboard keyboard)
+        {
+            var mouse = Mouse.current;
+            var delta = mouse?.rightButton.isPressed == true ? mouse.delta.ReadValue() : Vector2.zero;
+            var roll = keyboard.leftShiftKey.isPressed || keyboard.rightShiftKey.isPressed;
+            workbench.MoveInspection(delta, roll, mouse?.scroll.ReadValue().y ?? 0f);
+            TuneRadio(keyboard);
+        }
+
+        private void TuneRadio(Keyboard keyboard) =>
+            workbench.TuneRadio((keyboard.rightArrowKey.wasPressedThisFrame ? 1 : 0) -
+                (keyboard.leftArrowKey.wasPressedThisFrame ? 1 : 0));
 
         private bool UpdateManualWash()
         {
@@ -327,39 +376,15 @@ namespace TrashHunter
         {
             if (mountFound && keyboard.rKey.wasPressedThisFrame)
             {
-                railCandidates.Clear();
-                foreach (var item in state.Home)
-                {
-                    if (item.key == "strip-a" || item.key == entry.repairPart)
-                        railCandidates.Add(item);
-                }
-
-                if (railCandidates.Count > 0)
-                {
-                    railSelection = Mathf.Max(0, selectedRail.HasValue ? railCandidates.IndexOf(selectedRail.Value) : 0);
-                    mode = Mode.BenchParts;
-                    workbench.ShowRepairRail(false);
-                    hud.Inspection.Hide();
-                    hud.Show(string.Empty, string.Empty, false);
-                    hud.ShowError(null);
-                    ShowRails();
-                }
-                else
-                    ShowBench("bench.noRails");
+                BeginPartSelection(entry, radio: false);
                 return;
             }
 
             var mouse = Mouse.current;
             if (mouse?.rightButton.isPressed == true)
                 workbench.RotateLamp(mouse.delta.ReadValue().x);
-            else if (selectedRail.HasValue && mouse != null && !waitForBenchClick &&
-                mouse.leftButton.wasPressedThisFrame &&
-                workbench.GrabRepairRail(viewCamera, mouse.position.ReadValue()))
-            {
-                draggingRail = true;
-                ShowBench();
+            else if (TryGrabPart())
                 return;
-            }
 
             var pointed = !mountFound && mouse != null && !mouse.rightButton.isPressed &&
                 workbench.PointsAtDamagedMount(viewCamera, mouse.position.ReadValue());
@@ -375,32 +400,73 @@ namespace TrashHunter
             ShowBench();
         }
 
-        private void UpdateRailDrag(Mouse mouse)
+        private void BeginPartSelection(LootCatalog.Entry entry, bool radio)
         {
-            var fits = mouse != null && workbench.MoveRepairRail(viewCamera, mouse.position.ReadValue());
+            partCandidates.Clear();
+            foreach (var item in state.Home)
+            {
+                if (radio ? LootCatalog.IsRadioDial(item.key) : item.key == "strip-a" || item.key == entry.repairPart)
+                    partCandidates.Add(item);
+            }
+
+            if (partCandidates.Count == 0)
+            {
+                ShowBench(radio ? "bench.noDials" : "bench.noRails");
+                return;
+            }
+
+            partSelection = Mathf.Max(0, selectedPart.HasValue ? partCandidates.IndexOf(selectedPart.Value) : 0);
+            mode = Mode.BenchParts;
+            workbench.ShowRepairRail(false);
+            workbench.HideRepairDial();
+            hud.Inspection.Hide();
+            hud.Show(string.Empty, string.Empty, false);
+            hud.ShowError(null);
+            ShowParts();
+        }
+
+        private bool TryGrabPart()
+        {
+            var mouse = Mouse.current;
+            if (!selectedPart.HasValue || mouse == null || waitForBenchClick ||
+                !mouse.leftButton.wasPressedThisFrame ||
+                !workbench.GrabRepairPart(viewCamera, mouse.position.ReadValue()))
+                return false;
+
+            draggingPart = true;
+            ShowBench();
+            return true;
+        }
+
+        private void UpdatePartDrag(Mouse mouse)
+        {
+            var fits = mouse != null && workbench.MoveRepairPart(viewCamera, mouse.position.ReadValue());
+            var radio = NeedsDial(benchItem, catalog[benchItem.key]);
             if (mouse != null && mouse.leftButton.isPressed && !mouse.leftButton.wasReleasedThisFrame)
             {
-                if (fits != railFitsMount)
+                if (fits != partFits)
                 {
-                    railFitsMount = fits;
+                    partFits = fits;
                     ShowBench();
                 }
                 return;
             }
 
-            draggingRail = false;
-            railFitsMount = false;
-            workbench.ResetRepairRail();
+            draggingPart = false;
+            partFits = false;
+            workbench.ResetRepairPart();
             var released = mouse?.leftButton.wasReleasedThisFrame == true;
             if (!released || !fits)
             {
-                ShowBench(released ? "bench.railMiss" : null);
+                ShowBench(released ? (radio ? "bench.dialMiss" : "bench.railMiss") : null);
                 return;
             }
 
-            if (state.InstallLampMount(benchItem, selectedRail.Value))
+            var part = selectedPart.Value;
+            var installed = radio ? state.InstallRadioDial(benchItem, part) : state.InstallLampMount(benchItem, part);
+            if (installed)
             {
-                selectedRail = null;
+                selectedPart = null;
                 for (var i = 0; i < state.Home.Count; i++)
                 {
                     if (state.Home[i].Equals(benchItem))
@@ -411,52 +477,58 @@ namespace TrashHunter
                 }
                 ShowBench();
             }
-            else if (!state.TryGetHomeItem(selectedRail.Value, out _))
+            else if (!state.TryGetHomeItem(part, out _))
             {
-                selectedRail = null;
-                ShowBench("bench.railUnavailable");
+                selectedPart = null;
+                ShowBench(radio ? "bench.dialUnavailable" : "bench.railUnavailable");
             }
             else
                 ShowBench();
         }
 
-        private void UpdateRailSelection(Keyboard keyboard, bool confirm)
+        private void UpdatePartSelection(Keyboard keyboard, bool confirm)
         {
             if (confirm)
             {
-                var candidate = railCandidates[railSelection];
-                if (candidate.key != catalog[benchItem.key].repairPart || !state.TryGetHomeItem(candidate, out _))
+                var candidate = partCandidates[partSelection];
+                var entry = catalog[benchItem.key];
+                var radio = NeedsDial(benchItem, entry);
+                var fits = radio ? LootCatalog.IsRadioDial(candidate.key) : candidate.key == entry.repairPart;
+                if (!fits || !state.TryGetHomeItem(candidate, out _))
                 {
-                    ShowRails("bench.railRejected");
+                    ShowParts(radio ? "bench.dialUnavailable" : "bench.railRejected");
                     return;
                 }
 
-                selectedRail = candidate;
+                selectedPart = candidate;
+                if (radio)
+                    waitForBenchClick = Mouse.current?.leftButton.isPressed == true;
                 mode = Mode.Bench;
                 ShowBench();
             }
             else if (keyboard.upArrowKey.wasPressedThisFrame || keyboard.downArrowKey.wasPressedThisFrame)
             {
                 var step = keyboard.upArrowKey.wasPressedThisFrame ? -1 : 1;
-                railSelection = Mathf.Clamp(railSelection + step, 0, railCandidates.Count - 1);
-                ShowRails();
+                partSelection = Mathf.Clamp(partSelection + step, 0, partCandidates.Count - 1);
+                ShowParts();
             }
         }
 
-        private void ShowRails(string feedback = null)
+        private void ShowParts(string feedback = null)
         {
             var rows = new StringBuilder();
-            var first = Mathf.Clamp(railSelection - VisibleRows / 2, 0, Mathf.Max(0, railCandidates.Count - VisibleRows));
-            for (var i = first; i < Mathf.Min(first + VisibleRows, railCandidates.Count); i++)
+            var first = Mathf.Clamp(partSelection - VisibleRows / 2, 0, Mathf.Max(0, partCandidates.Count - VisibleRows));
+            for (var i = first; i < Mathf.Min(first + VisibleRows, partCandidates.Count); i++)
             {
-                var item = railCandidates[i];
+                var item = partCandidates[i];
                 var condition = strings.Get($"item.{item.key}.saleCondition", catalog[item.key].condition);
                 var label = $"{ItemLabel(item)} · {condition}";
-                rows.AppendLine(i == railSelection ? $"<color=#F0C776>›  {label}</color>" : $"    {label}");
+                rows.AppendLine(i == partSelection ? $"<color=#F0C776>›  {label}</color>" : $"    {label}");
             }
 
-            view.Show(strings.Get("bench.chooseRail"), ItemLabel(benchItem), rows.ToString().TrimEnd(),
-                strings.Get("bench.railControls"), feedback == null ? null : strings.Get(feedback),
+            var radio = NeedsDial(benchItem, catalog[benchItem.key]);
+            view.Show(strings.Get(radio ? "bench.chooseDial" : "bench.chooseRail"), ItemLabel(benchItem), rows.ToString().TrimEnd(),
+                strings.Get(radio ? "bench.dialControls" : "bench.railControls"), feedback == null ? null : strings.Get(feedback),
                 isWarning: feedback != null, homeStock: true);
         }
 
@@ -476,7 +548,18 @@ namespace TrashHunter
 
             var entry = catalog[benchItem.key];
             workbench.Show(benchItem);
-            workbench.ShowRepairRail(selectedRail.HasValue && NeedsRepair(benchItem, entry));
+            workbench.ShowRepairRail(selectedPart.HasValue && NeedsRepair(benchItem, entry));
+            var needsDial = NeedsDial(benchItem, entry);
+            if (needsDial && selectedPart.HasValue)
+            {
+                if (!workbench.ShowRepairDial(selectedPart.Value.key, viewCamera))
+                {
+                    selectedPart = null;
+                    notice = "bench.dialUnavailable";
+                }
+            }
+            else
+                workbench.HideRepairDial();
             view.Hide();
             hud.Inspection.Show(ItemLabel(benchItem), Describe(benchItem, entry, entry.condition, true), twoLines: true);
             var keys = new StringBuilder();
@@ -489,11 +572,11 @@ namespace TrashHunter
             var hint = string.Empty;
             if (NeedsRepair(benchItem, entry))
             {
-                if (selectedRail.HasValue)
+                if (selectedPart.HasValue)
                 {
-                    if (!draggingRail)
+                    if (!draggingPart)
                         keys.AppendLine(strings.Get("bench.railOptions"));
-                    keys.AppendLine(strings.Get(draggingRail ? "bench.railRelease" : "bench.railDrag"));
+                    keys.AppendLine(strings.Get(draggingPart ? "bench.railRelease" : "bench.railDrag"));
                 }
                 else
                 {
@@ -502,16 +585,32 @@ namespace TrashHunter
                 }
                 if (notice != null)
                     hint = strings.Get(notice);
-                else if (railFitsMount)
+                else if (partFits)
                     hint = strings.Get("bench.railAligned");
-                else if (selectedRail.HasValue)
-                    hint = string.Format(strings.Get("bench.railSelected"), ItemLabel(selectedRail.Value));
+                else if (selectedPart.HasValue)
+                    hint = string.Format(strings.Get("bench.railSelected"), ItemLabel(selectedPart.Value));
                 else if (mountFound)
                     hint = strings.Get("bench.mountFound");
                 else if (pointingAtMount)
                     hint = strings.Get("bench.mountTarget");
             }
-            keys.Append(strings.Get("bench.close"));
+            if (needsDial)
+            {
+                if (!draggingPart)
+                    keys.AppendLine(strings.Get("bench.pickDial"));
+                if (selectedPart.HasValue)
+                    keys.AppendLine(strings.Get(draggingPart ? "bench.dialRelease" : "bench.dialDrag"));
+                if (notice != null)
+                    hint = strings.Get(notice);
+                else if (partFits)
+                    hint = strings.Get("bench.dialAligned");
+                else if (selectedPart.HasValue)
+                    hint = string.Format(strings.Get("bench.railSelected"), ItemLabel(selectedPart.Value));
+            }
+            else if (workbench.CanTuneRadio)
+                keys.AppendLine(strings.Get("bench.tuneRadio"));
+            keys.Append(strings.Get("bench.inspect")).Append("     ")
+                .Append(strings.Get(needsDial && selectedPart.HasValue ? "bench.cancelDial" : "bench.close"));
             hud.Show(hint, keys.ToString(), false);
             hud.ShowError(state.Error == null ? null : strings.Get("bench.saveFailed"));
         }
@@ -522,10 +621,15 @@ namespace TrashHunter
         private static bool NeedsRepair(HomeItem item, LootCatalog.Entry entry) =>
             item.IsDiagnosed && !item.IsRepaired && entry.benchCheck == BenchCheck.LampHinge;
 
+        private static bool NeedsDial(HomeItem item, LootCatalog.Entry entry) =>
+            !item.IsRepaired && entry.benchCheck == BenchCheck.RadioDial;
+
         private string Describe(HomeItem item, LootCatalog.Entry entry, string fallback, bool atBench)
         {
             if (item.IsRepaired && entry.specialistFee > 0)
                 return strings.Get($"item.{item.key}.repairCondition", entry.specialistCondition);
+            if (item.IsRepaired && entry.benchCheck == BenchCheck.RadioDial)
+                return strings.Get("bench.radioRepaired", fallback);
 
             var visible = item.IsRepaired ? strings.Get("bench.repaired", fallback)
                 : strings.Get($"item.{item.key}.{(atBench ? "condition" : "saleCondition")}", fallback);
@@ -794,8 +898,14 @@ namespace TrashHunter
             var label = ItemLabel(item);
             var entry = catalog[item.key];
             var feature = item.IsDirty ? "bench.stockDirty" : item.IsRepaired
-                ? (entry.specialistFee > 0 ? $"item.{item.key}.repairStock" : "bench.stockRepaired")
-                : entry.benchCheck == BenchCheck.LampHinge ? "bench.stockDamaged" : null;
+                ? (entry.specialistFee > 0 ? $"item.{item.key}.repairStock"
+                    : entry.benchCheck == BenchCheck.RadioDial ? "bench.stockDialInstalled" : "bench.stockRepaired")
+                : entry.benchCheck switch
+                {
+                    BenchCheck.LampHinge => "bench.stockDamaged",
+                    BenchCheck.RadioDial => "bench.stockDialMissing",
+                    _ => null
+                };
             return feature == null ? label : $"{label} · {strings.Get(feature)}";
         }
 
@@ -924,15 +1034,15 @@ namespace TrashHunter
 
         private void CloseBench()
         {
-            if (mode is not (Mode.Bench or Mode.BenchParts))
+            if (mode is not (Mode.Bench or Mode.BenchInspect or Mode.BenchParts))
                 return;
 
             mountFound = false;
             pointingAtMount = false;
-            selectedRail = null;
-            draggingRail = false;
-            railFitsMount = false;
-            railCandidates.Clear();
+            selectedPart = null;
+            draggingPart = false;
+            partFits = false;
+            partCandidates.Clear();
             workbench.Close();
             hud.Inspection.Hide();
             hud.Show(string.Empty, string.Empty, false);
