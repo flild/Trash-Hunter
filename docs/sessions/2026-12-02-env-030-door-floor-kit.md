@@ -1,7 +1,7 @@
 # Дверь и пол ENV-030
 
 2 декабря 2026 завершён этап ENV-030. Создан набор
-`Assets/TrashHunter/Content/Models/DoorFloorKit/`: редактируемый исходник
+`Assets/TrashHunter/Content/Models/Environment/DoorFloorKit/`: редактируемый исходник
 Blender, единый FBX с отдельными объектами и манифест материалов.
 
 ## Состав и размеры

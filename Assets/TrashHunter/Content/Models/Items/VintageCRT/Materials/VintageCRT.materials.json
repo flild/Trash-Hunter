@@ -1,0 +1,58 @@
+{
+  "asset_id": "VintageCRT",
+  "format": 1,
+  "source_blend": "Assets/TrashHunter/Content/Models/Items/VintageCRT/Source/VintageCRT.blend",
+  "fbx": "Assets/TrashHunter/Content/Models/Items/VintageCRT/Export/VintageCRT.fbx",
+  "materials": [
+    "CRT_Antenna_Metal",
+    "CRT_Back_Phenolic",
+    "CRT_Phenolic_Controls",
+    "CRT_Repair_Paper",
+    "CRT_Smoked_Glass",
+    "CRT_Vents_And_Feet",
+    "CRT_Wood_Cabinet"
+  ],
+  "textures": [
+    {
+      "source_name": "VintageCRT_BaseColor.png",
+      "project_path": "Assets/TrashHunter/Content/Models/Items/VintageCRT/Textures/VintageCRT_BaseColor.png"
+    }
+  ],
+  "unity_note": "Unity .mat assets are created/configured during U-* integration; FBX material slots remain intact.",
+  "pose": "Unpowered set with deployed aerial. No animation is authored.",
+  "orientation_blender": {
+    "front": "-Y",
+    "up": "+Z",
+    "units": "meters"
+  },
+  "collider_blender": {
+    "center": [
+      0,
+      0,
+      -0.004
+    ],
+    "size": [
+      0.476,
+      0.344,
+      0.368
+    ],
+    "note": "Cabinet, controls and feet only. The aerial is visual."
+  },
+  "parts_blender": {
+    "Volume_Knob": "Y rotation",
+    "Channel_Knob": "Y rotation",
+    "Antenna_Left": "joint at lower end",
+    "Antenna_Right": "joint at lower end"
+  },
+  "inspect_blender": {
+    "repair_label": [
+      -0.075,
+      0.165,
+      -0.033
+    ]
+  },
+  "material_notes": {
+    "CRT_Smoked_Glass": "Opaque cool glass. No emission. Roughness 0.32; use a smoothness near 0.68 in URP.",
+    "CRT_Antenna_Metal": "Metallic 0.65, roughness 0.38."
+  }
+}

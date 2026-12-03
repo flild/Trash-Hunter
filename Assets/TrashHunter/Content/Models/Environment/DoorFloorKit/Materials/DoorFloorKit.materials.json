@@ -1,0 +1,15 @@
+{
+  "asset_id": "DoorFloorKit",
+  "format": 1,
+  "source_blend": "Assets/TrashHunter/Content/Models/Environment/DoorFloorKit/Source/DoorFloorKit.blend",
+  "fbx": "Assets/TrashHunter/Content/Models/Environment/DoorFloorKit/Export/DoorFloorKit.fbx",
+  "materials": [
+    "Painted steel | muted green",
+    "Weathered painted door",
+    "Concrete threshold",
+    "Worn concrete floor",
+    "Floor edge | darker concrete"
+  ],
+  "textures": [],
+  "unity_note": "Assign existing Dark_Metal.mat to frame/hardware and Concrete.mat to threshold/floor during integration; FBX material slots are preserved."
+}

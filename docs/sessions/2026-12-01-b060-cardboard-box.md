@@ -9,7 +9,7 @@
 для этикетки. Поиск во внешних каталогах не подтвердил готовую основу с
 нужными клапанами и проверяемой лицензией. Сторонних материалов в модели нет.
 
-| Файл в `Assets/TrashHunter/Content/Models/CardboardBox` | Содержимое |
+| Файл в `Assets/TrashHunter/Content/Models/Items/CardboardBox` | Содержимое |
 |---|---|
 | `Source/CardboardBox.blend` | Четыре клапана с осями сгиба, позы `Closed` на кадре 1 и `Open` на кадре 24, ориентиры коллизии, шва и содержимого |
 | `Export/CardboardBox.fbx` | Закрытая статическая поза |

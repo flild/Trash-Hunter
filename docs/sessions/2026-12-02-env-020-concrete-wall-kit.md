@@ -1,7 +1,7 @@
 # Бетонный модульный набор ENV-020
 
 2 декабря 2026 завершён ENV-020 новой Blender-эстафеты. Созданы исходник
-`Assets/TrashHunter/Content/Models/ConcreteWallKit/Source/ConcreteWallKit.blend`,
+`Assets/TrashHunter/Content/Models/Environment/ConcreteWallKit/Source/ConcreteWallKit.blend`,
 FBX-модули `Wall_Straight_2m`, `Wall_Corner_90deg`, `Wall_DoorOpening_2m`
 и их манифесты материалов.
 

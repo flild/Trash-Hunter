@@ -4,7 +4,7 @@
 
 ## Результат
 
-Одна модель по C-117 и C-120 в `Assets/TrashHunter/Content/Models/Radio/`.
+Одна модель по C-117 и C-120 в `Assets/TrashHunter/Content/Models/Items/Radio/`.
 
 | Файл внутри Radio | Назначение |
 |---|---|

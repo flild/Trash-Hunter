@@ -4,7 +4,7 @@
 
 Каталог добычи содержит две самостоятельные находки `dial-a` и `dial-b`.
 Их общая модель находится в
-`F:\UnityProjects\Trash-Hunter\Assets\TrashHunter\Content\Models\RadioTuningKnob`.
+`F:\UnityProjects\Trash-Hunter\Assets\TrashHunter\Content\Models\Items\RadioTuningKnob`.
 Внешний профиль и указатель взяты из `Tuning_Knob_REMOVABLE` радиоприёмника
 B-020. В задней стенке сделано глухое посадочное гнездо. Текстура авторская.
 

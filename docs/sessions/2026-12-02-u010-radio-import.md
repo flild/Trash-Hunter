@@ -4,7 +4,7 @@
 
 Для проверки выбран `Radio.fbx` из B-020, входной ассет этапа U-020.
 Подключённый Unity Editor 6000.6.9f1 целевым переимпортом загрузил
-`Assets/TrashHunter/Content/Models/Radio/Export/Radio.fbx` и PNG из
+`Assets/TrashHunter/Content/Models/Items/Radio/Export/Radio.fbx` и PNG из
 манифеста модели. Замеры сделаны на экземпляре в служебной сцене предпросмотра.
 Сцена предпросмотра закрыта, активная сцена и её состояние сохранения
 совпали с исходными, Editor завершил проверку в Edit Mode.

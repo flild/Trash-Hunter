@@ -11,7 +11,7 @@ using Object = UnityEngine.Object;
 public static class AuthorSearchYards
 {
     private const string UndoLabel = "Install search yard models";
-    private const string Models = "Assets/TrashHunter/Content/Models";
+    private const string Models = "Assets/TrashHunter/Content/Models/Environment";
     private const float Tolerance = 0.003f;
     private static readonly string[] Yards = { "ContainerSearch", "SecondYard" };
     private static readonly Dictionary<string, int> MeshCounts = new()

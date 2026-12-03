@@ -9,7 +9,7 @@
 нарисованы в атласе. В Retro Office Pack проигрывателя нет. Поиск в Poly Haven
 подходящую сборку не подтвердил. Геометрия и текстура созданы для проекта.
 
-Файлы находятся в `F:\UnityProjects\Trash-Hunter\Assets\TrashHunter\Content\Models\RecordPlayerRP07`.
+Файлы находятся в `F:\UnityProjects\Trash-Hunter\Assets\TrashHunter\Content\Models\Items\RecordPlayerRP07`.
 
 | Путь внутри ассета | Содержимое |
 |---|---|

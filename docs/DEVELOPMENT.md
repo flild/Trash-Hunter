@@ -702,21 +702,25 @@ unity command script eval @pipeline -- $import
 
 | Путь от корня | Содержание |
 |---|---|
-| `Assets/TrashHunter/Scenes/` | Игровые сцены. `Startup` начинает загрузку игрового сеанса, `ContainerSearch` содержит площадку поиска, `Home` содержит домашний запас и выходы, `Trader` — место торговли и выход домой. |
-| `Assets/TrashHunter/Content/Search/` | Ассеты поиска в `Materials/`, `Meshes/`, `Prefabs/` и `Textures/`. |
+| `Assets/TrashHunter/Scenes/` | Список сборки начинается с `Startup`, далее `ContainerSearch`, `Home`, `Trader` и `SecondYard`. |
+| `Assets/TrashHunter/Content/Models/Environment/` | Модели дворов, строительные модули и мебель. |
+| `Assets/TrashHunter/Content/Models/Items/` | Модели находок, упаковок и поясной сумки. |
+| `Assets/TrashHunter/Content/Search/` | Общие материалы и текстуры поиска, меши кучи, префабы игрока и HUD. |
 | `Assets/TrashHunter/Runtime/` | `World/` для загрузки и областей сцен, `Run/` для состояния и автослота, `Search/` для поиска и игрока, `Inventory/` для сумки и каталога, `Ui/` для представлений и строк. |
-| `Assets/TrashHunter/Editor/` | Окно авторинга сюжетного эпизода и запись каталога тем. |
+| `Assets/TrashHunter/Editor/` | Окна редактирования сюжетного эпизода и сохранений. |
 | `Assets/TrashHunter/Resources/` | Каталоги добычи, квестов, фактов главы и тем старьёвщика, строки RU/EN. Пути относительно `Resources` используются при загрузке. |
-| `Assets/Diagnostics/` | Техническая сцена `SetupCheck`. Шаблонная `SampleScene` находится в `Assets/Scenes/`. |
-| `Assets/Settings/` | Профили рендера Unity и общий Input Actions в `Input/`. |
-| `AgentScripts/` | `Authoring/` для авторинга, `Diagnostics/` для проверки установки, `Verification/` для проверок и замеров, `Fixtures/` для их входных данных. |
+| `Assets/Diagnostics/` | Техническая сцена `SetupCheck` для проверки установки. |
+| `Assets/Settings/` | Профили рендера Unity, общий `PipelineVolumeProfile` и Input Actions в `Input/`. |
+| `AgentScripts/` | `Authoring/` для авторинга, `Blender/` для экспорта моделей, `Diagnostics/` для диагностики, `Verification/` для проверок и замеров, `Fixtures/` для их входных данных. |
 
-В `ContainerSearch` окружение лежит в `Environment`, свет в `Lighting`,
-выход, точки входа и стартовая сумка в `Interaction Points`, экземпляры
-предметов в `Search Items`, маркеры прежних укладок в `Legacy Layouts`.
-`Search Scope` и `EventSystem` находятся в корне. Координатор и область
-сцены находят их среди корневых объектов. В Home и Trader точки Home Entry и Trader Entry лежат под своими областями. Сохраняйте точки входа и выходы в сериализованных
-ссылках, перемещайте ассеты и сцены через Editor с сохранением GUID.
+В обоих дворах окружение лежит в `Environment`, свет в `Lighting`,
+выход, точки входа и стартовая сумка в `Interaction Points`. Объекты
+поиска лежат в `Search Items`, а сохранённые маркеры ручных укладок —
+в `Layout Reference Poses`. В `Home` и `Trader` оболочка комнаты и дверь
+сгруппированы в `Environment/Room Shell` и `Environment/Entrance`.
+Точки входа остаются под областями своих сцен. Области сцен и
+`EventSystem` находятся в корне, где их находит игровой код.
+Перемещайте сцены и ассеты через Editor с сохранением GUID.
 
 ## Официальные инструкции
 

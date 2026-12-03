@@ -139,7 +139,8 @@
 [Импорт моделей](https://docs.unity.com/en-us/engine/6000.6/manual/assets-and-media/asset-types/models/importing/importing-model-files) ·
 [Масштаб FBX](https://docs.unity.com/en-us/engine/6000.6/manual/assets-and-media/asset-types/models/importing/fbximporter-model).
 
-Для каждого ассета используй папку `Assets/TrashHunter/Content/Models/<AssetId>/`
+Для моделей используй `Assets/TrashHunter/Content/Models/` и подпапку
+`Environment/<AssetId>/` для окружения или `Items/<AssetId>/` для предметов
 с исходником в `Source/`, FBX в `Export/`, использованными изображениями в
 `Textures/` и манифестом `<AssetId>.materials.json` в `Materials/`. Экспортёр
 сохраняет относительные пути к текстурам. Материалы Unity настраиваются при

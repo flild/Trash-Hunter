@@ -12,10 +12,10 @@
 Для `Radio` результатом будут:
 
 ```text
-Assets/TrashHunter/Content/Models/Radio/Source/Radio.blend
-Assets/TrashHunter/Content/Models/Radio/Export/Radio.fbx
-Assets/TrashHunter/Content/Models/Radio/Materials/Radio.materials.json
-Assets/TrashHunter/Content/Models/Radio/Textures/<использованные изображения>
+Assets/TrashHunter/Content/Models/Items/Radio/Source/Radio.blend
+Assets/TrashHunter/Content/Models/Items/Radio/Export/Radio.fbx
+Assets/TrashHunter/Content/Models/Items/Radio/Materials/Radio.materials.json
+Assets/TrashHunter/Content/Models/Items/Radio/Textures/<использованные изображения>
 ```
 
 Скрипт экспортирует видимые меши текущей сцены или коллекции, копирует внешние

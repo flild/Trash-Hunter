@@ -1,0 +1,73 @@
+{
+  "asset_id": "FoldingLampSV04",
+  "format": 1,
+  "source_blend": "Assets/TrashHunter/Content/Models/Items/FoldingLampSV04/Source/FoldingLampSV04.blend",
+  "fbx": "Assets/TrashHunter/Content/Models/Items/FoldingLampSV04/Export/FoldingLampSV04.fbx",
+  "materials": [
+    "SV04_Clean_Enamel",
+    "SV04_Graphite",
+    "SV04_Model_Plate",
+    "SV04_Mount_Cast",
+    "SV04_Oxide_Switch",
+    "SV04_Replacement_Steel",
+    "SV04_Satin_Steel",
+    "SV04_Warm_Diffuser"
+  ],
+  "textures": [
+    {
+      "source_name": "SV04_BaseColor.png",
+      "project_path": "Assets/TrashHunter/Content/Models/Items/FoldingLampSV04/Textures/SV04_BaseColor.png"
+    }
+  ],
+  "unity_note": "Unity .mat assets are created/configured during U-* integration; FBX material slots remain intact.",
+  "variants": {
+    "Intact": {
+      "fbx": "Assets/TrashHunter/Content/Models/Items/FoldingLampSV04/Export/FoldingLampSV04.fbx",
+      "materials": [
+        "SV04_Clean_Enamel",
+        "SV04_Graphite",
+        "SV04_Model_Plate",
+        "SV04_Mount_Cast",
+        "SV04_Oxide_Switch",
+        "SV04_Satin_Steel",
+        "SV04_Warm_Diffuser"
+      ]
+    },
+    "Cracked": {
+      "fbx": "Assets/TrashHunter/Content/Models/Items/FoldingLampSV04/Export/FoldingLampSV04_Cracked.fbx",
+      "materials": [
+        "SV04_Clean_Enamel",
+        "SV04_Graphite",
+        "SV04_Model_Plate",
+        "SV04_Mount_Cast",
+        "SV04_Oxide_Switch",
+        "SV04_Satin_Steel",
+        "SV04_Warm_Diffuser"
+      ]
+    },
+    "Repaired": {
+      "fbx": "Assets/TrashHunter/Content/Models/Items/FoldingLampSV04/Export/FoldingLampSV04_Repaired.fbx",
+      "materials": [
+        "SV04_Clean_Enamel",
+        "SV04_Graphite",
+        "SV04_Model_Plate",
+        "SV04_Mount_Cast",
+        "SV04_Oxide_Switch",
+        "SV04_Replacement_Steel",
+        "SV04_Satin_Steel",
+        "SV04_Warm_Diffuser"
+      ]
+    }
+  },
+  "rail_seat_blender_m": [
+    -0.218,
+    -0.127,
+    0.066
+  ],
+  "rail_pin_axis_blender": "Y",
+  "collider_size_unity_m": [
+    0.62,
+    0.32,
+    0.34
+  ]
+}

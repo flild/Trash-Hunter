@@ -118,7 +118,7 @@ public static class AuthorSettlementFurniture
         var surface = Box(room, surfaceName);
         var target = baseBox.bounds;
         target.Encapsulate(surface.bounds);
-        var path = $"Assets/TrashHunter/Content/Models/{asset}/Export/{asset}.fbx";
+        var path = $"Assets/TrashHunter/Content/Models/Environment/{asset}/Export/{asset}.fbx";
         var source = AssetDatabase.LoadAssetAtPath<GameObject>(path);
         Require(source != null, $"Missing {path}.");
         var existing = room.Find(asset);

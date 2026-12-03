@@ -13,7 +13,7 @@ public static class BindRadioInspection
         if (EditorApplication.isPlayingOrWillChangePlaymode)
             throw new InvalidOperationException("Exit Play Mode before authoring.");
         var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(
-            "Assets/TrashHunter/Content/Models/Radio/Prefabs/RadioSV17.prefab");
+            "Assets/TrashHunter/Content/Models/Items/Radio/Prefabs/RadioSV17.prefab");
         if (prefab == null)
             throw new InvalidOperationException("SV-17 prefab is missing.");
 

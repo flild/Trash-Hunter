@@ -8,7 +8,7 @@ Retro Phone из Retro Office Pack адаптирован для коллекц�
 с наклейкой «Дворовая мастерская» и обведённым условным номером 01-47.
 Точный размер и номер выбраны для этого ассета. [Лицензия CC0 и исходные файлы](../THIRD_PARTY_NOTICES.md).
 
-Ассет лежит в `F:\UnityProjects\Trash-Hunter\Assets\TrashHunter\Content\Models\RetroMobile`.
+Ассет лежит в `F:\UnityProjects\Trash-Hunter\Assets\TrashHunter\Content\Models\Items\RetroMobile`.
 
 | Путь внутри ассета | Содержимое |
 |---|---|

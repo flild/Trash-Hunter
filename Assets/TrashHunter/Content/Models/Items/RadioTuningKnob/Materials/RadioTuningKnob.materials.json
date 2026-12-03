@@ -1,0 +1,18 @@
+{
+  "asset_id": "RadioTuningKnob",
+  "format": 1,
+  "source_blend": "Assets/TrashHunter/Content/Models/Items/RadioTuningKnob/Source/RadioTuningKnob.blend",
+  "fbx": "Assets/TrashHunter/Content/Models/Items/RadioTuningKnob/Export/RadioTuningKnob.fbx",
+  "materials": [
+    "MAT_Dark_Rubber",
+    "MAT_Function_Accent",
+    "MAT_Old_Matte_Plastic.001"
+  ],
+  "textures": [
+    {
+      "source_name": "RadioTuningKnob_BaseColor.png",
+      "project_path": "Assets/TrashHunter/Content/Models/Items/RadioTuningKnob/Textures/RadioTuningKnob_BaseColor.png"
+    }
+  ],
+  "unity_note": "Unity .mat assets are created/configured during U-* integration; FBX material slots remain intact."
+}

@@ -17036,7 +17036,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1639372807}
   m_Layer: 0
-  m_Name: Legacy Layouts
+  m_Name: Layout Reference Poses
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -20917,10 +20917,10 @@ Transform:
 SceneRoots:
   m_ObjectHideFlags: 0
   m_Roots:
-  - {fileID: 908421703}
-  - {fileID: 1950966199}
   - {fileID: 1331996940}
   - {fileID: 407184622}
   - {fileID: 2027839238}
   - {fileID: 1081578370}
   - {fileID: 1639372807}
+  - {fileID: 1950966199}
+  - {fileID: 908421703}

@@ -10,7 +10,7 @@ using Object = UnityEngine.Object;
 
 public static class AuthorRadioPrefab
 {
-    private const string Radio = "Assets/TrashHunter/Content/Models/Radio";
+    private const string Radio = "Assets/TrashHunter/Content/Models/Items/Radio";
     private const string ModelPath = Radio + "/Export/Radio.fbx";
     private const string TexturePath = Radio + "/Textures/Radio_Face_BaseColor.png";
     private const string PrefabPath = Radio + "/Prefabs/RadioSV17.prefab";

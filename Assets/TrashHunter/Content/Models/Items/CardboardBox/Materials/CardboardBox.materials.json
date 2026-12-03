@@ -1,0 +1,33 @@
+{
+  "asset_id": "CardboardBox",
+  "format": 1,
+  "source_blend": "Assets/TrashHunter/Content/Models/Items/CardboardBox/Source/CardboardBox.blend",
+  "fbx": "Assets/TrashHunter/Content/Models/Items/CardboardBox/Export/CardboardBox.fbx",
+  "materials": [
+    "Flute_Cut",
+    "Kraft_Back",
+    "Kraft_Flaps",
+    "Kraft_Front",
+    "Kraft_Inside",
+    "Kraft_Sides",
+    "Packing_Tape",
+    "Parcel_Label"
+  ],
+  "textures": [
+    {
+      "source_name": "CardboardBox_BaseColor.png",
+      "project_path": "Assets/TrashHunter/Content/Models/Items/CardboardBox/Textures/CardboardBox_BaseColor.png"
+    }
+  ],
+  "unity_note": "Unity .mat assets are created/configured during U-* integration; FBX material slots remain intact.",
+  "poses": {
+    "closed": {
+      "fbx": "Assets/TrashHunter/Content/Models/Items/CardboardBox/Export/CardboardBox.fbx",
+      "source_frame": 1
+    },
+    "open": {
+      "fbx": "Assets/TrashHunter/Content/Models/Items/CardboardBox/Export/CardboardBox_Open.fbx",
+      "source_frame": 24
+    }
+  }
+}

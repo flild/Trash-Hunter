@@ -10,7 +10,7 @@ using Object = UnityEngine.Object;
 
 public static class IntegrateBlenderModels
 {
-    private const string Models = "Assets/TrashHunter/Content/Models/";
+    private const string Models = "Assets/TrashHunter/Content/Models/Items/";
 
     public static object Props() => Process(false);
     public static object Lamps() => Process(true);

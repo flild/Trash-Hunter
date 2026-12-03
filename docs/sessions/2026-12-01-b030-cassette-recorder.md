@@ -3,7 +3,7 @@
 01.12.2026 · `F:\UnityProjects\Trash-Hunter` · `main`
 
 Готовая модель сюжетного `batch-recorder` находится в
-`F:\UnityProjects\Trash-Hunter\Assets\TrashHunter\Content\Models\CassetteRecorder`.
+`F:\UnityProjects\Trash-Hunter\Assets\TrashHunter\Content\Models\Items\CassetteRecorder`.
 Для пропорций выбран переносной монофонический прибор. Модель, набор материалов,
 пиксельные надписи и карта износа авторские. В качестве справки о форм-факторе
 использован [каталог портативных кассетников](https://commons.wikimedia.org/wiki/Category:Portable_cassette_recorders).

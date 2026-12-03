@@ -1,7 +1,7 @@
 # Контейнер первого двора ENV-040
 
 2 декабря 2026 начат и в Blender завершён ENV-040. Создан отдельный Blender-ассет
-`Assets/TrashHunter/Content/Models/RollOffContainer/` без правок Unity-сцен.
+`Assets/TrashHunter/Content/Models/Environment/RollOffContainer/` без правок Unity-сцен.
 2 декабря в ходе продолжения стрелка выхода исправлена: объёмный наконечник
 направлен наружу по −Y. Unity-интеграция относится к последующим этапам
 ENV-080/ENV-100.

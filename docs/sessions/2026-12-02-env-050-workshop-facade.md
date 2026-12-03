@@ -6,12 +6,12 @@ Unity-сцены, включая `SecondYard`, и повторные climb-ма�
 
 ## Состав результата
 
-- `Assets/TrashHunter/Content/Models/WorkshopFacade/Source/WorkshopFacade.blend`
+- `Assets/TrashHunter/Content/Models/Environment/WorkshopFacade/Source/WorkshopFacade.blend`
   содержит сцену `ENV-050 | Workshop facade`, коллекцию `WorkshopFacade` и
   31 самостоятельный mesh.
-- `Assets/TrashHunter/Content/Models/WorkshopFacade/Export/WorkshopFacade.fbx`
+- `Assets/TrashHunter/Content/Models/Environment/WorkshopFacade/Export/WorkshopFacade.fbx`
   — общий экспорт выбранного комплекта.
-- `Assets/TrashHunter/Content/Models/WorkshopFacade/Materials/WorkshopFacade.materials.json`
+- `Assets/TrashHunter/Content/Models/Environment/WorkshopFacade/Materials/WorkshopFacade.materials.json`
   перечисляет пять процедурных слотов материалов; внешние текстуры не применялись.
 - Фасад включает две бетонные опоры, верхнюю перемычку и цоколь, нишу роллеты,
   две боковые рамы, верхнюю раму, корпус вала и 13 раздельных горизонтальных

@@ -9,7 +9,7 @@
 этой модели. Поиск кандидатов в Poly Haven и Kenney Furniture Kit не подтвердил
 совместимую шарнирную сборку. Внешние материалы не использованы.
 
-Файлы находятся в `F:\UnityProjects\Trash-Hunter\Assets\TrashHunter\Content\Models\FoldingLampSV04`.
+Файлы находятся в `F:\UnityProjects\Trash-Hunter\Assets\TrashHunter\Content\Models\Items\FoldingLampSV04`.
 
 | Файл относительно папки ассета | Содержимое |
 |---|---|
