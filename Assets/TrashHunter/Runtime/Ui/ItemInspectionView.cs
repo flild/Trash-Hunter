@@ -24,11 +24,15 @@ namespace TrashHunter
             gameObject.SetActive(true);
         }
 
-        internal void ShowEvidence(GameState state, UiStrings strings, string label, string key, StoryFact face)
+        internal void ShowEvidence(GameState state, UiStrings strings, string label, string key, StoryFact face,
+            string condition = null)
         {
             var text = face == null ? $"item.{key}.condition" :
                 state.Knows(face) ? face.textKey : "story.factSaveFailed";
-            Show(label, strings.Get(text), twoLines: true);
+            var evidence = strings.Get(text);
+            if (!string.IsNullOrEmpty(condition) && face != null && state.Knows(face))
+                evidence = $"{evidence}\n{condition}";
+            Show(label, evidence, twoLines: true);
         }
 
         internal static Quaternion EvidenceRotation(StoryEvidence evidence, Quaternion rotation) =>

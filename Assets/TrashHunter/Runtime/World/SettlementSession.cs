@@ -143,7 +143,7 @@ namespace TrashHunter
                         if (state.Trade.Repair(offer.Item))
                         {
                             offer = state.Trade.Quote(offer.Item);
-                            ShowSale(strings.Get("repair.returned"));
+                            ShowSale(strings.Get($"item.{offer.Item.key}.repairReturned"));
                         }
                         else
                             ShowRepair(state.Error != null);
@@ -517,8 +517,8 @@ namespace TrashHunter
 
         private string Describe(HomeItem item, LootCatalog.Entry entry, string fallback, bool atBench)
         {
-            if (item.IsRepaired && entry.benchCheck == BenchCheck.Specialist)
-                return strings.Get("repair.condition");
+            if (item.IsRepaired && entry.specialistFee > 0)
+                return strings.Get($"item.{item.key}.repairCondition", entry.specialistCondition);
 
             var visible = item.IsRepaired ? strings.Get("bench.repaired", fallback)
                 : strings.Get($"item.{item.key}.{(atBench ? "condition" : "saleCondition")}", fallback);
@@ -685,7 +685,9 @@ namespace TrashHunter
             var evidence = state.Story.Evidence(item.key);
             counter?.Inspect(viewCamera, evidence, reverseEvidence);
             state.ReadStockEvidence(item, reverseEvidence);
-            hud.Inspection.ShowEvidence(state, strings, ItemLabel(item), item.key, evidence.FactOn(reverseEvidence));
+            var entry = catalog[item.key];
+            var condition = item.IsRepaired ? Describe(item, entry, entry.condition, false) : null;
+            hud.Inspection.ShowEvidence(state, strings, ItemLabel(item), item.key, evidence.FactOn(reverseEvidence), condition);
             hud.Show(string.Empty, strings.Get(evidence.Back != null
                 ? "story.stockTagControls" : "story.stockInspect"), false);
         }
@@ -749,15 +751,20 @@ namespace TrashHunter
         private string StockLabel(HomeItem item)
         {
             var label = ItemLabel(item);
-            var check = catalog[item.key].benchCheck;
+            var entry = catalog[item.key];
             var feature = item.IsDirty ? "bench.stockDirty" : item.IsRepaired
-                ? (check == BenchCheck.Specialist ? "repair.stockRepaired" : "bench.stockRepaired")
-                : check == BenchCheck.LampHinge ? "bench.stockDamaged" : null;
+                ? (entry.specialistFee > 0 ? $"item.{item.key}.repairStock" : "bench.stockRepaired")
+                : entry.benchCheck == BenchCheck.LampHinge ? "bench.stockDamaged" : null;
             return feature == null ? label : $"{label} · {strings.Get(feature)}";
         }
 
-        private string ItemLabel(HomeItem item) => string.Format(strings.Get("stock.item"),
-            strings.ItemName(item.key, catalog[item.key].Definition.Name), item.expedition);
+        private string ItemLabel(HomeItem item)
+        {
+            var name = strings.ItemName(item.key, catalog[item.key].Definition.Name);
+            if (item.IsRepaired)
+                name = strings.Get($"item.{item.key}.repairedName", name);
+            return string.Format(strings.Get("stock.item"), name, item.expedition);
+        }
 
         private void ShowSale(string message = null)
         {
@@ -772,7 +779,7 @@ namespace TrashHunter
                 keys = $"{strings.Get("repair.open")}     {keys}";
             var price = saleBlock == null ? $"{offer.Price} ₽" : string.Empty;
             if (saleBlock != null)
-                condition = strings.Get(saleBlock);
+                condition = offer.Item.IsRepaired ? $"{condition}\n{strings.Get(saleBlock)}" : strings.Get(saleBlock);
             view.Show(strings.Get("sale.title"), price, $"{ItemLabel(offer.Item)}\n{condition}",
                 keys, state.Error ?? message, state.Error != null, homeStock: counter != null);
         }
@@ -790,8 +797,9 @@ namespace TrashHunter
             var enough = state.Balance >= price;
             var message = saveFailed ? strings.Get("trade.saveFailed") :
                 enough ? null : strings.Get("trade.insufficient");
-            view.Show(strings.Get("repair.title"), $"{price} ₽  ·  {BalanceLabel()}",
-                $"{ItemLabel(offer.Item)}\n{strings.Get("repair.detail")}",
+            var item = offer.Item;
+            view.Show(strings.Get($"item.{item.key}.repairTitle"), $"{price} ₽  ·  {BalanceLabel()}",
+                $"{ItemLabel(item)}\n{strings.Get($"item.{item.key}.repairDetail")}",
                 strings.Get(enough ? "repair.actions" : "trade.cancel"), message,
                 message != null, homeStock: counter != null);
         }

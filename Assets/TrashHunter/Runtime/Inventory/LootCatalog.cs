@@ -22,6 +22,7 @@ namespace TrashHunter
             public string repairPart;
             public int specialistFee;
             public int specialistSaleValue;
+            public string specialistCondition;
             public string condition;
             public Vector2Int size;
             public bool legacyLayoutOnly;

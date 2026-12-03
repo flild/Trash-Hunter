@@ -116,10 +116,11 @@ namespace TrashHunter
             var condition = entry.condition;
             if (item.IsRepaired)
             {
-                if (entry.benchCheck == BenchCheck.Specialist)
+                if (entry.specialistFee > 0)
                 {
-                    value = entry.specialistSaleValue;
-                    condition = "Мотор вращает диск. Один режим скорости не работает.";
+                    if (entry.specialistSaleValue > 0)
+                        value = entry.specialistSaleValue;
+                    condition = entry.specialistCondition ?? condition;
                 }
                 else
                 {

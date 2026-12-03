@@ -383,6 +383,7 @@
       "benchCheck": 3,
       "specialistFee": 25,
       "specialistSaleValue": 72,
+      "specialistCondition": "Мотор вращает диск. Один режим скорости не работает.",
       "condition": "Диск не вращается.",
       "size": { "x": 2, "y": 2 },
       "optionalLayout": true,
@@ -402,6 +403,8 @@
       "name": "Повреждённый кассетник",
       "tier": 2,
       "baseValue": 24,
+      "specialistFee": 20,
+      "specialistCondition": "Кассетник снова воспроизводит запись.",
       "condition": "Кассета за заклинившей крышкой.",
       "size": { "x": 2, "y": 1 },
       "optionalLayout": true
