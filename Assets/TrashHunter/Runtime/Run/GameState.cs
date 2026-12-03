@@ -249,18 +249,38 @@ namespace TrashHunter
             if (index < 0)
                 return false;
 
+            return PlaceWorldItem(index, position, rotation);
+        }
+
+        internal bool PlacePacked(string id, Vector3 position, Quaternion rotation)
+        {
+            var index = FindWorldItem(id);
+            if (index < 0 || !current.world[index].packed)
+                return false;
+
+            return PlaceWorldItem(index, position, rotation);
+        }
+
+        private bool PlaceWorldItem(int index, Vector3 position, Quaternion rotation)
+        {
             var next = current.Copy();
             next.world[index].position = position;
             next.world[index].rotation = rotation;
-            next.held = null;
-            next.heldRotated = false;
-            next.heldInWorld = false;
+            next.world[index].packed = false;
+            next.world[index].rotated = false;
+            next.heldRotated = HeldItemRotated;
+            if (next.held == next.world[index].key)
+            {
+                next.held = null;
+                next.heldRotated = false;
+                next.heldInWorld = false;
+            }
             return Publish(next);
         }
 
         internal bool ReturnHome(int expedition)
         {
-            if (Location != RunLocation.Search || !HasBag || Expedition != expedition)
+            if (Location != RunLocation.Search || !HasBag || Expedition != expedition || HeldItemId != null)
                 return false;
 
             var next = current.Copy();
@@ -391,21 +411,35 @@ namespace TrashHunter
             return Publish(next);
         }
 
-        internal bool CompleteSale(HomeItem item, int price)
+        internal bool CompleteSale(IReadOnlyList<SaleOffer> offers)
         {
-            if (Location != RunLocation.Trader || price <= 0 || Balance > long.MaxValue - price ||
-                SaleBlock(item) != null)
+            if (Location != RunLocation.Trader || offers.Count == 0)
                 return false;
 
-            var index = Array.IndexOf(current.home, item);
-            if (index < 0)
+            var sold = new HashSet<HomeItem>();
+            long total = 0;
+            foreach (var offer in offers)
+            {
+                if (offer.Price <= 0 || SaleBlock(offer.Item) != null || !sold.Add(offer.Item))
+                    return false;
+                total += offer.Price;
+            }
+
+            if (Balance > long.MaxValue - total)
+                return false;
+
+            var remaining = Array.FindAll(current.home, item => !sold.Contains(item));
+            if (current.home.Length - remaining.Length != sold.Count)
                 return false;
 
             var next = current.Copy();
-            next.RemoveHomeItem(index);
-            next.cash += price;
+            next.home = remaining;
+            next.cash += total;
             next.hasSold = true;
-            return Quests.ApplyFact(next, QuestAction.Sell, item.key) && Publish(next);
+            foreach (var offer in offers)
+                if (!Quests.ApplyFact(next, QuestAction.Sell, offer.Item.key))
+                    return false;
+            return Publish(next);
         }
 
         internal string SaleBlock(HomeItem item) => Story.SaleBlock(current, item.key);
@@ -430,6 +464,18 @@ namespace TrashHunter
         internal bool RecordDialogueFact(DialogueTopic topic) =>
             Location == RunLocation.Trader && topic.IsAvailable(this) &&
             SaveStoryFact(topic.GrantedFact, false);
+
+        internal bool HasReadTraderLesson(TraderLesson lesson) => (current.readTraderLessons & lesson) != 0;
+
+        internal bool TryReadTraderLesson(TraderLesson lesson)
+        {
+            if (Location != RunLocation.Trader || HasReadTraderLesson(lesson))
+                return false;
+
+            var next = current.Copy();
+            next.readTraderLessons |= lesson;
+            return Publish(next);
+        }
 
         internal bool CanLearnSkill(SkillDefinition skill) =>
             Location == skill.TeacherLocation && Quests.IsComplete(skill.RequiredQuestId) &&
@@ -526,7 +572,9 @@ namespace TrashHunter
                 data.pileGeneratorVersion is < 0 or > SearchPile.GeneratorVersion ||
                 !Finite(data.player.position) || !float.IsFinite(data.player.yaw) ||
                 !float.IsFinite(data.player.pitch) || Mathf.Abs(data.player.pitch) > 82f ||
-                data.learnedSkills == null || !Quests.Validate(data) || !Story.ValidateSnapshot(data))
+                data.learnedSkills == null ||
+                (data.readTraderLessons & ~(TraderLesson.Selling | TraderLesson.Carrying)) != TraderLesson.None ||
+                !Quests.Validate(data) || !Story.ValidateSnapshot(data))
                 return false;
 
             var skills = new HashSet<string>(StringComparer.Ordinal);

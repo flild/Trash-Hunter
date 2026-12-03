@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+
 namespace TrashHunter
 {
     public sealed class TradeCounter
@@ -38,13 +40,19 @@ namespace TrashHunter
 
         internal string SaleBlock(HomeItem item) => state.SaleBlock(item);
 
-        public bool Sell(SaleOffer offer)
-        {
-            var current = Quote(offer.Item);
-            if (current.Price != offer.Price || current.Item.work != offer.Item.work || current.Item.Dirt != offer.Item.Dirt)
-                return false;
+        public bool Sell(SaleOffer offer) => SellTogether(new[] { offer });
 
-            return state.CompleteSale(current.Item, current.Price);
+        internal bool SellTogether(IReadOnlyList<SaleOffer> offers)
+        {
+            foreach (var offer in offers)
+            {
+                var current = Quote(offer.Item);
+                if (current.Price <= 0 || current.Price != offer.Price ||
+                    current.Item.work != offer.Item.work || current.Item.Dirt != offer.Item.Dirt)
+                    return false;
+            }
+
+            return state.CompleteSale(offers);
         }
     }
 }

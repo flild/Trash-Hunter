@@ -31,6 +31,7 @@ namespace TrashHunter
         public QuestProgress[] quests = Array.Empty<QuestProgress>();
         public string[] contacts = Array.Empty<string>();
         public string[] learnedSkills = Array.Empty<string>();
+        public TraderLesson readTraderLessons;
 
         public RunSnapshot Copy()
         {
@@ -78,6 +79,9 @@ namespace TrashHunter
         public float pitch;
         public bool inside;
     }
+
+    [Flags]
+    internal enum TraderLesson { None = 0, Selling = 1, Carrying = 2 }
 
     [Flags]
     internal enum HomeWork { None = 0, Dirty = 1, Diagnosed = 2, Repaired = 4 }

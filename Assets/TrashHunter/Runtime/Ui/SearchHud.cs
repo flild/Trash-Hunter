@@ -15,37 +15,48 @@ namespace TrashHunter
         [SerializeField] private ItemInspectionView inspection;
         [SerializeField] private ExpeditionView expedition;
         [SerializeField] private TraderDialogueView traderDialogue;
+        [SerializeField] private SaleTableView saleTable;
         [SerializeField] private JournalView journal;
         [SerializeField] private Text feedback;
         [SerializeField] private GameObject storyGoalBacking;
         [SerializeField] private Text storyGoal;
+        [SerializeField] private Text requestGoal;
 
         private static readonly Color IdleTint = new Color32(255, 246, 222, 255);
         private static readonly Color TargetTint = new Color32(240, 199, 118, 255);
         private bool? previousHasTarget;
-        private RunSnapshot storyGoalSnapshot;
+        private RunSnapshot goalSnapshot;
 
         public BagView Bag => bag;
         internal ItemInspectionView Inspection => inspection;
         public ExpeditionView Expedition => expedition;
         internal TraderDialogueView TraderDialogue => traderDialogue;
+        internal SaleTableView SaleTable => saleTable;
         internal JournalView Journal => journal;
         public void ShowError(string error) => feedback.text = error ?? string.Empty;
 
         internal void ToggleControls() => controls.enabled = !controls.enabled;
 
-        internal void UpdateStoryGoal(GameState state, UiStrings strings, bool visible)
+        internal void UpdateGoals(GameState state, UiStrings strings, bool visible)
         {
-            if (visible && storyGoalSnapshot != state.Snapshot)
+            if (visible && goalSnapshot != state.Snapshot)
             {
-                storyGoalSnapshot = state.Snapshot;
-                var key = state.ReadJournal().StoryGoalKey;
-                storyGoal.text = string.IsNullOrEmpty(key) ? string.Empty : strings.Get(key);
+                goalSnapshot = state.Snapshot;
+                var journalState = state.ReadJournal();
+                SetGoal(storyGoal, strings, "journal.story", journalState.StoryGoalKey);
+                SetGoal(requestGoal, strings, "journal.request", journalState.Request?.GoalKey);
             }
 
-            var show = visible && storyGoal.text.Length > 0;
+            var show = visible && (storyGoal.text.Length > 0 || requestGoal.text.Length > 0);
             if (storyGoalBacking.activeSelf != show)
                 storyGoalBacking.SetActive(show);
+        }
+
+        private static void SetGoal(Text text, UiStrings strings, string labelKey, string goalKey)
+        {
+            var hasGoal = !string.IsNullOrEmpty(goalKey);
+            text.text = hasGoal ? $"{strings.Get(labelKey)} · {strings.Get(goalKey)}" : string.Empty;
+            text.gameObject.SetActive(hasGoal);
         }
 
         private void Awake()

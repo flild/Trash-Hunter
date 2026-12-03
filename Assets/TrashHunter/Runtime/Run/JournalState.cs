@@ -23,13 +23,15 @@ namespace TrashHunter
         public bool IsCompleted => StepId == null;
         public string TitleKey { get; }
         public string TextKey { get; }
+        public string GoalKey { get; }
 
-        internal JournalRequest(string id, string stepId, string titleKey, string textKey)
+        internal JournalRequest(string id, string stepId, string titleKey, string textKey, string goalKey = null)
         {
             Id = id;
             StepId = stepId;
             TitleKey = titleKey;
             TextKey = textKey;
+            GoalKey = goalKey;
         }
     }
 

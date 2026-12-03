@@ -10,7 +10,7 @@ namespace TrashHunter
         private const int VisibleRows = 5;
         private const string QuestId = QuestCatalog.TraderTurntable;
         private const string TurntableOffer = "trader-turntable-offer";
-        private enum Mode { Home, Trader, Sale, Pause, Continue, Journal, Bench, BenchParts, Repair, Backpack, Evidence, Dialogue }
+        private enum Mode { Home, Trader, Sale, SaleTable, Pause, Continue, Journal, Bench, BenchParts, Repair, Backpack, Evidence, Dialogue }
 
         [SerializeField] private Workbench workbench;
         [SerializeField] private CounterDisplay counter;
@@ -28,6 +28,7 @@ namespace TrashHunter
         private Mode mode;
         private int selection;
         private SaleOffer offer;
+        private readonly List<SaleOffer> tableOffers = new();
         private string receipt;
         private bool reverseEvidence;
         private bool quitting;
@@ -165,6 +166,10 @@ namespace TrashHunter
                             ShowBackpack(state.Error != null);
                     }
                     break;
+                case Mode.SaleTable:
+                    if (cancel)
+                        CancelTableSale();
+                    break;
                 case Mode.Sale:
                     if (cancel)
                         ShowStock();
@@ -198,7 +203,7 @@ namespace TrashHunter
         private void LateUpdate()
         {
             if (hud != null)
-                hud.UpdateStoryGoal(state, strings, scenes.HasControl &&
+                hud.UpdateGoals(state, strings, scenes.HasControl &&
                     mode is Mode.Home or Mode.Trader or Mode.Evidence or Mode.Bench);
         }
 
@@ -543,20 +548,31 @@ namespace TrashHunter
             var window = hud.TraderDialogue;
             var topics = new List<(string Label, System.Action Choose)>
             {
-                Topic("dialogue.trade"),
-                Topic("dialogue.backpack"),
-                (strings.Get("dialogue.trader.turntable"), () => ShowTurntableReply())
+                (strings.Get("dialogue.sale"), BeginSale)
             };
+            AddLesson(TraderLesson.Selling, "dialogue.trade");
+            AddLesson(TraderLesson.Carrying, "dialogue.backpack");
+            topics.Add((strings.Get("dialogue.trader.turntable"), () => ShowTurntableReply()));
             foreach (var topic in dialogue.StoryTopics())
                 topics.Add((strings.Get(topic.textKey), () => ShowStoryReply(topic)));
             window.Open(Title, strings.Get("dialogue.trader.end"), strings.Get("dialogue.trader.keys"),
                 () => ShowStock(), topics, () => counter?.Hide());
 
-            (string Label, System.Action Choose) Topic(string key)
+            void AddLesson(TraderLesson lesson, string key)
             {
+                if (state.HasReadTraderLesson(lesson))
+                    return;
+
                 var question = strings.Get(key + ".question");
-                return (question, () => window.ShowReply(question, strings.Get(key + ".reply"),
-                    strings.Get("dialogue.trader.back")));
+                topics.Add((question, () =>
+                {
+                    var message = strings.Get(key + ".reply");
+                    var saved = state.TryReadTraderLesson(lesson);
+                    if (!saved)
+                        message += $"\n\n{strings.Get("dialogue.lesson.saveFailed")}";
+                    window.ShowReply(question, message, strings.Get("dialogue.trader.back"),
+                        onBack: saved ? OpenDialogue : null);
+                }));
             }
         }
 
@@ -719,6 +735,7 @@ namespace TrashHunter
 
         internal void ShowStock(string error = null)
         {
+            CloseTableSale();
             hud.Journal.Hide();
             CloseBench();
             CloseDialogue();
@@ -744,9 +761,13 @@ namespace TrashHunter
             var keys = strings.Get(AtTrader ? "trader.actions" : "home.actions");
             if (AtTrader && !state.HasBackpack)
                 keys = $"{strings.Get("backpack.open")}     {keys}";
-            if (!AtTrader && state.CanVisitSecondYard)
-                keys = $"{strings.Get("story.yardKey")}\n{keys}";
             keys = $"{strings.Get("journal.open")}     {keys}";
+            if (state.AtHome)
+            {
+                keys = state.CanVisitSecondYard
+                    ? $"{strings.Get("story.firstYardKey")}     {strings.Get("story.yardKey")}\n{keys}"
+                    : $"{strings.Get("home.depart")}     {keys}";
+            }
             if (AtTrader && count > 0)
             {
                 var trade = strings.Get("trader.offer");
@@ -784,6 +805,70 @@ namespace TrashHunter
             if (item.IsRepaired)
                 name = strings.Get($"item.{item.key}.repairedName", name);
             return string.Format(strings.Get("stock.item"), name, item.expedition);
+        }
+
+        private void BeginSale()
+        {
+            if (state.Home.Count == 0)
+            {
+                hud.TraderDialogue.ShowReply(strings.Get("dialogue.sale"), strings.Get("home.empty"),
+                    strings.Get("dialogue.trader.back"));
+                return;
+            }
+
+            CloseDialogue();
+            mode = Mode.SaleTable;
+            tableOffers.Clear();
+            var items = new List<SaleTableView.Item>();
+            foreach (var item in state.Home)
+            {
+                var quote = state.Trade.Quote(item);
+                var block = state.Trade.SaleBlock(item);
+                var info = block != null ? strings.Get(block)
+                    : quote.Price <= 0 ? strings.Get("sale.table.unsellable")
+                    : Describe(item, catalog[item.key], quote.Condition, false);
+                items.Add(new SaleTableView.Item(quote, ItemLabel(item), info, block == null && quote.Price > 0));
+            }
+
+            hud.SaleTable.Open(strings, items, BalanceLabel(), MoveTableItem, ConfirmTableSale, CancelTableSale);
+        }
+
+        private void MoveTableItem(SaleOffer quote, bool toTable)
+        {
+            if (toTable)
+                tableOffers.Add(quote);
+            else
+                tableOffers.Remove(quote);
+            counter?.ShowTable(tableOffers);
+        }
+
+        private void ConfirmTableSale(long total)
+        {
+            if (mode != Mode.SaleTable || tableOffers.Count == 0)
+                return;
+            if (!state.Trade.SellTogether(tableOffers))
+            {
+                hud.SaleTable.ShowFailure();
+                return;
+            }
+
+            receipt = string.Format(strings.Get("sale.table.receipt"), total);
+            ShowStock();
+        }
+
+        private void CancelTableSale()
+        {
+            CloseTableSale();
+            OpenDialogue();
+        }
+
+        private void CloseTableSale()
+        {
+            if (mode != Mode.SaleTable)
+                return;
+            hud.SaleTable.Hide();
+            tableOffers.Clear();
+            counter?.Hide();
         }
 
         private void ShowSale(string message = null)
@@ -865,6 +950,7 @@ namespace TrashHunter
 
         private void Pause()
         {
+            CloseTableSale();
             hud.Journal.Hide();
             CloseBench();
             CloseDialogue();

@@ -54,6 +54,7 @@ namespace TrashHunter
         private bool searchPrepared;
         private bool quitting;
         private float blockedUntil;
+        private float exitBlockedUntil;
         private float holdDistance;
         private int returnExpedition;
 
@@ -293,12 +294,18 @@ namespace TrashHunter
 
             var inContainer = IsInContainer();
             var atExit = !inContainer && Near(exit, 1.1f);
+            if (!atExit || held == null)
+                exitBlockedUntil = 0f;
             if (atExit && actionPressed)
             {
-                returnExpedition = state.Expedition;
-                mode = Mode.Return;
-                ShowReturn();
-                return;
+                if (held == null)
+                {
+                    returnExpedition = state.Expedition;
+                    mode = Mode.Return;
+                    ShowReturn();
+                    return;
+                }
+                exitBlockedUntil = Time.unscaledTime + 3f;
             }
 
             var atRim = Near(inContainer ? inside : outside, rimReach);
@@ -340,8 +347,9 @@ namespace TrashHunter
             var action = aimedItem != null ? AimLabel(aimedItem) : string.Empty;
             if (Time.unscaledTime < blockedUntil)
                 action = strings.Get("search.blockedPlacement");
-            var nearby = atExit ? strings.Get("search.goHome") : atRim
-                ? strings.Get(inContainer ? "search.climbOut" : "search.climbIn") : string.Empty;
+            var nearby = atExit
+                ? strings.Get(Time.unscaledTime < exitBlockedUntil ? "search.exitHandsBusy" : "search.goHome")
+                : atRim ? strings.Get(inContainer ? "search.climbOut" : "search.climbIn") : string.Empty;
             if (action.Length == 0)
             {
                 action = nearby;
@@ -539,7 +547,7 @@ namespace TrashHunter
 
         private void ShowReturn()
         {
-            var warning = strings.Get(held == null ? "return.warning" : "return.warningWithHand");
+            var warning = strings.Get("return.warning");
             var summary = string.Format(strings.Get("return.bag"), state.Bag.Count);
             var details = $"{strings.Get("return.details")}\n<color=#FFAA95>{warning}</color>";
             ShowOverlay(strings.Get("return.title"), summary, details, strings.Get("return.actions"), state.Error, true);
@@ -633,6 +641,14 @@ namespace TrashHunter
             var overGrid = cell.x >= 0;
             var overHand = mouse != null && hud.Bag.IsOverHand(pointer);
             var hovered = PackedAt(cell, out var hoveredPlacement);
+            var selected = movingInBag != null ? movingInBag : hovered;
+            if (selected != null && selected != held && keyboard?.gKey.wasPressedThisFrame == true &&
+                PlaceFromBag(selected))
+            {
+                CloseBag();
+                return;
+            }
+
             var left = mouse?.leftButton;
             var rightPressed = mouse?.rightButton.wasPressedThisFrame == true;
             var rotate = keyboard?.rKey.wasPressedThisFrame == true;
@@ -786,6 +802,25 @@ namespace TrashHunter
             return true;
         }
 
+        private bool PlaceFromBag(SearchItem item)
+        {
+            var view = player.ViewCamera.transform;
+            var position = HoldTarget(view, item.MinimumHoldDistance);
+            if (!CanMaterialize(item, view, position))
+            {
+                rejectedDrop = "search.blockedPlacement";
+                return false;
+            }
+
+            rejectedDrop = null;
+            CaptureWorld();
+            if (!state.PlacePacked(item.Id, position, view.rotation))
+                return false;
+
+            item.Place(position, view.rotation);
+            return true;
+        }
+
         private bool TakeInHand(SearchItem item)
         {
             CaptureWorld();
@@ -852,12 +887,13 @@ namespace TrashHunter
                 return;
 
             var view = player.ViewCamera.transform;
-            var target = HoldTarget(view);
+            var target = HoldTarget(view, holdDistance);
             if (TryMaterializeHand(view, target) && !player.IsSupportedBy(held.Shape))
                 held.PullTo(target);
         }
 
-        private Vector3 HoldTarget(Transform view) => view.TransformPoint(new Vector3(0.24f, -0.12f, holdDistance));
+        private static Vector3 HoldTarget(Transform view, float distance) =>
+            view.TransformPoint(new Vector3(0.24f, -0.12f, distance));
 
         private bool TryMaterializeHand(Transform view, Vector3 position)
         {
@@ -865,19 +901,29 @@ namespace TrashHunter
                 return true;
 
             // A bag extraction or older save has no physical hand pose yet.
-            var offset = position - view.position;
-            if (Physics.Raycast(view.position, offset.normalized, offset.magnitude, Physics.DefaultRaycastLayers,
-                QueryTriggerInteraction.Ignore) || !HasRoom(position, view.rotation))
+            if (!CanMaterialize(held, view, position))
                 return false;
 
             held.MaterializeHand(position, view.rotation);
             return true;
         }
 
+        private bool CanMaterialize(SearchItem item, Transform view, Vector3 position)
+        {
+            var offset = position - view.position;
+            if (Physics.Raycast(view.position, offset.normalized, offset.magnitude, Physics.DefaultRaycastLayers,
+                QueryTriggerInteraction.Ignore))
+                return false;
+
+            var count = Physics.OverlapBoxNonAlloc(position, item.HalfSize, placementHits, view.rotation,
+                Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            return count == 0 || (count == 1 && placementHits[0] == item.Shape);
+        }
+
         private void LateUpdate()
         {
             if (hud != null)
-                hud.UpdateStoryGoal(state, strings, mode == Mode.Search && scenes.HasControl);
+                hud.UpdateGoals(state, strings, mode == Mode.Search && scenes.HasControl);
 
             SetAimHighlight(aimedItem);
             PresentHand();
@@ -932,17 +978,10 @@ namespace TrashHunter
             return bounds.Contains(feet);
         }
 
-        private bool HasRoom(Vector3 position, Quaternion rotation)
-        {
-            var count = Physics.OverlapBoxNonAlloc(position, held.HalfSize, placementHits, rotation,
-                Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
-            return count == 0 || (count == 1 && placementHits[0] == held.Shape);
-        }
-
         private void ReleaseHand(bool throwing)
         {
             var view = player.ViewCamera.transform;
-            if (!TryMaterializeHand(view, HoldTarget(view)))
+            if (!TryMaterializeHand(view, HoldTarget(view, holdDistance)))
             {
                 blockedUntil = Time.unscaledTime + 1.25f;
                 return;

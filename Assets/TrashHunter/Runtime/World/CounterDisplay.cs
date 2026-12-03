@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace TrashHunter
@@ -20,6 +21,7 @@ namespace TrashHunter
         [SerializeField] private Material safetyPaint;
 
         private GameObject displayed;
+        private readonly List<GameObject> tableModels = new();
         private Vector3 stockPosition;
         private Quaternion stockRotation;
 
@@ -32,28 +34,99 @@ namespace TrashHunter
         internal void Show(HomeItem item)
         {
             Hide();
-            var key = item.key == "lamp-a" ? "lamp-cracked" : item.key;
-            var brokenLamp = key == "lamp-cracked";
-            if (brokenLamp && item.IsRepaired)
-                key = "lamp-repaired";
+            if (!TryGetModel(item, out var model))
+                return;
 
-            foreach (var model in models)
+            displayed = model.view;
+            stockPosition = displayed.transform.localPosition;
+            stockRotation = displayed.transform.localRotation;
+            displayed.SetActive(true);
+            ApplyFinish(model.lampShell, item);
+        }
+
+        internal void ShowTable(IReadOnlyList<SaleOffer> offers)
+        {
+            if (offers.Count == 1)
             {
-                if (model.key != key)
+                Show(offers[0].Item);
+                return;
+            }
+
+            Hide();
+            if (offers.Count == 0)
+                return;
+
+            var top = surface.bounds;
+            var columns = Mathf.Min(offers.Count, Mathf.CeilToInt(Mathf.Sqrt(offers.Count * 2f)));
+            var rows = Mathf.CeilToInt((float)offers.Count / columns);
+            var width = Mathf.Min(top.size.x, 1.3f) / columns;
+            var depth = Mathf.Min(top.size.z, 0.52f) / rows;
+            for (var index = 0; index < offers.Count; index++)
+            {
+                var item = offers[index].Item;
+                if (!TryGetModel(item, out var model))
                     continue;
 
-                displayed = model.view;
-                stockPosition = displayed.transform.localPosition;
-                stockRotation = displayed.transform.localRotation;
-                displayed.SetActive(true);
+                var copy = Instantiate(model.view, transform, false);
+                tableModels.Add(copy);
+                copy.SetActive(true);
                 if (model.lampShell.Length > 0)
                 {
-                    var alternate = GameState.LayoutIndex(item.expedition) == 1;
-                    var enamel = brokenLamp ? alternate : !alternate;
-                    Workbench.ApplyFinish(model.lampShell, enamel ? lampEnamel : safetyPaint, item.Dirt);
+                    var source = model.view.GetComponentsInChildren<Renderer>(true);
+                    var target = copy.GetComponentsInChildren<Renderer>(true);
+                    var shell = Array.ConvertAll(model.lampShell, part => target[Array.IndexOf(source, part)]);
+                    ApplyFinish(shell, item);
                 }
-                break;
+
+                var renderers = copy.GetComponentsInChildren<MeshRenderer>();
+                var bounds = GetBounds(renderers);
+                var scale = Mathf.Min(1f, 0.9f * width / bounds.size.x, 0.9f * depth / bounds.size.z);
+                copy.transform.localScale *= scale;
+                bounds = GetBounds(renderers);
+                var row = index / columns;
+                var column = index % columns;
+                var rowItems = Mathf.Min(columns, offers.Count - row * columns);
+                var point = new Vector3(
+                    top.center.x + (column - (rowItems - 1) * 0.5f) * width,
+                    top.max.y,
+                    top.center.z + ((rows - 1) * 0.5f - row) * depth);
+                copy.transform.position += point - new Vector3(bounds.center.x, bounds.min.y, bounds.center.z);
             }
+        }
+
+        private bool TryGetModel(HomeItem item, out Model model)
+        {
+            var key = item.key == "lamp-a" ? "lamp-cracked" : item.key;
+            if (key == "lamp-cracked" && item.IsRepaired)
+                key = "lamp-repaired";
+            foreach (var candidate in models)
+            {
+                if (candidate.key == key)
+                {
+                    model = candidate;
+                    return true;
+                }
+            }
+
+            model = default;
+            return false;
+        }
+
+        private void ApplyFinish(Renderer[] shell, HomeItem item)
+        {
+            if (shell.Length == 0)
+                return;
+            var alternate = GameState.LayoutIndex(item.expedition) == 1;
+            var enamel = item.key is "lamp-cracked" or "lamp-a" ? alternate : !alternate;
+            Workbench.ApplyFinish(shell, enamel ? lampEnamel : safetyPaint, item.Dirt);
+        }
+
+        private static Bounds GetBounds(MeshRenderer[] renderers)
+        {
+            var bounds = renderers[0].bounds;
+            for (var i = 1; i < renderers.Length; i++)
+                bounds.Encapsulate(renderers[i].bounds);
+            return bounds;
         }
 
         internal void Inspect(Camera camera, StoryEvidence evidence, bool reverse)
@@ -69,6 +142,13 @@ namespace TrashHunter
 
         internal void Hide()
         {
+            foreach (var model in tableModels)
+            {
+                model.SetActive(false);
+                Destroy(model);
+            }
+            tableModels.Clear();
+
             if (displayed != null)
             {
                 displayed.transform.SetLocalPositionAndRotation(stockPosition, stockRotation);

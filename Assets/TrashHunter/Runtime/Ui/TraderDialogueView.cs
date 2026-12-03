@@ -31,6 +31,7 @@ namespace TrashHunter
         private string closeLabel;
         private Action close;
         private Action showTopics;
+        private Action returnFromReply;
 
         private void Awake()
         {
@@ -87,8 +88,9 @@ namespace TrashHunter
         }
 
         internal void ShowReply(string question, string message, string backLabel,
-            (string Label, Action Choose)? action = null)
+            (string Label, Action Choose)? action = null, Action onBack = null)
         {
+            returnFromReply = onBack;
             topics.gameObject.SetActive(false);
             navigationHint.enabled = false;
             panel.anchorMin = new Vector2(panel.anchorMin.x, 0.18f);
@@ -108,7 +110,7 @@ namespace TrashHunter
         internal void Back()
         {
             if (replyScroll.gameObject.activeSelf)
-                ShowTopics();
+                (returnFromReply ?? ShowTopics).Invoke();
             else
                 close?.Invoke();
         }
@@ -133,11 +135,13 @@ namespace TrashHunter
             gameObject.SetActive(false);
             close = null;
             showTopics = null;
+            returnFromReply = null;
             SetConfirmation(null);
         }
 
         private void ShowTopics()
         {
+            returnFromReply = null;
             showTopics?.Invoke();
             replyScroll.gameObject.SetActive(false);
             topics.gameObject.SetActive(true);

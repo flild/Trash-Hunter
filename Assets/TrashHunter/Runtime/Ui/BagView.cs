@@ -102,7 +102,7 @@ namespace TrashHunter
 
                 var tile = tiles[used++];
                 Position(tile.Rect, placement, 3);
-                tile.Show(BagLabel(item), source: item == moving);
+                tile.Show(BagLabel(item), source: item == moving, itemId: item.Id);
                 tile.gameObject.SetActive(true);
             }
 
@@ -117,7 +117,7 @@ namespace TrashHunter
             var overHandDrop = dragging && overHand && moving != held;
             var handTarget = overHandDrop && held == null;
             handSlot.Show(held == null ? strings.Get("bag.emptyHand") : BagLabel(held),
-                handTarget || (overHand && held != null && !overHandDrop), dragging && moving == held);
+                handTarget || (overHand && held != null && !overHandDrop), dragging && moving == held, held?.Id);
 
             pointerTile.gameObject.SetActive(dragging);
             if (dragging)
@@ -128,7 +128,7 @@ namespace TrashHunter
                 pointerTile.Rect.anchoredPosition = new Vector2(
                     Mathf.Clamp(point.x, limits.xMin + half.x, limits.xMax - half.x),
                     Mathf.Clamp(point.y + 24f, limits.yMin + half.y, limits.yMax - half.y));
-                pointerTile.Show(BagLabel(moving));
+                pointerTile.Show(BagLabel(moving), itemId: moving.Id);
             }
 
             var showPreview = overGrid && item != null;
@@ -161,6 +161,9 @@ namespace TrashHunter
             feedback.color = rejectedDrop != null || message == "bag.handOccupied" || (overGrid && fit != BagFit.Fits)
                 ? Error : message == null ? Neutral : Accent;
             controls.text = strings.Get(moving == null ? "bag.dragControls" : "bag.moveControls");
+            var selected = moving != null ? moving : hovered;
+            if (selected != null && selected != held)
+                controls.text = strings.Get("bag.placeOutside") + (moving == null ? "    " : "\n") + controls.text;
         }
 
         internal static string FitMessage(BagFit fit) => fit == BagFit.Occupied ? "bag.occupied" : "bag.outside";

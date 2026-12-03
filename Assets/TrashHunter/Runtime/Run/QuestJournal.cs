@@ -39,9 +39,15 @@ namespace TrashHunter
             if (!TryGetProgress(id, out var step))
                 return null;
 
-            return string.IsNullOrEmpty(step)
-                ? new JournalRequest(id, null, "quest.title", "quest.result")
-                : new JournalRequest(id, step, "quest.title", "quest.condition");
+            if (string.IsNullOrEmpty(step))
+                return new JournalRequest(id, null, "quest.title", "quest.result");
+
+            var item = catalog.TryGet(id, out var quest) ? quest.searchItem : null;
+            var hasItem = !string.IsNullOrEmpty(item) &&
+                (Array.Exists(state.Snapshot.home, stored => stored.key == item) ||
+                    state.Bag.TryGetPlacement(item, out _));
+            return new JournalRequest(id, step, "quest.title", "quest.condition",
+                hasItem ? "quest.goal.present" : "quest.goal.find");
         }
 
         public bool HasContact(string id) =>
