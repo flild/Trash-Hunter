@@ -87,4 +87,4 @@ SHA-256 `ChapterStory.json` и `TraderDialogue.json` после проверки
 Исторические Windows-результаты
 [I-240](2026-11-28-i240-chapter-windows.md) относятся к прежнему маршруту
 главы. Обновлённый маршрут в новом процессе Windows Player передан
-[этапу I-470](../NEXT_SESSION.md).
+[этапу I-470](2026-12-03-i470-december-windows.md).
