@@ -9,18 +9,20 @@ namespace TrashHunter
 
         public void Show(string itemName, string visibleCondition, bool twoLines = false)
         {
-            if (twoLines)
-            {
-                var panel = (RectTransform)transform;
-                panel.sizeDelta = new Vector2(panel.sizeDelta.x, 108f);
-                var description = detail.rectTransform;
-                description.anchoredPosition = new Vector2(description.anchoredPosition.x, -67f);
-                description.sizeDelta = new Vector2(description.sizeDelta.x, 54f);
-            }
-
             title.text = itemName;
             detail.text = visibleCondition;
             detail.enabled = !string.IsNullOrEmpty(visibleCondition);
+
+            if (twoLines)
+            {
+                var panel = (RectTransform)transform;
+                var description = detail.rectTransform;
+                var height = Mathf.Max(54f, Mathf.Ceil(detail.preferredHeight));
+                panel.sizeDelta = new Vector2(panel.sizeDelta.x, height + 54f);
+                description.anchoredPosition = new Vector2(description.anchoredPosition.x, -40f - height / 2f);
+                description.sizeDelta = new Vector2(description.sizeDelta.x, height);
+            }
+
             gameObject.SetActive(true);
         }
 

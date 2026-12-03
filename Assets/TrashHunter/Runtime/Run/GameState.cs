@@ -417,6 +417,16 @@ namespace TrashHunter
             Location == RunLocation.Trader && TryGetHomeItem(item, out _) &&
             SaveStoryFact(Story.Evidence(item.key)?.FactOn(reverse), false);
 
+        internal StoryFact AvailableStockRecording(HomeItem item) =>
+            Location == RunLocation.Trader && TryGetHomeItem(item, out var stored) && stored.IsRepaired &&
+            Story.Evidence(stored.key) is { } evidence && Knows(evidence.Front) ? evidence.Recording : null;
+
+        internal bool TryStudyStockRecording(HomeItem item, out StoryFact recording)
+        {
+            recording = AvailableStockRecording(item);
+            return SaveStoryFact(recording, false);
+        }
+
         internal bool RecordDialogueFact(DialogueTopic topic) =>
             Location == RunLocation.Trader && topic.IsAvailable(this) &&
             SaveStoryFact(topic.GrantedFact, false);

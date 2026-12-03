@@ -236,6 +236,8 @@
     {"key": "story.address", "value": "6 Quiet Lane. That's my note: “under the stairs.”"},
     {"key": "story.batch", "value": "A stamp on the back. Batch 17-Б."},
     {"key": "story.recorder", "value": "Batch 17-Б, like the tag. The cassette door was jammed."},
+    {"key": "story.recording", "value": "Run 17-Б. 6 Quiet Lane. Checkpoints in order: workshop yard, weigh station, loading bay. Final stop: the old sorting station, 4 Freight Street."},
+    {"key": "story.goal.sortingPoint", "value": "Find the old sorting station."},
     {"key": "story.goal.readOtherSide", "value": "Read the other side of the tag."},
     {"key": "story.goal.askAboutTag", "value": "Ask the trader about the tag."},
     {"key": "story.goal.workshopYard", "value": "Inspect the finds in the workshop yard."},
@@ -247,7 +249,9 @@
     {"key": "story.yard", "value": "Workshop yard"},
     {"key": "story.yardKey", "value": "V — workshop yard"},
     {"key": "story.saleTagBlocked", "value": "Read both sides of the tag first."},
-    {"key": "story.saleRecorderBlocked", "value": "Listen to the cassette recording first."},
+    {"key": "story.saleRecorderBlocked", "value": "Study the cassette recording first."},
+    {"key": "story.studyRecording", "value": "Enter — study recording"},
+    {"key": "story.recordingSaveFailed", "value": "The recording wasn't saved to the journal. Press Enter to retry."},
     {"key": "story.factSaveFailed", "value": "The clue wasn't saved. Inspect that side again."}
   ]
 }

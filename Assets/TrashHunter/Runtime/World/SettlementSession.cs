@@ -114,6 +114,8 @@ namespace TrashHunter
                 case Mode.Evidence:
                     if (cancel || keyboard.qKey.wasPressedThisFrame)
                         ShowStock();
+                    else if (confirm)
+                        StudyRecording();
                     else if (keyboard.rKey.wasPressedThisFrame && state.Story.Evidence(state.Home[selection].key)?.Back != null)
                     {
                         reverseEvidence = !reverseEvidence;
@@ -688,8 +690,25 @@ namespace TrashHunter
             var entry = catalog[item.key];
             var condition = item.IsRepaired ? Describe(item, entry, entry.condition, false) : null;
             hud.Inspection.ShowEvidence(state, strings, ItemLabel(item), item.key, evidence.FactOn(reverseEvidence), condition);
-            hud.Show(string.Empty, strings.Get(evidence.Back != null
-                ? "story.stockTagControls" : "story.stockInspect"), false);
+            var controls = evidence.Back != null ? strings.Get("story.stockTagControls") : strings.Get("story.stockInspect");
+            if (state.AvailableStockRecording(item) != null)
+                controls = $"{strings.Get("story.studyRecording")}     {controls}";
+            hud.Show(string.Empty, controls, false);
+        }
+
+        private void StudyRecording()
+        {
+            var item = state.Home[selection];
+            if (!state.TryStudyStockRecording(item, out var recording))
+            {
+                if (recording != null)
+                    hud.ShowError(strings.Get("story.recordingSaveFailed"));
+                return;
+            }
+
+            hud.ShowError(null);
+            hud.Inspection.Show(ItemLabel(item), strings.Get(recording.textKey), twoLines: true);
+            hud.Show(string.Empty, strings.Get("story.stockInspect"), false);
         }
 
         private void Travel(RunLocation destination)
@@ -706,6 +725,7 @@ namespace TrashHunter
             if (mode == Mode.Evidence)
             {
                 hud.Inspection.Hide();
+                hud.ShowError(null);
                 hud.Show(string.Empty, string.Empty, false);
             }
             counter?.Hide();

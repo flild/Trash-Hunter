@@ -46,6 +46,7 @@ namespace TrashHunter
         public bool secondYard;
         public string frontFact;
         public string backFact;
+        public string recordingFact;
         public float inspectionPitch;
         public StoryCondition spawn;
         public string saleBlockKey;
@@ -54,11 +55,15 @@ namespace TrashHunter
 
         internal StoryFact Front { get; private set; }
         internal StoryFact Back { get; private set; }
+        internal StoryFact Recording { get; private set; }
 
         internal void Bind(StoryCatalog story)
         {
             Front = story.Fact(frontFact);
             Back = string.IsNullOrEmpty(backFact) ? null : story.Fact(backFact);
+            Recording = string.IsNullOrEmpty(recordingFact) ? null : story.Fact(recordingFact);
+            if (Recording != null && (Recording == Front || Recording == Back))
+                throw new InvalidOperationException("The recording must grant a different fact from the visible sides.");
             spawn?.Bind(story);
             saleRequired = story.Mask(saleRequiresFacts);
         }
@@ -116,6 +121,8 @@ namespace TrashHunter
                 try
                 {
                     rule.Bind(this);
+                    if (rule.Recording != null && loot[rule.item].specialistFee <= 0)
+                        throw new InvalidOperationException("The recording requires an available specialist repair.");
                 }
                 catch (InvalidOperationException error)
                 {

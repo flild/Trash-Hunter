@@ -236,6 +236,8 @@
     {"key": "story.address", "value": "Тихий переулок, 6. Рядом моя пометка: «под лестницей»."},
     {"key": "story.batch", "value": "На обороте штамп. Партия 17-Б."},
     {"key": "story.recorder", "value": "Партия 17-Б, как на метке. Крышка была заклинена."},
+    {"key": "story.recording", "value": "Рейс 17-Б. Тихий переулок, 6. Отметки по порядку: двор мастерских, весовая, погрузочный проём. Конечная — старый сортировочный пункт, Грузовая улица, 4."},
+    {"key": "story.goal.sortingPoint", "value": "Найдите старый сортировочный пункт."},
     {"key": "story.goal.readOtherSide", "value": "Прочитайте другую сторону метки."},
     {"key": "story.goal.askAboutTag", "value": "Спросите старьёвщика о метке."},
     {"key": "story.goal.workshopYard", "value": "Осмотрите находки во дворе мастерских."},
@@ -247,7 +249,9 @@
     {"key": "story.yard", "value": "Двор мастерских"},
     {"key": "story.yardKey", "value": "V — во двор мастерских"},
     {"key": "story.saleTagBlocked", "value": "Сначала прочти обе стороны метки."},
-    {"key": "story.saleRecorderBlocked", "value": "Сначала нужно прослушать запись на кассете."},
+    {"key": "story.saleRecorderBlocked", "value": "Сначала изучите запись на кассете."},
+    {"key": "story.studyRecording", "value": "Enter — изучить запись"},
+    {"key": "story.recordingSaveFailed", "value": "Запись не сохранилась в журнале. Нажмите Enter ещё раз."},
     {"key": "story.factSaveFailed", "value": "Сведение не записалось. Осмотри сторону ещё раз."}
   ]
 }

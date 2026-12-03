@@ -14,13 +14,14 @@ namespace TrashHunter.Authoring
         private const string StoryFile = "ChapterStory.json";
         private const string DialogueFile = "TraderDialogue.json";
 
-        // These pairs are already used by format 6 slots.
+        // Published fact bits are stored in autosaves.
         private static readonly (string Id, int Bit)[] PublishedFacts =
         {
             ("house-address", 1),
             ("tag-batch", 2),
             ("workshop-lead", 4),
-            ("recorder-batch", 8)
+            ("recorder-batch", 8),
+            ("recorder-recording", 16)
         };
 
         public static string Check() => Check(StoryEpisodeDocument.ResourceFolder);
@@ -50,7 +51,7 @@ namespace TrashHunter.Authoring
             var evidence = story.EvidenceRules.ToArray();
             foreach (var (id, bit) in PublishedFacts)
                 if (!facts.TryGetValue(id, out var fact) || fact.saveBit != bit)
-                    errors.Add(Message(StoryFile, $"facts['{id}']: формат 6 требует saveBit {bit}."));
+                    errors.Add(Message(StoryFile, $"facts['{id}']: автослоты требуют saveBit {bit}."));
 
             CheckTextKeys(folder, story, evidence, dialogue.Topics, errors);
             CheckReachability(story, quests, dialogue.Topics, evidence, errors);
@@ -131,7 +132,7 @@ namespace TrashHunter.Authoring
         {
             var pendingTopics = topics.Select(topic => topic.id).ToHashSet(StringComparer.Ordinal);
             var pendingEvidence = evidence.Select(rule => rule.item).ToHashSet(StringComparer.Ordinal);
-            var producedFacts = evidence.SelectMany(rule => new[] { rule.Front, rule.Back })
+            var producedFacts = evidence.SelectMany(rule => new[] { rule.Front, rule.Back, rule.Recording })
                 .Concat(topics.Select(topic => topic.GrantedFact)).Where(fact => fact != null)
                 .Aggregate(0, (mask, fact) => mask | fact.saveBit);
             var evidenceBits = evidence.Select((rule, i) => (rule.item, Bit: BigInteger.One << i))
@@ -180,6 +181,8 @@ namespace TrashHunter.Authoring
                     Enqueue(state.Facts | rule.Front.saveBit, state.Sold, state.Stock);
                     if (rule.Back != null)
                         Enqueue(state.Facts | rule.Back.saveBit, state.Sold, state.Stock);
+                    if (rule.Recording != null && (state.Facts & rule.Front.saveBit) != 0)
+                        Enqueue(state.Facts | rule.Recording.saveBit, state.Sold, state.Stock);
                 }
 
                 run.home = stock.ToArray();

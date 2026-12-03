@@ -3,7 +3,8 @@
     { "id": "house-address", "saveBit": 1, "textKey": "story.address" },
     { "id": "tag-batch", "saveBit": 2, "textKey": "story.batch" },
     { "id": "workshop-lead", "saveBit": 4, "textKey": "story.directions" },
-    { "id": "recorder-batch", "saveBit": 8, "textKey": "story.recorder" }
+    { "id": "recorder-batch", "saveBit": 8, "textKey": "story.recorder" },
+    { "id": "recorder-recording", "saveBit": 16, "textKey": "story.recording" }
   ],
   "evidence": [
     {
@@ -19,11 +20,14 @@
       "item": "batch-recorder",
       "secondYard": true,
       "frontFact": "recorder-batch",
-      "saleBlockKey": "story.saleRecorderBlocked"
+      "recordingFact": "recorder-recording",
+      "saleBlockKey": "story.saleRecorderBlocked",
+      "saleRequiresFacts": ["recorder-batch", "recorder-recording"]
     }
   ],
   "secondYard": { "requiresFacts": ["workshop-lead"] },
   "journalGoals": [
+    { "textKey": "story.goal.sortingPoint", "condition": { "requiresFacts": ["recorder-recording"] } },
     { "textKey": "", "condition": { "requiresFacts": ["recorder-batch"] } },
     { "textKey": "story.goal.workshopYard", "condition": { "requiresFacts": ["workshop-lead"] } },
     { "textKey": "story.goal.askAboutTag", "condition": { "requiresFacts": ["house-address", "tag-batch"] } },

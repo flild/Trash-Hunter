@@ -589,6 +589,8 @@ Pipeline Runtime и копией уведомления о лицензии. Р�
    факт из [ChapterStory.json](../Assets/TrashHunter/Resources/ChapterStory.json).
    Определения фактов, правила вещдоков и условие доступа во двор мастерских
    править в `ChapterStory.json`. Сохранять занятые пары ID и `saveBit`.
+   Для записи на ремонтируемом вещдоке используется поле `recordingFact`
+   и ключ текста соответствующего факта. [Контракт I-450](ARCHITECTURE.md#изучение-записи-кассетника-i-450).
    Ключи реплик должны быть в таблицах [RU](../Assets/TrashHunter/Resources/Localization/ru.json)
    и [EN](../Assets/TrashHunter/Resources/Localization/en.json).
 2. Сохранить JSON в UTF-8 и выполнить [диагностику главы](#диагностика-сюжетных-данных).
