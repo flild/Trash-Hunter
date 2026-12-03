@@ -34,7 +34,6 @@ namespace TrashHunter
         private SearchItem movingInBag;
         private readonly Dictionary<string, Vector3> drops = new();
         private readonly Dictionary<SearchItem, string> aimLabels = new();
-        private bool knowsLootTiers;
         private bool moveRotated;
         private bool draggingInBag;
         private bool crossedDragThreshold;
@@ -95,7 +94,6 @@ namespace TrashHunter
             hud.Bag.SetStrings(strings);
             BindSearchItems(catalog);
             aimProperties = new MaterialPropertyBlock();
-            knowsLootTiers = HasRecognitionForPrototype();
             foreach (var item in items)
             {
                 var name = ItemName(item);
@@ -374,10 +372,7 @@ namespace TrashHunter
                 radioInspection = new RadioInspection(radioInspectionPrefab, held);
                 inspectRotation = Quaternion.identity;
             }
-            var label = ItemName(held);
-            if (knowsLootTiers && held.Definition.Tier > 0)
-                label = string.Format(strings.Get("search.inspectedTier"), label, held.Definition.Tier);
-            hud.Inspection.Show(label, strings.Get($"item.{held.Id}.condition", string.Empty));
+            hud.Inspection.Show(InspectedItemName(), strings.Get($"item.{held.Id}.condition", string.Empty));
             var controls = radioInspection?.CanTune == true ? "search.radioControls" :
                 inspectedEvidence?.Back != null ? "story.tagControls" : "search.inspectControls";
             hud.Show(string.Empty, strings.Get(controls), false);
@@ -402,7 +397,7 @@ namespace TrashHunter
                 state.ReadHeldEvidence(reverse);
                 UpdateError();
             }
-            hud.Inspection.ShowEvidence(state, strings, ItemName(held), held.Id, face);
+            hud.Inspection.ShowEvidence(state, strings, InspectedItemName(), held.Id, face);
         }
         private void EndInspection()
         {
@@ -417,6 +412,15 @@ namespace TrashHunter
         private string ItemName(SearchItem item) =>
             strings.ItemName(item.Id, item.DisplayName);
 
+        private string InspectedItemName()
+        {
+            var name = ItemName(held);
+            var tier = held.Definition.Tier;
+            return tier > 0 && state.HasLearnedSkill(SkillDefinition.TierRecognition.Id)
+                ? string.Format(strings.Get("search.inspectedTier"), name, tier)
+                : name;
+        }
+
         private string AimLabel(SearchItem item)
         {
             if (item.IsPackage && state.IsPackageOpen(item.Id))
@@ -427,15 +431,6 @@ namespace TrashHunter
                 return strings.Get("package.empty");
             }
             return aimLabels[item];
-        }
-
-        private static bool HasRecognitionForPrototype()
-        {
-#if UNITY_EDITOR
-            if (Environment.GetEnvironmentVariable("TRASH_HUNTER_RECOGNITION") == "1")
-                return true;
-#endif
-            return Array.IndexOf(Environment.GetCommandLineArgs(), "-trash-hunter-recognition") >= 0;
         }
 
         private void SpillPackage(SearchItem package)

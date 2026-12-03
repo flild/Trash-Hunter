@@ -384,7 +384,7 @@ unity command script eval @pipeline -- --file AgentScripts/Verification/VerifySe
 [Отчёт I-090](sessions/2026-11-27-i090-pile-generation.md) содержит результаты,
 проверку геометрии и ручной сценарий.
 
-## Проверка упаковок и тиров
+## Проверка упаковок
 
 [VerifyLootPackages.cs](../AgentScripts/Verification/VerifyLootPackages.cs) проверяет
 упаковки виртуальным вводом в ContainerSearch. Перед каждой фазой начать
@@ -395,7 +395,6 @@ unity command script eval @pipeline -- --file AgentScripts/Verification/VerifySe
 | `TRASH_HUNTER_EDITOR_SAVE_DIR` | Абсолютный путь изолированного тестового каталога |
 | `TRASH_HUNTER_CHECK` | `packages` для пустого слота, `packages-resume` для его продолжения, `packages-legacy` для копии слота I-040 или I-090 |
 | `TRASH_HUNTER_LOCALE` | `ru` или `en` |
-| `TRASH_HUNTER_RECOGNITION` | `1` для прогона с навыком, пусто или `0` для прогона без навыка |
 
 ~~~powershell
 $projectPath = 'F:\UnityProjects\Trash-Hunter'
@@ -403,11 +402,10 @@ $pipeline = @('--caller','plugin','--skill','unity-pipeline','--project-path',$p
 unity command script eval @pipeline -- --file AgentScripts/Verification/VerifyLootPackages.cs --timeout 40
 ~~~
 
-У Windows Player для теста навыка предусмотрен флаг
-`-trash-hunter-recognition`. Тестовый режим распознавания начинается при
-запуске, а обучение относится к прогрессии у контактов. После теста вернуть
-переменные и настройки Editor. Шаги, результаты и ограничения перечислены
-в [отчёте I-100](sessions/2026-11-27-i100-loot-packages.md).
+Сценарий проверяет осмотр находок до обучения. После теста вернуть
+переменные и настройки Editor. [Отчёт I-100](sessions/2026-11-27-i100-loot-packages.md)
+сохраняет исторические результаты. Действующий маршрут обучения и проверки
+тира описан в [I-430](sessions/2026-12-03-i430-tier-inspection.md).
 
 ## Замер навала в Editor
 

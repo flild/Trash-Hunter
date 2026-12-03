@@ -20,7 +20,6 @@ if (!Application.isPlaying || string.IsNullOrEmpty(folder) || !Path.IsPathRooted
     throw new InvalidOperationException("Select an isolated slot and package verification phase in the Editor.");
 
 var english = Environment.GetEnvironmentVariable("TRASH_HUNTER_LOCALE") == "en";
-var recognition = Environment.GetEnvironmentVariable("TRASH_HUNTER_RECOGNITION") == "1";
 var slot = Path.Combine(folder, "slot.json");
 var checks = new List<string>();
 var settings = InputSystem.settings;
@@ -43,6 +42,9 @@ try
     var player = Object.FindAnyObjectByType<SearchPlayer>();
     var hud = Object.FindAnyObjectByType<SearchHud>();
     var prompt = hud.transform.Find("Prompt").GetComponent<Text>();
+    var inspection = hud.GetComponentInChildren<ItemInspectionView>(true);
+    var inspectionTitle = inspection.transform.Find("InspectionTitle").GetComponent<Text>();
+    var inspectionDetail = inspection.transform.Find("InspectionDetail").GetComponent<Text>();
     var promptBacking = hud.transform.Find("Prompt backing").gameObject;
     var packageReticle = hud.transform.Find("Package reticle").gameObject;
     var ordinaryReticle = hud.transform.Find("Aim").GetComponent<Graphic>();
@@ -120,7 +122,7 @@ try
                 "A failed extraction leaves the instance in the sack");
         }
         await KeyInput(Key.Enter);
-        await Inspect("motor-b", 2, english ? "Shaft is bent" : "Вал погнут");
+        await Inspect("motor-b", english ? "Shaft is bent" : "Вал погнут");
         await Pack(0, 0);
         await Open("sack-a", true);
         CheckDetails("Вилка", null, "Plug", null);
@@ -149,7 +151,7 @@ try
         await Open("sack-a", true);
         CheckDetails("Вилка", null, "Plug", null);
         await KeyInput(Key.Enter);
-        await Inspect("plug-a", 1, english ? "Pins are straight" : "Штыри ровные");
+        await Inspect("plug-a", english ? "Pins are straight" : "Штыри ровные");
         await Pack(2, 0);
         await Open("sack-a", true);
         Check(details.text == (english ? "Empty" : "Пусто"), "The empty sack can be revisited");
@@ -161,7 +163,7 @@ try
         CheckDetails("Держатель", "Адаптер", "Holder", "Adapter");
         await KeyInput(Key.DownArrow);
         await KeyInput(Key.Enter);
-        await Inspect("adapter-a", 2, english ? "Socket is intact" : "Разъём цел");
+        await Inspect("adapter-a", english ? "Socket is intact" : "Разъём цел");
         await Pack(0, 1);
         await Open("parcel-a", true);
         CheckDetails("Держатель", null, "Holder", null);
@@ -177,7 +179,7 @@ try
             "Real offers respect both base value and condition discounts");
     }
 
-    return new { phase, locale = english ? "en" : "ru", recognition, passed = checks.Count, checks };
+    return new { phase, locale = english ? "en" : "ru", passed = checks.Count, checks };
 
     void CheckTiers()
     {
@@ -243,17 +245,16 @@ try
             !HasTier(details.text) && Fits(details), $"The package lists exactly {string.Join(", ", expected)} without tiers");
     }
 
-    async Task Inspect(string id, int tier, string condition)
+    async Task Inspect(string id, string condition)
     {
         Check(state.HeldItemId == id && items[id].IsHeld && !HasTier(prompt.text),
             $"{id} is in hand before inspection and its tier is hidden");
         await KeyInput(Key.Q);
-        var tierLabel = english ? $"Tier {tier}" : $"Тир {tier}";
-        Check(prompt.text.Contains(condition) && Fits(prompt) &&
-            (recognition ? prompt.text.Contains(tierLabel) : !HasTier(prompt.text)),
-            $"Inspection shows the condition of {id} and {(recognition ? "reveals its tier" : "keeps its tier hidden")}");
+        Check(inspection.gameObject.activeSelf && inspectionDetail.text.Contains(condition) &&
+            Fits(inspectionDetail) && !HasTier(inspectionTitle.text),
+            $"Inspection shows the condition of {id} and keeps its tier hidden on a fresh run");
         await KeyInput(Key.Q);
-        Check(!HasTier(prompt.text), "Ending inspection hides the tier in the search HUD");
+        Check(!inspection.gameObject.activeSelf && !HasTier(prompt.text), "Ending inspection restores the search HUD");
     }
 
     async Task Pack(int column, int row)
