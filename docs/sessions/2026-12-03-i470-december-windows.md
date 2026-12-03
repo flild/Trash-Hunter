@@ -90,7 +90,7 @@ GUID сохранены. Повтор подтвердил создание ко
 В нём `finished.json` сделан после продажи, `slot-before-resume.json`
 после выхода и `slot.json` после выхода второго процесса.
 
-Для повторной сборки до уборки эстафеты взять `RunDecemberPlayer.cs` и
+Для повторной сборки взять `RunDecemberPlayer.cs` и
 `VerifyDecemberPlayer.cs` из `Logs/I-470/` и временно импортировать в
 отдельную папку Assets. Использовать `unity command build run` с
 `--project-path F:\UnityProjects\Trash-Hunter --caller plugin --skill unity-pipeline`,

@@ -517,7 +517,7 @@ namespace TrashHunter
 
         private int FindWorldItem(string id) => Array.FindIndex(current.world, item => item.key == id);
 
-        private bool Validate(RunSnapshot data)
+        internal bool Validate(RunSnapshot data)
         {
             if (data.format != RunSnapshot.CurrentFormat || !Guid.TryParseExact(data.runId, "N", out _) ||
                 data.revision <= 0 || data.utcTicks <= 0 || data.utcTicks > DateTime.MaxValue.Ticks ||
@@ -635,7 +635,26 @@ namespace TrashHunter
 
         internal static int LayoutIndex(int expedition) => (expedition - 1) % 3;
 
-        private static string ResolveSlotFolder()
+        internal static string ResolveSlotFolder()
+        {
+            var explicitFolder = ResolveExplicitSlotFolder();
+            if (explicitFolder != null)
+                return explicitFolder;
+
+#if UNITY_EDITOR
+            var selected = UnityEditor.SessionState.GetString(EditorSaveProfileKey, string.Empty);
+            return string.IsNullOrEmpty(selected) ? DefaultEditorSlotFolder : selected;
+#else
+            return Path.Combine(Application.persistentDataPath, "prototype");
+#endif
+        }
+
+#if UNITY_EDITOR
+        internal const string EditorSaveProfileKey = "TrashHunter.SaveEditor.ActiveProfile";
+        internal static string DefaultEditorSlotFolder => Path.Combine(Application.persistentDataPath, "prototype-editor");
+#endif
+
+        internal static string ResolveExplicitSlotFolder()
         {
             var args = Environment.GetCommandLineArgs();
             var index = Array.IndexOf(args, "-trash-hunter-save-dir");
@@ -646,10 +665,8 @@ namespace TrashHunter
             var editorSlot = Environment.GetEnvironmentVariable("TRASH_HUNTER_EDITOR_SAVE_DIR");
             if (!string.IsNullOrEmpty(editorSlot) && Path.IsPathRooted(editorSlot))
                 return editorSlot;
-            return Path.Combine(Application.persistentDataPath, "prototype-editor");
-#else
-            return Path.Combine(Application.persistentDataPath, "prototype");
 #endif
+            return null;
         }
     }
 }
