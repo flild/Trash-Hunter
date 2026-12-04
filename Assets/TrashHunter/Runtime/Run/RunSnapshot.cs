@@ -6,7 +6,7 @@ namespace TrashHunter
     [Serializable]
     internal sealed class RunSnapshot
     {
-        public const int CurrentFormat = 7;
+        public const int CurrentFormat = 8;
 
         public int format;
         public string runId;
@@ -18,12 +18,15 @@ namespace TrashHunter
         public RunLocation location;
         public bool hasBag;
         public bool hasBackpack;
+        public bool hasAutoWasher;
         public WorldItem[] world;
         public string held;
         public bool heldRotated;
         public bool heldInWorld;
         public PlayerPose player;
         public HomeItem[] home;
+        public HomeItem[] washerLoad = Array.Empty<HomeItem>();
+        public long washerReadyUtcTicks;
         public long cash;
         public bool hasSold;
         public bool secondYard;
@@ -60,6 +63,7 @@ namespace TrashHunter
     internal struct WorldItem
     {
         public string key;
+        public string brandId;
         public DirtLevel dirt;
         public Vector3 position;
         public Quaternion rotation;
@@ -91,6 +95,7 @@ namespace TrashHunter
     {
         public int expedition;
         public string key;
+        [SerializeField] internal string brandId;
         [SerializeField] internal HomeWork work;
         [SerializeField] internal DirtLevel dirt;
 
@@ -99,6 +104,14 @@ namespace TrashHunter
         internal bool IsDirty => Dirt != DirtLevel.Clean;
         internal bool IsDiagnosed => (work & HomeWork.Diagnosed) != 0;
         internal bool IsRepaired => (work & HomeWork.Repaired) != 0;
+
+        internal HomeItem Washed()
+        {
+            var clean = this;
+            clean.work &= ~HomeWork.Dirty;
+            clean.dirt = DirtLevel.Clean;
+            return clean;
+        }
 
         public bool Equals(HomeItem other) => expedition == other.expedition && key == other.key;
         public override bool Equals(object other) => other is HomeItem item && Equals(item);
@@ -116,26 +129,27 @@ namespace TrashHunter
         {
             Item = item;
             Name = entry.name;
-            var value = entry.Definition.Price;
+            var baseValue = entry.BaseValueFor(item.brandId);
+            var conditionDiscount = entry.conditionDiscount;
             var condition = entry.condition;
             if (item.IsRepaired)
             {
                 if (entry.specialistFee > 0)
                 {
                     if (entry.specialistSaleValue > 0)
-                        value = entry.specialistSaleValue;
+                        conditionDiscount = entry.ReferenceValue - entry.specialistSaleValue;
                     condition = entry.specialistCondition ?? condition;
                 }
                 else
                 {
-                    value = entry.baseValue;
+                    conditionDiscount = 0;
                     condition = entry.benchCheck == BenchCheck.RadioDial
                         ? "Ручка установлена. Настройка работает."
                         : "Крепление заменено. Плафон держится.";
                 }
             }
 
-            Price = value - entry.DirtDiscount(item.Dirt);
+            Price = Mathf.Max(0, baseValue - conditionDiscount - entry.DirtDiscount(item.Dirt));
             Condition = condition;
         }
     }

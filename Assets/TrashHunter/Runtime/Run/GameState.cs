@@ -31,6 +31,9 @@ namespace TrashHunter
         public BagInventory Bag => bag;
         public bool HasBag => current.hasBag;
         public bool HasBackpack => current.hasBackpack;
+        internal bool HasAutoWasher => current?.hasAutoWasher == true;
+        internal IReadOnlyList<HomeItem> WasherLoad => current.washerLoad;
+        internal bool WasherReady => WasherLoad.Count > 0 && current.washerReadyUtcTicks <= DateTime.UtcNow.Ticks;
         public string HeldItemId => string.IsNullOrEmpty(current.held) ? null : current.held;
         internal bool HeldInWorld => current.heldInWorld;
         internal bool AtSecondYard => current?.secondYard == true;
@@ -73,7 +76,7 @@ namespace TrashHunter
 
             try
             {
-                slot = new SaveSlot(ResolveSlotFolder(), Validate);
+                slot = OpenSlot(ResolveSlotFolder());
                 current = slot.Load();
                 ResumePending = HasRun;
                 if (HasRun)
@@ -88,6 +91,8 @@ namespace TrashHunter
                 return false;
             }
         }
+
+        internal SaveSlot OpenSlot(string folder) => new(folder, Validate, catalog);
 
         internal bool StartNewRun(SearchPile pile, PlayerPose spawn)
         {
@@ -293,6 +298,7 @@ namespace TrashHunter
                     {
                         expedition = Expedition,
                         key = item.key,
+                        brandId = item.brandId,
                         dirt = item.dirt
                     });
                 }
@@ -344,8 +350,7 @@ namespace TrashHunter
             switch (operation)
             {
                 case HomeWork.Dirty when stored.IsDirty:
-                    stored.work &= ~HomeWork.Dirty;
-                    stored.dirt = DirtLevel.Clean;
+                    stored = stored.Washed();
                     break;
                 case HomeWork.Diagnosed when !stored.IsDiagnosed &&
                     entry.benchCheck is BenchCheck.Working or BenchCheck.LampHinge:
@@ -429,6 +434,56 @@ namespace TrashHunter
             var next = current.Copy();
             next.cash -= price;
             next.hasBackpack = true;
+            return Publish(next);
+        }
+
+        internal bool CompleteAutoWasherPurchase(int price)
+        {
+            if (Location != RunLocation.Trader || HasAutoWasher || price <= 0 || Balance < price)
+                return false;
+
+            var next = current.Copy();
+            next.cash -= price;
+            next.hasAutoWasher = true;
+            return Publish(next);
+        }
+
+        internal bool LoadWasher(HashSet<HomeItem> selection)
+        {
+            if (!AtHome || !HasAutoWasher || WasherLoad.Count > 0 || selection.Count == 0)
+                return false;
+
+            var load = new List<HomeItem>(selection.Count);
+            var remaining = new List<HomeItem>(current.home.Length);
+            foreach (var item in current.home)
+            {
+                if (item.IsDirty && selection.Contains(item))
+                    load.Add(item);
+                else
+                    remaining.Add(item);
+            }
+            if (load.Count != selection.Count)
+                return false;
+
+            var next = current.Copy();
+            next.home = remaining.ToArray();
+            next.washerLoad = load.ToArray();
+            next.washerReadyUtcTicks = DateTime.UtcNow.AddSeconds(2).Ticks;
+            return Publish(next);
+        }
+
+        internal bool UnloadWasher()
+        {
+            if (!AtHome || !WasherReady)
+                return false;
+
+            var next = current.Copy();
+            next.home = new HomeItem[current.home.Length + WasherLoad.Count];
+            current.home.CopyTo(next.home, 0);
+            for (var i = 0; i < WasherLoad.Count; i++)
+                next.home[current.home.Length + i] = WasherLoad[i].Washed();
+            next.washerLoad = Array.Empty<HomeItem>();
+            next.washerReadyUtcTicks = 0;
             return Publish(next);
         }
 
@@ -600,18 +655,28 @@ namespace TrashHunter
 
             var skills = new HashSet<string>(StringComparer.Ordinal);
             foreach (var id in data.learnedSkills)
-                if (id != SkillDefinition.TierRecognition.Id || !skills.Add(id))
+                if (id != SkillDefinition.ItemAppraisal.Id || !skills.Add(id))
                     return false;
+
+            if (data.washerLoad == null || (data.washerLoad.Length == 0
+                    ? data.washerReadyUtcTicks != 0
+                    : !data.hasAutoWasher || data.washerReadyUtcTicks <= 0 ||
+                        data.washerReadyUtcTicks > DateTime.MaxValue.Ticks))
+                return false;
 
             var stored = new HashSet<HomeItem>();
             foreach (var item in data.home)
-            {
-                if (string.IsNullOrEmpty(item.key) || !catalog.TryGetDefinition(item.key, out var definition) ||
-                    definition.Price <= 0 || item.expedition <= 0 || item.expedition > data.expedition ||
-                    (data.location == RunLocation.Search && item.expedition == data.expedition) || !stored.Add(item) ||
-                    !ValidHomeWork(item, catalog[item.key]))
+                if (!ValidStoredItem(item))
                     return false;
-            }
+            foreach (var item in data.washerLoad)
+                if (!item.IsDirty || !ValidStoredItem(item))
+                    return false;
+
+            bool ValidStoredItem(HomeItem item) =>
+                !string.IsNullOrEmpty(item.key) && catalog.TryGetDefinition(item.key, out var definition) &&
+                definition.Price > 0 && item.expedition > 0 && item.expedition <= data.expedition &&
+                (data.location != RunLocation.Search || item.expedition != data.expedition) && stored.Add(item) &&
+                catalog[item.key].AcceptsBrand(item.brandId) && ValidHomeWork(item, catalog[item.key]);
 
             var hasHand = !string.IsNullOrEmpty(data.held);
             if (data.location != RunLocation.Search)
@@ -630,7 +695,8 @@ namespace TrashHunter
                 var r = item.rotation;
                 if (string.IsNullOrEmpty(item.key) || !catalog.TryGetDefinition(item.key, out var definition) ||
                     !keys.Add(item.key) || !Finite(item.position) || !float.IsFinite(Quaternion.Dot(r, r)) ||
-                    Mathf.Abs(Quaternion.Dot(r, r) - 1f) > 0.02f || !ValidDirt(item.dirt, catalog[item.key]))
+                    Mathf.Abs(Quaternion.Dot(r, r) - 1f) > 0.02f || !catalog[item.key].AcceptsBrand(item.brandId) ||
+                    !ValidDirt(item.dirt, catalog[item.key]))
                     return false;
                 var isPackage = catalog.PackageKeys.Contains(item.key);
                 var nested = !string.IsNullOrEmpty(item.package);
@@ -693,6 +759,8 @@ namespace TrashHunter
             try
             {
                 snapshot.world = pile.Generate(snapshot.pileSeed, snapshot.expedition, questFind, evidence);
+                for (var i = 0; i < snapshot.world.Length; i++)
+                    snapshot.world[i].brandId = catalog[snapshot.world[i].key].DefaultBrandId;
                 Error = null;
                 return true;
             }

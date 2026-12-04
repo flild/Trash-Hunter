@@ -57,7 +57,7 @@ namespace TrashHunter.Authoring
                 return null;
 
             using var state = CreateValidator();
-            using var slot = new SaveSlot(path, state.Validate);
+            using var slot = state.OpenSlot(path);
             var snapshot = slot.Load();
             recoveryNotice = slot.RecoveryNotice;
             return snapshot == null ? null : ToJson(snapshot);
@@ -66,7 +66,7 @@ namespace TrashHunter.Authoring
         internal static string Save(string path, string baseline, string draft)
         {
             using var state = CreateValidator();
-            using var slot = new SaveSlot(path, state.Validate);
+            using var slot = state.OpenSlot(path);
             var original = RequireUnchanged(slot, baseline);
             var snapshot = ParseDraft(draft, baseline);
             snapshot.revision = checked(original.revision + 1);
@@ -78,11 +78,11 @@ namespace TrashHunter.Authoring
         internal static string Copy(string path, string baseline)
         {
             using var state = CreateValidator();
-            using var source = new SaveSlot(path, state.Validate);
+            using var source = state.OpenSlot(path);
             var snapshot = RequireUnchanged(source, baseline);
 
             var destination = CreateProfile();
-            using var copy = new SaveSlot(destination, state.Validate);
+            using var copy = state.OpenSlot(destination);
             Write(copy, state, snapshot);
             return destination;
         }

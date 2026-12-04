@@ -133,7 +133,20 @@ public static class CheckI520
             Check(radio != null && radio.name == "radio-b" && radio.GetComponentsInChildren<Transform>(true)
                 .Any(part => part.name == "Tuning_Knob_REMOVABLE" && !part.gameObject.activeSelf),
                 "The world bench displays the radio without its tuning knob.");
-            await Inspect(radio, english ? "Pocket radio" : "радиоприёмник", Key.Escape);
+            CheckMarking(english ? "Radioolly" : "Радиолли", "SV-17");
+            var itemCatalog = Field(session, "catalog");
+            var radioEntry = itemCatalog.GetType().GetProperty("Item", Members).GetValue(itemCatalog, new object[] { "radio-b" });
+            var unreadable = radioEntry.GetType().GetField("brandMarkingUnreadable", Members);
+            try
+            {
+                unreadable.SetValue(radioEntry, true);
+                await Inspect(radio, english ? "Pocket radio" : "радиоприёмник", Key.Escape);
+                CheckMarking(english ? "Marking illegible" : "Маркировка не читается", "SV-17");
+            }
+            finally
+            {
+                unreadable.SetValue(radioEntry, false);
+            }
             await Tap(Key.Escape);
             Check(!radio.activeInHierarchy && camera.transform.localPosition == storagePose &&
                 Quaternion.Angle(camera.transform.localRotation, storageRotation) < 0.01f &&
@@ -145,6 +158,7 @@ public static class CheckI520
                 await Tap(Key.B);
                 var plug = Displayed();
                 Check(plug != null && plug.name == "plug-a", "B opens an ordinary find with no bench test.");
+                CheckMarking("Штыри ровные");
                 await Inspect(plug, "Вилка");
                 await Tap(Key.Escape);
                 Check(File.ReadAllText(slot) == before, "Both inspection inputs leave the selected items and slot unchanged.");
@@ -199,8 +213,9 @@ public static class CheckI520
                     "Dragging and releasing the strip installs it and spends one part in one revision.");
                 await Tap(Key.Escape);
 
-                var catalog = JObject.Parse(Resources.Load<TextAsset>("LootCatalog").text)["items"];
-                var keys = catalog.Where(item => item.Value<int>("baseValue") > item.Value<int>("conditionDiscount"))
+                var catalog = JObject.Parse(Resources.Load<TextAsset>("LootCatalog").text);
+                var prices = catalog["models"].ToDictionary(model => (string)model["id"], model => (int)model["baseValue"]);
+                var keys = catalog["items"].Where(item => prices[(string)item["modelId"]] > item.Value<int>("conditionDiscount"))
                     .Select(item => (string)item["id"]).ToArray();
                 var show = typeof(Workbench).GetMethod("Show", Members);
                 foreach (var key in keys)
@@ -339,6 +354,17 @@ public static class CheckI520
         GameObject Displayed() => (GameObject)Field(bench, "displayed");
         int Revision() => (int)Snapshot(slot)["revision"];
         JObject Item(string key) => Snapshot(slot)["home"].OfType<JObject>().Single(item => (string)item["key"] == key);
+
+        void CheckMarking(string firstLine, string modelCode = null)
+        {
+            Canvas.ForceUpdateCanvases();
+            var detail = hud.GetComponentsInChildren<Text>()
+                .Single(text => text.isActiveAndEnabled && text.name == "InspectionDetail");
+            var lines = detail.text.Split('\n');
+            Check(lines[0] == firstLine && (modelCode == null ? lines.Length == 1 : lines.Length > 1 && lines[1] == modelCode) &&
+                detail.preferredHeight <= detail.rectTransform.rect.height + 1f,
+                $"Fitted inspection detail begins with {firstLine}.");
+        }
 
         void Fits(string value)
         {

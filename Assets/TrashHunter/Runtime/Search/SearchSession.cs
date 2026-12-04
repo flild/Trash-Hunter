@@ -24,6 +24,7 @@ namespace TrashHunter
         private readonly RaycastHit[] aimHits = new RaycastHit[12];
         private readonly Collider[] placementHits = new Collider[2];
         private GameState state;
+        private LootCatalog catalog;
         private SearchPile pile;
         private SearchPlayer player;
         private SearchHud hud;
@@ -87,6 +88,7 @@ namespace TrashHunter
             PlayerPose spawn, SearchPlayer scenePlayer, SearchHud sceneHud)
         {
             state = gameState;
+            this.catalog = catalog;
             scenes = coordinator;
             entryPose = spawn;
             player = scenePlayer;
@@ -380,7 +382,7 @@ namespace TrashHunter
                 radioInspection = new RadioInspection(radioInspectionPrefab, held);
                 inspectRotation = Quaternion.identity;
             }
-            hud.Inspection.Show(InspectedItemName(), strings.Get($"item.{held.Id}.condition", string.Empty));
+            ShowInspection(null);
             var controls = radioInspection?.CanTune == true ? "search.radioControls" :
                 inspectedEvidence?.Back != null ? "story.tagControls" : "search.inspectControls";
             hud.Show(string.Empty, strings.Get(controls), false);
@@ -405,8 +407,24 @@ namespace TrashHunter
                 state.ReadHeldEvidence(reverse);
                 UpdateError();
             }
-            hud.Inspection.ShowEvidence(state, strings, InspectedItemName(), held.Id, face);
+            ShowInspection(face);
         }
+
+        private void ShowInspection(StoryFact face)
+        {
+            if (!state.TryGetWorldItem(held.Id, out var item))
+                return;
+
+            var entry = catalog[item.key];
+            var condition = ItemInspectionView.VisibleCondition(strings, entry);
+            if (item.dirt != DirtLevel.Clean)
+            {
+                var dirt = strings.Get("bench.dirty");
+                condition = string.IsNullOrEmpty(condition) ? dirt : $"{condition}\n{dirt}";
+            }
+            hud.Inspection.ShowEvidence(state, strings, entry, item.brandId, face, condition);
+        }
+
         private void EndInspection()
         {
             if (!inspecting)
@@ -419,15 +437,6 @@ namespace TrashHunter
 
         private string ItemName(SearchItem item) =>
             strings.ItemName(item.Id, item.DisplayName);
-
-        private string InspectedItemName()
-        {
-            var name = ItemName(held);
-            var tier = held.Definition.Tier;
-            return tier > 0 && state.HasLearnedSkill(SkillDefinition.TierRecognition.Id)
-                ? string.Format(strings.Get("search.inspectedTier"), name, tier)
-                : name;
-        }
 
         private string AimLabel(SearchItem item)
         {

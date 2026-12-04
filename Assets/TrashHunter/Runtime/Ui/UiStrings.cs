@@ -21,10 +21,13 @@ namespace TrashHunter
 
         private readonly Dictionary<string, string> entries = new(StringComparer.Ordinal);
 
+        private readonly bool useEnglish;
+
         public UiStrings()
         {
             Load("ru");
-            if (string.Equals(RequestedLocale(), "en", StringComparison.OrdinalIgnoreCase))
+            useEnglish = string.Equals(RequestedLocale(), "en", StringComparison.OrdinalIgnoreCase);
+            if (useEnglish)
                 Load("en");
         }
 
@@ -33,6 +36,8 @@ namespace TrashHunter
 
         public string ItemName(string id, string fallback) =>
             Get($"item.{id}.name", Get($"item.{id}", fallback));
+
+        internal string BrandName(LootCatalog.Brand brand) => useEnglish ? brand.nameEn : brand.nameRu;
 
         private void Load(string locale)
         {

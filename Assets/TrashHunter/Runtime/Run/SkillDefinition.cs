@@ -2,7 +2,7 @@ namespace TrashHunter
 {
     internal sealed class SkillDefinition
     {
-        internal static readonly SkillDefinition TierRecognition =
+        internal static readonly SkillDefinition ItemAppraisal =
             new("tier-recognition", RunLocation.Trader, QuestCatalog.TraderTurntable);
 
         internal string Id { get; }

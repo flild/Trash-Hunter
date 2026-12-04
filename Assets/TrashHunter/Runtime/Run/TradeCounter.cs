@@ -5,6 +5,7 @@ namespace TrashHunter
     public sealed class TradeCounter
     {
         internal const int BackpackPrice = 45;
+        internal const int AutoWasherPrice = 1000;
         private const string RepairerContact = "repairer";
         private readonly GameState state;
         private readonly LootCatalog catalog;
@@ -38,6 +39,8 @@ namespace TrashHunter
 
         public bool BuyBackpack() => state.CompleteBackpackPurchase(BackpackPrice);
 
+        internal bool BuyAutoWasher() => state.CompleteAutoWasherPurchase(AutoWasherPrice);
+
         internal string SaleBlock(HomeItem item) => state.SaleBlock(item);
 
         public bool Sell(SaleOffer offer) => SellTogether(new[] { offer });
@@ -48,7 +51,8 @@ namespace TrashHunter
             {
                 var current = Quote(offer.Item);
                 if (current.Price <= 0 || current.Price != offer.Price ||
-                    current.Item.work != offer.Item.work || current.Item.Dirt != offer.Item.Dirt)
+                    current.Item.brandId != offer.Item.brandId || current.Item.work != offer.Item.work ||
+                    current.Item.Dirt != offer.Item.Dirt)
                     return false;
             }
 

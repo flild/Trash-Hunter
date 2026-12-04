@@ -14,7 +14,10 @@ namespace TrashHunter
             public string id;
             public string name;
             public int tier;
-            public int baseValue;
+            public string modelId;
+            public string brandId;
+            public bool fixedBrand;
+            public bool brandMarkingUnreadable;
             public int conditionDiscount;
             public int lightDirtDiscount;
             public int heavyDirtDiscount;
@@ -30,7 +33,30 @@ namespace TrashHunter
             public bool firstYardOnly;
             public string[] contents = Array.Empty<string>();
 
-            public LootDefinition Definition => new(name, tier, baseValue, conditionDiscount, condition, size);
+            private Model model;
+
+            public string DefaultBrandId => string.IsNullOrEmpty(brandId) ? model.ReferenceBrandId : brandId;
+            public string ModelCode => model.code;
+            public int ReferenceValue => model.baseValue;
+            public LootDefinition Definition => new(name, tier, ReferenceValue, conditionDiscount, condition, size);
+
+            internal void Bind(Model sharedModel)
+            {
+                model = sharedModel;
+                if (!AcceptsBrand(DefaultBrandId) || fixedBrand && string.IsNullOrEmpty(DefaultBrandId))
+                    throw new InvalidOperationException($"Invalid default brand on loot '{id}'.");
+                if (specialistSaleValue < 0 || specialistSaleValue > ReferenceValue)
+                    throw new InvalidOperationException($"Invalid specialist sale value on loot '{id}'.");
+            }
+
+            public bool AcceptsBrand(string assignedBrandId) => model.AcceptsBrand(assignedBrandId) &&
+                (!fixedBrand || assignedBrandId == DefaultBrandId);
+
+            public Brand BrandFor(string assignedBrandId) => model.BrandFor(assignedBrandId);
+
+            public int TierFor(string assignedBrandId) => BrandFor(assignedBrandId)?.tier ?? model.UnbrandedTier;
+
+            public int BaseValueFor(string assignedBrandId) => model.BaseValueFor(assignedBrandId);
 
             public int DirtDiscount(DirtLevel dirt) => dirt switch
             {
@@ -41,8 +67,72 @@ namespace TrashHunter
         }
 
         [Serializable]
+        internal sealed class Brand
+        {
+            public string id;
+            public string nameRu;
+            public string nameEn;
+            public string mark;
+            public int tier;
+        }
+
+        [Serializable]
+        internal sealed class Model
+        {
+            public string id;
+            public string code;
+            public int baseValue;
+            public bool outsideTiers;
+            public string referenceBrandId;
+            public string[] alternateBrandIds = Array.Empty<string>();
+
+            private readonly Dictionary<string, (Brand Brand, int BaseValue)> variants = new(StringComparer.Ordinal);
+
+            public string ReferenceBrandId => string.IsNullOrEmpty(referenceBrandId) ? null : referenceBrandId;
+            public int UnbrandedTier => outsideTiers ? 0 : 1;
+
+            public void Bind(IReadOnlyDictionary<string, Brand> brands, int[] percentages)
+            {
+                if (baseValue < 0 || alternateBrandIds == null)
+                    throw new InvalidOperationException($"Invalid data for loot model '{id}'.");
+                if (ReferenceBrandId == null)
+                {
+                    if (alternateBrandIds.Length > 0)
+                        throw new InvalidOperationException($"Loot model '{id}' needs a reference brand.");
+                    return;
+                }
+
+                if (outsideTiers || baseValue == 0 || !brands.TryGetValue(ReferenceBrandId, out var reference))
+                    throw new InvalidOperationException($"Invalid reference brand on loot model '{id}'.");
+
+                variants.Add(reference.id, (reference, baseValue));
+                foreach (var brandId in alternateBrandIds)
+                {
+                    if (string.IsNullOrEmpty(brandId) || !brands.TryGetValue(brandId, out var brand) ||
+                        variants.ContainsKey(brandId))
+                        throw new InvalidOperationException($"Invalid alternate brand '{brandId}' on loot model '{id}'.");
+
+                    var scaled = (decimal)baseValue * percentages[brand.tier - 2] / percentages[reference.tier - 2];
+                    var value = (int)Math.Round(scaled, MidpointRounding.AwayFromZero);
+                    variants.Add(brandId, (brand, value));
+                }
+            }
+
+            public bool AcceptsBrand(string brandId) => string.IsNullOrEmpty(brandId)
+                ? ReferenceBrandId == null
+                : variants.ContainsKey(brandId);
+
+            public Brand BrandFor(string brandId) => string.IsNullOrEmpty(brandId) ? null : variants[brandId].Brand;
+
+            public int BaseValueFor(string brandId) => string.IsNullOrEmpty(brandId) ? baseValue : variants[brandId].BaseValue;
+        }
+
+        [Serializable]
         private sealed class Data
         {
+            public int[] brandTierPercentages = Array.Empty<int>();
+            public Brand[] brands = Array.Empty<Brand>();
+            public Model[] models = Array.Empty<Model>();
             public Entry[] items = Array.Empty<Entry>();
         }
 
@@ -54,10 +144,35 @@ namespace TrashHunter
         public HashSet<string> PackageKeys { get; } = new(StringComparer.Ordinal);
         public Dictionary<string, string> InitialPackages { get; } = new(StringComparer.Ordinal);
 
-        private LootCatalog(Entry[] items)
+        private LootCatalog(Data data)
         {
-            foreach (var item in items)
+            var percentages = data.brandTierPercentages;
+            if (percentages is not { Length: 4 } || percentages[0] <= 0 ||
+                percentages[0] >= percentages[1] || percentages[1] >= percentages[2] || percentages[2] >= percentages[3])
+                throw new InvalidOperationException("LootCatalog needs increasing percentages for brand tiers 2 through 5.");
+
+            var brands = new Dictionary<string, Brand>(StringComparer.Ordinal);
+            foreach (var brand in data.brands)
             {
+                if (brand == null || string.IsNullOrWhiteSpace(brand.id) || brand.tier is < 2 or > 5 ||
+                    string.IsNullOrWhiteSpace(brand.nameRu) || string.IsNullOrWhiteSpace(brand.nameEn) ||
+                    string.IsNullOrWhiteSpace(brand.mark) || !brands.TryAdd(brand.id, brand))
+                    throw new InvalidOperationException($"Invalid or duplicate loot brand '{brand?.id}'.");
+            }
+
+            var models = new Dictionary<string, Model>(StringComparer.Ordinal);
+            foreach (var model in data.models)
+            {
+                if (model == null || string.IsNullOrWhiteSpace(model.id) || !models.TryAdd(model.id, model))
+                    throw new InvalidOperationException($"Invalid or duplicate loot model '{model?.id}'.");
+                model.Bind(brands, percentages);
+            }
+
+            foreach (var item in data.items)
+            {
+                if (item == null || string.IsNullOrEmpty(item.modelId) || !models.TryGetValue(item.modelId, out var model))
+                    throw new InvalidOperationException($"Invalid model on loot '{item?.id}'.");
+                item.Bind(model);
                 entries.Add(item.id, item);
                 if (item.contents.Length > 0)
                 {
@@ -85,13 +200,17 @@ namespace TrashHunter
         internal static LootCatalog Parse(string json)
         {
             var data = json != null ? JsonUtility.FromJson<Data>(json) : null;
-            if (data?.items is not { Length: > 0 })
+            if (data?.items is not { Length: > 0 } || data.models is not { Length: > 0 } ||
+                data.brands == null)
                 throw new InvalidOperationException("LootCatalog is missing or empty.");
 
-            return new LootCatalog(data.items);
+            return new LootCatalog(data);
         }
 
         public Entry this[string id] => entries[id];
+
+        internal string DefaultBrandFor(string id) =>
+            !string.IsNullOrEmpty(id) && entries.TryGetValue(id, out var item) ? item.DefaultBrandId : null;
 
         internal static bool IsRadioDial(string id) => id is "dial-a" or "dial-b";
 

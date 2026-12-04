@@ -30,6 +30,7 @@ namespace TrashHunter
         private readonly string backup;
         private readonly string temporary;
         private readonly Func<RunSnapshot, bool> validate;
+        private readonly LootCatalog catalog;
         private readonly FileStream lease;
         private string savedChecksum;
         private bool usingBackup;
@@ -37,9 +38,10 @@ namespace TrashHunter
 
         public string RecoveryNotice { get; private set; }
 
-        public SaveSlot(string folder, Func<RunSnapshot, bool> validate)
+        public SaveSlot(string folder, Func<RunSnapshot, bool> validate, LootCatalog catalog)
         {
             this.validate = validate;
+            this.catalog = catalog;
             Directory.CreateDirectory(folder);
             primary = Path.Combine(folder, "slot.json");
             backup = Path.Combine(folder, "slot.backup.json");
@@ -204,10 +206,17 @@ namespace TrashHunter
                         snapshot.story = 0;
                     }
                     if (snapshot?.format is >= 1 and <= 6)
-                    {
                         snapshot.learnedSkills = Array.Empty<string>();
+                    if (snapshot?.format is >= 1 and <= 7 && snapshot.world != null && snapshot.home != null)
+                    {
+                        for (var i = 0; i < snapshot.world.Length; i++)
+                            snapshot.world[i].brandId = catalog.DefaultBrandFor(snapshot.world[i].key);
+                        for (var i = 0; i < snapshot.home.Length; i++)
+                            snapshot.home[i].brandId = catalog.DefaultBrandFor(snapshot.home[i].key);
                         snapshot.format = RunSnapshot.CurrentFormat;
                     }
+                    if (snapshot != null)
+                        snapshot.washerLoad ??= Array.Empty<HomeItem>();
                     if (snapshot != null && validate(snapshot))
                     {
                         checksum = envelope.checksum;

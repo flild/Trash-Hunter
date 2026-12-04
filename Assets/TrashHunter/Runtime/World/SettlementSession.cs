@@ -10,7 +10,7 @@ namespace TrashHunter
         private const int VisibleRows = 5;
         private const string QuestId = QuestCatalog.TraderTurntable;
         private const string TurntableOffer = "trader-turntable-offer";
-        private enum Mode { Home, Trader, Sale, SaleTable, Pause, Continue, Journal, Bench, BenchInspect, BenchParts, Repair, Backpack, Evidence, Dialogue }
+        private enum Mode { Home, Trader, Sale, SaleTable, Pause, Continue, Journal, Bench, BenchInspect, BenchParts, Repair, Backpack, Evidence, Dialogue, Washer }
 
         [SerializeField] private Workbench workbench;
         [SerializeField] private CounterDisplay counter;
@@ -41,6 +41,10 @@ namespace TrashHunter
         private HomeItem? selectedPart;
         private bool draggingPart;
         private bool partFits;
+        private readonly List<HomeItem> washerCandidates = new();
+        private readonly HashSet<HomeItem> washerSelection = new();
+        private int washerCursor;
+        private bool washerReadyShown;
 
         private bool AtTrader => location == RunLocation.Trader;
         private string Title => strings.Get(AtTrader ? "trader.title" : "home.title");
@@ -100,6 +104,12 @@ namespace TrashHunter
                         ShowStock();
                     else if (keyboard.qKey.wasPressedThisFrame && SaveBeforeQuit())
                         Application.Quit();
+                    break;
+                case Mode.Washer:
+                    if (cancel)
+                        ShowStock();
+                    else
+                        UpdateWasher(keyboard, confirm);
                     break;
                 case Mode.Dialogue:
                     if (cancel)
@@ -249,6 +259,8 @@ namespace TrashHunter
                 scenes.Depart();
             else if (!AtTrader && keyboard.vKey.wasPressedThisFrame && state.CanVisitSecondYard)
                 scenes.Depart(secondYard: true);
+            else if (!AtTrader && state.HasAutoWasher && keyboard.mKey.wasPressedThisFrame)
+                OpenWasher();
             else if (!AtTrader && CanUseBench && (keyboard.bKey.wasPressedThisFrame || ClickedBench()))
             {
                 benchItem = state.Home[selection];
@@ -561,7 +573,7 @@ namespace TrashHunter
             else
                 workbench.HideRepairDial();
             view.Hide();
-            hud.Inspection.Show(ItemLabel(benchItem), Describe(benchItem, entry, entry.condition, true), twoLines: true);
+            hud.Inspection.ShowItem(state, strings, entry, benchItem.brandId, Describe(benchItem, entry, entry.condition, true));
             var keys = new StringBuilder();
             if (workbench.HasManualWash)
                 keys.AppendLine(strings.Get("bench.manualWash"));
@@ -631,18 +643,17 @@ namespace TrashHunter
             if (item.IsRepaired && entry.benchCheck == BenchCheck.RadioDial)
                 return strings.Get("bench.radioRepaired", fallback);
 
-            var visible = item.IsRepaired ? strings.Get("bench.repaired", fallback)
-                : strings.Get($"item.{item.key}.{(atBench ? "condition" : "saleCondition")}", fallback);
-            if (item.IsDirty)
-                return $"{visible}\n{strings.Get(item.IsDiagnosed ? "bench.dirtyWorking" : "bench.dirty")}";
-            if (item.IsDiagnosed)
-            {
-                var status = NeedsRepair(item, entry) ? "bench.broken" : "bench.working";
-                return $"{visible}\n{strings.Get(status)}";
-            }
+            var visible = item.IsRepaired ? strings.Get("bench.repaired", fallback) : atBench
+                ? ItemInspectionView.VisibleCondition(strings, entry)
+                : strings.Get($"item.{item.key}.saleCondition", fallback);
+            var statusKey = item.IsDirty ? (item.IsDiagnosed ? "bench.dirtyWorking" : "bench.dirty")
+                : item.IsDiagnosed ? (NeedsRepair(item, entry) ? "bench.broken" : "bench.working")
+                : atBench && entry.benchCheck == BenchCheck.Specialist ? "bench.specialist" : null;
+            if (statusKey == null)
+                return visible;
 
-            return atBench && entry.benchCheck == BenchCheck.Specialist
-                ? $"{visible}\n{strings.Get("bench.specialist")}" : visible;
+            var status = strings.Get(statusKey);
+            return string.IsNullOrEmpty(visible) ? status : $"{visible}\n{status}";
         }
 
         private void OpenDialogue()
@@ -657,6 +668,8 @@ namespace TrashHunter
             AddLesson(TraderLesson.Selling, "dialogue.trade");
             AddLesson(TraderLesson.Carrying, "dialogue.backpack");
             topics.Add((strings.Get("dialogue.trader.turntable"), () => ShowTurntableReply()));
+            if (!state.HasAutoWasher)
+                topics.Add((strings.Get("washer.title"), () => ShowWasherOffer()));
             foreach (var topic in dialogue.StoryTopics())
                 topics.Add((strings.Get(topic.textKey), () => ShowStoryReply(topic)));
             window.Open(Title, strings.Get("dialogue.trader.end"), strings.Get("dialogue.trader.keys"),
@@ -680,6 +693,29 @@ namespace TrashHunter
             }
         }
 
+        private void ShowWasherOffer(bool saveFailed = false)
+        {
+            var enough = state.Balance >= TradeCounter.AutoWasherPrice;
+            var terms = $"{TradeCounter.AutoWasherPrice} ₽  ·  {BalanceLabel()}";
+            var message = $"{terms}\n\n{strings.Get("washer.offer")}";
+            if (!enough || saveFailed)
+                message += $"\n\n{strings.Get(saveFailed ? "trade.saveFailed" : "trade.insufficient")}";
+
+            hud.TraderDialogue.ShowReply(strings.Get("washer.title"), message, strings.Get("dialogue.trader.back"),
+                enough ? (strings.Get("washer.buy"), BuyWasher) : null);
+        }
+
+        private void BuyWasher()
+        {
+            if (state.Trade.BuyAutoWasher())
+            {
+                receipt = strings.Get("washer.bought");
+                ShowStock();
+            }
+            else
+                ShowWasherOffer(state.Error != null);
+        }
+
         private void ShowTurntableReply(string failure = null)
         {
             counter?.Hide();
@@ -695,7 +731,7 @@ namespace TrashHunter
             else if (!state.Quests.TryGetProgress(QuestId, out var step))
                 window.ShowReply(question, WithFailure(strings.Get("dialogue.turntable.beforeSale")), back);
             else if (string.IsNullOrEmpty(step))
-                ShowRecognitionTraining();
+                ShowAppraisalTraining();
             else if (TryGetTurntable(out var item, out var itemStep))
             {
                 counter?.Show(item);
@@ -717,9 +753,9 @@ namespace TrashHunter
             }
         }
 
-        private void ShowRecognitionTraining(bool saveFailed = false)
+        private void ShowAppraisalTraining(bool saveFailed = false)
         {
-            var skill = SkillDefinition.TierRecognition;
+            var skill = SkillDefinition.ItemAppraisal;
             var result = strings.Get("quest.result");
             var question = strings.Get("dialogue.trader.turntable");
             var back = strings.Get("dialogue.trader.back");
@@ -736,7 +772,7 @@ namespace TrashHunter
             window.ShowReply(question, offer, back, (strings.Get("skill.recognition.confirm"), () =>
             {
                 var saved = state.TryLearnSkill(skill);
-                ShowRecognitionTraining(!saved && state.Error != null);
+                ShowAppraisalTraining(!saved && state.Error != null);
             }));
         }
 
@@ -808,8 +844,8 @@ namespace TrashHunter
             counter?.Inspect(viewCamera, evidence, reverseEvidence);
             state.ReadStockEvidence(item, reverseEvidence);
             var entry = catalog[item.key];
-            var condition = item.IsRepaired ? Describe(item, entry, entry.condition, false) : null;
-            hud.Inspection.ShowEvidence(state, strings, ItemLabel(item), item.key, evidence.FactOn(reverseEvidence), condition);
+            var condition = Describe(item, entry, entry.condition, true);
+            hud.Inspection.ShowEvidence(state, strings, entry, item.brandId, evidence.FactOn(reverseEvidence), condition);
             var controls = evidence.Back != null ? strings.Get("story.stockTagControls") : strings.Get("story.stockInspect");
             if (state.AvailableStockRecording(item) != null)
                 controls = $"{strings.Get("story.studyRecording")}     {controls}";
@@ -827,7 +863,7 @@ namespace TrashHunter
             }
 
             hud.ShowError(null);
-            hud.Inspection.Show(ItemLabel(item), strings.Get(recording.textKey), twoLines: true);
+            hud.Inspection.ShowItem(state, strings, catalog[item.key], item.brandId, strings.Get(recording.textKey));
             hud.Show(string.Empty, strings.Get("story.stockInspect"), false);
         }
 
@@ -879,18 +915,110 @@ namespace TrashHunter
                     trade += $"     {strings.Get("story.inspectKey")}";
                 keys = $"{trade}\n{keys}";
             }
-            else if (!AtTrader && count > 0)
+            else if (!AtTrader)
             {
-                var stockActions = count > 1 ? strings.Get("home.browse") : string.Empty;
+                var stockActions = new List<string>(3);
+                if (count > 1)
+                    stockActions.Add(strings.Get("home.browse"));
                 if (CanUseBench)
-                    stockActions = string.IsNullOrEmpty(stockActions) ? strings.Get("bench.open")
-                        : $"{stockActions}     {strings.Get("bench.open")}";
-                if (!string.IsNullOrEmpty(stockActions))
-                    keys = $"{stockActions}\n{keys}";
+                    stockActions.Add(strings.Get("bench.open"));
+                if (state.HasAutoWasher)
+                    stockActions.Add(strings.Get("washer.open"));
+                if (stockActions.Count > 0)
+                    keys = $"{string.Join("     ", stockActions)}\n{keys}";
             }
             error ??= state.Error;
             view.Show(Title, BalanceLabel(), details, keys,
                 error ?? receipt, error != null, homeStock: workbench != null || counter != null);
+        }
+
+        private void OpenWasher(string message = null)
+        {
+            mode = Mode.Washer;
+            washerCursor = 0;
+            washerSelection.Clear();
+            washerCandidates.Clear();
+            foreach (var item in state.Home)
+                if (item.IsDirty)
+                    washerCandidates.Add(item);
+            ShowWasher(message);
+        }
+
+        private void UpdateWasher(Keyboard keyboard, bool confirm)
+        {
+            var loaded = state.WasherLoad.Count > 0;
+            var ready = state.WasherReady;
+            if (confirm && (loaded ? ready : washerSelection.Count > 0))
+            {
+                var committed = loaded ? state.UnloadWasher() : state.LoadWasher(washerSelection);
+                if (committed)
+                    OpenWasher(loaded ? strings.Get("washer.collected") : null);
+                else
+                    ShowWasher();
+                return;
+            }
+
+            var items = WasherRows;
+            if (items.Count > 0)
+            {
+                var cursor = washerCursor;
+                if (keyboard.upArrowKey.wasPressedThisFrame)
+                    washerCursor = Mathf.Max(0, washerCursor - 1);
+                else if (keyboard.downArrowKey.wasPressedThisFrame)
+                    washerCursor = Mathf.Min(items.Count - 1, washerCursor + 1);
+
+                if (!loaded && keyboard.spaceKey.wasPressedThisFrame)
+                {
+                    var item = items[washerCursor];
+                    if (!washerSelection.Add(item))
+                        washerSelection.Remove(item);
+                    ShowWasher();
+                    return;
+                }
+                if (washerCursor != cursor)
+                {
+                    ShowWasher();
+                    return;
+                }
+            }
+
+            if (ready != washerReadyShown)
+                ShowWasher();
+        }
+
+        private IReadOnlyList<HomeItem> WasherRows =>
+            state.WasherLoad.Count > 0 ? state.WasherLoad : washerCandidates;
+
+        private void ShowWasher(string message = null)
+        {
+            var loaded = state.WasherLoad.Count > 0;
+            washerReadyShown = state.WasherReady;
+            var items = WasherRows;
+            var summary = loaded ? strings.Get(washerReadyShown ? "washer.ready" : "washer.running")
+                : string.Format(strings.Get("washer.selected"), washerSelection.Count);
+            var first = Mathf.Clamp(washerCursor - VisibleRows / 2, 0, Mathf.Max(0, items.Count - VisibleRows));
+            var rows = new StringBuilder();
+            for (var i = first; i < Mathf.Min(first + VisibleRows, items.Count); i++)
+            {
+                var item = items[i];
+                var label = ItemLabel(item);
+                if (!loaded)
+                    label = $"{(washerSelection.Contains(item) ? "[x]" : "[ ]")}  {label}";
+                rows.AppendLine(i == washerCursor ? $"<color=#F0C776>›  {label}</color>" : $"    {label}");
+            }
+
+            var actions = new List<string>(4);
+            if (items.Count > 1)
+                actions.Add(strings.Get("home.browse"));
+            if (!loaded && items.Count > 0)
+                actions.Add(strings.Get("washer.select"));
+            if (washerSelection.Count > 0 || washerReadyShown)
+                actions.Add(strings.Get(loaded ? "washer.collect" : "washer.load"));
+            actions.Add(strings.Get("trade.cancel"));
+            var details = items.Count == 0 ? strings.Get("washer.empty") : rows.ToString().TrimEnd();
+            var error = state.Error == null ? null : strings.Get("trade.saveFailed");
+            view.Show(strings.Get("washer.title"), summary, details, string.Join("     ", actions),
+                error ?? message, error != null, homeStock: true);
         }
 
         private string StockLabel(HomeItem item)
