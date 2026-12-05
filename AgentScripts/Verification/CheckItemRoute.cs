@@ -46,6 +46,13 @@ public static class CheckITM040
     public static void Restore() => CheckItemRoute.Restore();
 }
 
+public static class CheckITM050
+{
+    public static object Prepare(string phase) => CheckItemRoute.Prepare(CheckItemRoute.Drill, phase);
+    public static Task<object> Run(string phase) => CheckItemRoute.Run(CheckItemRoute.Drill, phase);
+    public static void Restore() => CheckItemRoute.Restore();
+}
+
 internal static class CheckItemRoute
 {
     internal sealed class RouteItem
@@ -200,8 +207,38 @@ internal static class CheckItemRoute
         EnglishRepairDetail = "The repairer will fit a replacement turntable plate.",
     };
 
-    private const int YardVersion = 7;
-    private const int StandardFinds = 31;
+    internal static readonly RouteItem Drill = new()
+    {
+        Step = "ITM-050",
+        PreviousVersion = 7,
+        PreviousSlot = "AgentScripts/Fixtures/itm050-first-yard-v7.json",
+        Id = "power-drill-a",
+        BrandId = "shurup",
+        RunId = "00000007000000000000000000000001",
+        Brand = "Шуруп",
+        Housing = "DrillBody",
+        BrokenPart = "ChuckJammed",
+        RepairedPart = "ChuckRepaired",
+        LightLayer = "DrillDirtLight",
+        HeavyLayer = "DrillDirtHeavy",
+        Plate = "DrillBadgePlate",
+        Ink = "Brand_shurup_Ink",
+        Size = new(2, 2),
+        DirtyPrice = 19,
+        WashedPrice = 27,
+        RepairFee = 11,
+        RepairedPrice = 44,
+        Damage = "Патрон заклинило.",
+        RepairTitle = "Мастер · Электродрель",
+        RepairDetail = "Мастер заменит заклинивший патрон.",
+        Repaired = "Патрон снова вращается.",
+        EnglishName = "Power drill",
+        EnglishDamage = "The chuck is jammed.",
+        EnglishRepairDetail = "The repairer will replace the jammed chuck.",
+    };
+
+    private const int YardVersion = 8;
+    private const int StandardFinds = 32;
     private const int BackpackCost = 45;
     private const int StartingCash = 20;
     private const string SaveDir = "TRASH_HUNTER_EDITOR_SAVE_DIR";

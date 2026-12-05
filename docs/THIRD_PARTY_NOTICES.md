@@ -58,6 +58,22 @@ SHA-256 `168FAADFCEFC746716002F2CCA6759B6E21739390B197701FFC83B7C74EE2AF2`).
 репозитория. При передаче игры приложить это уведомление.
 [Retro Kitchen Props — GodNacha](https://godnacha0.itch.io/retro-kitchen-props).
 
+## Электродрель из PSX Retro Props Pack
+
+Автор — Lewie. Архив itch.io `retro_props.zip` (upload 16841027) получен
+5 декабря 2026 года. SHA-256 —
+`0adc4fc66c2840ded23006929580be7402b6aad98f6358e0384f34277f7350a3`.
+Для ITM-050 использован меш `PowerDrill` из
+`retro_props/Source/retro_props.blend`. Адаптация включает новый масштаб,
+укороченное сверло, материалы на полигонах, два состояния патрона, вентиляцию,
+смываемые пятна, шильдик и иконку.
+
+Условия CC0 сверены на странице автора и в `retro_props/retro_props_lists.txt`
+из архива. Разрешены коммерческое использование, изменения и распространение.
+Атрибуция добровольна.
+[PSX Retro Props Pack — Lewie](https://lewie-kowalski.itch.io/psx-retro-props-pack) ·
+[CC0 1.0 Universal](https://creativecommons.org/publicdomain/zero/1.0/).
+
 ## VContainer 1.19.0
 
 Зависимость зафиксирована по коммиту `5401e5a7ebc4980a2b82141ffc26391a6547edd7`.
