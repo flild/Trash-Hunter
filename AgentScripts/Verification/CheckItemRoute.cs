@@ -60,6 +60,13 @@ public static class CheckITM060
     public static void Restore() => CheckItemRoute.Restore();
 }
 
+public static class CheckITM080
+{
+    public static object Prepare(string phase) => CheckItemRoute.Prepare(CheckItemRoute.RotaryPhone, phase);
+    public static Task<object> Run(string phase) => CheckItemRoute.Run(CheckItemRoute.RotaryPhone, phase);
+    public static void Restore() => CheckItemRoute.Restore();
+}
+
 internal static class CheckItemRoute
 {
     internal sealed class RouteItem
@@ -274,8 +281,38 @@ internal static class CheckItemRoute
         EnglishRepairDetail = "The repairer will replace the door latch.",
     };
 
-    private const int YardVersion = 9;
-    private const int StandardFinds = 33;
+    internal static readonly RouteItem RotaryPhone = new()
+    {
+        Step = "ITM-080",
+        PreviousVersion = 9,
+        PreviousSlot = "AgentScripts/Fixtures/itm080-first-yard-v9.json",
+        Id = "rotary-phone-a",
+        BrandId = "zvonko",
+        RunId = "00000007000000000000000000000001",
+        Brand = "Звонко",
+        Housing = "PhoneHousing",
+        BrokenPart = "CordBroken",
+        RepairedPart = "CordRepaired",
+        LightLayer = "PhoneDirtLight",
+        HeavyLayer = "PhoneDirtHeavy",
+        Plate = "Brand_zvonko_Plate",
+        Ink = "Brand_zvonko_Ink",
+        Size = new(2, 2),
+        DirtyPrice = 17,
+        WashedPrice = 25,
+        RepairFee = 10,
+        RepairedPrice = 39,
+        Damage = "Шнур трубки оборван.",
+        RepairTitle = "Мастер · Дисковый телефон",
+        RepairDetail = "Мастер заменит оборванный шнур трубки.",
+        Repaired = "Шнур трубки заменён.",
+        EnglishName = "Rotary phone",
+        EnglishDamage = "The handset cord is broken.",
+        EnglishRepairDetail = "The repairer will replace the broken handset cord.",
+    };
+
+    private const int YardVersion = 10;
+    private const int StandardFinds = 34;
     private const int BackpackCost = 45;
     private const int StartingCash = 20;
     private const string SaveDir = "TRASH_HUNTER_EDITOR_SAVE_DIR";
@@ -474,6 +511,9 @@ internal static class CheckItemRoute
             if (item == CassettePlayer)
                 Check(string.IsNullOrEmpty((string)find["package"]) && !(bool)snapshot["secondYard"],
                     "The cassette player is loose first-yard loot.");
+            if (item == RotaryPhone)
+                Check(string.IsNullOrEmpty((string)find["package"]) && !(bool)snapshot["secondYard"],
+                    "The rotary phone is loose first-yard loot.");
             Check(Resources.Load<Sprite>("LootIcons/" + id) != null, "The item uses its own inventory sprite.");
             var entrance = player.transform.position;
             await Tap(Key.E);
@@ -591,6 +631,12 @@ internal static class CheckItemRoute
                 Check(parts["CassetteLid"].gameObject.activeInHierarchy && parts["LatchSeat"].gameObject.activeInHierarchy &&
                       parts[item.Housing].GetComponent<MeshRenderer>().sharedMaterial.mainTexture.width == 512,
                     "The separate cassette lid and its latch seat are present with a 512-pixel atlas.");
+            if (item == RotaryPhone)
+                Check(parts["HandsetShell"].parent == parts["Handset"] && parts["HandsetShell"].gameObject.activeInHierarchy &&
+                      parts["CordBodyEnd"].gameObject.activeInHierarchy != repaired &&
+                      parts["Wire_0_1"].gameObject.activeInHierarchy != repaired &&
+                      parts["NumberCard"].GetComponent<MeshRenderer>().sharedMaterial.mainTexture.width == 512,
+                    "The handset and number card are present, and both broken ends change with the cord.");
             if (item.NeedsBackpack)
                 Check(parts["MicrowaveDoor"].TryGetComponent<MeshRenderer>(out var door) &&
                       door.sharedMaterials.Length == 2 && door.sharedMaterials[1].renderQueue >= 3000 &&
@@ -648,6 +694,15 @@ internal static class CheckItemRoute
                 InputSystem.QueueStateEvent(mouse, new MouseState());
                 await Frames();
             }
+            if (item == RotaryPhone)
+            {
+                InputSystem.QueueStateEvent(mouse, new MouseState { buttons = 2 });
+                await Frames();
+                InputSystem.QueueDeltaStateEvent(mouse.delta, new Vector2(0, -55));
+                await Frames();
+                InputSystem.QueueStateEvent(mouse, new MouseState());
+                await Frames();
+            }
             for (var notch = 0; notch < 4; notch++)
             {
                 InputSystem.QueueDeltaStateEvent(mouse.scroll, new Vector2(0, 120));
@@ -657,6 +712,8 @@ internal static class CheckItemRoute
 
         async Task Capture(string name)
         {
+            await Wait.Until(() => !ShaderUtil.anythingCompiling, because: "the game view shaders are ready");
+            await Frames();
             ScreenCapture.CaptureScreenshot(Path.Combine(folder, name + ".png"));
             await Frames();
         }

@@ -94,6 +94,26 @@ SHA-256 `168FAADFCEFC746716002F2CCA6759B6E21739390B197701FFC83B7C74EE2AF2`).
   [PortableCassettePlayer](../Assets/TrashHunter/Content/Models/Items/PortableCassettePlayer).
   [Отчёт ITM-060](sessions/2026-12-06-itm060-portable-cassette-player.md).
 
+## Дисковый телефон Vinish Retro Tech
+
+«Rotary Phone» by vinish.dev, CC BY 4.0. Атрибуция из поля
+asset.copyright исходного GLB. Лицензия разрешает адаптацию и коммерческое
+распространение с указанием автора, лицензии и изменений.
+[Страница Retro Tech](https://vinish.dev/free-3d-models/retro-tech) ·
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+
+Файл rotary-phone.glb получен 6 декабря 2026 года. SHA-256
+9b7da2703c68ff641f197d7404180fa7e3bfee7eafd12f80555e00704d6c545b.
+Использованы корпус Phone, отдельная трубка Handset и вложенные
+карты plastic, plastic_normal и dial размером 512 × 512.
+[Исходный GLB](https://models.vinish.dev/retro-tech/rotary-phone.glb).
+
+В адаптации Trash-Hunter изменены материалы и центр модели. Шнур трубки
+переложен вдоль корпуса и имеет оборванный и целый варианты. Добавлены
+смываемые пятна, шильдик «Звонко» и иконка. Рабочий исходник, FBX и префаб
+хранятся в [RotaryPhone](../Assets/TrashHunter/Content/Models/Items/RotaryPhone).
+При передаче игры приложить это уведомление.
+
 ## VContainer 1.19.0
 
 Зависимость зафиксирована по коммиту `5401e5a7ebc4980a2b82141ffc26391a6547edd7`.
