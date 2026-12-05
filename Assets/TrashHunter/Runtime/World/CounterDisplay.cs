@@ -43,6 +43,7 @@ namespace TrashHunter
             displayed.SetActive(true);
             ShowRadioDial(displayed, item);
             ApplyFinish(model.lampShell, item);
+            LootVisualState.Show(displayed, item.Dirt, item.IsRepaired);
             ItemBrandMount.Show(displayed, item.brandId, item.Dirt, brandUnreadable);
         }
 
@@ -73,6 +74,7 @@ namespace TrashHunter
                 var copy = Instantiate(model.view, transform, false);
                 tableModels.Add(copy);
                 copy.SetActive(true);
+                LootVisualState.Show(copy, item.Dirt, item.IsRepaired);
                 ShowRadioDial(copy, item);
                 if (model.lampShell.Length > 0)
                 {

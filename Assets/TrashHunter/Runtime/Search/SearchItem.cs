@@ -133,6 +133,7 @@ namespace TrashHunter
 
             brandId = item.brandId;
             dirt = item.dirt;
+            LootVisualState.Show(gameObject, dirt, false);
             ShowBrandOn(gameObject);
             if (!string.IsNullOrEmpty(item.package))
             {

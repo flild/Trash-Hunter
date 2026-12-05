@@ -271,7 +271,10 @@ namespace TrashHunter
 
             var alternate = GameState.LayoutIndex(item.expedition) == 1;
             if (model != null)
+            {
+                LootVisualState.Show(model, item.Dirt, item.IsRepaired);
                 ItemBrandMount.Show(model, item.brandId, item.Dirt, brandUnreadable);
+            }
             if (model != null && model == intactLamp)
             {
                 ApplyFinish(intactShell, alternate ? safetyPaint : lampEnamel, DirtLevel.Clean);

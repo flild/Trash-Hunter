@@ -44,6 +44,7 @@
     {"id": "motor", "baseValue": 19, "referenceBrandId": "shurup"},
     {"id": "adapter", "baseValue": 22, "referenceBrandId": "perekhodov"},
     {"id": "pack", "baseValue": 33, "referenceBrandId": "amperia"},
+    {"id": "flashlight", "baseValue": 28, "referenceBrandId": "lampochkin"},
     {"id": "sv17", "code": "SV-17", "baseValue": 26, "referenceBrandId": "radioolly", "alternateBrandIds": ["nasvyasi", "grundel"]},
     {"id": "sv04", "code": "SV-04", "baseValue": 42, "referenceBrandId": "filipych"},
     {"id": "rp07", "code": "РП-07", "baseValue": 120, "referenceBrandId": "technoshik"},
@@ -55,6 +56,25 @@
     {"id": "home-tag", "baseValue": 5, "outsideTiers": true}
   ],
   "items": [
+    {
+      "id": "flashlight-a",
+      "modelId": "flashlight",
+      "firstYardOnly": true,
+      "introducedInPile": 4,
+      "name": "Ручной фонарь",
+      "tier": 2,
+      "conditionDiscount": 13,
+      "lightDirtDiscount": 3,
+      "heavyDirtDiscount": 6,
+      "specialistFee": 7,
+      "specialistSaleValue": 26,
+      "specialistCondition": "Крышка отсека установлена.",
+      "condition": "Нет крышки батарейного отсека.",
+      "size": {
+        "x": 2,
+        "y": 1
+      }
+    },
     {
       "id": "crate-a",
       "modelId": "wooden-crate",

@@ -723,11 +723,12 @@ namespace TrashHunter
                 keys.ExceptWith(catalog.PackageKeys);
                 if (data.pileGeneratorVersion >= 3)
                     keys.ExceptWith(catalog.OptionalLayoutKeys);
-                return keys.SetEquals(data.secondYard ? catalog.SecondYardKeys : catalog.LayoutKeys);
+                return keys.SetEquals(data.secondYard ? catalog.SecondYardKeys :
+                    catalog.FirstYardKeys(data.pileGeneratorVersion));
             }
 
             // I-040 expeditions predate the cabinet. Preserve their exact set of finds.
-            var layoutKeys = catalog.LayoutKeys;
+            var layoutKeys = new HashSet<string>(catalog.FirstYardKeys(data.pileGeneratorVersion), StringComparer.Ordinal);
             var beforeCabinet = keys.Count + 1 == layoutKeys.Count && layoutKeys.Contains(CabinetId) &&
                 !keys.Contains(CabinetId) && keys.IsSubsetOf(layoutKeys);
             return keys.SetEquals(layoutKeys) || keys.SetEquals(LegacyLayout) || beforeCabinet;
@@ -754,8 +755,8 @@ namespace TrashHunter
             snapshot.pileSeed = unchecked(runSeed + snapshot.expedition * 1009);
             var questFind = snapshot.secondYard ? null : Quests.ExpeditionFind(snapshot);
             var evidence = Story.ExpeditionEvidence(snapshot);
-            snapshot.pileGeneratorVersion = questFind == null && evidence == null && !snapshot.secondYard
-                ? SearchPile.BaseGeneratorVersion : SearchPile.GeneratorVersion;
+            snapshot.pileGeneratorVersion = snapshot.secondYard
+                ? SearchPile.StoryGeneratorVersion : SearchPile.GeneratorVersion;
             try
             {
                 snapshot.world = pile.Generate(snapshot.pileSeed, snapshot.expedition, questFind, evidence);

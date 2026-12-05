@@ -9,8 +9,8 @@ namespace TrashHunter
 {
     internal sealed class SearchPile
     {
-        public const int BaseGeneratorVersion = 2;
-        public const int GeneratorVersion = 3;
+        public const int StoryGeneratorVersion = 3;
+        public const int GeneratorVersion = 4;
         private const float GridStep = 0.10f;
         private const float Clearance = 0.02f;
         private const float SupportSearchHeight = 0.24f;
@@ -120,7 +120,7 @@ namespace TrashHunter
                 }
             }
             var world = placed.Select(placement => placement.Pose).Concat(contents).ToArray();
-            // The prototype alternates both grades on the same lamp across consecutive trips.
+            // Consecutive trips alternate the two dirt grades for washable loot.
             var dirt = expedition % 2 == 0 ? DirtLevel.Light : DirtLevel.Heavy;
             for (var i = 0; i < world.Length; i++)
                 if (dirtCandidates.Contains(world[i].key))

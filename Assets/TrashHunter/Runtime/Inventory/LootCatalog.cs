@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 
 namespace TrashHunter
@@ -31,6 +32,7 @@ namespace TrashHunter
             public bool legacyLayoutOnly;
             public bool optionalLayout;
             public bool firstYardOnly;
+            public int introducedInPile;
             public string[] contents = Array.Empty<string>();
 
             private Model model;
@@ -208,6 +210,9 @@ namespace TrashHunter
         }
 
         public Entry this[string id] => entries[id];
+
+        internal IEnumerable<string> FirstYardKeys(int pileVersion) =>
+            LayoutKeys.Where(id => entries[id].introducedInPile <= pileVersion);
 
         internal string DefaultBrandFor(string id) =>
             !string.IsNullOrEmpty(id) && entries.TryGetValue(id, out var item) ? item.DefaultBrandId : null;
