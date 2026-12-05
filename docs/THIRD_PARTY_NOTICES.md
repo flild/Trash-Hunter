@@ -13,6 +13,34 @@ SHA-256 `168FAADFCEFC746716002F2CCA6759B6E21739390B197701FFC83B7C74EE2AF2`).
 [Страница автора](https://retroblockstudio.itch.io/retro-office-pack) ·
 [CC0 1.0 Universal](https://creativecommons.org/publicdomain/zero/1.0/).
 
+## Переносная рация из Horror Items
+
+Автор — 3Dexter3D. Для ITM-020 использованы девять мешей семейства
+`Radio-V2.0` из `HorrorKit-V2.0/Mesh/GLB_GLTF/HorrorKit-2.0.glb` и
+`HorrorKit-V2.0/Texture/Default/RadioBake-V2.0_256.png`. Архив
+`HorrorKit-V2.0.zip` с itch.io, upload 17463469, SHA-256
+`FEF21D1A4666A0F385993FCE9BAA9EF1682DDD21A6D119934D88CF3F8C3DC78A`.
+Габарит, палитра и антенна адаптированы, добавлены грязь и шильдик проекта.
+Автор указал CC0 1.0 для набора. Коммерческое использование, изменения и
+распространение разрешены. Атрибуция добровольна.
+[Страница автора](https://3dexter.itch.io/retrohorrorkit) ·
+[CC0 1.0 Universal](https://creativecommons.org/publicdomain/zero/1.0/).
+
+## VHS-видеокамера draws4kids
+
+**VHS Camera Retro PS1 Asset**, автор draws4kids (атрибуция автора «Asset creado por Draws4kid»).
+[Страница и загрузка](https://draws4kids.itch.io/vhs-camera-retro-low-poly-asset) ·
+[Creative Commons Attribution 4.0 International](https://creativecommons.org/licenses/by/4.0/).
+
+Публичные файлы без номера версии, получены 5 декабря 2026 года:
+
+- `vhs_CAMERA.glb`, SHA-256 `bbf3c1c377a87c07f56170ce20e279ca979e258c1a6029ac0e79d181d7b0e22c`.
+- `VHS_camera_256x256.jpg`, SHA-256 `909e4d1b154d4f1da8c0a6a70b8a0c2ee5b3d3b0e948e62836cdf8de1f83ece3`. Фактический атлас 256 × 388.
+
+Адаптация для Trash-Hunter включает масштабирование и центрирование сетки,
+матовый материал, приглушение и ретушь атласа, игровую маркировку, отдельный
+аккумулятор и крепление, слои грязи и иконку.
+
 ## VContainer 1.19.0
 
 Зависимость зафиксирована по коммиту `5401e5a7ebc4980a2b82141ffc26391a6547edd7`.

@@ -63,7 +63,7 @@ Console показывает 0 ошибок и предупреждений. Pla
 
 ## Повтор и границы
 
-В [CheckITM010.cs](../../AgentScripts/Verification/CheckITM010.cs) выполнить
+В [CheckItemRoute.cs](../../AgentScripts/Verification/CheckItemRoute.cs) выполнить
 `Prepare("route")` в Edit Mode, затем `Run("route")` в Play Mode. После
 перезапуска на том же слоте выполнить `Run("resume")`. Для `light`,
 `legacy` и `en` создавать отдельный слот соответствующим `Prepare`.

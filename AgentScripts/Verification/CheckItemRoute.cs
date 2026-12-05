@@ -20,18 +20,156 @@ using Object = UnityEngine.Object;
 
 public static class CheckITM010
 {
-    private const string Id = "flashlight-a";
-    private const string Output = "Logs/ITM-010";
+    public static object Prepare(string phase) => CheckItemRoute.Prepare(CheckItemRoute.Flashlight, phase);
+    public static Task<object> Run(string phase) => CheckItemRoute.Run(CheckItemRoute.Flashlight, phase);
+    public static void Restore() => CheckItemRoute.Restore();
+}
+
+public static class CheckITM020
+{
+    public static object Prepare(string phase) => CheckItemRoute.Prepare(CheckItemRoute.Radio, phase);
+    public static Task<object> Run(string phase) => CheckItemRoute.Run(CheckItemRoute.Radio, phase);
+    public static void Restore() => CheckItemRoute.Restore();
+}
+
+public static class CheckITM030
+{
+    public static object Prepare(string phase) => CheckItemRoute.Prepare(CheckItemRoute.Camcorder, phase);
+    public static Task<object> Run(string phase) => CheckItemRoute.Run(CheckItemRoute.Camcorder, phase);
+    public static void Restore() => CheckItemRoute.Restore();
+}
+
+internal static class CheckItemRoute
+{
+    internal sealed class RouteItem
+    {
+        public string Step;
+        public string Id;
+        public string BrandId;
+        public string RunId;
+        public string Brand;
+        public string Housing;
+        public string BrokenPart;
+        public string RepairedPart;
+        public string LightLayer;
+        public string HeavyLayer;
+        public string Plate;
+        public string Ink;
+        public Vector2Int Size;
+        public int DirtyPrice;
+        public int WashedPrice;
+        public int RepairFee;
+        public int RepairedPrice;
+        public string Damage;
+        public string RepairTitle;
+        public string RepairDetail;
+        public string Repaired;
+        public string EnglishName;
+        public string EnglishDamage;
+        public string EnglishRepairDetail;
+
+        public string Output => "Logs/" + Step;
+    }
+
+    internal static readonly RouteItem Flashlight = new()
+    {
+        Step = "ITM-010",
+        Id = "flashlight-a",
+        BrandId = "lampochkin",
+        RunId = "0000000a000000000000000000000001",
+        Brand = "Лампочкин",
+        Housing = "FlashlightCase",
+        BrokenPart = "BatteryWell",
+        RepairedPart = "BatteryCover",
+        LightLayer = "DirtLight",
+        HeavyLayer = "DirtHeavy",
+        Plate = "Lampochkin_Plate",
+        Ink = "Lampochkin_Ink",
+        Size = new(2, 1),
+        DirtyPrice = 9,
+        WashedPrice = 15,
+        RepairFee = 7,
+        RepairedPrice = 26,
+        Damage = "Нет крышки батарейного отсека.",
+        RepairTitle = "Мастер · Ручной фонарь",
+        RepairDetail = "Мастер подгонит и установит крышку",
+        Repaired = "Крышка отсека установлена.",
+        EnglishName = "Handheld flashlight",
+        EnglishDamage = "The battery cover is missing.",
+        EnglishRepairDetail = "The repairer will fit a replacement battery cover.",
+    };
+
+    internal static readonly RouteItem Radio = new()
+    {
+        Step = "ITM-020",
+        Id = "handheld-radio-a",
+        BrandId = "nasvyasi",
+        RunId = "00000007000000000000000000000001",
+        Brand = "На связи",
+        Housing = "RadioCase",
+        BrokenPart = "AntennaBroken",
+        RepairedPart = "AntennaIntact",
+        LightLayer = "RadioDirtLight",
+        HeavyLayer = "RadioDirtHeavy",
+        Plate = "Brand_nasvyasi_Plate",
+        Ink = "Brand_nasvyasi_Ink",
+        Size = new(1, 2),
+        DirtyPrice = 11,
+        WashedPrice = 18,
+        RepairFee = 9,
+        RepairedPrice = 33,
+        Damage = "Антенна сломана.",
+        RepairTitle = "Мастер · Переносная рация",
+        RepairDetail = "Мастер заменит сломанную антенну.",
+        Repaired = "Антенна заменена.",
+        EnglishName = "Handheld radio",
+        EnglishDamage = "The antenna is broken.",
+        EnglishRepairDetail = "The repairer will replace the broken antenna.",
+    };
+
+    internal static readonly RouteItem Camcorder = new()
+    {
+        Step = "ITM-030",
+        Id = "vhs-camcorder-a",
+        BrandId = "jivisi",
+        RunId = "00000007000000000000000000000001",
+        Brand = "ЖивиСи",
+        Housing = "CamcorderBody",
+        BrokenPart = "BatteryMissing",
+        RepairedPart = "BatteryInstalled",
+        LightLayer = "CamcorderDirtLight",
+        HeavyLayer = "CamcorderDirtHeavy",
+        Plate = "CamcorderBadgePlate",
+        Ink = "Brand_jivisi_Ink",
+        Size = new(2, 2),
+        DirtyPrice = 24,
+        WashedPrice = 34,
+        RepairFee = 14,
+        RepairedPrice = 62,
+        Damage = "Нет аккумулятора.",
+        RepairTitle = "Мастер · VHS-видеокамера",
+        RepairDetail = "Мастер подберёт и установит аккумулятор.",
+        Repaired = "Аккумулятор установлен.",
+        EnglishName = "VHS camcorder",
+        EnglishDamage = "The battery pack is missing.",
+        EnglishRepairDetail = "The repairer will fit a replacement battery pack.",
+    };
+
+    private const int YardVersion = 6;
+    private const int StandardFinds = 30;
+    private const int StartingCash = 20;
     private const string SaveDir = "TRASH_HUNTER_EDITOR_SAVE_DIR";
     private const string Locale = "TRASH_HUNTER_LOCALE";
-    private const string RestoreKey = "TrashHunter.ITM010.Environment";
+    private const string RestoreKey = "TrashHunter.ItemRoute.Environment";
     private const string Exposure = "AgentScripts/Fixtures/i190-trader-start.json";
     private const string PriorYard = "AgentScripts/Fixtures/i110-pile-measurement.json";
+    private const string BeforeRadio = "AgentScripts/Fixtures/itm020-first-yard-v4.json";
+    private const string BeforeCamcorder = "AgentScripts/Fixtures/itm030-first-yard-v5.json";
     private const BindingFlags Members = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
 
-    public static object Prepare(string phase)
+    public static object Prepare(RouteItem item, string phase)
     {
-        if (EditorApplication.isPlayingOrWillChangePlaymode || phase is not ("route" or "light" or "legacy" or "en") ||
+        if (EditorApplication.isPlayingOrWillChangePlaymode || phase is not ("route" or "light" or "legacy" or "previous" or "en") ||
             Environment.GetCommandLineArgs().Any(arg => arg is "-trash-hunter-save-dir" or "-trash-hunter-locale"))
             throw new InvalidOperationException("Prepare an isolated fixture in Edit Mode.");
 
@@ -42,23 +180,23 @@ public static class CheckITM010
                 AssetDatabase.GetAssetPath(EditorSceneManager.playModeStartScene)
             }));
 
-        var folder = Path.GetFullPath($"{Output}/{phase}-{Guid.NewGuid():N}");
+        var folder = Path.GetFullPath($"{item.Output}/{phase}-{Guid.NewGuid():N}");
         Directory.CreateDirectory(folder);
         var slot = Path.Combine(folder, "slot.json");
-        if (phase == "legacy")
-            File.Copy(PriorYard, slot);
+        if (phase is "legacy" or "previous")
+            File.Copy(phase == "previous" ? (item == Camcorder ? BeforeCamcorder : BeforeRadio) : PriorYard, slot);
         else
         {
             var data = Read(Exposure);
             data["format"] = 8;
-            data["runId"] = "0000000a000000000000000000000001";
+            data["runId"] = item.RunId;
             data["expedition"] = phase == "light" ? 1 : 2;
             data["location"] = (int)(phase == "en" ? RunLocation.Trader : RunLocation.Home);
-            data["cash"] = 20;
+            data["cash"] = StartingCash;
             data["hasSold"] = true;
             data["home"] = phase == "en" ? new JArray(new JObject
             {
-                ["key"] = Id, ["expedition"] = 1, ["brandId"] = "lampochkin", ["work"] = 1
+                ["key"] = item.Id, ["expedition"] = 1, ["brandId"] = item.BrandId, ["work"] = 1
             }) : new JArray();
             data["quests"] = new JArray(new JObject { ["id"] = "trader-turntable", ["acceptedExpedition"] = 1 });
             data["contacts"] = new JArray("repairer");
@@ -91,12 +229,15 @@ public static class CheckITM010
         SessionState.EraseString(RestoreKey);
     }
 
-    public static async Task<object> Run(string phase)
+    public static async Task<object> Run(RouteItem item, string phase)
     {
+        var id = item.Id;
+        var repairedCash = StartingCash - item.RepairFee;
+        var soldCash = repairedCash + item.RepairedPrice;
         var folder = Environment.GetEnvironmentVariable(SaveDir);
-        if (!Application.isPlaying || folder == null || phase is not ("route" or "resume" or "light" or "legacy" or "en") ||
-            !folder.StartsWith(Path.GetFullPath(Output) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
-            throw new InvalidOperationException("Use an isolated ITM-010 slot in Play Mode.");
+        if (!Application.isPlaying || folder == null || phase is not ("route" or "resume" or "light" or "legacy" or "previous" or "en") ||
+            !folder.StartsWith(Path.GetFullPath(item.Output) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException($"Use an isolated {item.Step} slot in Play Mode.");
 
         var slot = Path.Combine(folder, "slot.json");
         var checks = new List<string>();
@@ -115,14 +256,20 @@ public static class CheckITM010
 
         try
         {
-            if (phase == "legacy")
+            if (phase is "legacy" or "previous")
             {
                 var oldSearch = await SearchReady();
                 var oldState = State(oldSearch);
-                Check(oldState.Expedition == 1 && oldState.Error == null && oldState.RecoveryNotice == null,
-                    "The saved version-2 search opens through Startup.");
-                Check(!FindFlashlight(oldSearch).gameObject.activeSelf && !oldState.TryGetPose(Id, out _),
-                    "The old version-2 layout retains its original find IDs.");
+                var oldVersion = phase == "previous" ? (item == Camcorder ? 5 : 4) : 2;
+                var saved = Read(slot);
+                var savedIds = saved["world"].Select(row => (string)row["key"]).ToHashSet();
+                Check((int)saved["pileGeneratorVersion"] == oldVersion &&
+                    oldState.Expedition == (int)saved["expedition"] && oldState.Error == null && oldState.RecoveryNotice == null,
+                    $"The saved version-{oldVersion} search opens through Startup.");
+                var sceneItems = (SearchItem[])Field(oldSearch, "items");
+                Check(sceneItems.Where(view => oldState.TryGetPose(view.Id, out _)).Select(view => view.Id).ToHashSet().SetEquals(savedIds) &&
+                    sceneItems.Where(view => !savedIds.Contains(view.Id)).All(view => !view.gameObject.activeSelf),
+                    "The earlier layout retains its saved IDs and omits newly introduced finds.");
                 await Tap(Key.Enter);
                 Check(!Object.FindAnyObjectByType<SearchHud>().Expedition.gameObject.activeSelf, "Continue closes the old search overlay.");
                 return Report();
@@ -137,19 +284,19 @@ public static class CheckITM010
             if (phase == "en")
             {
                 await Tap(Key.Enter);
-                TextIncludes("Handheld flashlight", "The battery cover is missing.");
+                TextIncludes(item.EnglishName, item.EnglishDamage);
                 await Tap(Key.M);
-                TextIncludes("Repairer · Handheld flashlight", "The repairer will fit a replacement battery cover.");
+                TextIncludes("Repairer · " + item.EnglishName, item.EnglishRepairDetail);
                 await Tap(Key.Escape);
-                Check(state.Balance == 20 && !Flag(state.Home.Single(), "IsRepaired"), "English offer and repair preview fit and make no transaction.");
+                Check(state.Balance == StartingCash && !Flag(state.Home.Single(), "IsRepaired"), "English offer and repair preview fit and make no transaction.");
                 return Report();
             }
 
             if (phase == "resume")
             {
-                Check(state.Balance == 13 && state.Home.Single() is { key: Id, expedition: 3 } restored &&
-                    (string)Field(restored, "brandId") == "lampochkin" && Flag(restored, "IsRepaired") && !Flag(restored, "IsDirty") && state.Quote(restored).Price == 26,
-                    "A fresh Play session restores the same clean, repaired and branded flashlight at 26 rubles.");
+                Check(state.Balance == repairedCash && state.Home.Single() is { expedition: 3 } restored && restored.key == id &&
+                    (string)Field(restored, "brandId") == item.BrandId && Flag(restored, "IsRepaired") && !Flag(restored, "IsDirty") && state.Quote(restored).Price == item.RepairedPrice,
+                    $"A fresh Play session restores the same clean, repaired and branded item at {item.RepairedPrice} rubles.");
                 await Tap(Key.Enter);
                 View(Counter(session), false, false, true);
                 await Tap(Key.Escape);
@@ -157,11 +304,11 @@ public static class CheckITM010
                 session = await SettlementReady("Home");
                 await Tap(Key.B);
                 View(Bench(session), false, false, true);
-                TextIncludes("Крышка отсека установлена.");
-                await Capture("flashlight-repaired-bench");
+                TextIncludes(item.Repaired);
+                await Capture($"{id}-repaired-bench");
                 await Tap(Key.Q);
                 await CloseUp();
-                await Capture("flashlight-repaired-detail");
+                await Capture($"{id}-repaired-detail");
                 await Tap(Key.Q);
                 await Tap(Key.Escape);
                 await Tap(Key.T);
@@ -169,28 +316,29 @@ public static class CheckITM010
                 await Tap(Key.Enter);
                 View(Counter(session), false, false, true);
                 await Tap(Key.Enter);
-                Check(state.Home.Count == 0 && state.Balance == 39 && (int)Read(slot)["cash"] == 39 &&
-                    !Read(slot)["home"].Any(), "Sale pays 26 rubles exactly once and persists the empty stock.");
+                Check(state.Home.Count == 0 && state.Balance == soldCash && (int)Read(slot)["cash"] == soldCash &&
+                    !Read(slot)["home"].Any(), $"Sale pays {item.RepairedPrice} rubles exactly once and persists the empty stock.");
                 return Report();
             }
 
-            Check(state.AtHome && state.Home.Count == 0 && state.Balance == 20, "The starting checkpoint has empty stock and repair funds.");
+            Check(state.AtHome && state.Home.Count == 0 && state.Balance == StartingCash, "The starting checkpoint has empty stock and repair funds.");
             await Tap(Key.E);
             var search = await SearchReady();
-            var view = FindFlashlight(search);
+            var view = FindItem(search, id);
             var player = (SearchPlayer)Field(search, "player");
             var hud = Object.FindAnyObjectByType<SearchHud>();
             var snapshot = Read(slot);
             var world = snapshot["world"];
-            var flashlight = world.Single(item => (string)item["key"] == Id);
+            var find = world.Single(row => (string)row["key"] == id);
             var heavy = phase == "route";
-            Check((int)snapshot["pileGeneratorVersion"] == 4 && world.Count() == 29 &&
-                world.Select(item => (string)item["key"]).Distinct().Count() == 29,
-                "The first yard generates 29 distinct IDs in version 4, including the story tag.");
-            Check((int)flashlight["dirt"] == (heavy ? 2 : 1) && (string)flashlight["brandId"] == "lampochkin" &&
+            Check((int)snapshot["pileGeneratorVersion"] == YardVersion && world.Count() == StandardFinds + 1 &&
+                world.Select(row => (string)row["key"]).Distinct().Count() == world.Count(),
+                $"The first yard generates {world.Count()} distinct IDs in version {YardVersion}, including the story tag.");
+            Check((int)find["dirt"] == (heavy ? 2 : 1) && (string)find["brandId"] == item.BrandId &&
                 view.GetComponent<BoxCollider>().enabled && !view.GetComponent<Rigidbody>().isKinematic,
-                "The flashlight is a branded physical find with the expected dirt grade.");
+                "The item is a branded physical find with the expected dirt grade.");
             View(view.gameObject, true, heavy, false);
+            Check(Resources.Load<Sprite>("LootIcons/" + id) != null, "The item uses its own inventory sprite.");
             var entrance = player.transform.position;
             await Tap(Key.E);
             Check(Vector3.Distance(entrance, player.transform.position) > .5f, "Normal E enters the pile.");
@@ -203,19 +351,25 @@ public static class CheckITM010
             CheckSeeds(search);
             var shape = view.GetComponent<BoxCollider>();
             var aim = FindAim(player.ViewCamera.transform.position, shape);
-            Check(aim.HasValue, "The generated flashlight can be reached from inside the container.");
+            // Walk along the left aisle until nearby finds no longer obscure the target.
+            for (var step = 0; !aim.HasValue && step < 8; step++)
+            {
+                await MoveKeys(Key.W, 12);
+                aim = FindAim(player.ViewCamera.transform.position, shape);
+            }
+            Check(aim.HasValue, "The generated find can be reached from inside the container.");
             await AimAt(player, aim.Value);
-            Check((SearchItem)Field(search, "aimedItem") == view, "The search ray identifies the flashlight.");
+            Check((SearchItem)Field(search, "aimedItem") == view, "The search ray identifies the find.");
             InputSystem.QueueStateEvent(mouse, new MouseState { buttons = 1 });
             await Frames();
-            Check(state.HeldItemId == Id && view.IsHeld, "LMB picks up the physical flashlight.");
+            Check(state.HeldItemId == id && view.IsHeld, "LMB picks up the physical find.");
             await Tap(Key.Q);
-            TextIncludes("Лампочкин", "Нет крышки батарейного отсека.");
+            TextIncludes(item.Brand, item.Damage);
             var orientation = view.transform.rotation;
             InputSystem.QueueDeltaStateEvent(mouse.delta, new Vector2(58, -16));
             await Frames();
-            Check(Quaternion.Angle(orientation, view.transform.rotation) > 5, "Mouse input rotates the held flashlight in inspection.");
-            await Capture("flashlight-search-inspection");
+            Check(Quaternion.Angle(orientation, view.transform.rotation) > 5, "Mouse input rotates the held item in inspection.");
+            await Capture($"{id}-search-inspection");
             await Tap(Key.Q);
             await Tap(Key.Tab);
             InputSystem.QueueStateEvent(mouse, new MouseState());
@@ -225,41 +379,41 @@ public static class CheckITM010
             var pointer = RectTransformUtility.WorldToScreenPoint(null,
                 grid.TransformPoint(new Vector3(BagView.CellSize * .5f, -BagView.CellSize * .5f)));
             await Click(1, pointer);
-            Check(state.HeldItemId == null && state.Bag.TryGetPlacement(Id, out var placement) &&
-                placement.Column == 0 && placement.Row == 0 && placement.Width == 2 && placement.Height == 1,
-                "The flashlight occupies two cells in the waist bag.");
+            Check(state.HeldItemId == null && state.Bag.TryGetPlacement(id, out var placement) &&
+                placement.Column == 0 && placement.Row == 0 && placement.Width == item.Size.x && placement.Height == item.Size.y,
+                $"The item occupies {item.Size.x} by {item.Size.y} cells in the waist bag.");
             await Tap(Key.Tab);
             player.Place(GameObject.Find("Yard Exit").transform);
             await Tap(Key.E);
             await Tap(Key.Enter);
             session = await SettlementReady("Home");
-            Check(state.Home.Single() is { key: Id, expedition: 3 } dirty &&
-                (string)Field(dirty, "brandId") == "lampochkin" && Flag(dirty, "IsDirty") && state.Quote(dirty).Price == 9, "The packed item goes home with heavy dirt, its brand and a 9-ruble quote.");
+            Check(state.Home.Single() is { expedition: 3 } dirty && dirty.key == id &&
+                (string)Field(dirty, "brandId") == item.BrandId && Flag(dirty, "IsDirty") && state.Quote(dirty).Price == item.DirtyPrice, $"The packed item goes home with heavy dirt, its brand and a {item.DirtyPrice}-ruble quote.");
             await Tap(Key.B);
             View(Bench(session), true, true, false);
-            await Capture("flashlight-dirty-bench");
+            await Capture($"{id}-dirty-bench");
             await Tap(Key.Q);
-            TextIncludes("Лампочкин", "Нет крышки батарейного отсека.");
+            TextIncludes(item.Brand, item.Damage);
             await CloseUp();
-            await Capture("flashlight-dirty-detail");
+            await Capture($"{id}-dirty-detail");
             await Tap(Key.Q);
             await Tap(Key.W);
             View(Bench(session), false, false, false);
-            Check(!Flag(state.Home.Single(), "IsDirty") && state.Quote(state.Home.Single()).Price == 15,
-                "W washes both dirt layers, keeps the cover missing and raises the quote to 15 rubles.");
+            Check(!Flag(state.Home.Single(), "IsDirty") && state.Quote(state.Home.Single()).Price == item.WashedPrice,
+                $"W washes both dirt layers, retains the defect and raises the quote to {item.WashedPrice} rubles.");
             await Tap(Key.Escape);
             await Tap(Key.T);
             session = await SettlementReady("Trader");
             await Tap(Key.Enter);
             View(Counter(session), false, false, false);
             await Tap(Key.M);
-            TextIncludes("Мастер · Ручной фонарь", "Мастер подгонит и установит крышку");
+            TextIncludes(item.RepairTitle, item.RepairDetail);
             await Tap(Key.Enter);
             View(Counter(session), false, false, true);
-            TextIncludes("Крышка отсека установлена.");
-            Check(Flag(state.Home.Single(), "IsRepaired") && state.Balance == 13 && state.Quote(state.Home.Single()).Price == 26,
-                "Specialist work costs 7 rubles, installs the cover, and raises the quote to 26 rubles.");
-            Check((int)Read(slot)["cash"] == 13 && (string)Read(slot)["home"].Single()["brandId"] == "lampochkin",
+            TextIncludes(item.Repaired);
+            Check(Flag(state.Home.Single(), "IsRepaired") && state.Balance == repairedCash && state.Quote(state.Home.Single()).Price == item.RepairedPrice,
+                $"Specialist work costs {item.RepairFee} rubles, repairs the part and raises the quote to {item.RepairedPrice} rubles.");
+            Check((int)Read(slot)["cash"] == repairedCash && (string)Read(slot)["home"].Single()["brandId"] == item.BrandId,
                 "The completed repair and exact brand are recorded in the slot.");
             return Report();
         }
@@ -285,13 +439,13 @@ public static class CheckITM010
         void View(GameObject model, bool light, bool heavy, bool repaired)
         {
             var parts = model.GetComponentsInChildren<Transform>(true).ToDictionary(part => part.name);
-            Check(parts["FlashlightCase"].gameObject.activeInHierarchy &&
-                parts["DirtLight"].gameObject.activeInHierarchy == light &&
-                parts["DirtHeavy"].gameObject.activeInHierarchy == heavy &&
-                parts["BatteryWell"].gameObject.activeInHierarchy != repaired &&
-                parts["BatteryCover"].gameObject.activeInHierarchy == repaired &&
-                parts["Lampochkin_Plate"].gameObject.activeInHierarchy && parts["Lampochkin_Ink"].gameObject.activeInHierarchy,
-                $"{model.scene.name}: the model, brand, dirt layers and battery parts match the item state.");
+            Check(parts[item.Housing].gameObject.activeInHierarchy &&
+                parts[item.LightLayer].gameObject.activeInHierarchy == light &&
+                parts[item.HeavyLayer].gameObject.activeInHierarchy == heavy &&
+                parts[item.BrokenPart].gameObject.activeInHierarchy != repaired &&
+                parts[item.RepairedPart].gameObject.activeInHierarchy == repaired &&
+                parts[item.Plate].gameObject.activeInHierarchy && parts[item.Ink].gameObject.activeInHierarchy,
+                $"{model.scene.name}: the model, brand, dirt layers and defect parts match the item state.");
         }
 
         void TextIncludes(params string[] snippets)
@@ -308,30 +462,34 @@ public static class CheckITM010
         {
             var pile = Field(search, "pile");
             var area = (Rect)Field(pile, "pileArea");
-            var flashlightView = FindFlashlight(search);
-            var half = flashlightView.GetComponent<BoxCollider>().size * .5f;
+            var findView = FindItem(search, id);
+            var half = findView.GetComponent<BoxCollider>().size * .5f;
             var generate = pile.GetType().GetMethod("Generate", Members);
             foreach (var seed in new[] { -19341, 12, 102, 2027, 3036, 6073, 9004, 50050 })
             {
                 var rows = ((Array)generate.Invoke(pile, new object[] { seed, 3, null, null })).Cast<object>().ToArray();
-                var row = rows.Single(item => (string)Field(item, "key") == Id);
+                var row = rows.Single(candidate => (string)Field(candidate, "key") == id);
                 var pos = (Vector3)Field(row, "position");
                 var rotation = (Quaternion)Field(row, "rotation");
                 var dx = Mathf.Abs((rotation * Vector3.right).x) * half.x +
                     Mathf.Abs((rotation * Vector3.forward).x) * half.z;
-                Check(rows.Length == 28 && area.Contains(new Vector2(pos.x, pos.z)) && pos.x - dx >= area.xMin - .001f,
-                    $"Seed {seed} generates all finds with the flashlight clear of the left aisle.");
+                Check(rows.Length == StandardFinds && rows.Select(candidate => (string)Field(candidate, "key")).Distinct().Count() == rows.Length &&
+                    area.Contains(new Vector2(pos.x, pos.z)) && pos.x - dx >= area.xMin - .001f,
+                    $"Seed {seed} generates all finds with the find clear of the left aisle.");
             }
         }
 
         async Task CloseUp()
         {
-            InputSystem.QueueStateEvent(mouse, new MouseState { buttons = 2 });
-            await Frames();
-            InputSystem.QueueDeltaStateEvent(mouse.delta, new Vector2(-52, -65));
-            await Frames();
-            InputSystem.QueueStateEvent(mouse, new MouseState());
-            await Frames();
+            if (item == Flashlight)
+            {
+                InputSystem.QueueStateEvent(mouse, new MouseState { buttons = 2 });
+                await Frames();
+                InputSystem.QueueDeltaStateEvent(mouse.delta, new Vector2(-52, -65));
+                await Frames();
+                InputSystem.QueueStateEvent(mouse, new MouseState());
+                await Frames();
+            }
             for (var notch = 0; notch < 4; notch++)
             {
                 InputSystem.QueueDeltaStateEvent(mouse.scroll, new Vector2(0, 120));
@@ -386,8 +544,8 @@ public static class CheckITM010
 
     private static GameObject Counter(SettlementSession session) => (GameObject)Field(Field(session, "counter"), "displayed");
 
-    private static SearchItem FindFlashlight(SearchSession session) =>
-        ((SearchItem[])Field(session, "items")).Single(item => item.Id == Id);
+    private static SearchItem FindItem(SearchSession session, string id) =>
+        ((SearchItem[])Field(session, "items")).Single(item => item.Id == id);
 
     private static Vector3? FindAim(Vector3 origin, BoxCollider collider)
     {
