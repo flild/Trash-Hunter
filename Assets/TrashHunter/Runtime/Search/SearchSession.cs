@@ -971,7 +971,7 @@ namespace TrashHunter
             var offset = inspecting ? new Vector3(0f, -0.035f, Mathf.Max(0.88f, 2f * held.HalfSize.magnitude)) :
                 new Vector3(0.37f, -0.27f, 0.82f);
             if (radioInspection != null)
-                offset = new Vector3(0f, -0.02f, 0.45f);
+                offset = new Vector3(0f, -0.02f, 0.30f);
             var rotation = inspecting ? ItemInspectionView.EvidenceRotation(inspectedEvidence, inspectRotation) : Quaternion.identity;
             held.Present(view.TransformPoint(offset), view.rotation * rotation);
         }

@@ -18,6 +18,7 @@ namespace TrashHunter
             // The FBX faces +Z and has a floor origin. Center it and face the inspecting camera.
             model.transform.localPosition = new Vector3(0f, -.0475f, .0049625f);
             model.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
+            item.ShowBrandOn(model);
             var knob = RadioTuning.FindKnob(model);
             knob.gameObject.SetActive(item.Id != "radio-b");
             if (knob.gameObject.activeSelf)

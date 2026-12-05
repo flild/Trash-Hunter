@@ -2679,7 +2679,10 @@ PrefabInstance:
       objectReference: {fileID: 2100000, guid: 0ae842055aef03946853676151da5f09, type: 2}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
-    m_AddedGameObjects: []
+    m_AddedGameObjects:
+    - targetCorrespondingSourceObject: {fileID: 4963619283738827139, guid: a083cdd9d23939243921490109aaf1f3, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 804658167}
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: a083cdd9d23939243921490109aaf1f3, type: 3}
 --- !u!4 &232511246 stripped
@@ -2695,6 +2698,11 @@ MeshRenderer:
 --- !u!23 &232511248 stripped
 MeshRenderer:
   m_CorrespondingSourceObject: {fileID: 7217359529729350431, guid: a083cdd9d23939243921490109aaf1f3, type: 3}
+  m_PrefabInstance: {fileID: 232511245}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &232511249 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 4963619283738827139, guid: a083cdd9d23939243921490109aaf1f3, type: 3}
   m_PrefabInstance: {fileID: 232511245}
   m_PrefabAsset: {fileID: 0}
 --- !u!1 &234931404
@@ -2877,6 +2885,52 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 241036976}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!1 &243404219
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 243404220}
+  - component: {fileID: 243404221}
+  m_Layer: 0
+  m_Name: Brand mount
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &243404220
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 243404219}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 1, z: -0, w: -0}
+  m_LocalPosition: {x: 0.057, y: 0.0679, z: 0}
+  m_LocalScale: {x: 1.38, y: 0.17, z: 1.38}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 899428616}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &243404221
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 243404219}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 63d6e90cb5cb8cb4db67e9266b8da0af, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TrashHunter.ItemBrandMount
+  library: {fileID: -8679921383154817045, guid: fe88541543fc9424ca299df1fce8d2ac, type: 3}
+  usePlate: 0
 --- !u!1 &255839332
 GameObject:
   m_ObjectHideFlags: 0
@@ -3520,7 +3574,10 @@ PrefabInstance:
       objectReference: {fileID: 2100000, guid: 11fd0ff5020e78046be2056283380691, type: 2}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
-    m_AddedGameObjects: []
+    m_AddedGameObjects:
+    - targetCorrespondingSourceObject: {fileID: -8679921383154817045, guid: 94a5c084c546dc84c9caf2f033d64103, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 830940263}
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 94a5c084c546dc84c9caf2f033d64103, type: 3}
 --- !u!4 &302489417 stripped
@@ -3638,6 +3695,7 @@ Transform:
   m_Children:
   - {fileID: 1421993849}
   - {fileID: 907342486}
+  - {fileID: 593384397}
   m_Father: {fileID: 1081578370}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &309778632
@@ -5916,6 +5974,52 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 578842001}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!1 &593384396
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 593384397}
+  - component: {fileID: 593384398}
+  m_Layer: 0
+  m_Name: Brand mount
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &593384397
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 593384396}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0.7071068, z: -0.7071068, w: -0}
+  m_LocalPosition: {x: 0, y: 0.03, z: -0.14065}
+  m_LocalScale: {x: 1.68, y: 0.17, z: 1.68}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 305771621}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &593384398
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 593384396}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 63d6e90cb5cb8cb4db67e9266b8da0af, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TrashHunter.ItemBrandMount
+  library: {fileID: -8679921383154817045, guid: fe88541543fc9424ca299df1fce8d2ac, type: 3}
+  usePlate: 0
 --- !u!1001 &603406230
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -7561,6 +7665,52 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 802587644}
   m_Mesh: {fileID: -5256477085658638937, guid: 2bea5ac7c2867f34b89d5864b51fe163, type: 2}
+--- !u!1 &804658166
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 804658167}
+  - component: {fileID: 804658168}
+  m_Layer: 0
+  m_Name: Brand mount
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &804658167
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 804658166}
+  serializedVersion: 2
+  m_LocalRotation: {x: 1, y: 0, z: -0, w: 0}
+  m_LocalPosition: {x: 0.00095, y: -0.001495, z: 0}
+  m_LocalScale: {x: 0.0125, y: 0.0085, z: 0.0125}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 232511249}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &804658168
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 804658166}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 63d6e90cb5cb8cb4db67e9266b8da0af, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TrashHunter.ItemBrandMount
+  library: {fileID: -8679921383154817045, guid: fe88541543fc9424ca299df1fce8d2ac, type: 3}
+  usePlate: 1
 --- !u!1 &810901755
 GameObject:
   m_ObjectHideFlags: 0
@@ -7772,6 +7922,52 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 825436936}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!1 &830940262
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 830940263}
+  - component: {fileID: 830940264}
+  m_Layer: 0
+  m_Name: Brand mount
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &830940263
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 830940262}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0.7071068, y: -0, z: 0, w: 0.7071068}
+  m_LocalPosition: {x: -0.035, y: 0.015, z: 0.058}
+  m_LocalScale: {x: 0.72, y: 0.17, z: 0.72}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 302489417}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &830940264
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 830940262}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 63d6e90cb5cb8cb4db67e9266b8da0af, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TrashHunter.ItemBrandMount
+  library: {fileID: -8679921383154817045, guid: fe88541543fc9424ca299df1fce8d2ac, type: 3}
+  usePlate: 0
 --- !u!1001 &834834823
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -8611,6 +8807,7 @@ Transform:
   m_Children:
   - {fileID: 1812738829}
   - {fileID: 2043899036}
+  - {fileID: 1395440237}
   m_Father: {fileID: 1081578370}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &899005611
@@ -9262,6 +9459,7 @@ Transform:
   - {fileID: 529231649}
   - {fileID: 241036977}
   - {fileID: 1028012755}
+  - {fileID: 243404220}
   m_Father: {fileID: 1081578370}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &907342485
@@ -9729,6 +9927,52 @@ Transform:
   - {fileID: 568038260}
   m_Father: {fileID: 1081578370}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &952842717
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 952842718}
+  - component: {fileID: 952842719}
+  m_Layer: 0
+  m_Name: Brand mount
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &952842718
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 952842717}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0.7071068, z: -0.7071068, w: -0}
+  m_LocalPosition: {x: -0.062, y: 0, z: -0.1164}
+  m_LocalScale: {x: 1.73, y: 0.17, z: 1.73}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1263233480}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &952842719
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 952842717}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 63d6e90cb5cb8cb4db67e9266b8da0af, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TrashHunter.ItemBrandMount
+  library: {fileID: -8679921383154817045, guid: fe88541543fc9424ca299df1fce8d2ac, type: 3}
+  usePlate: 0
 --- !u!1 &955275018
 GameObject:
   m_ObjectHideFlags: 0
@@ -13488,6 +13732,7 @@ Transform:
   m_Children:
   - {fileID: 647890146}
   - {fileID: 1196903126}
+  - {fileID: 952842718}
   m_Father: {fileID: 1081578370}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1273410156
@@ -14551,6 +14796,52 @@ Transform:
   m_Children: []
   m_Father: {fileID: 2122790053}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &1395440236
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1395440237}
+  - component: {fileID: 1395440238}
+  m_Layer: 0
+  m_Name: Brand mount
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1395440237
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1395440236}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0.7071068, z: -0.7071068, w: -0}
+  m_LocalPosition: {x: 0, y: 0.03, z: -0.14065}
+  m_LocalScale: {x: 1.68, y: 0.17, z: 1.68}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 895630722}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1395440238
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1395440236}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 63d6e90cb5cb8cb4db67e9266b8da0af, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TrashHunter.ItemBrandMount
+  library: {fileID: -8679921383154817045, guid: fe88541543fc9424ca299df1fce8d2ac, type: 3}
+  usePlate: 0
 --- !u!1 &1410538614
 GameObject:
   m_ObjectHideFlags: 0
@@ -17234,8 +17525,55 @@ Transform:
   m_Children:
   - {fileID: 255930582}
   - {fileID: 1925045686}
+  - {fileID: 1767558460}
   m_Father: {fileID: 1081578370}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &1654950359
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1654950360}
+  - component: {fileID: 1654950361}
+  m_Layer: 0
+  m_Name: Brand mount
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1654950360
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1654950359}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 1, z: -0, w: -0}
+  m_LocalPosition: {x: 0.057, y: 0.0679, z: 0}
+  m_LocalScale: {x: 1.38, y: 0.17, z: 1.38}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1706525114}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1654950361
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1654950359}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 63d6e90cb5cb8cb4db67e9266b8da0af, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TrashHunter.ItemBrandMount
+  library: {fileID: -8679921383154817045, guid: fe88541543fc9424ca299df1fce8d2ac, type: 3}
+  usePlate: 0
 --- !u!1 &1669825492
 GameObject:
   m_ObjectHideFlags: 0
@@ -17691,6 +18029,7 @@ Transform:
   - {fileID: 1828693789}
   - {fileID: 414540706}
   - {fileID: 1412140859}
+  - {fileID: 1654950360}
   m_Father: {fileID: 1081578370}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1707524329
@@ -18112,6 +18451,52 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1756152686}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!1 &1767558459
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1767558460}
+  - component: {fileID: 1767558461}
+  m_Layer: 0
+  m_Name: Brand mount
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1767558460
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1767558459}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0.7071068, z: -0.7071068, w: -0}
+  m_LocalPosition: {x: -0.062, y: 0, z: -0.1164}
+  m_LocalScale: {x: 1.73, y: 0.17, z: 1.73}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1646824833}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1767558461
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1767558459}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 63d6e90cb5cb8cb4db67e9266b8da0af, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TrashHunter.ItemBrandMount
+  library: {fileID: -8679921383154817045, guid: fe88541543fc9424ca299df1fce8d2ac, type: 3}
+  usePlate: 0
 --- !u!1 &1777497620
 GameObject:
   m_ObjectHideFlags: 0

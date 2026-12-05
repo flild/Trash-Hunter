@@ -238,7 +238,7 @@ namespace TrashHunter
             cameraPose.SetPositionAndRotation(viewingPoint.position, viewingPoint.rotation);
         }
 
-        internal void Show(HomeItem item)
+        internal void Show(HomeItem item, bool brandUnreadable)
         {
             var model = item.key switch
             {
@@ -270,6 +270,8 @@ namespace TrashHunter
                 ClearWash();
 
             var alternate = GameState.LayoutIndex(item.expedition) == 1;
+            if (model != null)
+                ItemBrandMount.Show(model, item.brandId, item.Dirt, brandUnreadable);
             if (model != null && model == intactLamp)
             {
                 ApplyFinish(intactShell, alternate ? safetyPaint : lampEnamel, DirtLevel.Clean);
@@ -371,18 +373,19 @@ namespace TrashHunter
 
     internal sealed class WorkbenchSurfaces : System.IDisposable
     {
-        private readonly MeshCollider[] surfaces;
+        private readonly System.Collections.Generic.List<MeshCollider> surfaces = new();
 
         internal WorkbenchSurfaces(GameObject model)
         {
-            var meshes = model.GetComponentsInChildren<MeshFilter>();
-            surfaces = new MeshCollider[meshes.Length];
-            for (var i = 0; i < meshes.Length; i++)
+            foreach (var mesh in model.GetComponentsInChildren<MeshFilter>())
             {
+                if (mesh.GetComponentInParent<ItemBrandMount>() != null)
+                    continue;
                 var probe = new GameObject("Workbench surface") { layer = 2 }; // Ignore Raycast
-                probe.transform.SetParent(meshes[i].transform, false);
-                surfaces[i] = probe.AddComponent<MeshCollider>();
-                surfaces[i].sharedMesh = meshes[i].sharedMesh;
+                probe.transform.SetParent(mesh.transform, false);
+                var surface = probe.AddComponent<MeshCollider>();
+                surface.sharedMesh = mesh.sharedMesh;
+                surfaces.Add(surface);
             }
         }
 

@@ -40,6 +40,7 @@ namespace TrashHunter
         private BoxCollider shape;
         private WorldItem firstPose;
         private DirtLevel dirt;
+        private string brandId;
         private bool showingInspection;
         private Vector3 inspectionPosition;
         private Quaternion inspectionRotation;
@@ -64,6 +65,8 @@ namespace TrashHunter
         internal bool LegacyLayoutOnly => entry?.legacyLayoutOnly ?? legacyLayoutOnly;
         internal bool CanGetDirty => entry.heavyDirtDiscount > 0;
 
+        internal void ShowBrandOn(GameObject view) => ItemBrandMount.Show(view, brandId, dirt, entry.brandMarkingUnreadable);
+
         internal void Bind(LootCatalog.Entry definition, IReadOnlyDictionary<string, SearchItem> views)
         {
             entry = definition;
@@ -74,7 +77,8 @@ namespace TrashHunter
 
         internal void SetAimHighlight(bool highlighted, MaterialPropertyBlock properties)
         {
-            highlightRenderers ??= GetComponentsInChildren<MeshRenderer>(true);
+            highlightRenderers ??= Array.FindAll(GetComponentsInChildren<MeshRenderer>(true),
+                renderer => renderer.GetComponentInParent<ItemBrandMount>(true) == null);
             foreach (var renderer in highlightRenderers)
             {
                 if (!renderer.enabled)
@@ -121,7 +125,16 @@ namespace TrashHunter
         {
             body = GetComponent<Rigidbody>();
             shape = GetComponent<BoxCollider>();
-            if (!state.TryGetWorldItem(Id, out var item) || !string.IsNullOrEmpty(item.package))
+            if (!state.TryGetWorldItem(Id, out var item))
+            {
+                Store();
+                return;
+            }
+
+            brandId = item.brandId;
+            dirt = item.dirt;
+            ShowBrandOn(gameObject);
+            if (!string.IsNullOrEmpty(item.package))
             {
                 Store();
                 return;
@@ -133,7 +146,6 @@ namespace TrashHunter
             if (secondLayoutFinish != null && GameState.LayoutIndex(state.Expedition) == 1)
                 foreach (var renderer in lampShell)
                     renderer.sharedMaterial = secondLayoutFinish;
-            dirt = item.dirt;
             if (lampShell.Length > 0)
                 SetAimHighlight(false, new MaterialPropertyBlock());
 

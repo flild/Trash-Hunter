@@ -559,7 +559,7 @@ namespace TrashHunter
             }
 
             var entry = catalog[benchItem.key];
-            workbench.Show(benchItem);
+            workbench.Show(benchItem, entry.brandMarkingUnreadable);
             workbench.ShowRepairRail(selectedPart.HasValue && NeedsRepair(benchItem, entry));
             var needsDial = NeedsDial(benchItem, entry);
             if (needsDial && selectedPart.HasValue)
@@ -734,7 +734,7 @@ namespace TrashHunter
                 ShowAppraisalTraining();
             else if (TryGetTurntable(out var item, out var itemStep))
             {
-                counter?.Show(item);
+                counter?.Show(item, catalog[item.key].brandMarkingUnreadable);
                 var message = $"{ItemLabel(item)}\n{strings.Get("quest.presentDetail")}";
                 window.ShowReply(question, WithFailure(message), back,
                     (strings.Get("dialogue.turntable.present"), () => Confirm(() => state.Trade.Present(QuestId, itemStep, item))));
@@ -833,7 +833,8 @@ namespace TrashHunter
             mode = Mode.Evidence;
             reverseEvidence = false;
             view.gameObject.SetActive(false);
-            counter?.Show(state.Home[selection]);
+            var item = state.Home[selection];
+            counter?.Show(item, catalog[item.key].brandMarkingUnreadable);
             ShowEvidence();
         }
 
@@ -1077,7 +1078,7 @@ namespace TrashHunter
                 tableOffers.Add(quote);
             else
                 tableOffers.Remove(quote);
-            counter?.ShowTable(tableOffers);
+            counter?.ShowTable(tableOffers, catalog);
         }
 
         private void ConfirmTableSale(long total)
@@ -1112,7 +1113,7 @@ namespace TrashHunter
         private void ShowSale(string message = null)
         {
             mode = Mode.Sale;
-            counter?.Show(offer.Item);
+            counter?.Show(offer.Item, catalog[offer.Item.key].brandMarkingUnreadable);
             var condition = Describe(offer.Item, catalog[offer.Item.key], offer.Condition, false);
             var saleBlock = state.Trade.SaleBlock(offer.Item);
             var keys = strings.Get(saleBlock == null ? "sale.actions" : "trade.cancel");

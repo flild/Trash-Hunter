@@ -31,7 +31,7 @@ namespace TrashHunter
         internal void Frame(Camera camera) =>
             camera.transform.SetPositionAndRotation(viewingPoint.position, viewingPoint.rotation);
 
-        internal void Show(HomeItem item)
+        internal void Show(HomeItem item, bool brandUnreadable)
         {
             Hide();
             if (!TryGetModel(item, out var model))
@@ -43,13 +43,15 @@ namespace TrashHunter
             displayed.SetActive(true);
             ShowRadioDial(displayed, item);
             ApplyFinish(model.lampShell, item);
+            ItemBrandMount.Show(displayed, item.brandId, item.Dirt, brandUnreadable);
         }
 
-        internal void ShowTable(IReadOnlyList<SaleOffer> offers)
+        internal void ShowTable(IReadOnlyList<SaleOffer> offers, LootCatalog catalog)
         {
             if (offers.Count == 1)
             {
-                Show(offers[0].Item);
+                var item = offers[0].Item;
+                Show(item, catalog[item.key].brandMarkingUnreadable);
                 return;
             }
 
@@ -79,6 +81,7 @@ namespace TrashHunter
                     var shell = Array.ConvertAll(model.lampShell, part => target[Array.IndexOf(source, part)]);
                     ApplyFinish(shell, item);
                 }
+                ItemBrandMount.Show(copy, item.brandId, item.Dirt, catalog[item.key].brandMarkingUnreadable);
 
                 var renderers = copy.GetComponentsInChildren<MeshRenderer>();
                 var bounds = GetBounds(renderers);

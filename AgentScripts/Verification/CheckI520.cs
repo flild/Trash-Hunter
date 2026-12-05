@@ -133,6 +133,7 @@ public static class CheckI520
             Check(radio != null && radio.name == "radio-b" && radio.GetComponentsInChildren<Transform>(true)
                 .Any(part => part.name == "Tuning_Knob_REMOVABLE" && !part.gameObject.activeSelf),
                 "The world bench displays the radio without its tuning knob.");
+            Check(BrandInk(radio, "radioolly") != null, "The radio without its knob keeps its brand on the bench.");
             CheckMarking(english ? "Radioolly" : "Радиолли", "SV-17");
             var itemCatalog = Field(session, "catalog");
             var radioEntry = itemCatalog.GetType().GetProperty("Item", Members).GetValue(itemCatalog, new object[] { "radio-b" });
@@ -142,6 +143,7 @@ public static class CheckI520
                 unreadable.SetValue(radioEntry, true);
                 await Inspect(radio, english ? "Pocket radio" : "радиоприёмник", Key.Escape);
                 CheckMarking(english ? "Marking illegible" : "Маркировка не читается", "SV-17");
+                Check(BrandInk(radio, "radioolly") == null, "An illegible mark keeps its plate and hides the readable ink.");
             }
             finally
             {
@@ -166,6 +168,10 @@ public static class CheckI520
                 await Tap(Key.DownArrow);
                 await Tap(Key.B);
                 var lamp = Displayed();
+                var dirtyInk = BrandInk(lamp, "filipych");
+                Check(dirtyInk != null && dirtyInk.transform.GetComponentInParent<ItemBrandMount>().transform.parent.name.StartsWith("Shade_Enamel"),
+                    "The dirty lamp carries its mark on the moving shade.");
+                var dirtyColor = MarkColor(dirtyInk);
                 var patches = Patches(lamp);
                 Check(patches.Length == 2, "The dirty lamp starts with two mud patches.");
                 await Inspect(lamp, "Складная лампа", startsCloser: false);
@@ -178,6 +184,9 @@ public static class CheckI520
                     await Pointer(point, 1);
                     await Pointer(point, 0);
                 }
+                Check(BrandInk(lamp, "filipych") == dirtyInk && MarkColor(dirtyInk) != dirtyColor &&
+                    MarkColor(dirtyInk) == dirtyInk.sharedMaterial.GetColor("_BaseColor"),
+                    "Washing restores the original ink finish on the same brand mark.");
                 Check(Patches(lamp).Length == 0 && (int)Item("lamp-intact")["dirt"] == 0 && Revision() == washRevision + 1,
                     "The usual LMB wash removes the dirt and records one revision.");
                 var washed = File.ReadAllText(slot);
@@ -190,6 +199,7 @@ public static class CheckI520
                 await Tap(Key.B);
                 await Tap(Key.D);
                 var cracked = Displayed();
+                Check(BrandInk(cracked, "filipych") != null, "The cracked shade retains its factory mark.");
                 var mount = await FindMount(cracked);
                 await Pointer(mount, 1);
                 await Pointer(mount, 0);
@@ -211,6 +221,7 @@ public static class CheckI520
                     .Any(part => part.name == "Replacement_Rail") && !state.Home.Any(item => item.key == "strip-b") &&
                     (int)Item("lamp-cracked")["work"] == 6 && Revision() == repairRevision + 1,
                     "Dragging and releasing the strip installs it and spends one part in one revision.");
+                Check(BrandInk(Displayed(), "filipych") != null, "The repaired shade shows the same factory brand.");
                 await Tap(Key.Escape);
 
                 var catalog = JObject.Parse(Resources.Load<TextAsset>("LootCatalog").text);
@@ -220,7 +231,7 @@ public static class CheckI520
                 var show = typeof(Workbench).GetMethod("Show", Members);
                 foreach (var key in keys)
                 {
-                    show.Invoke(bench, new object[] { new HomeItem { key = key, expedition = 1 } });
+                    show.Invoke(bench, new object[] { new HomeItem { key = key, expedition = 1 }, false });
                     var model = Displayed();
                     CheckModel(model);
                 }
@@ -247,6 +258,16 @@ public static class CheckI520
             InputSystem.RemoveDevice(keyboard);
             oldMouse?.MakeCurrent();
             oldKeyboard?.MakeCurrent();
+        }
+
+        MeshRenderer BrandInk(GameObject model, string brand) => model.GetComponentsInChildren<MeshRenderer>()
+            .SingleOrDefault(part => part.name == $"Brand_{brand}_Ink");
+
+        Color MarkColor(Renderer part)
+        {
+            var properties = new MaterialPropertyBlock();
+            part.GetPropertyBlock(properties);
+            return properties.GetColor("_BaseColor");
         }
 
         async Task Inspect(GameObject view, string title, Key exit = Key.Q, bool startsCloser = true)
