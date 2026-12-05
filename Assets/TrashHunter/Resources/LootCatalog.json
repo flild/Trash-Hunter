@@ -48,6 +48,7 @@
     {"id": "handheld-radio", "baseValue": 36, "referenceBrandId": "nasvyasi"},
     {"id": "vhs-camcorder", "baseValue": 68, "referenceBrandId": "jivisi"},
     {"id": "sv17", "code": "SV-17", "baseValue": 26, "referenceBrandId": "radioolly", "alternateBrandIds": ["nasvyasi", "grundel"]},
+    {"id": "microwave", "baseValue": 98, "referenceBrandId": "samsunduk"},
     {"id": "sv04", "code": "SV-04", "baseValue": 42, "referenceBrandId": "filipych"},
     {"id": "rp07", "code": "РП-07", "baseValue": 120, "referenceBrandId": "technoshik"},
     {"id": "cassette-recorder", "baseValue": 24, "referenceBrandId": "nasvyasi", "alternateBrandIds": ["jivisi", "pionecho"]},
@@ -114,6 +115,22 @@
         "x": 2,
         "y": 2
       }
+    },
+    {
+      "id": "microwave-a",
+      "modelId": "microwave",
+      "firstYardOnly": true,
+      "introducedInPile": 7,
+      "name": "Микроволновка",
+      "tier": 3,
+      "conditionDiscount": 39,
+      "lightDirtDiscount": 6,
+      "heavyDirtDiscount": 12,
+      "specialistFee": 16,
+      "specialistSaleValue": 90,
+      "specialistCondition": "Поворотная тарелка установлена.",
+      "condition": "Нет поворотной тарелки.",
+      "size": { "x": 3, "y": 3 }
     },
     {
       "id": "crate-a",

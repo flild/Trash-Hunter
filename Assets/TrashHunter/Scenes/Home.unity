@@ -5053,6 +5053,7 @@ Transform:
   - {fileID: 445096637}
   - {fileID: 1023671665}
   - {fileID: 1785083211}
+  - {fileID: 1499319358}
   m_Father: {fileID: 1476356029}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &1271791892
@@ -5126,6 +5127,8 @@ MonoBehaviour:
     view: {fileID: 1023671666}
   - key: vhs-camcorder-a
     view: {fileID: 1785083212}
+  - key: microwave-a
+    view: {fileID: 1499319359}
   repairRail: {fileID: 1199858035}
   intactShell:
   - {fileID: 1336276181}
@@ -6031,6 +6034,77 @@ Transform:
   - {fileID: 1686856314}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1001 &1499319357
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 1271791891}
+    m_Modifications:
+    - target: {fileID: 7312042882951278546, guid: 577a5e580dee77849ae18eb7483c4b59, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7312042882951278546, guid: 577a5e580dee77849ae18eb7483c4b59, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0.12808979
+      objectReference: {fileID: 0}
+    - target: {fileID: 7312042882951278546, guid: 577a5e580dee77849ae18eb7483c4b59, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7312042882951278546, guid: 577a5e580dee77849ae18eb7483c4b59, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 0.17364824
+      objectReference: {fileID: 0}
+    - target: {fileID: 7312042882951278546, guid: 577a5e580dee77849ae18eb7483c4b59, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7312042882951278546, guid: 577a5e580dee77849ae18eb7483c4b59, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0.9848078
+      objectReference: {fileID: 0}
+    - target: {fileID: 7312042882951278546, guid: 577a5e580dee77849ae18eb7483c4b59, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7312042882951278546, guid: 577a5e580dee77849ae18eb7483c4b59, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7312042882951278546, guid: 577a5e580dee77849ae18eb7483c4b59, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7312042882951278546, guid: 577a5e580dee77849ae18eb7483c4b59, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 9190590337289584886, guid: 577a5e580dee77849ae18eb7483c4b59, type: 3}
+      propertyPath: m_Name
+      value: microwave-a
+      objectReference: {fileID: 0}
+    - target: {fileID: 9190590337289584886, guid: 577a5e580dee77849ae18eb7483c4b59, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: 577a5e580dee77849ae18eb7483c4b59, type: 3}
+--- !u!4 &1499319358 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 7312042882951278546, guid: 577a5e580dee77849ae18eb7483c4b59, type: 3}
+  m_PrefabInstance: {fileID: 1499319357}
+  m_PrefabAsset: {fileID: 0}
+--- !u!1 &1499319359 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 9190590337289584886, guid: 577a5e580dee77849ae18eb7483c4b59, type: 3}
+  m_PrefabInstance: {fileID: 1499319357}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1 &1526848927
 GameObject:
   m_ObjectHideFlags: 0

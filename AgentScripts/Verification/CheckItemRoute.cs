@@ -39,6 +39,13 @@ public static class CheckITM030
     public static void Restore() => CheckItemRoute.Restore();
 }
 
+public static class CheckITM040
+{
+    public static object Prepare(string phase) => CheckItemRoute.Prepare(CheckItemRoute.Microwave, phase);
+    public static Task<object> Run(string phase) => CheckItemRoute.Run(CheckItemRoute.Microwave, phase);
+    public static void Restore() => CheckItemRoute.Restore();
+}
+
 internal static class CheckItemRoute
 {
     internal sealed class RouteItem
@@ -67,6 +74,9 @@ internal static class CheckItemRoute
         public string EnglishName;
         public string EnglishDamage;
         public string EnglishRepairDetail;
+        public int PreviousVersion;
+        public string PreviousSlot;
+        public bool NeedsBackpack;
 
         public string Output => "Logs/" + Step;
     }
@@ -102,6 +112,8 @@ internal static class CheckItemRoute
     internal static readonly RouteItem Radio = new()
     {
         Step = "ITM-020",
+        PreviousVersion = 4,
+        PreviousSlot = "AgentScripts/Fixtures/itm020-first-yard-v4.json",
         Id = "handheld-radio-a",
         BrandId = "nasvyasi",
         RunId = "00000007000000000000000000000001",
@@ -130,6 +142,8 @@ internal static class CheckItemRoute
     internal static readonly RouteItem Camcorder = new()
     {
         Step = "ITM-030",
+        PreviousVersion = 5,
+        PreviousSlot = "AgentScripts/Fixtures/itm030-first-yard-v5.json",
         Id = "vhs-camcorder-a",
         BrandId = "jivisi",
         RunId = "00000007000000000000000000000001",
@@ -155,21 +169,51 @@ internal static class CheckItemRoute
         EnglishRepairDetail = "The repairer will fit a replacement battery pack.",
     };
 
-    private const int YardVersion = 6;
-    private const int StandardFinds = 30;
+    internal static readonly RouteItem Microwave = new()
+    {
+        Step = "ITM-040",
+        PreviousVersion = 6,
+        PreviousSlot = "AgentScripts/Fixtures/itm040-first-yard-v6.json",
+        NeedsBackpack = true,
+        Id = "microwave-a",
+        BrandId = "samsunduk",
+        RunId = "00000007000000000000000000000001",
+        Brand = "Самсундук",
+        Housing = "MicrowaveBody",
+        BrokenPart = "TurntableMissing",
+        RepairedPart = "TurntableInstalled",
+        LightLayer = "MicrowaveDirtLight",
+        HeavyLayer = "MicrowaveDirtHeavy",
+        Plate = "MicrowaveBadgePlate",
+        Ink = "Brand_samsunduk_Ink",
+        Size = new(3, 3),
+        DirtyPrice = 47,
+        WashedPrice = 59,
+        RepairFee = 16,
+        RepairedPrice = 90,
+        Damage = "Нет поворотной тарелки.",
+        RepairTitle = "Мастер · Микроволновка",
+        RepairDetail = "Мастер подберёт и установит поворотную тарелку.",
+        Repaired = "Поворотная тарелка установлена.",
+        EnglishName = "Microwave",
+        EnglishDamage = "The turntable plate is missing.",
+        EnglishRepairDetail = "The repairer will fit a replacement turntable plate.",
+    };
+
+    private const int YardVersion = 7;
+    private const int StandardFinds = 31;
+    private const int BackpackCost = 45;
     private const int StartingCash = 20;
     private const string SaveDir = "TRASH_HUNTER_EDITOR_SAVE_DIR";
     private const string Locale = "TRASH_HUNTER_LOCALE";
     private const string RestoreKey = "TrashHunter.ItemRoute.Environment";
     private const string Exposure = "AgentScripts/Fixtures/i190-trader-start.json";
     private const string PriorYard = "AgentScripts/Fixtures/i110-pile-measurement.json";
-    private const string BeforeRadio = "AgentScripts/Fixtures/itm020-first-yard-v4.json";
-    private const string BeforeCamcorder = "AgentScripts/Fixtures/itm030-first-yard-v5.json";
     private const BindingFlags Members = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
 
     public static object Prepare(RouteItem item, string phase)
     {
-        if (EditorApplication.isPlayingOrWillChangePlaymode || phase is not ("route" or "light" or "legacy" or "previous" or "en") ||
+        if (EditorApplication.isPlayingOrWillChangePlaymode || phase is not ("route" or "light" or "legacy" or "previous" or "en" or "waist") ||
             Environment.GetCommandLineArgs().Any(arg => arg is "-trash-hunter-save-dir" or "-trash-hunter-locale"))
             throw new InvalidOperationException("Prepare an isolated fixture in Edit Mode.");
 
@@ -184,7 +228,7 @@ internal static class CheckItemRoute
         Directory.CreateDirectory(folder);
         var slot = Path.Combine(folder, "slot.json");
         if (phase is "legacy" or "previous")
-            File.Copy(phase == "previous" ? (item == Camcorder ? BeforeCamcorder : BeforeRadio) : PriorYard, slot);
+            File.Copy(phase == "previous" ? (item.PreviousSlot ?? throw new InvalidOperationException("No previous fixture for this item.")) : PriorYard, slot);
         else
         {
             var data = Read(Exposure);
@@ -192,7 +236,8 @@ internal static class CheckItemRoute
             data["runId"] = item.RunId;
             data["expedition"] = phase == "light" ? 1 : 2;
             data["location"] = (int)(phase == "en" ? RunLocation.Trader : RunLocation.Home);
-            data["cash"] = StartingCash;
+            data["cash"] = StartingCash + (item.NeedsBackpack && phase == "route" ? BackpackCost : 0);
+            data["hasBackpack"] = false;
             data["hasSold"] = true;
             data["home"] = phase == "en" ? new JArray(new JObject
             {
@@ -235,7 +280,7 @@ internal static class CheckItemRoute
         var repairedCash = StartingCash - item.RepairFee;
         var soldCash = repairedCash + item.RepairedPrice;
         var folder = Environment.GetEnvironmentVariable(SaveDir);
-        if (!Application.isPlaying || folder == null || phase is not ("route" or "resume" or "light" or "legacy" or "previous" or "en") ||
+        if (!Application.isPlaying || folder == null || phase is not ("route" or "resume" or "light" or "legacy" or "previous" or "en" or "waist") ||
             !folder.StartsWith(Path.GetFullPath(item.Output) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
             throw new InvalidOperationException($"Use an isolated {item.Step} slot in Play Mode.");
 
@@ -260,7 +305,7 @@ internal static class CheckItemRoute
             {
                 var oldSearch = await SearchReady();
                 var oldState = State(oldSearch);
-                var oldVersion = phase == "previous" ? (item == Camcorder ? 5 : 4) : 2;
+                var oldVersion = phase == "previous" ? item.PreviousVersion : 2;
                 var saved = Read(slot);
                 var savedIds = saved["world"].Select(row => (string)row["key"]).ToHashSet();
                 Check((int)saved["pileGeneratorVersion"] == oldVersion &&
@@ -321,6 +366,20 @@ internal static class CheckItemRoute
                 return Report();
             }
 
+            if (item.NeedsBackpack && phase == "route")
+            {
+                Check(!state.HasBackpack && state.Bag.Height == BagInventory.Rows,
+                    "The checkpoint begins with the waist bag.");
+                await Tap(Key.T);
+                await SettlementReady("Trader");
+                await Tap(Key.K);
+                await Tap(Key.Enter);
+                Check(state.HasBackpack && state.Bag.Height == BagInventory.BackpackRows &&
+                    state.Balance == StartingCash && (bool)Read(slot)["hasBackpack"],
+                    "The usual trader purchase enables and persists the 3 by 3 backpack.");
+                await Tap(Key.E);
+                await SettlementReady("Home");
+            }
             Check(state.AtHome && state.Home.Count == 0 && state.Balance == StartingCash, "The starting checkpoint has empty stock and repair funds.");
             await Tap(Key.E);
             var search = await SearchReady();
@@ -330,7 +389,7 @@ internal static class CheckItemRoute
             var snapshot = Read(slot);
             var world = snapshot["world"];
             var find = world.Single(row => (string)row["key"] == id);
-            var heavy = phase == "route";
+            var heavy = phase is "route" or "waist";
             Check((int)snapshot["pileGeneratorVersion"] == YardVersion && world.Count() == StandardFinds + 1 &&
                 world.Select(row => (string)row["key"]).Distinct().Count() == world.Count(),
                 $"The first yard generates {world.Count()} distinct IDs in version {YardVersion}, including the story tag.");
@@ -348,7 +407,8 @@ internal static class CheckItemRoute
             if (!heavy)
                 return Report();
 
-            CheckSeeds(search);
+            if (phase == "route")
+                CheckSeeds(search);
             var shape = view.GetComponent<BoxCollider>();
             var aim = FindAim(player.ViewCamera.transform.position, shape);
             // Walk along the left aisle until nearby finds no longer obscure the target.
@@ -379,9 +439,20 @@ internal static class CheckItemRoute
             var pointer = RectTransformUtility.WorldToScreenPoint(null,
                 grid.TransformPoint(new Vector3(BagView.CellSize * .5f, -BagView.CellSize * .5f)));
             await Click(1, pointer);
+            if (phase == "waist")
+            {
+                Check(!state.HasBackpack && state.HeldItemId == id &&
+                    !state.Bag.TryGetPlacement(id, out _) &&
+                    (string)Read(slot)["held"] == id && !(bool)Read(slot)["world"].Single(row => (string)row["key"] == id)["packed"],
+                    "The waist-bag grid refuses the pickup, leaving the same item in hand.");
+                return Report();
+            }
             Check(state.HeldItemId == null && state.Bag.TryGetPlacement(id, out var placement) &&
                 placement.Column == 0 && placement.Row == 0 && placement.Width == item.Size.x && placement.Height == item.Size.y,
-                $"The item occupies {item.Size.x} by {item.Size.y} cells in the waist bag.");
+                $"The item occupies {item.Size.x} by {item.Size.y} cells in the {(item.NeedsBackpack ? "backpack" : "waist bag")}.");
+            if (item.NeedsBackpack)
+                Check(state.Bag.Check(new BagPlacement(2, 2, 1, 1, false)) == BagFit.Occupied,
+                    "The microwave leaves no room in the backpack.");
             await Tap(Key.Tab);
             player.Place(GameObject.Find("Yard Exit").transform);
             await Tap(Key.E);
@@ -439,6 +510,12 @@ internal static class CheckItemRoute
         void View(GameObject model, bool light, bool heavy, bool repaired)
         {
             var parts = model.GetComponentsInChildren<Transform>(true).ToDictionary(part => part.name);
+            if (item.NeedsBackpack)
+                Check(parts["MicrowaveDoor"].TryGetComponent<MeshRenderer>(out var door) &&
+                      door.sharedMaterials.Length == 2 && door.sharedMaterials[1].renderQueue >= 3000 &&
+                      parts[item.Ink].GetComponent<MeshRenderer>().bounds.size.magnitude > .04f,
+                    "The separate door keeps a transparent window and the badge has readable dimensions.");
+
             Check(parts[item.Housing].gameObject.activeInHierarchy &&
                 parts[item.LightLayer].gameObject.activeInHierarchy == light &&
                 parts[item.HeavyLayer].gameObject.activeInHierarchy == heavy &&
