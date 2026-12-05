@@ -442,6 +442,77 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 91554951}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!1001 &96355233
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 1271791891}
+    m_Modifications:
+    - target: {fileID: 3771736250507403716, guid: 1d92a29a1c35b8b4a88e7cfaf6b2456e, type: 3}
+      propertyPath: m_Name
+      value: portable-cassette-player-a
+      objectReference: {fileID: 0}
+    - target: {fileID: 3771736250507403716, guid: 1d92a29a1c35b8b4a88e7cfaf6b2456e, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6670086726914200107, guid: 1d92a29a1c35b8b4a88e7cfaf6b2456e, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6670086726914200107, guid: 1d92a29a1c35b8b4a88e7cfaf6b2456e, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0.06523025
+      objectReference: {fileID: 0}
+    - target: {fileID: 6670086726914200107, guid: 1d92a29a1c35b8b4a88e7cfaf6b2456e, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6670086726914200107, guid: 1d92a29a1c35b8b4a88e7cfaf6b2456e, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 0.21643965
+      objectReference: {fileID: 0}
+    - target: {fileID: 6670086726914200107, guid: 1d92a29a1c35b8b4a88e7cfaf6b2456e, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6670086726914200107, guid: 1d92a29a1c35b8b4a88e7cfaf6b2456e, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0.976296
+      objectReference: {fileID: 0}
+    - target: {fileID: 6670086726914200107, guid: 1d92a29a1c35b8b4a88e7cfaf6b2456e, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6670086726914200107, guid: 1d92a29a1c35b8b4a88e7cfaf6b2456e, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6670086726914200107, guid: 1d92a29a1c35b8b4a88e7cfaf6b2456e, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6670086726914200107, guid: 1d92a29a1c35b8b4a88e7cfaf6b2456e, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: 1d92a29a1c35b8b4a88e7cfaf6b2456e, type: 3}
+--- !u!4 &96355234 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 6670086726914200107, guid: 1d92a29a1c35b8b4a88e7cfaf6b2456e, type: 3}
+  m_PrefabInstance: {fileID: 96355233}
+  m_PrefabAsset: {fileID: 0}
+--- !u!1 &96355235 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 3771736250507403716, guid: 1d92a29a1c35b8b4a88e7cfaf6b2456e, type: 3}
+  m_PrefabInstance: {fileID: 96355233}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1 &111399163
 GameObject:
   m_ObjectHideFlags: 0
@@ -5126,6 +5197,7 @@ Transform:
   - {fileID: 1785083211}
   - {fileID: 1499319358}
   - {fileID: 1100045013}
+  - {fileID: 96355234}
   m_Father: {fileID: 1476356029}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &1271791892
@@ -5203,6 +5275,8 @@ MonoBehaviour:
     view: {fileID: 1499319359}
   - key: power-drill-a
     view: {fileID: 1100045014}
+  - key: portable-cassette-player-a
+    view: {fileID: 96355235}
   repairRail: {fileID: 1199858035}
   intactShell:
   - {fileID: 1336276181}

@@ -50,6 +50,7 @@
     {"id": "sv17", "code": "SV-17", "baseValue": 26, "referenceBrandId": "radioolly", "alternateBrandIds": ["nasvyasi", "grundel"]},
     {"id": "microwave", "baseValue": 98, "referenceBrandId": "samsunduk"},
     {"id": "power-drill", "baseValue": 49, "referenceBrandId": "shurup"},
+    {"id": "portable-cassette-player", "baseValue": 32, "referenceBrandId": "nasvyasi"},
     {"id": "sv04", "code": "SV-04", "baseValue": 42, "referenceBrandId": "filipych"},
     {"id": "rp07", "code": "РП-07", "baseValue": 120, "referenceBrandId": "technoshik"},
     {"id": "cassette-recorder", "baseValue": 24, "referenceBrandId": "nasvyasi", "alternateBrandIds": ["jivisi", "pionecho"]},
@@ -148,6 +149,22 @@
       "specialistCondition": "Патрон снова вращается.",
       "condition": "Патрон заклинило.",
       "size": { "x": 2, "y": 2 }
+    },
+    {
+      "id": "portable-cassette-player-a",
+      "modelId": "portable-cassette-player",
+      "firstYardOnly": true,
+      "introducedInPile": 9,
+      "name": "Кассетный плеер",
+      "tier": 2,
+      "conditionDiscount": 14,
+      "lightDirtDiscount": 3,
+      "heavyDirtDiscount": 7,
+      "specialistFee": 7,
+      "specialistSaleValue": 29,
+      "specialistCondition": "Защёлка заменена.",
+      "condition": "Защёлка кассетной крышки сломана.",
+      "size": { "x": 1, "y": 2 }
     },
     {
       "id": "crate-a",

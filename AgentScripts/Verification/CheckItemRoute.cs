@@ -53,6 +53,13 @@ public static class CheckITM050
     public static void Restore() => CheckItemRoute.Restore();
 }
 
+public static class CheckITM060
+{
+    public static object Prepare(string phase) => CheckItemRoute.Prepare(CheckItemRoute.CassettePlayer, phase);
+    public static Task<object> Run(string phase) => CheckItemRoute.Run(CheckItemRoute.CassettePlayer, phase);
+    public static void Restore() => CheckItemRoute.Restore();
+}
+
 internal static class CheckItemRoute
 {
     internal sealed class RouteItem
@@ -237,8 +244,38 @@ internal static class CheckItemRoute
         EnglishRepairDetail = "The repairer will replace the jammed chuck.",
     };
 
-    private const int YardVersion = 8;
-    private const int StandardFinds = 32;
+    internal static readonly RouteItem CassettePlayer = new()
+    {
+        Step = "ITM-060",
+        PreviousVersion = 8,
+        PreviousSlot = "AgentScripts/Fixtures/itm060-first-yard-v8.json",
+        Id = "portable-cassette-player-a",
+        BrandId = "nasvyasi",
+        RunId = "00000007000000000000000000000001",
+        Brand = "На связи",
+        Housing = "CassetteHousing",
+        BrokenPart = "LatchBroken",
+        RepairedPart = "LatchFixed",
+        LightLayer = "CassetteDirtLight",
+        HeavyLayer = "CassetteDirtHeavy",
+        Plate = "Brand_nasvyasi_Plate",
+        Ink = "Brand_nasvyasi_Ink",
+        Size = new(1, 2),
+        DirtyPrice = 11,
+        WashedPrice = 18,
+        RepairFee = 7,
+        RepairedPrice = 29,
+        Damage = "Защёлка кассетной крышки сломана.",
+        RepairTitle = "Мастер · Кассетный плеер",
+        RepairDetail = "Мастер заменит защёлку крышки.",
+        Repaired = "Защёлка заменена.",
+        EnglishName = "Portable cassette player",
+        EnglishDamage = "The cassette door latch is broken.",
+        EnglishRepairDetail = "The repairer will replace the door latch.",
+    };
+
+    private const int YardVersion = 9;
+    private const int StandardFinds = 33;
     private const int BackpackCost = 45;
     private const int StartingCash = 20;
     private const string SaveDir = "TRASH_HUNTER_EDITOR_SAVE_DIR";
@@ -434,6 +471,9 @@ internal static class CheckItemRoute
                 view.GetComponent<BoxCollider>().enabled && !view.GetComponent<Rigidbody>().isKinematic,
                 "The item is a branded physical find with the expected dirt grade.");
             View(view.gameObject, true, heavy, false);
+            if (item == CassettePlayer)
+                Check(string.IsNullOrEmpty((string)find["package"]) && !(bool)snapshot["secondYard"],
+                    "The cassette player is loose first-yard loot.");
             Check(Resources.Load<Sprite>("LootIcons/" + id) != null, "The item uses its own inventory sprite.");
             var entrance = player.transform.position;
             await Tap(Key.E);
@@ -547,6 +587,10 @@ internal static class CheckItemRoute
         void View(GameObject model, bool light, bool heavy, bool repaired)
         {
             var parts = model.GetComponentsInChildren<Transform>(true).ToDictionary(part => part.name);
+            if (item == CassettePlayer)
+                Check(parts["CassetteLid"].gameObject.activeInHierarchy && parts["LatchSeat"].gameObject.activeInHierarchy &&
+                      parts[item.Housing].GetComponent<MeshRenderer>().sharedMaterial.mainTexture.width == 512,
+                    "The separate cassette lid and its latch seat are present with a 512-pixel atlas.");
             if (item.NeedsBackpack)
                 Check(parts["MicrowaveDoor"].TryGetComponent<MeshRenderer>(out var door) &&
                       door.sharedMaterials.Length == 2 && door.sharedMaterials[1].renderQueue >= 3000 &&

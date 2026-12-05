@@ -74,6 +74,26 @@ SHA-256 `168FAADFCEFC746716002F2CCA6759B6E21739390B197701FFC83B7C74EE2AF2`).
 [PSX Retro Props Pack — Lewie](https://lewie-kowalski.itch.io/psx-retro-props-pack) ·
 [CC0 1.0 Universal](https://creativecommons.org/publicdomain/zero/1.0/).
 
+## Карманный кассетный плеер Poly Haven
+
+- Модель `portable_cassette_player` («Portable Cassette Player»), автор
+  Mateusz Sadek. [Страница модели](https://polyhaven.com/a/portable_cassette_player) ·
+  [ревизия и файлы](https://api.polyhaven.com/files/portable_cassette_player).
+- Лицензия CC0 1.0 разрешает адаптацию и коммерческое распространение.
+  Атрибуция добровольная. [Лицензия Poly Haven](https://polyhaven.com/license) ·
+  [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
+- Ревизия Poly Haven `98526ee649d6292d35ccf60d622932c61bd0bae2`.
+  [Исходный Blend 1K](https://dl.polyhaven.org/file/ph-assets/Models/blend/1k/portable_cassette_player/portable_cassette_player_1k.blend),
+  SHA-256 `b0739f6eb1eaed72dc97b06dc3e69ff25c4bb6497489bb6c3dc307f9aeabc388`.
+  [Карта diffuse 1K](https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/portable_cassette_player/portable_cassette_player_diff_1k.jpg),
+  SHA-256 `bea3b6d37788842c414e49cb618d84d5aa3da08853170ecc6e79b9b70707c8ee`.
+- В игре используется адаптированный корпус с отдельной кассетной
+  крышкой, сменной защёлкой, двумя слоями грязи и шильдиком «На связи».
+  Диффузная карта сведена в `PortableCassetteAlbedo.png` (512 × 512).
+  Рабочий исходник, FBX и префаб хранятся в
+  [PortableCassettePlayer](../Assets/TrashHunter/Content/Models/Items/PortableCassettePlayer).
+  [Отчёт ITM-060](sessions/2026-12-06-itm060-portable-cassette-player.md).
+
 ## VContainer 1.19.0
 
 Зависимость зафиксирована по коммиту `5401e5a7ebc4980a2b82141ffc26391a6547edd7`.
