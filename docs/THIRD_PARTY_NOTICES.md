@@ -284,3 +284,18 @@ CC0 1.0 Universal для моделей и текстур. Авторство у
 URP и отдельное обесточенное стекло. Добавлены шильдик проекта, крышка
 разъёмов в двух состояниях и смываемые пятна. Игровые файлы в
 `Assets/TrashHunter/Content/Models/Items/CrtMonitor/`.
+
+## Стереомагнитола Vinish Retro Tech
+
+«Boombox» by vinish.dev, CC BY 4.0. Атрибуция из поля `asset.copyright`
+исходного `boombox.glb`.
+
+[Страница Retro Tech](https://vinish.dev/free-3d-models/retro-tech) ·
+[Исходный GLB](https://models.vinish.dev/retro-tech/boombox.glb) ·
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+
+SHA-256 `d84e68e5bf0f4fbca4edb6a2d9684c1be86bea92e5a00177623aa97e25d13e55`.
+Из GLB использованы узел `Boombox` и карты `plastic`, `grille`, `tuner`, `label`.
+В адаптации разделены материалы и антенна, изменены отделка и точка
+привязки, добавлены сломанная антенна, смываемые пятна и шильдик проекта.
+Игровые файлы в `Assets/TrashHunter/Content/Models/Items/Boombox/`.

@@ -95,6 +95,13 @@ public static class CheckITM130
     public static void Restore() => CheckItemRoute.Restore();
 }
 
+public static class CheckITM150
+{
+    public static object Prepare(string phase) => CheckItemRoute.Prepare(CheckItemRoute.Boombox, phase);
+    public static Task<object> Run(string phase) => CheckItemRoute.Run(CheckItemRoute.Boombox, phase);
+    public static void Restore() => CheckItemRoute.Restore();
+}
+
 internal static class CheckItemRoute
 {
     internal sealed class RouteItem
@@ -447,8 +454,39 @@ internal static class CheckItemRoute
         EnglishRepairDetail = "The repairer will replace the broken side cover.",
     };
 
-    private const int YardVersion = 14;
-    private const int StandardFinds = 38;
+    internal static readonly RouteItem Boombox = new()
+    {
+        Step = "ITM-150",
+        PreviousVersion = 14,
+        PreviousSlot = "AgentScripts/Fixtures/itm150-first-yard-v14.json",
+        NeedsBackpack = true,
+        Id = "boombox-a",
+        BrandId = "radioolly",
+        RunId = "00000007000000000000000000000001",
+        Brand = "Радиолли",
+        Housing = "BoomboxHousing",
+        BrokenPart = "AntennaBroken",
+        RepairedPart = "AntennaIntact",
+        LightLayer = "BoomboxDirtLight",
+        HeavyLayer = "BoomboxDirtHeavy",
+        Plate = "BoomboxBadgePlate",
+        Ink = "Brand_radioolly_Ink",
+        Size = new(3, 3),
+        DirtyPrice = 47,
+        WashedPrice = 58,
+        RepairFee = 14,
+        RepairedPrice = 82,
+        Damage = "Антенна сломана.",
+        RepairTitle = "Мастер · Стереомагнитола",
+        RepairDetail = "Мастер заменит сломанную антенну.",
+        Repaired = "Антенна заменена.",
+        EnglishName = "Boombox",
+        EnglishDamage = "The antenna is broken.",
+        EnglishRepairDetail = "The repairer will replace the broken antenna.",
+    };
+
+    private const int YardVersion = 15;
+    private const int StandardFinds = 39;
     private const int BackpackCost = 45;
     private const int StartingCash = 20;
     private const string SaveDir = "TRASH_HUNTER_EDITOR_SAVE_DIR";
@@ -689,6 +727,11 @@ internal static class CheckItemRoute
                     Vector3.Distance(view.GetComponent<BoxCollider>().size, new Vector3(.451f, .1429f, .4478f)) < .001f,
                     "The desktop computer is loose first-yard loot with a measured case collider.");
 
+            if (item == Boombox)
+                Check(string.IsNullOrEmpty((string)find["package"]) && !(bool)snapshot["secondYard"] &&
+                    Vector3.Distance(view.GetComponent<BoxCollider>().size, new Vector3(.62f, .36f, .16f)) < .001f,
+                    "The boombox is loose first-yard loot with a measured case collider.");
+
             Check(Resources.Load<Sprite>("LootIcons/" + id) != null, "The item uses its own inventory sprite.");
             var entrance = player.transform.position;
             await Tap(Key.E);
@@ -736,7 +779,7 @@ internal static class CheckItemRoute
                     "The first inspection pose faces the label towards the player in reading orientation.");
                 await Capture($"{id}-search-inspection");
             }
-            if (item == Vcr || item == CrtMonitor || item == DesktopComputer)
+            if (item == Vcr || item == CrtMonitor || item == DesktopComputer || item == Boombox)
             {
                 var facing = Vector3.Dot(view.transform.forward, -player.ViewCamera.transform.forward);
                 Check(facing > .9f,
@@ -746,7 +789,7 @@ internal static class CheckItemRoute
             InputSystem.QueueDeltaStateEvent(mouse.delta, new Vector2(58, -16));
             await Frames();
             Check(Quaternion.Angle(orientation, view.transform.rotation) > 5, "Mouse input rotates the held item in inspection.");
-            if (item != VhsTape && item != Vcr && item != CrtMonitor && item != DesktopComputer)
+            if (item != VhsTape && item != Vcr && item != CrtMonitor && item != DesktopComputer && item != Boombox)
                 await Capture($"{id}-search-inspection");
             await Tap(Key.Q);
             await Tap(Key.Tab);
@@ -890,6 +933,13 @@ internal static class CheckItemRoute
                     Mathf.Abs(Vector3.Dot(parts[item.Ink].forward, model.transform.forward)) > .99f,
                     "The separate cover seat, textured front drives and readable-size front badge are present.");
 
+            if (item == Boombox)
+                Check(parts["SpeakerGrilles"].GetComponent<MeshRenderer>().bounds.size.magnitude > .56f &&
+                    parts["TunerScale"].GetComponent<MeshRenderer>().sharedMaterial.mainTexture.width == 1024 &&
+                    parts["CassetteWindow"].GetComponent<MeshRenderer>().sharedMaterial.renderQueue >= 3000 &&
+                    parts[item.Ink].GetComponent<MeshRenderer>().bounds.size.magnitude > .045f,
+                    "The stereo grilles, tuner scale, smoked cassette window and front badge are present.");
+
             if (item == Microwave)
                 Check(parts["MicrowaveDoor"].TryGetComponent<MeshRenderer>(out var door) &&
                       door.sharedMaterials.Length == 2 && door.sharedMaterials[1].renderQueue >= 3000 &&
@@ -923,7 +973,7 @@ internal static class CheckItemRoute
             var half = findView.GetComponent<BoxCollider>().size * .5f;
             var generate = pile.GetType().GetMethod("Generate", Members);
             IEnumerable<int> seeds = new[] { -19341, 12, 102, 2027, 3036, 6073, 9004, 50050 };
-            if (item == DesktopComputer)
+            if (item == DesktopComputer || item == Boombox)
                 seeds = seeds.Concat(Enumerable.Range(1, 24).Select(index => index * -7057));
             foreach (var seed in seeds)
             {
@@ -967,7 +1017,7 @@ internal static class CheckItemRoute
                 InputSystem.QueueStateEvent(mouse, new MouseState());
                 await Frames();
             }
-            if (item == Vcr)
+            if (item == Vcr || item == Boombox)
             {
                 InputSystem.QueueStateEvent(mouse, new MouseState { buttons = 2 });
                 await Frames();

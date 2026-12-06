@@ -56,6 +56,7 @@
     {"id": "vcr", "baseValue": 84, "referenceBrandId": "jivisi"},
     {"id": "crt-monitor", "baseValue": 108, "referenceBrandId": "samsunduk"},
     {"id": "desktop-computer", "baseValue": 116, "referenceBrandId": "samsunduk"},
+    {"id": "boombox", "baseValue": 90, "referenceBrandId": "radioolly"},
     {"id": "sv04", "code": "SV-04", "baseValue": 42, "referenceBrandId": "filipych"},
     {"id": "rp07", "code": "РП-07", "baseValue": 120, "referenceBrandId": "technoshik"},
     {"id": "cassette-recorder", "baseValue": 24, "referenceBrandId": "nasvyasi", "alternateBrandIds": ["jivisi", "pionecho"]},
@@ -248,6 +249,23 @@
       "specialistCondition": "Боковая крышка заменена.",
       "condition": "Боковая крышка сломана.",
       "inspectionEuler": { "x": 12, "y": 193, "z": 0 },
+      "size": { "x": 3, "y": 3 }
+    },
+    {
+      "id": "boombox-a",
+      "modelId": "boombox",
+      "firstYardOnly": true,
+      "introducedInPile": 15,
+      "name": "Стереомагнитола",
+      "tier": 3,
+      "conditionDiscount": 32,
+      "lightDirtDiscount": 5,
+      "heavyDirtDiscount": 11,
+      "specialistFee": 14,
+      "specialistSaleValue": 82,
+      "specialistCondition": "Антенна заменена.",
+      "condition": "Антенна сломана.",
+      "inspectionEuler": { "x": 17, "y": 188, "z": 0 },
       "size": { "x": 3, "y": 3 }
     },
     {
