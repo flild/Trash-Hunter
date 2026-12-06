@@ -232,3 +232,19 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 © 2003-2009 SIL International, all rights reserved, unless otherwise noted elsewhere on this page.
 Provided by SIL’s Non-Roman Script Initiative. Contact us at nrsi@sil.org.
 ```
+
+## Видеомагнитофон Vinish Retro Tech
+
+«VCR and Tape» by vinish.dev, CC BY 4.0. Атрибуция из поля
+`asset.copyright` исходного `vcr.glb`.
+
+[Страница Retro Tech](https://vinish.dev/free-3d-models/retro-tech) ·
+[Исходный GLB](https://models.vinish.dev/retro-tech/vcr.glb) ·
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+
+SHA-256 `2a5ea73a12c41e8b481983d07ac9c12fc4265ac758d247d6ec695a55b20f14c5`.
+Из GLB использованы корпус `VCR`, атлас пластика, нормали и надписи на
+передней панели. В адаптации убраны отдельная кассета и свободный шнур,
+изменены материалы и размеры проёма, добавлены варианты заслонки, грязь
+и шильдик проекта. Игровые файлы в
+`Assets/TrashHunter/Content/Models/Items/Vcr/`.

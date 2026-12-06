@@ -74,6 +74,13 @@ public static class CheckITM090
     public static void Restore() => CheckItemRoute.Restore();
 }
 
+public static class CheckITM100
+{
+    public static object Prepare(string phase) => CheckItemRoute.Prepare(CheckItemRoute.Vcr, phase);
+    public static Task<object> Run(string phase) => CheckItemRoute.Run(CheckItemRoute.Vcr, phase);
+    public static void Restore() => CheckItemRoute.Restore();
+}
+
 internal static class CheckItemRoute
 {
     internal sealed class RouteItem
@@ -333,8 +340,39 @@ internal static class CheckItemRoute
         EnglishDamage = "The case is scuffed.",
     };
 
-    private const int YardVersion = 11;
-    private const int StandardFinds = 35;
+    internal static readonly RouteItem Vcr = new()
+    {
+        Step = "ITM-100",
+        PreviousVersion = 11,
+        PreviousSlot = "AgentScripts/Fixtures/itm100-first-yard-v11.json",
+        NeedsBackpack = true,
+        Id = "vcr-a",
+        BrandId = "jivisi",
+        RunId = "00000007000000000000000000000001",
+        Brand = "ЖивиСи",
+        Housing = "VcrHousing",
+        BrokenPart = "ShutterBroken",
+        RepairedPart = "ShutterRepaired",
+        LightLayer = "VcrDirtLight",
+        HeavyLayer = "VcrDirtHeavy",
+        Plate = "VcrBadgePlate",
+        Ink = "Brand_jivisi_Ink",
+        Size = new(3, 3),
+        DirtyPrice = 44,
+        WashedPrice = 54,
+        RepairFee = 13,
+        RepairedPrice = 77,
+        Damage = "Заслонка кассетоприёмника сломана.",
+        RepairTitle = "Мастер · Видеомагнитофон",
+        RepairDetail = "Мастер заменит заслонку кассетоприёмника.",
+        Repaired = "Заслонка кассетоприёмника заменена.",
+        EnglishName = "VCR",
+        EnglishDamage = "The tape slot flap is broken.",
+        EnglishRepairDetail = "The repairer will replace the tape slot flap.",
+    };
+
+    private const int YardVersion = 12;
+    private const int StandardFinds = 36;
     private const int BackpackCost = 45;
     private const int StartingCash = 20;
     private const string SaveDir = "TRASH_HUNTER_EDITOR_SAVE_DIR";
@@ -554,6 +592,17 @@ internal static class CheckItemRoute
                 Check(string.IsNullOrEmpty((string)find["package"]) && !(bool)snapshot["secondYard"] &&
                     Vector3.Distance(view.GetComponent<BoxCollider>().size, new Vector3(.187f, .0254f, .103f)) < .001f,
                     "The VHS tape is loose first-yard loot with a full-size cassette collider.");
+            if (item == Vcr)
+            {
+                var tape = FindItem(search, VhsTape.Id);
+                var deckSize = view.GetComponent<BoxCollider>().size;
+                var tapeSize = tape.GetComponent<BoxCollider>().size;
+                Check(string.IsNullOrEmpty((string)find["package"]) && !(bool)snapshot["secondYard"] &&
+                    tape.gameObject.activeInHierarchy && tape.GetComponent<BoxCollider>().enabled &&
+                    Vector3.Distance(deckSize, new Vector3(.430f, .0925f, .346f)) < .001f &&
+                    Mathf.Abs(tapeSize.x - .187f) < .001f,
+                    "The deck and the standalone tape are loose first-yard finds at their distinct full sizes.");
+            }
             Check(Resources.Load<Sprite>("LootIcons/" + id) != null, "The item uses its own inventory sprite.");
             var entrance = player.transform.position;
             await Tap(Key.E);
@@ -601,10 +650,17 @@ internal static class CheckItemRoute
                     "The first inspection pose faces the label towards the player in reading orientation.");
                 await Capture($"{id}-search-inspection");
             }
+            if (item == Vcr)
+            {
+                var facing = Vector3.Dot(view.transform.forward, -player.ViewCamera.transform.forward);
+                Check(facing > .9f,
+                    $"The initial inspection pose shows the tape slot and badge (facing {facing:F2}).");
+                await Capture($"{id}-search-inspection");
+            }
             InputSystem.QueueDeltaStateEvent(mouse.delta, new Vector2(58, -16));
             await Frames();
             Check(Quaternion.Angle(orientation, view.transform.rotation) > 5, "Mouse input rotates the held item in inspection.");
-            if (item != VhsTape)
+            if (item != VhsTape && item != Vcr)
                 await Capture($"{id}-search-inspection");
             await Tap(Key.Q);
             await Tap(Key.Tab);
@@ -628,7 +684,7 @@ internal static class CheckItemRoute
                 $"The item occupies {item.Size.x} by {item.Size.y} cells in the {(item.NeedsBackpack ? "backpack" : "waist bag")}.");
             if (item.NeedsBackpack)
                 Check(state.Bag.Check(new BagPlacement(2, 2, 1, 1, false)) == BagFit.Occupied,
-                    "The microwave leaves no room in the backpack.");
+                    "The item leaves no room in the backpack.");
             await Tap(Key.Tab);
             player.Place(GameObject.Find("Yard Exit").transform);
             await Tap(Key.E);
@@ -728,7 +784,13 @@ internal static class CheckItemRoute
                       parts["Wire_0_1"].gameObject.activeInHierarchy != repaired &&
                       parts["NumberCard"].GetComponent<MeshRenderer>().sharedMaterial.mainTexture.width == 512,
                     "The handset and number card are present, and both broken ends change with the cord.");
-            if (item.NeedsBackpack)
+            if (item == Vcr)
+                Check(parts["TapeSlot"].gameObject.activeInHierarchy && parts["Display"].gameObject.activeInHierarchy &&
+                    parts["FrontPrint"].GetComponent<MeshRenderer>().sharedMaterial.mainTexture.width == 1024 &&
+                    parts[item.Ink].GetComponent<MeshRenderer>().bounds.size.magnitude > .05f &&
+                    !parts.ContainsKey("Tape"),
+                    "The deck has its own slot, display, front print and readable-size badge.");
+            if (item == Microwave)
                 Check(parts["MicrowaveDoor"].TryGetComponent<MeshRenderer>(out var door) &&
                       door.sharedMaterials.Length == 2 && door.sharedMaterials[1].renderQueue >= 3000 &&
                       parts[item.Ink].GetComponent<MeshRenderer>().bounds.size.magnitude > .04f,
@@ -790,6 +852,15 @@ internal static class CheckItemRoute
                 InputSystem.QueueStateEvent(mouse, new MouseState { buttons = 2 });
                 await Frames();
                 InputSystem.QueueDeltaStateEvent(mouse.delta, new Vector2(0, -55));
+                await Frames();
+                InputSystem.QueueStateEvent(mouse, new MouseState());
+                await Frames();
+            }
+            if (item == Vcr)
+            {
+                InputSystem.QueueStateEvent(mouse, new MouseState { buttons = 2 });
+                await Frames();
+                InputSystem.QueueDeltaStateEvent(mouse.delta, new Vector2(0, -42));
                 await Frames();
                 InputSystem.QueueStateEvent(mouse, new MouseState());
                 await Frames();
