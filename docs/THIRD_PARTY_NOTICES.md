@@ -110,6 +110,26 @@ SHA-256 файла Blender —
 [PSX Retro Props Pack — Lewie](https://lewie-kowalski.itch.io/psx-retro-props-pack) ·
 [CC0 1.0 Universal](https://creativecommons.org/publicdomain/zero/1.0/).
 
+## Будильник из Room Table Clock Kit
+
+Издатель — Free Game 3D Assets. Набор `room-table-clock-kit`, версия
+`v001`, обновление от 27 ноября 2026 года. Для ITM-190 взяты 31 меш
+`AC_*` и карта `room-table-clock-kit_alarm_BaseColor` из
+`room-table-clock-kit.glb`, полученного 6 декабря 2026 года.
+
+SHA-256 GLB — `a5a0e36158be5ed3210efd7ff63a8059e8bcb2cc5eccb94e29043a86c133faef`.
+Издатель распространяет набор под CC0 1.0 Universal. Разрешены
+коммерческое использование, модификация и распространение. Атрибуция
+добровольна. [Страница набора](https://3d.freegameui.net/en/models/room-table-clock-kit) ·
+[Точный GLB](https://3d-api.freegameui.net/files/models/room-table-clock-kit/a5a0e36158be/glb.glb?dl=1) ·
+[CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
+
+Адаптация для Unity сохраняет форму корпуса, ножек, двух звонков и
+механических деталей циферблата. Цветовой атлас уменьшен с 1024 × 1024
+до 512 × 512. Добавлены обломок крепления, смываемые пятна и маркировка
+«Будиль» из библиотеки проекта. Игровые файлы в
+`Assets/TrashHunter/Content/Models/Items/AlarmClock/`.
+
 ## Пульт телевизора из PSX - FREE PACK
 
 Автор — Ghinem. Для ITM-180 использованы меш `TVREMOTE` и встроенный PNG

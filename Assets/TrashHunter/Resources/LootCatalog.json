@@ -56,6 +56,7 @@
     {"id": "vcr", "baseValue": 84, "referenceBrandId": "jivisi"},
     {"id": "crt-monitor", "baseValue": 108, "referenceBrandId": "samsunduk"},
     {"id": "desktop-computer", "baseValue": 116, "referenceBrandId": "samsunduk"},
+    {"id": "alarm-clock", "baseValue": 28, "referenceBrandId": "budil"},
     {"id": "tv-remote", "baseValue": 24, "referenceBrandId": "samsunduk"},
     {"id": "speaker", "baseValue": 68, "referenceBrandId": "radioolly"},
     {"id": "typewriter", "baseValue": 96, "referenceBrandId": "seikol"},
@@ -321,6 +322,23 @@
       "condition": "Нет крышки батарейного отсека.",
       "inspectionEuler": { "x": 78, "y": 0, "z": 180 },
       "size": { "x": 1, "y": 2 }
+    },
+    {
+      "id": "alarm-clock-a",
+      "modelId": "alarm-clock",
+      "firstYardOnly": true,
+      "introducedInPile": 19,
+      "name": "Будильник",
+      "tier": 2,
+      "conditionDiscount": 10,
+      "lightDirtDiscount": 3,
+      "heavyDirtDiscount": 6,
+      "specialistFee": 6,
+      "specialistSaleValue": 27,
+      "specialistCondition": "Второй звонок установлен.",
+      "condition": "Второй звонок отломан.",
+      "inspectionEuler": { "x": 5, "y": 188, "z": 0 },
+      "size": { "x": 2, "y": 2 }
     },
     {
       "id": "crate-a",
