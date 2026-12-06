@@ -130,6 +130,28 @@ SHA-256 GLB — `a5a0e36158be5ed3210efd7ff63a8059e8bcb2cc5eccb94e29043a86c133fae
 «Будиль» из библиотеки проекта. Игровые файлы в
 `Assets/TrashHunter/Content/Models/Items/AlarmClock/`.
 
+## Настольный вентилятор из Room Electric Fan Kit
+
+Издатель — Free Game 3D Assets. Набор `room-electric-fan-kit` v001
+обновлён 27 ноября 2026 года. Для ITM-210 использованы 12 узлов `CR_*`
+компактного вентилятора, в том числе `CR_Base`, `CR_Blades` и `CR_Grille`,
+и встроенная цветовая карта `room-electric-fan-kit_circulator_BaseColor`
+(512 × 1024) из `room-electric-fan-kit.glb`, полученного 6 декабря 2026 года.
+
+SHA-256 GLB — `57269e5abd983817f1a63d54a97f8cfcf0705f26de9f0e6bda1d5043c90c19e6`.
+SHA-256 цветовой карты — `b3fd72484d0aa10718cc2fd5bd44b891d478ec815174b8ba0bffdcdc45260d7c`.
+Условия CC0 1.0 подтверждены на странице набора и в лицензии издателя.
+Разрешены коммерческое использование, изменения и распространение.
+Атрибуция добровольна. [Страница набора](https://3d.freegameui.net/en/models/room-electric-fan-kit) ·
+[Точный GLB](https://3d-api.freegameui.net/files/models/room-electric-fan-kit/57269e5abd98/glb.glb?dl=1) ·
+[Лицензия издателя](https://3d.freegameui.net/en/license) ·
+[CC0 1.0 Universal](https://creativecommons.org/publicdomain/zero/1.0/).
+
+Адаптация для Unity сохраняет исходные корпус, лопасти и материал с цветовой
+картой. Добавлены два положения передней решётки, сломанная и сменная
+защёлка, смываемые пятна и маркировка «Шуруп» из библиотеки проекта.
+Игровые файлы в `Assets/TrashHunter/Content/Models/Items/DeskFan/`.
+
 ## Настенные часы из PSX - FREE PACK
 
 Автор — Ghinem. Для ITM-200 использованы корпус `WALLCLOCK`, три

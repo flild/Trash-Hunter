@@ -137,6 +137,13 @@ public static class CheckITM200
     public static void Restore() => CheckItemRoute.Restore();
 }
 
+public static class CheckITM210
+{
+    public static object Prepare(string phase) => CheckItemRoute.Prepare(CheckItemRoute.DeskFan, phase);
+    public static Task<object> Run(string phase) => CheckItemRoute.Run(CheckItemRoute.DeskFan, phase);
+    public static void Restore() => CheckItemRoute.Restore();
+}
+
 internal static class CheckItemRoute
 {
     internal sealed class RouteItem
@@ -673,8 +680,39 @@ internal static class CheckItemRoute
         EnglishRepairDetail = "The repairer will replace the dial glass.",
     };
 
-    private const int YardVersion = 20;
-    private const int StandardFinds = 44;
+    internal static readonly RouteItem DeskFan = new()
+    {
+        Step = "ITM-210",
+        PreviousVersion = 20,
+        PreviousSlot = "AgentScripts/Fixtures/itm210-first-yard-v20.json",
+        Id = "desk-fan-a",
+        BrandId = "shurup",
+        RunId = "00000008000000000000000000000001",
+        Brand = "Шуруп",
+        Housing = "CR_Base",
+        BrokenPart = "FanGrilleLoose",
+        RepairedPart = "FanGrilleIntact",
+        LightLayer = "FanDirtLight",
+        HeavyLayer = "FanDirtHeavy",
+        Plate = "FanBrandPlate",
+        Ink = "Brand_shurup_Ink",
+        Size = new(3, 3),
+        NeedsBackpack = true,
+        DirtyPrice = 18,
+        WashedPrice = 26,
+        RepairFee = 9,
+        RepairedPrice = 38,
+        Damage = "Верхнее крепление решётки сломано.",
+        RepairTitle = "Мастер · Настольный вентилятор",
+        RepairDetail = "Мастер заменит верхнее крепление решётки.",
+        Repaired = "Крепление решётки заменено.",
+        EnglishName = "Desk fan",
+        EnglishDamage = "The upper grille clip is broken.",
+        EnglishRepairDetail = "The repairer will replace the upper grille clip.",
+    };
+
+    private const int YardVersion = 21;
+    private const int StandardFinds = 45;
     private const int BackpackCost = 45;
     private const int StartingCash = 20;
     private const string SaveDir = "TRASH_HUNTER_EDITOR_SAVE_DIR";
@@ -952,6 +990,11 @@ internal static class CheckItemRoute
                     "The loose first-yard wall clock is wide and thin beside the alarm clock.");
             }
 
+            if (item == DeskFan)
+                Check(string.IsNullOrEmpty((string)find["package"]) && !(bool)snapshot["secondYard"] &&
+                    Vector3.Distance(view.GetComponent<BoxCollider>().size, new Vector3(.282f, .348f, .220f)) < .0005f,
+                    "The compact fan is loose first-yard loot with a collider enclosing both grille states.");
+
             Check(Resources.Load<Sprite>("LootIcons/" + id) != null, "The item uses its own inventory sprite.");
             var entrance = player.transform.position;
             await Tap(Key.E);
@@ -961,7 +1004,7 @@ internal static class CheckItemRoute
             Check(Vector3.Distance(inside, player.transform.position) > .15f, "The player can move away from the entry landing.");
             if (!heavy)
                 return Report();
-            if ((item == TvRemote || item == AlarmClock || item == WallClock) && inside.x - player.transform.position.x < .42f)
+            if ((item == TvRemote || item == AlarmClock || item == WallClock || item == DeskFan) && inside.x - player.transform.position.x < .42f)
                 await MoveKeys(Key.A, 8);
 
             if (phase == "route")
@@ -1001,7 +1044,7 @@ internal static class CheckItemRoute
                     "The first inspection pose faces the label towards the player in reading orientation.");
                 await Capture($"{id}-search-inspection");
             }
-            if (item == Vcr || item == CrtMonitor || item == DesktopComputer || item == Boombox || item == Typewriter || item == Speaker || item == AlarmClock || item == WallClock)
+            if (item == Vcr || item == CrtMonitor || item == DesktopComputer || item == Boombox || item == Typewriter || item == Speaker || item == AlarmClock || item == WallClock || item == DeskFan)
             {
                 var facing = Vector3.Dot(view.transform.forward, -player.ViewCamera.transform.forward);
                 Check(facing > .9f,
@@ -1019,7 +1062,7 @@ internal static class CheckItemRoute
             await Frames();
             Check(Quaternion.Angle(orientation, view.transform.rotation) > 5, "Mouse input rotates the held item in inspection.");
             if (item != VhsTape && item != Vcr && item != CrtMonitor && item != DesktopComputer &&
-                item != Boombox && item != Typewriter && item != Speaker && item != TvRemote && item != AlarmClock && item != WallClock)
+                item != Boombox && item != Typewriter && item != Speaker && item != TvRemote && item != AlarmClock && item != WallClock && item != DeskFan)
                 await Capture($"{id}-search-inspection");
             await Tap(Key.Q);
             await Tap(Key.Tab);
@@ -1225,6 +1268,20 @@ internal static class CheckItemRoute
                     parts[repaired ? item.RepairedPart : item.BrokenPart].GetComponent<MeshRenderer>().sharedMaterial.renderQueue >= 3000 &&
                     housing.sharedMaterial.mainTexture.width == 256 && positions.y > 0 && positions.z > 0,
                     "Three separate hands and the upper dial mark remain visible under the matching glass state.");
+            }
+
+            if (item == DeskFan)
+            {
+                var ink = parts[item.Ink].GetComponent<MeshRenderer>().bounds;
+                var basePlate = parts[item.Plate].GetComponent<MeshRenderer>().bounds;
+                Check(parts["CR_Blades"].gameObject.activeInHierarchy &&
+                    parts["FanLatchFracture"].gameObject.activeInHierarchy != repaired &&
+                    parts["FanLatch"].gameObject.activeInHierarchy == repaired &&
+                    parts[item.Housing].GetComponent<MeshRenderer>().sharedMaterial.mainTexture.width == 512 &&
+                    model.transform.InverseTransformPoint(basePlate.center).y < -.10f &&
+                    model.transform.InverseTransformDirection(ink.center - basePlate.center).y > 0 &&
+                    ink.size.magnitude > .035f,
+                    "The rotor, matching clip and raised brand on the textured base are visible.");
             }
 
             if (item == Microwave)
