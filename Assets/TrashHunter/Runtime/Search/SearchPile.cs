@@ -10,10 +10,11 @@ namespace TrashHunter
     internal sealed class SearchPile
     {
         public const int StoryGeneratorVersion = 3;
-        public const int GeneratorVersion = 16;
+        public const int GeneratorVersion = 17;
         private const float GridStep = 0.10f;
         private const float FallbackGridStep = 0.04f;
-        private const int LayoutAttempts = 5;
+        private const int FirstYardLayoutAttempts = 12;
+        private const int StandardLayoutAttempts = 5;
         private const float Clearance = 0.02f;
         private const float SupportSearchHeight = 0.24f;
 
@@ -25,6 +26,7 @@ namespace TrashHunter
         private readonly Dictionary<string, (Vector3 Size, WorldItem Pose)> optionalFinds;
         private readonly HashSet<string> dirtCandidates;
         private readonly Scene scene;
+        private readonly int layoutAttempts;
         private readonly Rect pileArea;
         private readonly float floorHeight;
         private readonly Collider[] hits = new Collider[32];
@@ -33,6 +35,7 @@ namespace TrashHunter
 
         public SearchPile(SearchItem[] items, BoxCollider floorCollider, Vector3 entry, bool secondYard)
         {
+            layoutAttempts = secondYard ? StandardLayoutAttempts : FirstYardLayoutAttempts;
             dirtCandidates = items.Where(item => item.CanGetDirty).Select(item => item.Id).ToHashSet();
             // Capture the authored dimensions and cabinet pose before the finds move.
             var cabinet = items.Single(item => item.Id == "cabinet-a");
@@ -67,16 +70,18 @@ namespace TrashHunter
             // Favor the first layout. A crowded roll can leave no legal spot for a late
             // find even on the finer grid, so retry using the same seeded sequence.
             string unplaced = null;
-            for (var attempt = 0; attempt < LayoutAttempts; attempt++)
+            for (var attempt = 0; attempt < layoutAttempts; attempt++)
             {
-                var layout = TryGenerate(random, expedition, questFind, evidence, out unplaced);
+                var compact = attempt >= StandardLayoutAttempts;
+                var layout = TryGenerate(random, expedition, questFind, evidence, compact, out unplaced);
                 if (layout != null)
                     return layout;
             }
             throw new InvalidDataException($"Не удалось разместить предмет навала ({unplaced}).");
         }
 
-        private WorldItem[] TryGenerate(Random random, int expedition, string questFind, string evidence, out string unplaced)
+        private WorldItem[] TryGenerate(Random random, int expedition, string questFind, string evidence,
+            bool compact, out string unplaced)
         {
             var placed = new List<Placement>(looseFinds.Length + packages.Length + 2);
             var cabinetPose = cabinetStart;
@@ -88,7 +93,7 @@ namespace TrashHunter
             var focus = new Vector2(pileArea.center.x + Between(random, -0.38f, 0.38f),
                 pileArea.center.y + Between(random, -0.50f, 0.50f));
             unplaced = crate.Id;
-            if (!TryPlaceOnFloor(unplaced, crate.Size, focus, random, placed, out var cratePlacement))
+            if (!TryPlaceOnFloor(unplaced, crate.Size, focus, random, placed, out var cratePlacement, compact))
                 return null;
             placed.Add(cratePlacement);
 
@@ -98,7 +103,7 @@ namespace TrashHunter
                 var package = packages[i];
                 var approach = new Vector2(pileArea.xMin + 0.45f + i * 1.1f, pileArea.yMin + 0.45f);
                 unplaced = package.Id;
-                if (!TryPlaceOnFloor(unplaced, package.Size, approach, random, placed, out var placement))
+                if (!TryPlaceOnFloor(unplaced, package.Size, approach, random, placed, out var placement, compact))
                     return null;
                 placed.Add(placement);
                 foreach (var id in package.Contents)
@@ -119,7 +124,7 @@ namespace TrashHunter
             if (questFind != null)
             {
                 unplaced = questFind;
-                if (!TryPlaceOnFloor(unplaced, optionalFinds[questFind].Size, focus, random, placed, out var questPlacement))
+                if (!TryPlaceOnFloor(unplaced, optionalFinds[questFind].Size, focus, random, placed, out var questPlacement, compact))
                     return null;
                 placed.Add(questPlacement);
             }
@@ -133,8 +138,8 @@ namespace TrashHunter
 
             foreach (var find in finds)
             {
-                var rotation = Quaternion.Euler(0f, Between(random, -180f, 180f), 0f);
-                if (stacked < 3 && random.Next(2) == 0 &&
+                var rotation = Quaternion.Euler(0f, compact ? 90f * random.Next(4) : Between(random, -180f, 180f), 0f);
+                if (stacked < 3 && (compact || random.Next(2) == 0) &&
                     TryPlace(find.Id, find.Size, rotation, top, cratePlacement.Top, top.center, random, placed, out var upper))
                 {
                     placed.Add(upper);
@@ -143,7 +148,7 @@ namespace TrashHunter
                 else
                 {
                     unplaced = find.Id;
-                    if (!TryPlaceOnFloor(unplaced, find.Size, focus, random, placed, out var floorPlacement))
+                    if (!TryPlaceOnFloor(unplaced, find.Size, focus, random, placed, out var floorPlacement, compact))
                         return null;
                     placed.Add(floorPlacement);
                 }
@@ -158,8 +163,17 @@ namespace TrashHunter
         }
 
         private bool TryPlaceOnFloor(string id, Vector3 size, Vector2 focus, Random random, List<Placement> placed,
-            out Placement placement)
+            out Placement placement, bool compact)
         {
+            // Reserve less floor space per find when a dense layout has exhausted the ordinary attempts.
+            if (compact)
+            {
+                var squareRotation = Quaternion.Euler(0, 90f * random.Next(4), 0);
+                return TryPlace(id, size, squareRotation, pileArea, null, focus, random, placed, out placement, FallbackGridStep) ||
+                    TryPlace(id, size, squareRotation * Quaternion.Euler(0, 90, 0), pileArea, null, focus, random, placed,
+                        out placement, FallbackGridStep);
+            }
+
             var yaw = id == crate.Id ? Between(random, -10f, 10f) : Between(random, -180f, 180f);
             var rotation = Quaternion.Euler(0f, yaw, 0f);
             var lengthwise = Quaternion.Euler(0, 90, 0);

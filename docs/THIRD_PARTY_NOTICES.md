@@ -93,6 +93,23 @@ CC0 сверена на странице автора и в `LICENSE:LICENCIA.tx
 [PSX Retro Props Pack — Lewie](https://lewie-kowalski.itch.io/psx-retro-props-pack) ·
 [CC0 1.0 Universal](https://creativecommons.org/publicdomain/zero/1.0/).
 
+## Акустическая колонка из PSX Retro Props Pack
+
+Для ITM-170 использованы меш `Speaker` из `retro_props/Source/retro_props.blend`
+и карта `retro_props/Textures/retro_props_texture/Speaker_Texture.png`.
+Архив `retro_props.zip` автора Lewie, upload 16841027, SHA-256
+`0adc4fc66c2840ded23006929580be7402b6aad98f6358e0384f34277f7350a3`.
+SHA-256 файла Blender —
+`27de06c79dfa7f21081feaac8aef836a6a6d88361c801eb0ee62ea3135519fe4`,
+карты —
+`57b09fec3788dd3fc49aa71594bd1c7851e5432673f2e288e5ead62e9175cf84`.
+
+Условия CC0 1.0 сверены на странице автора и в `retro_props/retro_props_lists.txt`.
+В игре использованы масштабированный корпус и его карта. Ткань, разрыв,
+диффузоры, смываемые пятна и крепление для знака добавлены при адаптации.
+[PSX Retro Props Pack — Lewie](https://lewie-kowalski.itch.io/psx-retro-props-pack) ·
+[CC0 1.0 Universal](https://creativecommons.org/publicdomain/zero/1.0/).
+
 ## Карманный кассетный плеер Poly Haven
 
 - Модель `portable_cassette_player` («Portable Cassette Player»), автор
