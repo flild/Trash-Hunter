@@ -299,3 +299,18 @@ SHA-256 `d84e68e5bf0f4fbca4edb6a2d9684c1be86bea92e5a00177623aa97e25d13e55`.
 В адаптации разделены материалы и антенна, изменены отделка и точка
 привязки, добавлены сломанная антенна, смываемые пятна и шильдик проекта.
 Игровые файлы в `Assets/TrashHunter/Content/Models/Items/Boombox/`.
+
+## Печатная машинка Vinish Retro Tech
+
+«Typewriter» by vinish.dev, CC BY 4.0. Атрибуция из поля
+`asset.copyright` исходного `typewriter.glb`.
+
+[Страница Retro Tech](https://vinish.dev/free-3d-models/retro-tech) ·
+[Исходный GLB](https://models.vinish.dev/retro-tech/typewriter.glb) ·
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+
+SHA-256 `9416d18230363811b153433f8f60c8c731910720de8065d4dde8b84f01f0883d`.
+Использованы узел `Typewriter` и карты `twKeys` и `paper`. Для игры
+упрощены мелкие звенья механизма, адаптированы отделка и точка привязки,
+добавлены сломанный рычаг каретки, смываемые пятна и клеймо «Сейкол».
+Игровые файлы в `Assets/TrashHunter/Content/Models/Items/Typewriter/`.

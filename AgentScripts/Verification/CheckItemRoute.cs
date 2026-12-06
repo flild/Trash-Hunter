@@ -102,6 +102,13 @@ public static class CheckITM150
     public static void Restore() => CheckItemRoute.Restore();
 }
 
+public static class CheckITM160
+{
+    public static object Prepare(string phase) => CheckItemRoute.Prepare(CheckItemRoute.Typewriter, phase);
+    public static Task<object> Run(string phase) => CheckItemRoute.Run(CheckItemRoute.Typewriter, phase);
+    public static void Restore() => CheckItemRoute.Restore();
+}
+
 internal static class CheckItemRoute
 {
     internal sealed class RouteItem
@@ -485,8 +492,39 @@ internal static class CheckItemRoute
         EnglishRepairDetail = "The repairer will replace the broken antenna.",
     };
 
-    private const int YardVersion = 15;
-    private const int StandardFinds = 39;
+    internal static readonly RouteItem Typewriter = new()
+    {
+        Step = "ITM-160",
+        PreviousVersion = 15,
+        PreviousSlot = "AgentScripts/Fixtures/itm160-first-yard-v15.json",
+        NeedsBackpack = true,
+        Id = "typewriter-a",
+        BrandId = "seikol",
+        RunId = "00000008000000000000000000000001",
+        Brand = "Сейкол",
+        Housing = "TypewriterHousing",
+        BrokenPart = "CarriageLeverBroken",
+        RepairedPart = "CarriageLeverIntact",
+        LightLayer = "TypewriterDirtLight",
+        HeavyLayer = "TypewriterDirtHeavy",
+        Plate = "TypewriterBadgePlate",
+        Ink = "Brand_seikol_Ink",
+        Size = new(3, 3),
+        DirtyPrice = 54,
+        WashedPrice = 66,
+        RepairFee = 13,
+        RepairedPrice = 89,
+        Damage = "Рычаг каретки сломан.",
+        RepairTitle = "Мастер · Печатная машинка",
+        RepairDetail = "Мастер заменит сломанный рычаг каретки.",
+        Repaired = "Рычаг каретки заменён.",
+        EnglishName = "Typewriter",
+        EnglishDamage = "The carriage return lever is broken.",
+        EnglishRepairDetail = "The repairer will replace the carriage return lever.",
+    };
+
+    private const int YardVersion = 16;
+    private const int StandardFinds = 40;
     private const int BackpackCost = 45;
     private const int StartingCash = 20;
     private const string SaveDir = "TRASH_HUNTER_EDITOR_SAVE_DIR";
@@ -732,6 +770,11 @@ internal static class CheckItemRoute
                     Vector3.Distance(view.GetComponent<BoxCollider>().size, new Vector3(.62f, .36f, .16f)) < .001f,
                     "The boombox is loose first-yard loot with a measured case collider.");
 
+            if (item == Typewriter)
+                Check(string.IsNullOrEmpty((string)find["package"]) && !(bool)snapshot["secondYard"] &&
+                    Vector3.Distance(view.GetComponent<BoxCollider>().size, new Vector3(.4405f, .385f, .33875f)) < .001f,
+                    "The typewriter is loose first-yard loot with a measured full-size collider.");
+
             Check(Resources.Load<Sprite>("LootIcons/" + id) != null, "The item uses its own inventory sprite.");
             var entrance = player.transform.position;
             await Tap(Key.E);
@@ -779,7 +822,7 @@ internal static class CheckItemRoute
                     "The first inspection pose faces the label towards the player in reading orientation.");
                 await Capture($"{id}-search-inspection");
             }
-            if (item == Vcr || item == CrtMonitor || item == DesktopComputer || item == Boombox)
+            if (item == Vcr || item == CrtMonitor || item == DesktopComputer || item == Boombox || item == Typewriter)
             {
                 var facing = Vector3.Dot(view.transform.forward, -player.ViewCamera.transform.forward);
                 Check(facing > .9f,
@@ -789,7 +832,7 @@ internal static class CheckItemRoute
             InputSystem.QueueDeltaStateEvent(mouse.delta, new Vector2(58, -16));
             await Frames();
             Check(Quaternion.Angle(orientation, view.transform.rotation) > 5, "Mouse input rotates the held item in inspection.");
-            if (item != VhsTape && item != Vcr && item != CrtMonitor && item != DesktopComputer && item != Boombox)
+            if (item != VhsTape && item != Vcr && item != CrtMonitor && item != DesktopComputer && item != Boombox && item != Typewriter)
                 await Capture($"{id}-search-inspection");
             await Tap(Key.Q);
             await Tap(Key.Tab);
@@ -940,6 +983,14 @@ internal static class CheckItemRoute
                     parts[item.Ink].GetComponent<MeshRenderer>().bounds.size.magnitude > .045f,
                     "The stereo grilles, tuner scale, smoked cassette window and front badge are present.");
 
+            if (item == Typewriter)
+                Check(parts["Keyboard"].GetComponent<MeshRenderer>().sharedMaterial.mainTexture != null &&
+                    parts["TypedPage"].GetComponent<MeshRenderer>().bounds.size.y > .18f &&
+                    parts[item.Ink].GetComponent<MeshRenderer>().bounds.size.magnitude > .042f &&
+                    parts[item.RepairedPart].GetComponent<MeshRenderer>().bounds.size.magnitude >
+                    parts[item.BrokenPart].GetComponent<MeshRenderer>().bounds.size.magnitude + .025f,
+                    "The marked keyboard and paper retain the silhouette; the intact lever is visibly longer.");
+
             if (item == Microwave)
                 Check(parts["MicrowaveDoor"].TryGetComponent<MeshRenderer>(out var door) &&
                       door.sharedMaterials.Length == 2 && door.sharedMaterials[1].renderQueue >= 3000 &&
@@ -973,7 +1024,7 @@ internal static class CheckItemRoute
             var half = findView.GetComponent<BoxCollider>().size * .5f;
             var generate = pile.GetType().GetMethod("Generate", Members);
             IEnumerable<int> seeds = new[] { -19341, 12, 102, 2027, 3036, 6073, 9004, 50050 };
-            if (item == DesktopComputer || item == Boombox)
+            if (item == DesktopComputer || item == Boombox || item == Typewriter)
                 seeds = seeds.Concat(Enumerable.Range(1, 24).Select(index => index * -7057));
             foreach (var seed in seeds)
             {
@@ -1017,7 +1068,7 @@ internal static class CheckItemRoute
                 InputSystem.QueueStateEvent(mouse, new MouseState());
                 await Frames();
             }
-            if (item == Vcr || item == Boombox)
+            if (item == Vcr || item == Boombox || item == Typewriter)
             {
                 InputSystem.QueueStateEvent(mouse, new MouseState { buttons = 2 });
                 await Frames();

@@ -56,6 +56,7 @@
     {"id": "vcr", "baseValue": 84, "referenceBrandId": "jivisi"},
     {"id": "crt-monitor", "baseValue": 108, "referenceBrandId": "samsunduk"},
     {"id": "desktop-computer", "baseValue": 116, "referenceBrandId": "samsunduk"},
+    {"id": "typewriter", "baseValue": 96, "referenceBrandId": "seikol"},
     {"id": "boombox", "baseValue": 90, "referenceBrandId": "radioolly"},
     {"id": "sv04", "code": "SV-04", "baseValue": 42, "referenceBrandId": "filipych"},
     {"id": "rp07", "code": "РП-07", "baseValue": 120, "referenceBrandId": "technoshik"},
@@ -266,6 +267,23 @@
       "specialistCondition": "Антенна заменена.",
       "condition": "Антенна сломана.",
       "inspectionEuler": { "x": 17, "y": 188, "z": 0 },
+      "size": { "x": 3, "y": 3 }
+    },
+    {
+      "id": "typewriter-a",
+      "modelId": "typewriter",
+      "firstYardOnly": true,
+      "introducedInPile": 16,
+      "name": "Печатная машинка",
+      "tier": 4,
+      "conditionDiscount": 30,
+      "lightDirtDiscount": 5,
+      "heavyDirtDiscount": 12,
+      "specialistFee": 13,
+      "specialistSaleValue": 89,
+      "specialistCondition": "Рычаг каретки заменён.",
+      "condition": "Рычаг каретки сломан.",
+      "inspectionEuler": { "x": 18, "y": 192, "z": 0 },
       "size": { "x": 3, "y": 3 }
     },
     {
