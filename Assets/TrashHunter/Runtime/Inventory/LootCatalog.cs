@@ -29,6 +29,7 @@ namespace TrashHunter
             public string specialistCondition;
             public string condition;
             public Vector2Int size;
+            public Vector3 inspectionEuler;
             public bool legacyLayoutOnly;
             public bool optionalLayout;
             public bool firstYardOnly;

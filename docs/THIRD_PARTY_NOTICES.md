@@ -114,6 +114,25 @@ asset.copyright исходного GLB. Лицензия разрешает ад
 хранятся в [RotaryPhone](../Assets/TrashHunter/Content/Models/Items/RotaryPhone).
 При передаче игры приложить это уведомление.
 
+## VHS-кассета Dimon Wolf
+
+**PSX - VHS Tape**, автор Dimon Wolf. Дата в `License.txt` — 2 декабря
+2026 года. На странице нет номера версии.
+[Страница и загрузка](https://dimon-wolf.itch.io/psx-vhs-tape) ·
+[CC0 1.0 Universal](https://creativecommons.org/publicdomain/zero/1.0/).
+Лицензия в архиве разрешает коммерческое использование. Автор приветствует
+упоминание имени, атрибуция добровольная.
+
+- `DimonWolf_PSX_VHS_Tape.zip`, SHA-256 `e420b3f4f044fa4bd96bab939f149de835c5812a677873ea36391afa6b637746`.
+- `glb/psx_vhs_tape_1.glb`, SHA-256 `8164538780044362a40ff7f26011bbcb97d18e230831ef00a6168c80bc13275d`.
+- `textures/vhsTape.png`, SHA-256 `5da4d34e28a68b89a0b6fa27e5cc1f91918992284deb91a14a6dffe97b3a443f`.
+
+В игру включены производный меш и исходный атлас 256 × 256
+как `VhsCase.png`. В адаптации выставлен масштаб, повёрнута сторона с
+катушками и добавлены авторские этикетка и потёртости.
+[Игровые файлы](../Assets/TrashHunter/Content/Models/Items/VhsTape/) ·
+[Авторинг Blender](../AgentScripts/Blender/adapt_vhs_tape.py).
+
 ## VContainer 1.19.0
 
 Зависимость зафиксирована по коммиту `5401e5a7ebc4980a2b82141ffc26391a6547edd7`.

@@ -202,7 +202,7 @@ namespace TrashHunter
         {
             var marking = GetComponentInChildren<Canvas>();
             if (marking == null || marking.renderMode != RenderMode.WorldSpace)
-                return Quaternion.identity;
+                return Quaternion.Euler(entry?.inspectionEuler ?? Vector3.zero);
 
             var localFace = Quaternion.Inverse(transform.rotation) * marking.transform.rotation;
             return Quaternion.Euler(8f, 12f, 0f) * Quaternion.Inverse(localFace);

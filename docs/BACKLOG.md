@@ -22,15 +22,16 @@ Blender-эстафета B-010–B-110 и U-010–U-030 закрыта. Итог
 ведутся в [плане эстафеты](relay/item-models/PLAN.md). Внедрены ручной фонарь
 `ITM-010`, переносная рация `ITM-020`, VHS-видеокамера `ITM-030`,
 микроволновка `ITM-040`, электродрель `ITM-050`, кассетный плеер `ITM-060`
-и дисковый телефон `ITM-080`. Следующий доступный этап `ITM-090` —
-VHS-кассета Dimon Wolf.
+дисковый телефон `ITM-080` и VHS-кассета `ITM-090`. Следующий доступный
+этап `ITM-100` — видеомагнитофон Vinish Retro Tech.
 [Отчёт ITM-010](sessions/2026-12-05-itm010-flashlight.md) ·
 [Отчёт ITM-020](sessions/2026-12-05-itm020-handheld-radio.md) ·
 [Отчёт ITM-030](sessions/2026-12-05-itm030-vhs-camcorder.md) ·
 [Отчёт ITM-040](sessions/2026-12-05-itm040-microwave.md) ·
 [Отчёт ITM-050](sessions/2026-12-05-itm050-power-drill.md) ·
 [Отчёт ITM-060](sessions/2026-12-06-itm060-portable-cassette-player.md) ·
-[Отчёт ITM-080](sessions/2026-12-06-itm080-rotary-phone.md).
+[Отчёт ITM-080](sessions/2026-12-06-itm080-rotary-phone.md) ·
+[Отчёт ITM-090](sessions/2026-12-06-itm090-vhs-tape.md).
 Размещение трёх моделей серии «На связи», включая ITM-070, зависит от
 выбора места появления. [Состав источников](sessions/2026-12-05-item-model-relay.md#источники).
 

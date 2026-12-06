@@ -52,6 +52,7 @@
     {"id": "power-drill", "baseValue": 49, "referenceBrandId": "shurup"},
     {"id": "portable-cassette-player", "baseValue": 32, "referenceBrandId": "nasvyasi"},
     {"id": "rotary-phone", "baseValue": 44, "referenceBrandId": "zvonko"},
+    {"id": "vhs-tape", "baseValue": 11},
     {"id": "sv04", "code": "SV-04", "baseValue": 42, "referenceBrandId": "filipych"},
     {"id": "rp07", "code": "РП-07", "baseValue": 120, "referenceBrandId": "technoshik"},
     {"id": "cassette-recorder", "baseValue": 24, "referenceBrandId": "nasvyasi", "alternateBrandIds": ["jivisi", "pionecho"]},
@@ -182,6 +183,18 @@
       "specialistCondition": "Шнур трубки заменён.",
       "condition": "Шнур трубки оборван.",
       "size": { "x": 2, "y": 2 }
+    },
+    {
+      "id": "vhs-tape-a",
+      "modelId": "vhs-tape",
+      "firstYardOnly": true,
+      "introducedInPile": 11,
+      "name": "VHS-кассета",
+      "tier": 1,
+      "conditionDiscount": 2,
+      "condition": "Корпус потёрт.",
+      "inspectionEuler": { "x": 72, "y": 0, "z": 180 },
+      "size": { "x": 2, "y": 1 }
     },
     {
       "id": "crate-a",

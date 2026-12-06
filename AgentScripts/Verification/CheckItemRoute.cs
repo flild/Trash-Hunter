@@ -67,6 +67,13 @@ public static class CheckITM080
     public static void Restore() => CheckItemRoute.Restore();
 }
 
+public static class CheckITM090
+{
+    public static object Prepare(string phase) => CheckItemRoute.Prepare(CheckItemRoute.VhsTape, phase);
+    public static Task<object> Run(string phase) => CheckItemRoute.Run(CheckItemRoute.VhsTape, phase);
+    public static void Restore() => CheckItemRoute.Restore();
+}
+
 internal static class CheckItemRoute
 {
     internal sealed class RouteItem
@@ -311,8 +318,23 @@ internal static class CheckItemRoute
         EnglishRepairDetail = "The repairer will replace the broken handset cord.",
     };
 
-    private const int YardVersion = 10;
-    private const int StandardFinds = 34;
+    internal static readonly RouteItem VhsTape = new()
+    {
+        Step = "ITM-090",
+        PreviousVersion = 10,
+        PreviousSlot = "AgentScripts/Fixtures/itm090-first-yard-v10.json",
+        Id = "vhs-tape-a",
+        RunId = "00000007000000000000000000000001",
+        Housing = "TapeCase",
+        Size = new(2, 1),
+        DirtyPrice = 9,
+        Damage = "Корпус потёрт.",
+        EnglishName = "VHS tape",
+        EnglishDamage = "The case is scuffed.",
+    };
+
+    private const int YardVersion = 11;
+    private const int StandardFinds = 35;
     private const int BackpackCost = 45;
     private const int StartingCash = 20;
     private const string SaveDir = "TRASH_HUNTER_EDITOR_SAVE_DIR";
@@ -352,7 +374,7 @@ internal static class CheckItemRoute
             data["hasSold"] = true;
             data["home"] = phase == "en" ? new JArray(new JObject
             {
-                ["key"] = item.Id, ["expedition"] = 1, ["brandId"] = item.BrandId, ["work"] = 1
+                ["key"] = item.Id, ["expedition"] = 1, ["brandId"] = item.BrandId, ["work"] = item.RepairFee > 0 ? 1 : 0
             }) : new JArray();
             data["quests"] = new JArray(new JObject { ["id"] = "trader-turntable", ["acceptedExpedition"] = 1 });
             data["contacts"] = new JArray("repairer");
@@ -388,8 +410,10 @@ internal static class CheckItemRoute
     public static async Task<object> Run(RouteItem item, string phase)
     {
         var id = item.Id;
+        var canRepair = item.RepairFee > 0;
+        var salePrice = canRepair ? item.RepairedPrice : item.DirtyPrice;
         var repairedCash = StartingCash - item.RepairFee;
-        var soldCash = repairedCash + item.RepairedPrice;
+        var soldCash = repairedCash + salePrice;
         var folder = Environment.GetEnvironmentVariable(SaveDir);
         if (!Application.isPlaying || folder == null || phase is not ("route" or "resume" or "light" or "legacy" or "previous" or "en" or "waist") ||
             !folder.StartsWith(Path.GetFullPath(item.Output) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
@@ -441,39 +465,50 @@ internal static class CheckItemRoute
             {
                 await Tap(Key.Enter);
                 TextIncludes(item.EnglishName, item.EnglishDamage);
-                await Tap(Key.M);
-                TextIncludes("Repairer · " + item.EnglishName, item.EnglishRepairDetail);
+                if (canRepair)
+                {
+                    await Tap(Key.M);
+                    TextIncludes("Repairer · " + item.EnglishName, item.EnglishRepairDetail);
+                }
                 await Tap(Key.Escape);
-                Check(state.Balance == StartingCash && !Flag(state.Home.Single(), "IsRepaired"), "English offer and repair preview fit and make no transaction.");
+                Check(state.Balance == StartingCash && !Flag(state.Home.Single(), "IsRepaired"),
+                    "Reading the English offer leaves the balance and item state unchanged.");
                 return Report();
             }
 
             if (phase == "resume")
             {
                 Check(state.Balance == repairedCash && state.Home.Single() is { expedition: 3 } restored && restored.key == id &&
-                    (string)Field(restored, "brandId") == item.BrandId && Flag(restored, "IsRepaired") && !Flag(restored, "IsDirty") && state.Quote(restored).Price == item.RepairedPrice,
-                    $"A fresh Play session restores the same clean, repaired and branded item at {item.RepairedPrice} rubles.");
+                    string.Equals((string)Field(restored, "brandId") ?? "", item.BrandId ?? "", StringComparison.Ordinal) &&
+                    Flag(restored, "IsRepaired") == canRepair && !Flag(restored, "IsDirty") && state.Quote(restored).Price == salePrice,
+                    $"A fresh Play session restores the same item, condition and brand at {salePrice} rubles.");
                 await Tap(Key.Enter);
-                View(Counter(session), false, false, true);
+                View(Counter(session), false, false, canRepair);
+                if (!canRepair)
+                {
+                    TextIncludes("VHS-кассета", item.Damage, $"{salePrice} ₽");
+                    await Capture($"{id}-counter");
+                }
                 await Tap(Key.Escape);
                 await Tap(Key.E);
                 session = await SettlementReady("Home");
                 await Tap(Key.B);
-                View(Bench(session), false, false, true);
-                TextIncludes(item.Repaired);
-                await Capture($"{id}-repaired-bench");
+                View(Bench(session), false, false, canRepair);
+                TextIncludes(canRepair ? item.Repaired : item.Damage);
+                if (canRepair)
+                    await Capture($"{id}-repaired-bench");
                 await Tap(Key.Q);
                 await CloseUp();
-                await Capture($"{id}-repaired-detail");
+                await Capture(canRepair ? $"{id}-repaired-detail" : $"{id}-bench-detail");
                 await Tap(Key.Q);
                 await Tap(Key.Escape);
                 await Tap(Key.T);
                 session = await SettlementReady("Trader");
                 await Tap(Key.Enter);
-                View(Counter(session), false, false, true);
+                View(Counter(session), false, false, canRepair);
                 await Tap(Key.Enter);
                 Check(state.Home.Count == 0 && state.Balance == soldCash && (int)Read(slot)["cash"] == soldCash &&
-                    !Read(slot)["home"].Any(), $"Sale pays {item.RepairedPrice} rubles exactly once and persists the empty stock.");
+                    !Read(slot)["home"].Any(), $"Sale pays {salePrice} rubles exactly once and persists the empty stock.");
                 return Report();
             }
 
@@ -504,16 +539,21 @@ internal static class CheckItemRoute
             Check((int)snapshot["pileGeneratorVersion"] == YardVersion && world.Count() == StandardFinds + 1 &&
                 world.Select(row => (string)row["key"]).Distinct().Count() == world.Count(),
                 $"The first yard generates {world.Count()} distinct IDs in version {YardVersion}, including the story tag.");
-            Check((int)find["dirt"] == (heavy ? 2 : 1) && (string)find["brandId"] == item.BrandId &&
+            Check((int)find["dirt"] == (canRepair ? (heavy ? 2 : 1) : 0) &&
+                ((string)find["brandId"] ?? "") == (item.BrandId ?? "") &&
                 view.GetComponent<BoxCollider>().enabled && !view.GetComponent<Rigidbody>().isKinematic,
-                "The item is a branded physical find with the expected dirt grade.");
-            View(view.gameObject, true, heavy, false);
+                "The physical find has the expected brand and dirt grade.");
+            View(view.gameObject, canRepair, canRepair && heavy, false);
             if (item == CassettePlayer)
                 Check(string.IsNullOrEmpty((string)find["package"]) && !(bool)snapshot["secondYard"],
                     "The cassette player is loose first-yard loot.");
             if (item == RotaryPhone)
                 Check(string.IsNullOrEmpty((string)find["package"]) && !(bool)snapshot["secondYard"],
                     "The rotary phone is loose first-yard loot.");
+            if (item == VhsTape)
+                Check(string.IsNullOrEmpty((string)find["package"]) && !(bool)snapshot["secondYard"] &&
+                    Vector3.Distance(view.GetComponent<BoxCollider>().size, new Vector3(.187f, .0254f, .103f)) < .001f,
+                    "The VHS tape is loose first-yard loot with a full-size cassette collider.");
             Check(Resources.Load<Sprite>("LootIcons/" + id) != null, "The item uses its own inventory sprite.");
             var entrance = player.transform.position;
             await Tap(Key.E);
@@ -536,17 +576,36 @@ internal static class CheckItemRoute
             }
             Check(aim.HasValue, "The generated find can be reached from inside the container.");
             await AimAt(player, aim.Value);
-            Check((SearchItem)Field(search, "aimedItem") == view, "The search ray identifies the find.");
+            // Thin finds can settle between the visibility probe and the next physics step.
+            for (var attempt = 0; attempt < 4 && (SearchItem)Field(search, "aimedItem") != view; attempt++)
+            {
+                aim = FindAim(player.ViewCamera.transform.position, shape);
+                if (aim.HasValue)
+                    await AimAt(player, aim.Value);
+                else
+                    await Frames();
+            }
+            Check((SearchItem)Field(search, "aimedItem") == view,
+                $"The search ray identifies the find from {player.ViewCamera.transform.position:F3} looking {player.ViewCamera.transform.forward:F3} towards {shape.bounds.center:F3}.");
             InputSystem.QueueStateEvent(mouse, new MouseState { buttons = 1 });
             await Frames();
             Check(state.HeldItemId == id && view.IsHeld, "LMB picks up the physical find.");
             await Tap(Key.Q);
-            TextIncludes(item.Brand, item.Damage);
+            TextIncludes(item.Brand ?? "VHS-кассета", item.Damage);
             var orientation = view.transform.rotation;
+            if (item == VhsTape)
+            {
+                var cameraTransform = player.ViewCamera.transform;
+                Check(Vector3.Dot(view.transform.up, -cameraTransform.forward) > .85f &&
+                    Vector3.Dot(view.transform.right, -cameraTransform.right) > .95f,
+                    "The first inspection pose faces the label towards the player in reading orientation.");
+                await Capture($"{id}-search-inspection");
+            }
             InputSystem.QueueDeltaStateEvent(mouse.delta, new Vector2(58, -16));
             await Frames();
             Check(Quaternion.Angle(orientation, view.transform.rotation) > 5, "Mouse input rotates the held item in inspection.");
-            await Capture($"{id}-search-inspection");
+            if (item != VhsTape)
+                await Capture($"{id}-search-inspection");
             await Tap(Key.Q);
             await Tap(Key.Tab);
             InputSystem.QueueStateEvent(mouse, new MouseState());
@@ -575,6 +634,29 @@ internal static class CheckItemRoute
             await Tap(Key.E);
             await Tap(Key.Enter);
             session = await SettlementReady("Home");
+            if (!canRepair)
+            {
+                var stored = state.Home.Single();
+                var saved = Read(slot);
+                Check(stored.key == id && stored.expedition == 3 && string.IsNullOrEmpty((string)Field(stored, "brandId")) &&
+                    !Flag(stored, "IsDirty") && !Flag(stored, "IsRepaired") && state.Quote(stored).Price == salePrice,
+                    "The ordinary unbranded tape reaches home stock with its scuffed-case quote.");
+                Check((int)saved["story"] == (int)snapshot["story"] && (string)saved["home"].Single()["key"] == id,
+                    "Putting the cassette in stock writes the ordinary item and leaves story facts unchanged.");
+                await Tap(Key.B);
+                View(Bench(session), false, false, false);
+                await Tap(Key.Q);
+                TextIncludes("VHS-кассета", item.Damage);
+                await Tap(Key.Q);
+                await Tap(Key.Escape);
+                await Tap(Key.T);
+                session = await SettlementReady("Trader");
+                await Tap(Key.Enter);
+                View(Counter(session), false, false, false);
+                TextIncludes("VHS-кассета", item.Damage, $"{salePrice} ₽");
+                await Tap(Key.Escape);
+                return Report();
+            }
             Check(state.Home.Single() is { expedition: 3 } dirty && dirty.key == id &&
                 (string)Field(dirty, "brandId") == item.BrandId && Flag(dirty, "IsDirty") && state.Quote(dirty).Price == item.DirtyPrice, $"The packed item goes home with heavy dirt, its brand and a {item.DirtyPrice}-ruble quote.");
             await Tap(Key.B);
@@ -627,6 +709,15 @@ internal static class CheckItemRoute
         void View(GameObject model, bool light, bool heavy, bool repaired)
         {
             var parts = model.GetComponentsInChildren<Transform>(true).ToDictionary(part => part.name);
+            if (item == VhsTape)
+            {
+                Check(parts[item.Housing].gameObject.activeInHierarchy && parts["CaseWear"].gameObject.activeInHierarchy &&
+                    parts["PaperLabel"].gameObject.activeInHierarchy &&
+                    parts["PaperLabel"].GetComponent<MeshRenderer>().sharedMaterial.mainTexture.width == 128 &&
+                    model.GetComponentInChildren<ItemBrandMount>(true) == null,
+                    $"{model.scene.name}: the VHS housing, paper label and scuffs are shown.");
+                return;
+            }
             if (item == CassettePlayer)
                 Check(parts["CassetteLid"].gameObject.activeInHierarchy && parts["LatchSeat"].gameObject.activeInHierarchy &&
                       parts[item.Housing].GetComponent<MeshRenderer>().sharedMaterial.mainTexture.width == 512,
