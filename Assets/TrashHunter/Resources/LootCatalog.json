@@ -55,6 +55,7 @@
     {"id": "vhs-tape", "baseValue": 11},
     {"id": "vcr", "baseValue": 84, "referenceBrandId": "jivisi"},
     {"id": "crt-monitor", "baseValue": 108, "referenceBrandId": "samsunduk"},
+    {"id": "desktop-computer", "baseValue": 116, "referenceBrandId": "samsunduk"},
     {"id": "sv04", "code": "SV-04", "baseValue": 42, "referenceBrandId": "filipych"},
     {"id": "rp07", "code": "РП-07", "baseValue": 120, "referenceBrandId": "technoshik"},
     {"id": "cassette-recorder", "baseValue": 24, "referenceBrandId": "nasvyasi", "alternateBrandIds": ["jivisi", "pionecho"]},
@@ -230,6 +231,23 @@
       "specialistCondition": "Крышка разъёмов заменена.",
       "condition": "Крышка разъёмов сломана.",
       "inspectionEuler": { "x": 12, "y": 167, "z": 0 },
+      "size": { "x": 3, "y": 3 }
+    },
+    {
+      "id": "desktop-computer-a",
+      "modelId": "desktop-computer",
+      "firstYardOnly": true,
+      "introducedInPile": 14,
+      "name": "Системный блок",
+      "tier": 3,
+      "conditionDiscount": 42,
+      "lightDirtDiscount": 6,
+      "heavyDirtDiscount": 13,
+      "specialistFee": 17,
+      "specialistSaleValue": 104,
+      "specialistCondition": "Боковая крышка заменена.",
+      "condition": "Боковая крышка сломана.",
+      "inspectionEuler": { "x": 12, "y": 193, "z": 0 },
       "size": { "x": 3, "y": 3 }
     },
     {

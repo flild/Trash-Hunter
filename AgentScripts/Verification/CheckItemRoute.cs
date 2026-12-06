@@ -88,6 +88,13 @@ public static class CheckITM120
     public static void Restore() => CheckItemRoute.Restore();
 }
 
+public static class CheckITM130
+{
+    public static object Prepare(string phase) => CheckItemRoute.Prepare(CheckItemRoute.DesktopComputer, phase);
+    public static Task<object> Run(string phase) => CheckItemRoute.Run(CheckItemRoute.DesktopComputer, phase);
+    public static void Restore() => CheckItemRoute.Restore();
+}
+
 internal static class CheckItemRoute
 {
     internal sealed class RouteItem
@@ -409,8 +416,39 @@ internal static class CheckItemRoute
         EnglishRepairDetail = "The repairer will replace the broken connector cover.",
     };
 
-    private const int YardVersion = 13;
-    private const int StandardFinds = 37;
+    internal static readonly RouteItem DesktopComputer = new()
+    {
+        Step = "ITM-130",
+        PreviousVersion = 13,
+        PreviousSlot = "AgentScripts/Fixtures/itm130-first-yard-v13.json",
+        NeedsBackpack = true,
+        Id = "desktop-computer-a",
+        BrandId = "samsunduk",
+        RunId = "00000007000000000000000000000001",
+        Brand = "Самсундук",
+        Housing = "DesktopHousing",
+        BrokenPart = "SideCoverBroken",
+        RepairedPart = "SideCoverRepaired",
+        LightLayer = "DesktopDirtLight",
+        HeavyLayer = "DesktopDirtHeavy",
+        Plate = "DesktopBadgePlate",
+        Ink = "Brand_samsunduk_Ink",
+        Size = new(3, 3),
+        DirtyPrice = 61,
+        WashedPrice = 74,
+        RepairFee = 17,
+        RepairedPrice = 104,
+        Damage = "Боковая крышка сломана.",
+        RepairTitle = "Мастер · Системный блок",
+        RepairDetail = "Мастер заменит сломанную боковую крышку.",
+        Repaired = "Боковая крышка заменена.",
+        EnglishName = "Desktop computer",
+        EnglishDamage = "The side cover is broken.",
+        EnglishRepairDetail = "The repairer will replace the broken side cover.",
+    };
+
+    private const int YardVersion = 14;
+    private const int StandardFinds = 38;
     private const int BackpackCost = 45;
     private const int StartingCash = 20;
     private const string SaveDir = "TRASH_HUNTER_EDITOR_SAVE_DIR";
@@ -646,6 +684,11 @@ internal static class CheckItemRoute
                     Vector3.Distance(view.GetComponent<BoxCollider>().size, new Vector3(.440f, .5004f, .473f)) < .001f,
                     "The monitor is loose first-yard loot with a full-size collider including its stand.");
 
+            if (item == DesktopComputer)
+                Check(string.IsNullOrEmpty((string)find["package"]) && !(bool)snapshot["secondYard"] &&
+                    Vector3.Distance(view.GetComponent<BoxCollider>().size, new Vector3(.451f, .1429f, .4478f)) < .001f,
+                    "The desktop computer is loose first-yard loot with a measured case collider.");
+
             Check(Resources.Load<Sprite>("LootIcons/" + id) != null, "The item uses its own inventory sprite.");
             var entrance = player.transform.position;
             await Tap(Key.E);
@@ -693,7 +736,7 @@ internal static class CheckItemRoute
                     "The first inspection pose faces the label towards the player in reading orientation.");
                 await Capture($"{id}-search-inspection");
             }
-            if (item == Vcr || item == CrtMonitor)
+            if (item == Vcr || item == CrtMonitor || item == DesktopComputer)
             {
                 var facing = Vector3.Dot(view.transform.forward, -player.ViewCamera.transform.forward);
                 Check(facing > .9f,
@@ -703,7 +746,7 @@ internal static class CheckItemRoute
             InputSystem.QueueDeltaStateEvent(mouse.delta, new Vector2(58, -16));
             await Frames();
             Check(Quaternion.Angle(orientation, view.transform.rotation) > 5, "Mouse input rotates the held item in inspection.");
-            if (item != VhsTape && item != Vcr && item != CrtMonitor)
+            if (item != VhsTape && item != Vcr && item != CrtMonitor && item != DesktopComputer)
                 await Capture($"{id}-search-inspection");
             await Tap(Key.Q);
             await Tap(Key.Tab);
@@ -840,6 +883,13 @@ internal static class CheckItemRoute
                     Mathf.Abs(Vector3.Dot(parts[item.Ink].forward, model.transform.forward)) > .99f,
                     "The unpowered glass, stand and connector are present, with a front badge at full size.");
 
+            if (item == DesktopComputer)
+                Check(parts["DriveFascia"].GetComponent<MeshRenderer>().sharedMaterial.mainTexture.width == 80 &&
+                    parts["CoverRecess"].gameObject.activeInHierarchy &&
+                    parts[item.Ink].GetComponent<MeshRenderer>().bounds.size.magnitude > .042f &&
+                    Mathf.Abs(Vector3.Dot(parts[item.Ink].forward, model.transform.forward)) > .99f,
+                    "The separate cover seat, textured front drives and readable-size front badge are present.");
+
             if (item == Microwave)
                 Check(parts["MicrowaveDoor"].TryGetComponent<MeshRenderer>(out var door) &&
                       door.sharedMaterials.Length == 2 && door.sharedMaterials[1].renderQueue >= 3000 &&
@@ -872,9 +922,20 @@ internal static class CheckItemRoute
             var findView = FindItem(search, id);
             var half = findView.GetComponent<BoxCollider>().size * .5f;
             var generate = pile.GetType().GetMethod("Generate", Members);
-            foreach (var seed in new[] { -19341, 12, 102, 2027, 3036, 6073, 9004, 50050 })
+            IEnumerable<int> seeds = new[] { -19341, 12, 102, 2027, 3036, 6073, 9004, 50050 };
+            if (item == DesktopComputer)
+                seeds = seeds.Concat(Enumerable.Range(1, 24).Select(index => index * -7057));
+            foreach (var seed in seeds)
             {
-                var rows = ((Array)generate.Invoke(pile, new object[] { seed, 3, null, null })).Cast<object>().ToArray();
+                object[] rows;
+                try
+                {
+                    rows = ((Array)generate.Invoke(pile, new object[] { seed, 3, null, null })).Cast<object>().ToArray();
+                }
+                catch (TargetInvocationException error)
+                {
+                    throw new InvalidOperationException($"Generation failed for seed {seed}: {error.InnerException?.Message}", error);
+                }
                 var row = rows.Single(candidate => (string)Field(candidate, "key") == id);
                 var pos = (Vector3)Field(row, "position");
                 var rotation = (Quaternion)Field(row, "rotation");

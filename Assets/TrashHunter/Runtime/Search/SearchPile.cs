@@ -10,8 +10,10 @@ namespace TrashHunter
     internal sealed class SearchPile
     {
         public const int StoryGeneratorVersion = 3;
-        public const int GeneratorVersion = 13;
+        public const int GeneratorVersion = 14;
         private const float GridStep = 0.10f;
+        private const float FallbackGridStep = 0.04f;
+        private const int LayoutAttempts = 5;
         private const float Clearance = 0.02f;
         private const float SupportSearchHeight = 0.24f;
 
@@ -61,6 +63,21 @@ namespace TrashHunter
             // System.Random starts opposite signed seeds in the same state.
             if (seed < 0)
                 random.Next();
+
+            // Favor the first layout. A crowded roll can leave no legal spot for a late
+            // find even on the finer grid, so retry using the same seeded sequence.
+            string unplaced = null;
+            for (var attempt = 0; attempt < LayoutAttempts; attempt++)
+            {
+                var layout = TryGenerate(random, expedition, questFind, evidence, out unplaced);
+                if (layout != null)
+                    return layout;
+            }
+            throw new InvalidDataException($"Не удалось разместить предмет навала ({unplaced}).");
+        }
+
+        private WorldItem[] TryGenerate(Random random, int expedition, string questFind, string evidence, out string unplaced)
+        {
             var placed = new List<Placement>(looseFinds.Length + packages.Length + 2);
             var cabinetPose = cabinetStart;
             cabinetPose.position += new Vector3(Between(random, -0.08f, 0.08f), 0, Between(random, -0.07f, 0.07f));
@@ -70,7 +87,9 @@ namespace TrashHunter
 
             var focus = new Vector2(pileArea.center.x + Between(random, -0.38f, 0.38f),
                 pileArea.center.y + Between(random, -0.50f, 0.50f));
-            var cratePlacement = PlaceOnFloor(crate.Id, crate.Size, focus, random, placed);
+            unplaced = crate.Id;
+            if (!TryPlaceOnFloor(unplaced, crate.Size, focus, random, placed, out var cratePlacement))
+                return null;
             placed.Add(cratePlacement);
 
             var contents = new List<WorldItem>();
@@ -78,7 +97,9 @@ namespace TrashHunter
             {
                 var package = packages[i];
                 var approach = new Vector2(pileArea.xMin + 0.45f + i * 1.1f, pileArea.yMin + 0.45f);
-                var placement = PlaceOnFloor(package.Id, package.Size, approach, random, placed);
+                unplaced = package.Id;
+                if (!TryPlaceOnFloor(unplaced, package.Size, approach, random, placed, out var placement))
+                    return null;
                 placed.Add(placement);
                 foreach (var id in package.Contents)
                 {
@@ -96,7 +117,12 @@ namespace TrashHunter
                     HorizontalExtents(size * 0.5f, pose.rotation)), size.y));
             }
             if (questFind != null)
-                placed.Add(PlaceOnFloor(questFind, optionalFinds[questFind].Size, focus, random, placed));
+            {
+                unplaced = questFind;
+                if (!TryPlaceOnFloor(unplaced, optionalFinds[questFind].Size, focus, random, placed, out var questPlacement))
+                    return null;
+                placed.Add(questPlacement);
+            }
 
             var top = cratePlacement.Area;
             // Use the inscribed rectangle of the slightly rotated crate for reliable support.
@@ -116,7 +142,10 @@ namespace TrashHunter
                 }
                 else
                 {
-                    placed.Add(PlaceOnFloor(find.Id, find.Size, focus, random, placed));
+                    unplaced = find.Id;
+                    if (!TryPlaceOnFloor(unplaced, find.Size, focus, random, placed, out var floorPlacement))
+                        return null;
+                    placed.Add(floorPlacement);
                 }
             }
             var world = placed.Select(placement => placement.Pose).Concat(contents).ToArray();
@@ -128,36 +157,35 @@ namespace TrashHunter
             return world;
         }
 
-        private Placement PlaceOnFloor(string id, Vector3 size, Vector2 focus, Random random, List<Placement> placed)
+        private bool TryPlaceOnFloor(string id, Vector3 size, Vector2 focus, Random random, List<Placement> placed,
+            out Placement placement)
         {
             var yaw = id == crate.Id ? Between(random, -10f, 10f) : Between(random, -180f, 180f);
             var rotation = Quaternion.Euler(0f, yaw, 0f);
-            if (TryPlace(id, size, rotation, pileArea, null, focus, random, placed, out var placement))
-                return placement;
-
-            // A lengthwise pose fits narrow gaps left by the earlier pieces.
-            if (TryPlace(id, size, Quaternion.identity, pileArea, null, focus, random, placed, out placement) ||
-                TryPlace(id, size, Quaternion.Euler(0, 90, 0), pileArea, null, focus, random, placed, out placement))
-                return placement;
-
-            throw new InvalidDataException($"Не удалось разместить предмет навала ({id}).");
+            var lengthwise = Quaternion.Euler(0, 90, 0);
+            // Axis-aligned poses and finer samples fit gaps left by the earlier pieces.
+            return TryPlace(id, size, rotation, pileArea, null, focus, random, placed, out placement) ||
+                TryPlace(id, size, Quaternion.identity, pileArea, null, focus, random, placed, out placement) ||
+                TryPlace(id, size, lengthwise, pileArea, null, focus, random, placed, out placement) ||
+                TryPlace(id, size, Quaternion.identity, pileArea, null, focus, random, placed, out placement, FallbackGridStep) ||
+                TryPlace(id, size, lengthwise, pileArea, null, focus, random, placed, out placement, FallbackGridStep);
         }
 
         private bool TryPlace(string id, Vector3 size, Quaternion rotation, Rect area, float? surface,
-            Vector2 focus, Random random, List<Placement> placed, out Placement best)
+            Vector2 focus, Random random, List<Placement> placed, out Placement best, float gridStep = GridStep)
         {
             best = default;
             var halfSize = size * 0.5f;
             var extents = HorizontalExtents(halfSize, rotation);
 
             // A different grid origin and target per find break up rows and concentrate the heap.
-            var offset = new Vector2(Between(random, 0, GridStep), Between(random, 0, GridStep));
+            var offset = new Vector2(Between(random, 0, gridStep), Between(random, 0, gridStep));
             var target = focus + new Vector2(Between(random, -0.75f, 0.75f), Between(random, -0.65f, 0.65f));
 
             candidates.Clear();
-            for (var x = area.xMin + extents.x + offset.x; x + extents.x <= area.xMax; x += GridStep)
+            for (var x = area.xMin + extents.x + offset.x; x + extents.x <= area.xMax; x += gridStep)
             {
-                for (var z = area.yMin + extents.y + offset.y; z + extents.y <= area.yMax; z += GridStep)
+                for (var z = area.yMin + extents.y + offset.y; z + extents.y <= area.yMax; z += gridStep)
                 {
                     var point = new Vector2(x, z);
                     candidates.Add((point, (point - target).sqrMagnitude));

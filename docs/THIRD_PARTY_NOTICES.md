@@ -13,6 +13,25 @@ SHA-256 `168FAADFCEFC746716002F2CCA6759B6E21739390B197701FFC83B7C74EE2AF2`).
 [Страница автора](https://retroblockstudio.itch.io/retro-office-pack) ·
 [CC0 1.0 Universal](https://creativecommons.org/publicdomain/zero/1.0/).
 
+## Системный блок из Retro Office Pack
+
+Автор — RetroBlockStudio. Для ITM-130 использован узел `CPU` из
+`Exported_Moldels/PC_Retro.obj`, описание материала `PC_Retro.mtl`
+и область передней панели из `Pc Retro_texture.png` того же каталога.
+Архив `Retro_Assets_Pack.zip` с itch.io, upload 17336325, SHA-256
+`168FAADFCEFC746716002F2CCA6759B6E21739390B197701FFC83B7C74EE2AF2`.
+SHA-256 OBJ — `E66FAAF0CEE2DA158380DB737762162F13CEFB458E2EA63236DB50D0B41DBE6C`,
+MTL — `2126B4CCF209B3E0E7AD507D82D538EF5D6269D2FCA27E3EFE0CE0B9C389297C`,
+PNG — `94BC8051BDD898A12EC73C35BFF387EF6F4FD71DCAC3AC0F815C4C7DDE41D66A`.
+В адаптации выделен горизонтальный корпус, убрана площадка под монитор,
+добавлены сменная боковая крышка, смываемые пятна и маркировка проекта.
+
+CC0 сверена на странице автора и в `LICENSE:LICENCIA.txt` архива.
+Разрешены коммерческое использование, изменения и распространение.
+Атрибуция добровольна.
+[Retro Office Pack](https://retroblockstudio.itch.io/retro-office-pack) ·
+[CC0 1.0 Universal](https://creativecommons.org/publicdomain/zero/1.0/).
+
 ## Переносная рация из Horror Items
 
 Автор — 3Dexter3D. Для ITM-020 использованы девять мешей семейства
