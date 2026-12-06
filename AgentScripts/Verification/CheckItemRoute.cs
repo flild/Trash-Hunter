@@ -151,6 +151,13 @@ public static class CheckITM220
     public static void Restore() => CheckItemRoute.Restore();
 }
 
+public static class CheckITM230
+{
+    public static object Prepare(string phase) => CheckItemRoute.Prepare(CheckItemRoute.Toaster, phase);
+    public static Task<object> Run(string phase) => CheckItemRoute.Run(CheckItemRoute.Toaster, phase);
+    public static void Restore() => CheckItemRoute.Restore();
+}
+
 internal static class CheckItemRoute
 {
     internal sealed class RouteItem
@@ -748,8 +755,38 @@ internal static class CheckItemRoute
         EnglishRepairDetail = "The repairer will fit a kettle lid.",
     };
 
-    private const int YardVersion = 22;
-    private const int StandardFinds = 46;
+    internal static readonly RouteItem Toaster = new()
+    {
+        Step = "ITM-230",
+        PreviousVersion = 22,
+        PreviousSlot = "AgentScripts/Fixtures/itm230-first-yard-v22.json",
+        Id = "toaster-a",
+        BrandId = "samsunduk",
+        RunId = "00000004000000000000000000000001",
+        Brand = "Самсундук",
+        Housing = "ToasterHousing",
+        BrokenPart = "ToasterBrokenLever",
+        RepairedPart = "ToasterLever",
+        LightLayer = "ToasterDirtLight",
+        HeavyLayer = "ToasterDirtHeavy",
+        Plate = "ToasterBrandPlate",
+        Ink = "Brand_samsunduk_Ink",
+        Size = new(2, 2),
+        DirtyPrice = 18,
+        WashedPrice = 24,
+        RepairFee = 7,
+        RepairedPrice = 34,
+        Damage = "Рычаг сломан.",
+        RepairTitle = "Мастер · Тостер",
+        RepairDetail = "Мастер заменит рычаг тостера.",
+        Repaired = "Рычаг заменён.",
+        EnglishName = "Toaster",
+        EnglishDamage = "The lever is broken.",
+        EnglishRepairDetail = "The repairer will replace the toaster lever.",
+    };
+
+    private const int YardVersion = 23;
+    private const int StandardFinds = 47;
     private const int BackpackCost = 45;
     private const int StartingCash = 20;
     private const string SaveDir = "TRASH_HUNTER_EDITOR_SAVE_DIR";
@@ -1037,6 +1074,11 @@ internal static class CheckItemRoute
                     Vector3.Distance(view.GetComponent<BoxCollider>().size, new Vector3(.215f, .244f, .159f)) < .0005f,
                     "The kettle is loose first-yard loot with a measured collider.");
 
+            if (item == Toaster)
+                Check(string.IsNullOrEmpty((string)find["package"]) && !(bool)snapshot["secondYard"] &&
+                    Vector3.Distance(view.GetComponent<BoxCollider>().size, new Vector3(.140f, .177f, .293f)) < .0005f,
+                    "The toaster is loose first-yard loot with a measured collider.");
+
             Check(Resources.Load<Sprite>("LootIcons/" + id) != null, "The item uses its own inventory sprite.");
             var entrance = player.transform.position;
             await Tap(Key.E);
@@ -1046,7 +1088,7 @@ internal static class CheckItemRoute
             Check(Vector3.Distance(inside, player.transform.position) > .15f, "The player can move away from the entry landing.");
             if (!heavy)
                 return Report();
-            if ((item == TvRemote || item == AlarmClock || item == WallClock || item == DeskFan || item == ElectricKettle) && inside.x - player.transform.position.x < .42f)
+            if ((item == TvRemote || item == AlarmClock || item == WallClock || item == DeskFan || item == ElectricKettle || item == Toaster) && inside.x - player.transform.position.x < .42f)
                 await MoveKeys(Key.A, 8);
 
             if (phase == "route")
@@ -1086,7 +1128,7 @@ internal static class CheckItemRoute
                     "The first inspection pose faces the label towards the player in reading orientation.");
                 await Capture($"{id}-search-inspection");
             }
-            if (item == Vcr || item == CrtMonitor || item == DesktopComputer || item == Boombox || item == Typewriter || item == Speaker || item == AlarmClock || item == WallClock || item == DeskFan || item == ElectricKettle)
+            if (item == Vcr || item == CrtMonitor || item == DesktopComputer || item == Boombox || item == Typewriter || item == Speaker || item == AlarmClock || item == WallClock || item == DeskFan || item == ElectricKettle || item == Toaster)
             {
                 var facing = Vector3.Dot(view.transform.forward, -player.ViewCamera.transform.forward);
                 Check(facing > .9f,
@@ -1104,7 +1146,7 @@ internal static class CheckItemRoute
             await Frames();
             Check(Quaternion.Angle(orientation, view.transform.rotation) > 5, "Mouse input rotates the held item in inspection.");
             if (item != VhsTape && item != Vcr && item != CrtMonitor && item != DesktopComputer &&
-                item != Boombox && item != Typewriter && item != Speaker && item != TvRemote && item != AlarmClock && item != WallClock && item != DeskFan && item != ElectricKettle)
+                item != Boombox && item != Typewriter && item != Speaker && item != TvRemote && item != AlarmClock && item != WallClock && item != DeskFan && item != ElectricKettle && item != Toaster)
                 await Capture($"{id}-search-inspection");
             await Tap(Key.Q);
             await Tap(Key.Tab);
@@ -1341,6 +1383,33 @@ internal static class CheckItemRoute
                     model.transform.InverseTransformPoint(plate.center).z > .06f &&
                     inkOffset.z > 0 && ink.size.magnitude > .038f,
                     "The matte housing keeps the wear and contact base, with a readable side mark.");
+            }
+
+            if (item == Toaster)
+            {
+                var housing = parts[item.Housing].GetComponent<MeshRenderer>();
+                var ink = parts[item.Ink].GetComponent<MeshRenderer>().bounds;
+                var plate = parts[item.Plate];
+                var plateBounds = plate.GetComponent<MeshRenderer>().bounds;
+                var inkOffset = model.transform.InverseTransformDirection(ink.center - plateBounds.center);
+                var handle = parts[item.RepairedPart].GetComponent<MeshRenderer>();
+                var stub = parts[item.BrokenPart].GetComponent<MeshRenderer>();
+                var handleWidth = Width(handle);
+                var stubWidth = Width(stub);
+                float Width(MeshRenderer part) => model.transform.InverseTransformVector(
+                    part.transform.TransformVector(Vector3.right * part.localBounds.size.x)).magnitude;
+                var handleRise = model.transform.InverseTransformDirection(handle.bounds.center - stub.bounds.center).y;
+                var plateDepth = model.transform.InverseTransformPoint(plateBounds.center).z;
+                Check(parts["ToasterWear"].gameObject.activeInHierarchy &&
+                    parts["ToasterTop"].gameObject.activeInHierarchy &&
+                    parts["ToasterSlots"].gameObject.activeInHierarchy &&
+                    parts["ToasterDial"].gameObject.activeInHierarchy &&
+                    parts["ToasterFracture"].gameObject.activeInHierarchy != repaired &&
+                    housing.sharedMaterial.shader.name == "Universal Render Pipeline/Lit" &&
+                    housing.sharedMaterial.GetFloat("_Smoothness") < .3f &&
+                    plateDepth > .12f && inkOffset.z > 0 && ink.size.magnitude > .042f &&
+                    handleWidth > stubWidth * 2f && handleRise > .04f,
+                    $"The top slots, dial, scuffs and short-end brand remain visible; lever width {handleWidth:F3}/{stubWidth:F3} and rise {handleRise:F3}. Badge depth {plateDepth:F3}, ink offset {inkOffset.z:F4}.");
             }
 
             if (item == Microwave)

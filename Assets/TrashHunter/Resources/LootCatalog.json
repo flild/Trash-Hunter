@@ -56,6 +56,7 @@
     {"id": "vcr", "baseValue": 84, "referenceBrandId": "jivisi"},
     {"id": "crt-monitor", "baseValue": 108, "referenceBrandId": "samsunduk"},
     {"id": "desktop-computer", "baseValue": 116, "referenceBrandId": "samsunduk"},
+    {"id": "toaster", "baseValue": 36, "referenceBrandId": "samsunduk"},
     {"id": "electric-kettle", "baseValue": 42, "referenceBrandId": "samsunduk"},
     {"id": "desk-fan", "baseValue": 39, "referenceBrandId": "shurup"},
     {"id": "wall-clock", "baseValue": 34, "referenceBrandId": "budil"},
@@ -392,6 +393,23 @@
       "specialistCondition": "Крышка установлена.",
       "condition": "Нет крышки.",
       "inspectionEuler": { "x": 24, "y": 188, "z": 0 },
+      "size": { "x": 2, "y": 2 }
+    },
+    {
+      "id": "toaster-a",
+      "modelId": "toaster",
+      "firstYardOnly": true,
+      "introducedInPile": 23,
+      "name": "Тостер",
+      "tier": 3,
+      "conditionDiscount": 12,
+      "lightDirtDiscount": 3,
+      "heavyDirtDiscount": 6,
+      "specialistFee": 7,
+      "specialistSaleValue": 34,
+      "specialistCondition": "Рычаг заменён.",
+      "condition": "Рычаг сломан.",
+      "inspectionEuler": { "x": 22, "y": 192, "z": 0 },
       "size": { "x": 2, "y": 2 }
     },
     {

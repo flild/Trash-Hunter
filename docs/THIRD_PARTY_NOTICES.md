@@ -152,6 +152,26 @@ SHA-256 цветовой карты — `b3fd72484d0aa10718cc2fd5bd44b891d478ec8
 защёлка, смываемые пятна и маркировка «Шуруп» из библиотеки проекта.
 Игровые файлы в `Assets/TrashHunter/Content/Models/Items/DeskFan/`.
 
+## Тостер из Low Poly Household Goods
+
+Для ITM-230 использован `gltf/toaster_01.glb`, узел `Cube` из
+`household_goods.zip` (itch.io upload 4811061). Издатель — mastjie, автор
+по `license.txt` — samusaa. Номер версии на странице отсутствует.
+Страница и архив указывают CC0 1.0 Universal. Лицензия разрешает адаптацию
+и коммерческое использование без обязательной атрибуции.
+[Страница набора](https://mastjie.itch.io/low-poly-household-goods) ·
+[CC0 1.0 Universal](https://creativecommons.org/publicdomain/zero/1.0/).
+
+- SHA-256 архива `a14d1d686c7609bdbef2e07676c179cc89f4dc664a7d3af60e88874f467d36ef`.
+- SHA-256 GLB `5745ac36e00597a296a0bf56487c1d1ffa588efbf10412766a156983c00602d9`.
+- SHA-256 `license.txt` `11dc56fe4958395fd0d582e01de5338085a64a9f2de96f74b337efada44c27de`.
+
+Сохранены двухщелевой корпус и регулятор. Исходная ручка рычага выделена
+для исправного состояния, добавлен обломок. Атлас заменён материалами URP,
+добавлены потёртости, локальная смываемая грязь и шильдик «Самсундук»
+на коротком торце. Игровые файлы в
+`Assets/TrashHunter/Content/Models/Items/Toaster/`.
+
 ## Электрочайник из Low Poly Household Goods
 
 Издатель на itch.io — mastjie, в `license.txt` автор указан как samusaa.
