@@ -152,6 +152,26 @@ SHA-256 цветовой карты — `b3fd72484d0aa10718cc2fd5bd44b891d478ec8
 защёлка, смываемые пятна и маркировка «Шуруп» из библиотеки проекта.
 Игровые файлы в `Assets/TrashHunter/Content/Models/Items/DeskFan/`.
 
+## Электрочайник из Low Poly Household Goods
+
+Издатель на itch.io — mastjie, в `license.txt` автор указан как samusaa.
+Архив `household_goods.zip` (itch.io upload 4811061) получен 6 декабря
+2026 года. Для ITM-220 использован только `gltf/kettle_01.glb`, узел
+`Cylinder`. Страница набора и приложенный `license.txt` подтверждают CC0
+1.0 Universal. Разрешены коммерческое использование и адаптация, указание
+автора добровольное.
+[Страница набора](https://mastjie.itch.io/low-poly-household-goods) ·
+[CC0 1.0 Universal](https://creativecommons.org/publicdomain/zero/1.0/).
+
+- SHA-256 архива `a14d1d686c7609bdbef2e07676c179cc89f4dc664a7d3af60e88874f467d36ef`.
+- SHA-256 GLB `4e6a79d617a53e0d29fb675174310f4aa28b5f0e6285f01e326773877feb3570`.
+- SHA-256 `license.txt` `11dc56fe4958395fd0d582e01de5338085a64a9f2de96f74b337efada44c27de`.
+
+Сохранён исходный силуэт с носиком, ручкой и подставкой. Для игры разделены
+корпус и крышка, добавлены открытая горловина, потёртости, смываемые пятна и
+маркировка «Самсундук». Вместо исходного атласа используются материалы URP.
+Игровые файлы в `Assets/TrashHunter/Content/Models/Items/ElectricKettle/`.
+
 ## Настенные часы из PSX - FREE PACK
 
 Автор — Ghinem. Для ITM-200 использованы корпус `WALLCLOCK`, три

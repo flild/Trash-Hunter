@@ -144,6 +144,13 @@ public static class CheckITM210
     public static void Restore() => CheckItemRoute.Restore();
 }
 
+public static class CheckITM220
+{
+    public static object Prepare(string phase) => CheckItemRoute.Prepare(CheckItemRoute.ElectricKettle, phase);
+    public static Task<object> Run(string phase) => CheckItemRoute.Run(CheckItemRoute.ElectricKettle, phase);
+    public static void Restore() => CheckItemRoute.Restore();
+}
+
 internal static class CheckItemRoute
 {
     internal sealed class RouteItem
@@ -711,8 +718,38 @@ internal static class CheckItemRoute
         EnglishRepairDetail = "The repairer will replace the upper grille clip.",
     };
 
-    private const int YardVersion = 21;
-    private const int StandardFinds = 45;
+    internal static readonly RouteItem ElectricKettle = new()
+    {
+        Step = "ITM-220",
+        PreviousVersion = 21,
+        PreviousSlot = "AgentScripts/Fixtures/itm220-first-yard-v21.json",
+        Id = "electric-kettle-a",
+        BrandId = "samsunduk",
+        RunId = "00000008000000000000000000000001",
+        Brand = "Самсундук",
+        Housing = "KettleHousing",
+        BrokenPart = "KettleOpenLiner",
+        RepairedPart = "KettleLid",
+        LightLayer = "KettleDirtLight",
+        HeavyLayer = "KettleDirtHeavy",
+        Plate = "KettleBrandPlate",
+        Ink = "Brand_samsunduk_Ink",
+        Size = new(2, 2),
+        DirtyPrice = 21,
+        WashedPrice = 28,
+        RepairFee = 8,
+        RepairedPrice = 40,
+        Damage = "Нет крышки.",
+        RepairTitle = "Мастер · Электрочайник",
+        RepairDetail = "Мастер установит крышку чайника.",
+        Repaired = "Крышка установлена.",
+        EnglishName = "Electric kettle",
+        EnglishDamage = "The lid is missing.",
+        EnglishRepairDetail = "The repairer will fit a kettle lid.",
+    };
+
+    private const int YardVersion = 22;
+    private const int StandardFinds = 46;
     private const int BackpackCost = 45;
     private const int StartingCash = 20;
     private const string SaveDir = "TRASH_HUNTER_EDITOR_SAVE_DIR";
@@ -995,6 +1032,11 @@ internal static class CheckItemRoute
                     Vector3.Distance(view.GetComponent<BoxCollider>().size, new Vector3(.282f, .348f, .220f)) < .0005f,
                     "The compact fan is loose first-yard loot with a collider enclosing both grille states.");
 
+            if (item == ElectricKettle)
+                Check(string.IsNullOrEmpty((string)find["package"]) && !(bool)snapshot["secondYard"] &&
+                    Vector3.Distance(view.GetComponent<BoxCollider>().size, new Vector3(.215f, .244f, .159f)) < .0005f,
+                    "The kettle is loose first-yard loot with a measured collider.");
+
             Check(Resources.Load<Sprite>("LootIcons/" + id) != null, "The item uses its own inventory sprite.");
             var entrance = player.transform.position;
             await Tap(Key.E);
@@ -1004,7 +1046,7 @@ internal static class CheckItemRoute
             Check(Vector3.Distance(inside, player.transform.position) > .15f, "The player can move away from the entry landing.");
             if (!heavy)
                 return Report();
-            if ((item == TvRemote || item == AlarmClock || item == WallClock || item == DeskFan) && inside.x - player.transform.position.x < .42f)
+            if ((item == TvRemote || item == AlarmClock || item == WallClock || item == DeskFan || item == ElectricKettle) && inside.x - player.transform.position.x < .42f)
                 await MoveKeys(Key.A, 8);
 
             if (phase == "route")
@@ -1044,7 +1086,7 @@ internal static class CheckItemRoute
                     "The first inspection pose faces the label towards the player in reading orientation.");
                 await Capture($"{id}-search-inspection");
             }
-            if (item == Vcr || item == CrtMonitor || item == DesktopComputer || item == Boombox || item == Typewriter || item == Speaker || item == AlarmClock || item == WallClock || item == DeskFan)
+            if (item == Vcr || item == CrtMonitor || item == DesktopComputer || item == Boombox || item == Typewriter || item == Speaker || item == AlarmClock || item == WallClock || item == DeskFan || item == ElectricKettle)
             {
                 var facing = Vector3.Dot(view.transform.forward, -player.ViewCamera.transform.forward);
                 Check(facing > .9f,
@@ -1062,7 +1104,7 @@ internal static class CheckItemRoute
             await Frames();
             Check(Quaternion.Angle(orientation, view.transform.rotation) > 5, "Mouse input rotates the held item in inspection.");
             if (item != VhsTape && item != Vcr && item != CrtMonitor && item != DesktopComputer &&
-                item != Boombox && item != Typewriter && item != Speaker && item != TvRemote && item != AlarmClock && item != WallClock && item != DeskFan)
+                item != Boombox && item != Typewriter && item != Speaker && item != TvRemote && item != AlarmClock && item != WallClock && item != DeskFan && item != ElectricKettle)
                 await Capture($"{id}-search-inspection");
             await Tap(Key.Q);
             await Tap(Key.Tab);
@@ -1282,6 +1324,23 @@ internal static class CheckItemRoute
                     model.transform.InverseTransformDirection(ink.center - basePlate.center).y > 0 &&
                     ink.size.magnitude > .035f,
                     "The rotor, matching clip and raised brand on the textured base are visible.");
+            }
+
+            if (item == ElectricKettle)
+            {
+                var housing = parts[item.Housing].GetComponent<MeshRenderer>();
+                var ink = parts[item.Ink].GetComponent<MeshRenderer>().bounds;
+                var plate = parts[item.Plate].GetComponent<MeshRenderer>().bounds;
+                var inkOffset = model.transform.InverseTransformDirection(ink.center - plate.center);
+                var dirtColor = parts[item.HeavyLayer].GetComponent<MeshRenderer>().sharedMaterial.GetColor("_BaseColor");
+                Check(parts["KettleWear"].gameObject.activeInHierarchy &&
+                    parts["KettleBase"].gameObject.activeInHierarchy &&
+                    housing.sharedMaterial.shader.name == "Universal Render Pipeline/Lit" &&
+                    housing.sharedMaterial.GetFloat("_Smoothness") < .3f &&
+                    dirtColor.r > dirtColor.g && dirtColor.g > dirtColor.b &&
+                    model.transform.InverseTransformPoint(plate.center).z > .06f &&
+                    inkOffset.z > 0 && ink.size.magnitude > .038f,
+                    "The matte housing keeps the wear and contact base, with a readable side mark.");
             }
 
             if (item == Microwave)

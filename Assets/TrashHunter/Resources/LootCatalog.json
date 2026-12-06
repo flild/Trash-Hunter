@@ -56,6 +56,7 @@
     {"id": "vcr", "baseValue": 84, "referenceBrandId": "jivisi"},
     {"id": "crt-monitor", "baseValue": 108, "referenceBrandId": "samsunduk"},
     {"id": "desktop-computer", "baseValue": 116, "referenceBrandId": "samsunduk"},
+    {"id": "electric-kettle", "baseValue": 42, "referenceBrandId": "samsunduk"},
     {"id": "desk-fan", "baseValue": 39, "referenceBrandId": "shurup"},
     {"id": "wall-clock", "baseValue": 34, "referenceBrandId": "budil"},
     {"id": "alarm-clock", "baseValue": 28, "referenceBrandId": "budil"},
@@ -375,6 +376,23 @@
       "condition": "Верхнее крепление решётки сломано.",
       "inspectionEuler": { "x": 17, "y": 192, "z": 0 },
       "size": { "x": 3, "y": 3 }
+    },
+    {
+      "id": "electric-kettle-a",
+      "modelId": "electric-kettle",
+      "firstYardOnly": true,
+      "introducedInPile": 22,
+      "name": "Электрочайник",
+      "tier": 3,
+      "conditionDiscount": 14,
+      "lightDirtDiscount": 3,
+      "heavyDirtDiscount": 7,
+      "specialistFee": 8,
+      "specialistSaleValue": 40,
+      "specialistCondition": "Крышка установлена.",
+      "condition": "Нет крышки.",
+      "inspectionEuler": { "x": 24, "y": 188, "z": 0 },
+      "size": { "x": 2, "y": 2 }
     },
     {
       "id": "crate-a",
