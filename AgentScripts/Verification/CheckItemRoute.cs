@@ -116,6 +116,13 @@ public static class CheckITM170
     public static void Restore() => CheckItemRoute.Restore();
 }
 
+public static class CheckITM180
+{
+    public static object Prepare(string phase) => CheckItemRoute.Prepare(CheckItemRoute.TvRemote, phase);
+    public static Task<object> Run(string phase) => CheckItemRoute.Run(CheckItemRoute.TvRemote, phase);
+    public static void Restore() => CheckItemRoute.Restore();
+}
+
 internal static class CheckItemRoute
 {
     internal sealed class RouteItem
@@ -561,8 +568,38 @@ internal static class CheckItemRoute
         EnglishRepairDetail = "The repairer will replace the cloth grille.",
     };
 
-    private const int YardVersion = 17;
-    private const int StandardFinds = 41;
+    internal static readonly RouteItem TvRemote = new()
+    {
+        Step = "ITM-180",
+        PreviousVersion = 17,
+        PreviousSlot = "AgentScripts/Fixtures/itm180-first-yard-v17.json",
+        Id = "tv-remote-a",
+        BrandId = "samsunduk",
+        RunId = "00000008000000000000000000000001",
+        Brand = "Самсундук",
+        Housing = "RemoteHousing",
+        BrokenPart = "RemoteBatteryWell",
+        RepairedPart = "RemoteBatteryCover",
+        LightLayer = "RemoteDirtLight",
+        HeavyLayer = "RemoteDirtHeavy",
+        Plate = "RemoteRearLabel",
+        Ink = "Brand_samsunduk_Ink",
+        Size = new(1, 2),
+        DirtyPrice = 12,
+        WashedPrice = 16,
+        RepairFee = 5,
+        RepairedPrice = 23,
+        Damage = "Нет крышки батарейного отсека.",
+        RepairTitle = "Мастер · Пульт телевизора",
+        RepairDetail = "Мастер установит крышку батарейного отсека.",
+        Repaired = "Крышка отсека установлена.",
+        EnglishName = "TV remote",
+        EnglishDamage = "The battery cover is missing.",
+        EnglishRepairDetail = "The repairer will fit a battery cover.",
+    };
+
+    private const int YardVersion = 18;
+    private const int StandardFinds = 42;
     private const int BackpackCost = 45;
     private const int StartingCash = 20;
     private const string SaveDir = "TRASH_HUNTER_EDITOR_SAVE_DIR";
@@ -726,6 +763,8 @@ internal static class CheckItemRoute
                 if (canRepair)
                     await Capture($"{id}-repaired-bench");
                 await Tap(Key.Q);
+                if (item == TvRemote)
+                    await ViewRemoteBack(session);
                 await CloseUp();
                 await Capture(canRepair ? $"{id}-repaired-detail" : $"{id}-bench-detail");
                 await Tap(Key.Q);
@@ -818,6 +857,11 @@ internal static class CheckItemRoute
                     Vector3.Distance(view.GetComponent<BoxCollider>().size, new Vector3(.360f, .360f, .2193f)) < .001f,
                     "The speaker is loose first-yard loot with a measured full-size collider.");
 
+            if (item == TvRemote)
+                Check(string.IsNullOrEmpty((string)find["package"]) && !(bool)snapshot["secondYard"] &&
+                    Vector3.Distance(view.GetComponent<BoxCollider>().size, new Vector3(.051f, .025f, .180f)) < .0005f,
+                    "The remote is loose first-yard loot with a measured full-size collider.");
+
             Check(Resources.Load<Sprite>("LootIcons/" + id) != null, "The item uses its own inventory sprite.");
             var entrance = player.transform.position;
             await Tap(Key.E);
@@ -827,6 +871,8 @@ internal static class CheckItemRoute
             Check(Vector3.Distance(inside, player.transform.position) > .15f, "The player can move away from the entry landing.");
             if (!heavy)
                 return Report();
+            if (item == TvRemote && inside.x - player.transform.position.x < .42f)
+                await MoveKeys(Key.A, 8);
 
             if (phase == "route")
                 CheckSeeds(search);
@@ -841,7 +887,7 @@ internal static class CheckItemRoute
             Check(aim.HasValue, "The generated find can be reached from inside the container.");
             await AimAt(player, aim.Value);
             // Thin finds can settle between the visibility probe and the next physics step.
-            for (var attempt = 0; attempt < 4 && (SearchItem)Field(search, "aimedItem") != view; attempt++)
+            for (var attempt = 0; attempt < 8 && (SearchItem)Field(search, "aimedItem") != view; attempt++)
             {
                 aim = FindAim(player.ViewCamera.transform.position, shape);
                 if (aim.HasValue)
@@ -872,10 +918,18 @@ internal static class CheckItemRoute
                     $"The initial inspection pose shows the front panel and badge (facing {facing:F2}).");
                 await Capture($"{id}-search-inspection");
             }
+            if (item == TvRemote)
+            {
+                var cameraTransform = player.ViewCamera.transform;
+                Check(Vector3.Dot(view.transform.up, -cameraTransform.forward) > .95f,
+                    "The initial inspection pose shows the remote's button face.");
+                await Capture($"{id}-search-inspection");
+            }
             InputSystem.QueueDeltaStateEvent(mouse.delta, new Vector2(58, -16));
             await Frames();
             Check(Quaternion.Angle(orientation, view.transform.rotation) > 5, "Mouse input rotates the held item in inspection.");
-            if (item != VhsTape && item != Vcr && item != CrtMonitor && item != DesktopComputer && item != Boombox && item != Typewriter && item != Speaker)
+            if (item != VhsTape && item != Vcr && item != CrtMonitor && item != DesktopComputer &&
+                item != Boombox && item != Typewriter && item != Speaker && item != TvRemote)
                 await Capture($"{id}-search-inspection");
             await Tap(Key.Q);
             await Tap(Key.Tab);
@@ -935,6 +989,8 @@ internal static class CheckItemRoute
             await Capture($"{id}-dirty-bench");
             await Tap(Key.Q);
             TextIncludes(item.Brand, item.Damage);
+            if (item == TvRemote)
+                await ViewRemoteBack(session);
             await CloseUp();
             await Capture($"{id}-dirty-detail");
             await Tap(Key.Q);
@@ -1044,6 +1100,18 @@ internal static class CheckItemRoute
                     2f * parts[item.Ink].GetComponent<MeshRenderer>().sharedMaterial.color.grayscale,
                     "The woven covers, exposed paper driver and lower front badge are present.");
 
+            if (item == TvRemote)
+            {
+                var ink = parts[item.Ink].GetComponent<MeshRenderer>().bounds;
+                var plate = parts[item.Plate].GetComponent<MeshRenderer>().bounds;
+                Check(parts[item.Housing].GetComponent<MeshRenderer>().sharedMaterial.mainTexture.width == 256 &&
+                    parts["RemoteContacts"].gameObject.activeInHierarchy != repaired &&
+                    parts["RemoteCoverGrip"].gameObject.activeInHierarchy == repaired &&
+                    model.transform.InverseTransformPoint(ink.center).y <
+                    model.transform.InverseTransformPoint(plate.center).y,
+                    "The original button texture, rear mark, and matching contacts or cover grips are shown.");
+            }
+
             if (item == Microwave)
                 Check(parts["MicrowaveDoor"].TryGetComponent<MeshRenderer>(out var door) &&
                       door.sharedMaterials.Length == 2 && door.sharedMaterials[1].renderQueue >= 3000 &&
@@ -1099,6 +1167,30 @@ internal static class CheckItemRoute
                     area.Contains(new Vector2(pos.x, pos.z)) && pos.x - dx >= area.xMin - .001f,
                     $"Seed {seed} generates all finds with the find clear of the left aisle.");
             }
+        }
+
+        async Task ViewRemoteBack(SettlementSession session)
+        {
+            var model = Bench(session).transform;
+            var camera = ((Camera)Field(session, "viewCamera")).transform;
+            var rear = camera.InverseTransformDirection(-model.up);
+            var pitch = Mathf.Atan2(rear.y, rear.z) * Mathf.Rad2Deg + 180f;
+            var yaw = Mathf.Atan2(rear.x, new Vector2(rear.y, rear.z).magnitude) * Mathf.Rad2Deg;
+            InputSystem.QueueStateEvent(mouse, new MouseState { buttons = 2 });
+            await Frames();
+            InputSystem.QueueDeltaStateEvent(mouse.delta, new Vector2(-yaw, Mathf.DeltaAngle(0f, pitch)) / .55f);
+            await Frames();
+            Check(Vector3.Dot(-model.up, -camera.forward) > .99f,
+                "Mouse rotation brings the rear face and its battery compartment into view.");
+
+            var labelUp = camera.InverseTransformDirection(model.forward);
+            var roll = Mathf.Atan2(labelUp.x, labelUp.y) * Mathf.Rad2Deg;
+            InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.LeftShift));
+            InputSystem.QueueDeltaStateEvent(mouse.delta, new Vector2(-roll / .55f, 0));
+            await Frames();
+            InputSystem.QueueStateEvent(keyboard, new KeyboardState());
+            InputSystem.QueueStateEvent(mouse, new MouseState());
+            await Frames();
         }
 
         async Task CloseUp()
@@ -1176,6 +1268,7 @@ internal static class CheckItemRoute
         async Task AimAt(SearchPlayer player, Vector3 world)
         {
             var view = player.ViewCamera.transform;
+            mouse.MakeCurrent();
             var angles = Quaternion.LookRotation(world - view.position).eulerAngles;
             var current = view.eulerAngles;
             InputSystem.QueueDeltaStateEvent(mouse.delta, new Vector2(

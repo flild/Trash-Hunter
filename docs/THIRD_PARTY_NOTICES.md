@@ -110,6 +110,25 @@ SHA-256 файла Blender —
 [PSX Retro Props Pack — Lewie](https://lewie-kowalski.itch.io/psx-retro-props-pack) ·
 [CC0 1.0 Universal](https://creativecommons.org/publicdomain/zero/1.0/).
 
+## Пульт телевизора из PSX - FREE PACK
+
+Автор — Ghinem. Для ITM-180 использованы меш `TVREMOTE` и встроенный PNG
+`TVREMOTE_TEXTURE` (256 × 256) из
+`PSX_Old_Objects_90s_TV_Room/models/TVREMOTE.glb`.
+Архив `PSX_Old_Objects_90s_TV_Room_FREE.zip` (itch.io upload 19702751)
+получен 6 декабря 2026 года. SHA-256 архива —
+`4A87DCA72098B72AD5A517B58BBA519EB060F8935FA4B49B5569845A71DD6FEE`,
+GLB — `480472F7CAE9818AD06D2D1F9616A0B2B11AD0D7FA0EB45461BFE4B6B1B78D21`,
+извлечённого PNG — `EEAE4D391603FC48655770EBB4ACC888BF18D6F6A066BFA43E4BB85F5B0BA864`.
+
+Условия автора на странице набора и в `README.txt` архива совпадают.
+Разрешены модификация и использование в личных и коммерческих проектах.
+Атрибуция добровольна. Перепродажа и распространение моделей отдельно
+или в наборах ассетов запрещены. В Trash-Hunter используется адаптированный
+пульт с выемкой под батареи, сменной крышкой, смываемыми пятнами и шильдиком
+проекта. Архив и оригинальный GLB хранятся в локальном `Logs/ITM-180/`.
+[PSX - FREE PACK — Ghinem](https://ghinem.itch.io/psx-free-pack).
+
 ## Карманный кассетный плеер Poly Haven
 
 - Модель `portable_cassette_player` («Portable Cassette Player»), автор

@@ -6199,6 +6199,158 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 693320086}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!1001 &712848328
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 1081578370}
+    m_Modifications:
+    - target: {fileID: 5451956723629533530, guid: f47afed35b02ef14bbaf60035228d3fe, type: 3}
+      propertyPath: m_Name
+      value: TvRemote
+      objectReference: {fileID: 0}
+    - target: {fileID: 7261024210314263574, guid: f47afed35b02ef14bbaf60035228d3fe, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0.89
+      objectReference: {fileID: 0}
+    - target: {fileID: 7261024210314263574, guid: f47afed35b02ef14bbaf60035228d3fe, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0.675
+      objectReference: {fileID: 0}
+    - target: {fileID: 7261024210314263574, guid: f47afed35b02ef14bbaf60035228d3fe, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 3.26
+      objectReference: {fileID: 0}
+    - target: {fileID: 7261024210314263574, guid: f47afed35b02ef14bbaf60035228d3fe, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 7261024210314263574, guid: f47afed35b02ef14bbaf60035228d3fe, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7261024210314263574, guid: f47afed35b02ef14bbaf60035228d3fe, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7261024210314263574, guid: f47afed35b02ef14bbaf60035228d3fe, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7261024210314263574, guid: f47afed35b02ef14bbaf60035228d3fe, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7261024210314263574, guid: f47afed35b02ef14bbaf60035228d3fe, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7261024210314263574, guid: f47afed35b02ef14bbaf60035228d3fe, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 5451956723629533530, guid: f47afed35b02ef14bbaf60035228d3fe, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 712848333}
+    - targetCorrespondingSourceObject: {fileID: 5451956723629533530, guid: f47afed35b02ef14bbaf60035228d3fe, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 712848332}
+    - targetCorrespondingSourceObject: {fileID: 5451956723629533530, guid: f47afed35b02ef14bbaf60035228d3fe, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 712848331}
+  m_SourcePrefab: {fileID: 100100000, guid: f47afed35b02ef14bbaf60035228d3fe, type: 3}
+--- !u!1 &712848329 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 5451956723629533530, guid: f47afed35b02ef14bbaf60035228d3fe, type: 3}
+  m_PrefabInstance: {fileID: 712848328}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &712848330 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 7261024210314263574, guid: f47afed35b02ef14bbaf60035228d3fe, type: 3}
+  m_PrefabInstance: {fileID: 712848328}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &712848331
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 712848329}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 89e92046210c3a2429e9d4f8ce513ec6, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::TrashHunter.SearchItem
+  itemId: tv-remote-a
+  bagLabel: "\u041F\u0443\u043B\u044C\u0442"
+  packageClosure: {fileID: 0}
+  packageInterior: {fileID: 0}
+  alternatePose: {fileID: 0}
+  thirdPose: {fileID: 0}
+  lampShell: []
+  secondLayoutFinish: {fileID: 0}
+  displayName:
+  bagSize: {x: 0, y: 0}
+  baseValue: 0
+  conditionDiscount: 0
+  tier: 0
+  packageContents: []
+  saleCondition:
+  legacyLayoutOnly: 0
+--- !u!65 &712848332
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 712848329}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 0.051, y: 0.025, z: 0.18}
+  m_Center: {x: 0, y: 0, z: 0}
+--- !u!54 &712848333
+Rigidbody:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 712848329}
+  serializedVersion: 5
+  m_Mass: 0.13
+  m_LinearDamping: 0
+  m_AngularDamping: 0.05
+  m_CenterOfMass: {x: 0, y: 0, z: 0}
+  m_InertiaTensor: {x: 1, y: 1, z: 1}
+  m_InertiaRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ImplicitCom: 1
+  m_ImplicitTensor: 1
+  m_UseGravity: 1
+  m_IsKinematic: 0
+  m_Interpolate: 0
+  m_Constraints: 0
+  m_CollisionDetection: 2
 --- !u!1001 &715465973
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -11574,6 +11726,7 @@ Transform:
   - {fileID: 469510098}
   - {fileID: 1606642441}
   - {fileID: 1685723514}
+  - {fileID: 712848330}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1091594584
@@ -20091,6 +20244,7 @@ MonoBehaviour:
   - {fileID: 469510099}
   - {fileID: 1606642442}
   - {fileID: 1685723515}
+  - {fileID: 712848331}
   starterBag: {fileID: 978394220}
   radioInspectionPrefab: {fileID: 4261918748164366935, guid: 68addb77976b195448662de036cdcf3e, type: 3}
   rimReach: 1.15

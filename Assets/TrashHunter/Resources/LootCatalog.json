@@ -56,6 +56,7 @@
     {"id": "vcr", "baseValue": 84, "referenceBrandId": "jivisi"},
     {"id": "crt-monitor", "baseValue": 108, "referenceBrandId": "samsunduk"},
     {"id": "desktop-computer", "baseValue": 116, "referenceBrandId": "samsunduk"},
+    {"id": "tv-remote", "baseValue": 24, "referenceBrandId": "samsunduk"},
     {"id": "speaker", "baseValue": 68, "referenceBrandId": "radioolly"},
     {"id": "typewriter", "baseValue": 96, "referenceBrandId": "seikol"},
     {"id": "boombox", "baseValue": 90, "referenceBrandId": "radioolly"},
@@ -303,6 +304,23 @@
       "condition": "Ткань на решётке порвана.",
       "inspectionEuler": { "x": 5, "y": 188, "z": 0 },
       "size": { "x": 3, "y": 3 }
+    },
+    {
+      "id": "tv-remote-a",
+      "modelId": "tv-remote",
+      "firstYardOnly": true,
+      "introducedInPile": 18,
+      "name": "Пульт телевизора",
+      "tier": 3,
+      "conditionDiscount": 8,
+      "lightDirtDiscount": 2,
+      "heavyDirtDiscount": 4,
+      "specialistFee": 5,
+      "specialistSaleValue": 23,
+      "specialistCondition": "Крышка отсека установлена.",
+      "condition": "Нет крышки батарейного отсека.",
+      "inspectionEuler": { "x": 78, "y": 0, "z": 180 },
+      "size": { "x": 1, "y": 2 }
     },
     {
       "id": "crate-a",
