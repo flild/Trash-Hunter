@@ -248,3 +248,20 @@ SHA-256 `2a5ea73a12c41e8b481983d07ac9c12fc4265ac758d247d6ec695a55b20f14c5`.
 изменены материалы и размеры проёма, добавлены варианты заслонки, грязь
 и шильдик проекта. Игровые файлы в
 `Assets/TrashHunter/Content/Models/Items/Vcr/`.
+
+## ЭЛТ-монитор Industrial Props
+
+**Big Fat Caracal, PSX Industrial Props Vol. 1, версия 1.0.0.** В архиве
+`psx-industrial-props-v1.0.0-cc0.zip` использован только
+`glb/crt_monitor.glb`. Приложенный `LICENSE_CC0.txt` подтверждает
+CC0 1.0 Universal для моделей и текстур. Авторство указано для
+прослеживаемости. [Страница автора](https://bigfatcaracal.itch.io/psx-industrial-props-vol-1) ·
+[CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
+
+- SHA-256 архива `7521f8c62924d2b2e8cb6f2ddfcb97258916dd0a941f395c65df09341dacbdcb`.
+- SHA-256 GLB `8f66e8e337f4f78637f02fa4de82dfce1b3a5dc504901f13d7d1b06d77a6dbbd`.
+
+Адаптация сохраняет габариты корпуса и подставки, использует материалы
+URP и отдельное обесточенное стекло. Добавлены шильдик проекта, крышка
+разъёмов в двух состояниях и смываемые пятна. Игровые файлы в
+`Assets/TrashHunter/Content/Models/Items/CrtMonitor/`.

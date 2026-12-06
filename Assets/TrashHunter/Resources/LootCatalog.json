@@ -54,6 +54,7 @@
     {"id": "rotary-phone", "baseValue": 44, "referenceBrandId": "zvonko"},
     {"id": "vhs-tape", "baseValue": 11},
     {"id": "vcr", "baseValue": 84, "referenceBrandId": "jivisi"},
+    {"id": "crt-monitor", "baseValue": 108, "referenceBrandId": "samsunduk"},
     {"id": "sv04", "code": "SV-04", "baseValue": 42, "referenceBrandId": "filipych"},
     {"id": "rp07", "code": "РП-07", "baseValue": 120, "referenceBrandId": "technoshik"},
     {"id": "cassette-recorder", "baseValue": 24, "referenceBrandId": "nasvyasi", "alternateBrandIds": ["jivisi", "pionecho"]},
@@ -212,6 +213,23 @@
       "specialistCondition": "Заслонка кассетоприёмника заменена.",
       "condition": "Заслонка кассетоприёмника сломана.",
       "inspectionEuler": { "x": 16, "y": 166, "z": 0 },
+      "size": { "x": 3, "y": 3 }
+    },
+    {
+      "id": "crt-monitor-a",
+      "modelId": "crt-monitor",
+      "firstYardOnly": true,
+      "introducedInPile": 13,
+      "name": "ЭЛТ-монитор",
+      "tier": 3,
+      "conditionDiscount": 39,
+      "lightDirtDiscount": 6,
+      "heavyDirtDiscount": 12,
+      "specialistFee": 16,
+      "specialistSaleValue": 98,
+      "specialistCondition": "Крышка разъёмов заменена.",
+      "condition": "Крышка разъёмов сломана.",
+      "inspectionEuler": { "x": 12, "y": 167, "z": 0 },
       "size": { "x": 3, "y": 3 }
     },
     {

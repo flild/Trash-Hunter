@@ -81,6 +81,13 @@ public static class CheckITM100
     public static void Restore() => CheckItemRoute.Restore();
 }
 
+public static class CheckITM120
+{
+    public static object Prepare(string phase) => CheckItemRoute.Prepare(CheckItemRoute.CrtMonitor, phase);
+    public static Task<object> Run(string phase) => CheckItemRoute.Run(CheckItemRoute.CrtMonitor, phase);
+    public static void Restore() => CheckItemRoute.Restore();
+}
+
 internal static class CheckItemRoute
 {
     internal sealed class RouteItem
@@ -371,8 +378,39 @@ internal static class CheckItemRoute
         EnglishRepairDetail = "The repairer will replace the tape slot flap.",
     };
 
-    private const int YardVersion = 12;
-    private const int StandardFinds = 36;
+    internal static readonly RouteItem CrtMonitor = new()
+    {
+        Step = "ITM-120",
+        PreviousVersion = 12,
+        PreviousSlot = "AgentScripts/Fixtures/itm120-first-yard-v12.json",
+        NeedsBackpack = true,
+        Id = "crt-monitor-a",
+        BrandId = "samsunduk",
+        RunId = "00000007000000000000000000000001",
+        Brand = "Самсундук",
+        Housing = "CrtBezel",
+        BrokenPart = "ConnectorCoverBroken",
+        RepairedPart = "ConnectorCoverRepaired",
+        LightLayer = "CrtDirtLight",
+        HeavyLayer = "CrtDirtHeavy",
+        Plate = "CrtBadgePlate",
+        Ink = "Brand_samsunduk_Ink",
+        Size = new(3, 3),
+        DirtyPrice = 57,
+        WashedPrice = 69,
+        RepairFee = 16,
+        RepairedPrice = 98,
+        Damage = "Крышка разъёмов сломана.",
+        RepairTitle = "Мастер · ЭЛТ-монитор",
+        RepairDetail = "Мастер заменит сломанную крышку разъёмов.",
+        Repaired = "Крышка разъёмов заменена.",
+        EnglishName = "CRT monitor",
+        EnglishDamage = "The connector cover is broken.",
+        EnglishRepairDetail = "The repairer will replace the broken connector cover.",
+    };
+
+    private const int YardVersion = 13;
+    private const int StandardFinds = 37;
     private const int BackpackCost = 45;
     private const int StartingCash = 20;
     private const string SaveDir = "TRASH_HUNTER_EDITOR_SAVE_DIR";
@@ -603,6 +641,11 @@ internal static class CheckItemRoute
                     Mathf.Abs(tapeSize.x - .187f) < .001f,
                     "The deck and the standalone tape are loose first-yard finds at their distinct full sizes.");
             }
+            if (item == CrtMonitor)
+                Check(string.IsNullOrEmpty((string)find["package"]) && !(bool)snapshot["secondYard"] &&
+                    Vector3.Distance(view.GetComponent<BoxCollider>().size, new Vector3(.440f, .5004f, .473f)) < .001f,
+                    "The monitor is loose first-yard loot with a full-size collider including its stand.");
+
             Check(Resources.Load<Sprite>("LootIcons/" + id) != null, "The item uses its own inventory sprite.");
             var entrance = player.transform.position;
             await Tap(Key.E);
@@ -650,17 +693,17 @@ internal static class CheckItemRoute
                     "The first inspection pose faces the label towards the player in reading orientation.");
                 await Capture($"{id}-search-inspection");
             }
-            if (item == Vcr)
+            if (item == Vcr || item == CrtMonitor)
             {
                 var facing = Vector3.Dot(view.transform.forward, -player.ViewCamera.transform.forward);
                 Check(facing > .9f,
-                    $"The initial inspection pose shows the tape slot and badge (facing {facing:F2}).");
+                    $"The initial inspection pose shows the front panel and badge (facing {facing:F2}).");
                 await Capture($"{id}-search-inspection");
             }
             InputSystem.QueueDeltaStateEvent(mouse.delta, new Vector2(58, -16));
             await Frames();
             Check(Quaternion.Angle(orientation, view.transform.rotation) > 5, "Mouse input rotates the held item in inspection.");
-            if (item != VhsTape && item != Vcr)
+            if (item != VhsTape && item != Vcr && item != CrtMonitor)
                 await Capture($"{id}-search-inspection");
             await Tap(Key.Q);
             await Tap(Key.Tab);
@@ -790,6 +833,13 @@ internal static class CheckItemRoute
                     parts[item.Ink].GetComponent<MeshRenderer>().bounds.size.magnitude > .05f &&
                     !parts.ContainsKey("Tape"),
                     "The deck has its own slot, display, front print and readable-size badge.");
+            if (item == CrtMonitor)
+                Check(parts["ScreenGlass"].gameObject.activeInHierarchy && parts["StandBase"].gameObject.activeInHierarchy &&
+                    parts["ConnectorSocket"].gameObject.activeInHierarchy &&
+                    parts[item.Ink].GetComponent<MeshRenderer>().bounds.size.magnitude > .055f &&
+                    Mathf.Abs(Vector3.Dot(parts[item.Ink].forward, model.transform.forward)) > .99f,
+                    "The unpowered glass, stand and connector are present, with a front badge at full size.");
+
             if (item == Microwave)
                 Check(parts["MicrowaveDoor"].TryGetComponent<MeshRenderer>(out var door) &&
                       door.sharedMaterials.Length == 2 && door.sharedMaterials[1].renderQueue >= 3000 &&
@@ -865,6 +915,16 @@ internal static class CheckItemRoute
                 InputSystem.QueueStateEvent(mouse, new MouseState());
                 await Frames();
             }
+            if (item == CrtMonitor)
+            {
+                InputSystem.QueueStateEvent(mouse, new MouseState { buttons = 2 });
+                await Frames();
+                InputSystem.QueueDeltaStateEvent(mouse.delta, new Vector2(327, 0));
+                await Frames();
+                InputSystem.QueueStateEvent(mouse, new MouseState());
+                await Frames();
+            }
+
             for (var notch = 0; notch < 4; notch++)
             {
                 InputSystem.QueueDeltaStateEvent(mouse.scroll, new Vector2(0, 120));
