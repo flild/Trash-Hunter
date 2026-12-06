@@ -130,6 +130,26 @@ SHA-256 GLB — `a5a0e36158be5ed3210efd7ff63a8059e8bcb2cc5eccb94e29043a86c133fae
 «Будиль» из библиотеки проекта. Игровые файлы в
 `Assets/TrashHunter/Content/Models/Items/AlarmClock/`.
 
+## Настенные часы из PSX - FREE PACK
+
+Автор — Ghinem. Для ITM-200 использованы корпус `WALLCLOCK`, три
+отдельных узла `WALLCLOCK_HAND_HOUR`, `WALLCLOCK_HAND_MINUTE`,
+`WALLCLOCK_HAND_SECOND` и встроенный PNG `WALLCLOCK_TEXTURE` (256 × 256).
+Файл `PSX_Old_Objects_90s_TV_Room/models/WALLCLOCK.glb` извлечён из
+`PSX_Old_Objects_90s_TV_Room_FREE.zip` (itch.io upload 19702751).
+SHA-256 архива —
+`4A87DCA72098B72AD5A517B58BBA519EB060F8935FA4B49B5569845A71DD6FEE`,
+GLB — `2EE2128DDD1B38B915761688F6405290A92C9E5C47717414119838EAB7C9DBDD`,
+PNG — `3E8EBB50E0B746965AFB083EE352ACCE2F0ABC238FC8E7398F9BDC23620C893E`.
+
+6 декабря 2026 года сверены условия страницы автора и `README.txt` из
+архива. Автор разрешает модификацию и использование в личных и коммерческих
+проектах. Атрибуция добровольна. Перепродажа и распространение моделей
+отдельно или в составе другого набора ассетов запрещены. В Trash-Hunter
+для корпуса и стрелок сохранён исходный атлас, добавлены треснувшее и
+сменное стекло, смываемые пятна и маркировка «Будиль».
+[PSX - FREE PACK — Ghinem](https://ghinem.itch.io/psx-free-pack).
+
 ## Пульт телевизора из PSX - FREE PACK
 
 Автор — Ghinem. Для ITM-180 использованы меш `TVREMOTE` и встроенный PNG

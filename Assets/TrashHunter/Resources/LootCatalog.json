@@ -56,6 +56,7 @@
     {"id": "vcr", "baseValue": 84, "referenceBrandId": "jivisi"},
     {"id": "crt-monitor", "baseValue": 108, "referenceBrandId": "samsunduk"},
     {"id": "desktop-computer", "baseValue": 116, "referenceBrandId": "samsunduk"},
+    {"id": "wall-clock", "baseValue": 34, "referenceBrandId": "budil"},
     {"id": "alarm-clock", "baseValue": 28, "referenceBrandId": "budil"},
     {"id": "tv-remote", "baseValue": 24, "referenceBrandId": "samsunduk"},
     {"id": "speaker", "baseValue": 68, "referenceBrandId": "radioolly"},
@@ -339,6 +340,23 @@
       "condition": "Второй звонок отломан.",
       "inspectionEuler": { "x": 5, "y": 188, "z": 0 },
       "size": { "x": 2, "y": 2 }
+    },
+    {
+      "id": "wall-clock-a",
+      "modelId": "wall-clock",
+      "firstYardOnly": true,
+      "introducedInPile": 20,
+      "name": "Настенные часы",
+      "tier": 2,
+      "conditionDiscount": 12,
+      "lightDirtDiscount": 3,
+      "heavyDirtDiscount": 7,
+      "specialistFee": 8,
+      "specialistSaleValue": 33,
+      "specialistCondition": "Стекло заменено.",
+      "condition": "Стекло треснуло.",
+      "inspectionEuler": { "x": 5, "y": 188, "z": 0 },
+      "size": { "x": 3, "y": 3 }
     },
     {
       "id": "crate-a",

@@ -130,6 +130,13 @@ public static class CheckITM190
     public static void Restore() => CheckItemRoute.Restore();
 }
 
+public static class CheckITM200
+{
+    public static object Prepare(string phase) => CheckItemRoute.Prepare(CheckItemRoute.WallClock, phase);
+    public static Task<object> Run(string phase) => CheckItemRoute.Run(CheckItemRoute.WallClock, phase);
+    public static void Restore() => CheckItemRoute.Restore();
+}
+
 internal static class CheckItemRoute
 {
     internal sealed class RouteItem
@@ -635,8 +642,39 @@ internal static class CheckItemRoute
         EnglishRepairDetail = "The repairer will fit a replacement bell.",
     };
 
-    private const int YardVersion = 19;
-    private const int StandardFinds = 43;
+    internal static readonly RouteItem WallClock = new()
+    {
+        Step = "ITM-200",
+        PreviousVersion = 19,
+        PreviousSlot = "AgentScripts/Fixtures/itm200-first-yard-v19.json",
+        Id = "wall-clock-a",
+        BrandId = "budil",
+        RunId = "00000008000000000000000000000001",
+        Brand = "Будиль",
+        Housing = "WallClockHousing",
+        BrokenPart = "ClockBrokenGlass",
+        RepairedPart = "ClockReplacementGlass",
+        LightLayer = "ClockDirtLight",
+        HeavyLayer = "ClockDirtHeavy",
+        Plate = "WallClockHousing",
+        Ink = "Brand_budil_Ink",
+        Size = new(3, 3),
+        NeedsBackpack = true,
+        DirtyPrice = 15,
+        WashedPrice = 22,
+        RepairFee = 8,
+        RepairedPrice = 33,
+        Damage = "Стекло треснуло.",
+        RepairTitle = "Мастер · Настенные часы",
+        RepairDetail = "Мастер заменит стекло циферблата.",
+        Repaired = "Стекло заменено.",
+        EnglishName = "Wall clock",
+        EnglishDamage = "The glass is cracked.",
+        EnglishRepairDetail = "The repairer will replace the dial glass.",
+    };
+
+    private const int YardVersion = 20;
+    private const int StandardFinds = 44;
     private const int BackpackCost = 45;
     private const int StartingCash = 20;
     private const string SaveDir = "TRASH_HUNTER_EDITOR_SAVE_DIR";
@@ -904,6 +942,16 @@ internal static class CheckItemRoute
                     Vector3.Distance(view.GetComponent<BoxCollider>().size, new Vector3(.103f, .158f, .074f)) < .0005f,
                     "The alarm clock is loose first-yard loot with a measured full-size collider.");
 
+            if (item == WallClock)
+            {
+                var clockSize = view.GetComponent<BoxCollider>().size;
+                var alarmSize = FindItem(search, AlarmClock.Id).GetComponent<BoxCollider>().size;
+                Check(string.IsNullOrEmpty((string)find["package"]) && !(bool)snapshot["secondYard"] &&
+                    Vector3.Distance(clockSize, new Vector3(.306f, .306f, .045f)) < .0005f &&
+                    clockSize.x > 2.5f * alarmSize.x && clockSize.z < alarmSize.z,
+                    "The loose first-yard wall clock is wide and thin beside the alarm clock.");
+            }
+
             Check(Resources.Load<Sprite>("LootIcons/" + id) != null, "The item uses its own inventory sprite.");
             var entrance = player.transform.position;
             await Tap(Key.E);
@@ -913,7 +961,7 @@ internal static class CheckItemRoute
             Check(Vector3.Distance(inside, player.transform.position) > .15f, "The player can move away from the entry landing.");
             if (!heavy)
                 return Report();
-            if ((item == TvRemote || item == AlarmClock) && inside.x - player.transform.position.x < .42f)
+            if ((item == TvRemote || item == AlarmClock || item == WallClock) && inside.x - player.transform.position.x < .42f)
                 await MoveKeys(Key.A, 8);
 
             if (phase == "route")
@@ -953,7 +1001,7 @@ internal static class CheckItemRoute
                     "The first inspection pose faces the label towards the player in reading orientation.");
                 await Capture($"{id}-search-inspection");
             }
-            if (item == Vcr || item == CrtMonitor || item == DesktopComputer || item == Boombox || item == Typewriter || item == Speaker || item == AlarmClock)
+            if (item == Vcr || item == CrtMonitor || item == DesktopComputer || item == Boombox || item == Typewriter || item == Speaker || item == AlarmClock || item == WallClock)
             {
                 var facing = Vector3.Dot(view.transform.forward, -player.ViewCamera.transform.forward);
                 Check(facing > .9f,
@@ -971,7 +1019,7 @@ internal static class CheckItemRoute
             await Frames();
             Check(Quaternion.Angle(orientation, view.transform.rotation) > 5, "Mouse input rotates the held item in inspection.");
             if (item != VhsTape && item != Vcr && item != CrtMonitor && item != DesktopComputer &&
-                item != Boombox && item != Typewriter && item != Speaker && item != TvRemote && item != AlarmClock)
+                item != Boombox && item != Typewriter && item != Speaker && item != TvRemote && item != AlarmClock && item != WallClock)
                 await Capture($"{id}-search-inspection");
             await Tap(Key.Q);
             await Tap(Key.Tab);
@@ -1164,6 +1212,19 @@ internal static class CheckItemRoute
                     dialOffset.z > 0 && dialOffset.y > 0 &&
                     brand.size.magnitude > .025f,
                     "The left bell remains visible and the Budil mark reads on the upper dial.");
+            }
+
+            if (item == WallClock)
+            {
+                var housing = parts[item.Housing].GetComponent<MeshRenderer>();
+                var brand = parts[item.Ink].GetComponent<MeshRenderer>();
+                var positions = model.transform.InverseTransformDirection(brand.bounds.center - housing.bounds.center);
+                var hands = new[] { "HOUR", "MINUTE", "SECOND" };
+                Check(hands.All(hand => parts["WALLCLOCK_HAND_" + hand].gameObject.activeInHierarchy) &&
+                    parts["ClockFractures"].gameObject.activeInHierarchy != repaired &&
+                    parts[repaired ? item.RepairedPart : item.BrokenPart].GetComponent<MeshRenderer>().sharedMaterial.renderQueue >= 3000 &&
+                    housing.sharedMaterial.mainTexture.width == 256 && positions.y > 0 && positions.z > 0,
+                    "Three separate hands and the upper dial mark remain visible under the matching glass state.");
             }
 
             if (item == Microwave)
