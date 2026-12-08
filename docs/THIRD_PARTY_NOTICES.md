@@ -152,6 +152,26 @@ SHA-256 цветовой карты — `b3fd72484d0aa10718cc2fd5bd44b891d478ec8
 защёлка, смываемые пятна и маркировка «Шуруп» из библиотеки проекта.
 Игровые файлы в `Assets/TrashHunter/Content/Models/Items/DeskFan/`.
 
+## Настольный блендер из Low Poly Household Goods
+
+Для ITM-240 использован узел `Cube` из `gltf/blender_01.glb`, архив
+`household_goods.zip` (itch.io upload 4811061). Издатель — mastjie, автор
+по `license.txt` — samusaa. Номер версии на странице отсутствует.
+Страница и архив подтверждают CC0 1.0 Universal. Лицензия разрешает
+адаптацию и коммерческое использование без обязательной атрибуции.
+[Страница набора](https://mastjie.itch.io/low-poly-household-goods) ·
+[CC0 1.0 Universal](https://creativecommons.org/publicdomain/zero/1.0/).
+
+- SHA-256 архива `a14d1d686c7609bdbef2e07676c179cc89f4dc664a7d3af60e88874f467d36ef`.
+- SHA-256 GLB `e1f71d1d019ca4cc50afee2b5f55524039c97f9fa2dad2aecdd99c0278187d66`.
+- SHA-256 `license.txt` `11dc56fe4958395fd0d582e01de5338085a64a9f2de96f74b337efada44c27de`.
+
+Сохранён силуэт корпуса с чашей и ручкой. Крышка выделена отдельно,
+добавлены внутренние стенки чаши, нож, регулятор, мерные риски и шильдик
+«Самсундук». Исходный атлас заменён материалами URP, потёртости и
+смываемые пятна выделены в отдельные слои. Игровые файлы в
+`Assets/TrashHunter/Content/Models/Items/TableBlender/`.
+
 ## Тостер из Low Poly Household Goods
 
 Для ITM-230 использован `gltf/toaster_01.glb`, узел `Cube` из
