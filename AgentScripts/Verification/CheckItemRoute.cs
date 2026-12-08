@@ -151,6 +151,27 @@ public static class CheckITM220
     public static void Restore() => CheckItemRoute.Restore();
 }
 
+public static class CheckITM260
+{
+    public static object Prepare(string phase) => CheckItemRoute.Prepare(CheckItemRoute.LavaLamp, phase);
+    public static Task<object> Run(string phase) => CheckItemRoute.Run(CheckItemRoute.LavaLamp, phase);
+    public static void Restore() => CheckItemRoute.Restore();
+}
+
+public static class CheckITM270
+{
+    public static object Prepare(string phase) => CheckItemRoute.Prepare(CheckItemRoute.Toolbox, phase);
+    public static Task<object> Run(string phase) => CheckItemRoute.Run(CheckItemRoute.Toolbox, phase);
+    public static void Restore() => CheckItemRoute.Restore();
+}
+
+public static class CheckITM250
+{
+    public static object Prepare(string phase) => CheckItemRoute.Prepare(CheckItemRoute.EspressoMachine, phase);
+    public static Task<object> Run(string phase) => CheckItemRoute.Run(CheckItemRoute.EspressoMachine, phase);
+    public static void Restore() => CheckItemRoute.Restore();
+}
+
 public static class CheckITM240
 {
     public static object Prepare(string phase) => CheckItemRoute.Prepare(CheckItemRoute.TableBlender, phase);
@@ -822,8 +843,95 @@ internal static class CheckItemRoute
         EnglishRepairDetail = "The repairer will fit a jar lid.",
     };
 
-    private const int YardVersion = 24;
-    private const int StandardFinds = 48;
+    internal static readonly RouteItem EspressoMachine = new()
+    {
+        Step = "ITM-250",
+        PreviousVersion = 24,
+        PreviousSlot = "AgentScripts/Fixtures/itm250-first-yard-v24.json",
+        NeedsBackpack = true,
+        Id = "espresso-machine-a",
+        BrandId = "samsunduk",
+        RunId = "00000004000000000000000000000001",
+        Brand = "Самсундук",
+        Housing = "EspressoHousing",
+        BrokenPart = "EspressoTrayRails",
+        RepairedPart = "EspressoDripTray",
+        LightLayer = "EspressoDirtLight",
+        HeavyLayer = "EspressoDirtHeavy",
+        Plate = "EspressoBrandPlate",
+        Ink = "Brand_samsunduk_Ink",
+        Size = new(3, 3),
+        DirtyPrice = 37,
+        WashedPrice = 48,
+        RepairFee = 12,
+        RepairedPrice = 70,
+        Damage = "Не хватает поддона для капель.",
+        RepairTitle = "Мастер · Кофеварка",
+        RepairDetail = "Мастер установит поддон для капель.",
+        Repaired = "Поддон установлен.",
+        EnglishName = "Espresso machine",
+        EnglishDamage = "The drip tray is missing.",
+        EnglishRepairDetail = "The repairer will fit a drip tray.",
+    };
+
+    internal static readonly RouteItem LavaLamp = new()
+    {
+        Step = "ITM-260",
+        PreviousVersion = 25,
+        PreviousSlot = "AgentScripts/Fixtures/itm260-first-yard-v25.json",
+        Id = "lava-lamp-a",
+        BrandId = "lampochkin",
+        RunId = "00000004000000000000000000000001",
+        Brand = "Лампочкин",
+        Housing = "LavaBase",
+        BrokenPart = "LavaStopper",
+        RepairedPart = "LavaCap",
+        LightLayer = "LavaDirtLight",
+        HeavyLayer = "LavaDirtHeavy",
+        Plate = "LavaBrandPlate",
+        Ink = "Lampochkin_Ink",
+        Size = new(3, 1),
+        DirtyPrice = 16,
+        WashedPrice = 22,
+        RepairFee = 7,
+        RepairedPrice = 32,
+        Damage = "Нет верхнего колпака.",
+        RepairTitle = "Мастер · Лавовая лампа",
+        RepairDetail = "Мастер установит верхний колпак.",
+        Repaired = "Верхний колпак установлен.",
+        EnglishName = "Lava lamp",
+        EnglishDamage = "The top cap is missing.",
+        EnglishRepairDetail = "The repairer will fit a top cap.",
+    };
+
+    internal static readonly RouteItem Toolbox = new()
+    {
+        Step = "ITM-270",
+        PreviousVersion = 26,
+        PreviousSlot = "AgentScripts/Fixtures/itm260-first-yard-v25.json",
+        Id = "toolbox-a",
+        BrandId = "shurup",
+        RunId = "00000004000000000000000000000001",
+        Brand = "Шуруп",
+        Housing = "default",
+        BrokenPart = "ToolboxLatchBroken",
+        RepairedPart = "ToolboxLatchRepaired",
+        Size = new(2, 1),
+        DirtyPrice = 22,
+        WashedPrice = 28,
+        RepairFee = 6,
+        RepairedPrice = 31,
+        Damage = "Защёлка крышки сломана.",
+        RepairTitle = "Мастер · Металлический ящик",
+        RepairDetail = "Мастер заменит сломанную защёлку крышки.",
+        Repaired = "Защёлка заменена.",
+        EnglishName = "Metal toolbox",
+        EnglishDamage = "The lid latch is broken.",
+        EnglishRepairDetail = "The repairer will replace the broken lid latch.",
+    };
+
+    private const int YardVersion = 27;
+    private const int StandardFinds = 50;
     private const int BackpackCost = 45;
     private const int StartingCash = 20;
     private const string SaveDir = "TRASH_HUNTER_EDITOR_SAVE_DIR";
@@ -973,6 +1081,11 @@ internal static class CheckItemRoute
                     $"A fresh Play session restores the same item, condition and brand at {salePrice} rubles.");
                 await Tap(Key.Enter);
                 View(Counter(session), false, false, canRepair);
+                if (item == LavaLamp)
+                {
+                    await Capture($"{id}-counter");
+                    await CheckLavaMotion(Counter(session));
+                }
                 if (!canRepair)
                 {
                     TextIncludes("VHS-кассета", item.Damage, $"{salePrice} ₽");
@@ -983,6 +1096,8 @@ internal static class CheckItemRoute
                 session = await SettlementReady("Home");
                 await Tap(Key.B);
                 View(Bench(session), false, false, canRepair);
+                if (item == LavaLamp)
+                    await CheckLavaMotion(Bench(session));
                 TextIncludes(canRepair ? item.Repaired : item.Damage);
                 if (canRepair)
                     await Capture($"{id}-repaired-bench");
@@ -991,13 +1106,30 @@ internal static class CheckItemRoute
                     await ViewRemoteBack(session);
                 await CloseUp();
                 await Capture(canRepair ? $"{id}-repaired-detail" : $"{id}-bench-detail");
+                if (item == LavaLamp)
+                {
+                    var light = Bench(session).GetComponentInChildren<Light>();
+                    light.enabled = false;
+                    try
+                    {
+                        await Capture($"{id}-repaired-detail-bulb-off");
+                    }
+                    finally
+                    {
+                        light.enabled = true;
+                    }
+                }
                 await Tap(Key.Q);
                 await Tap(Key.Escape);
                 await Tap(Key.T);
                 session = await SettlementReady("Trader");
                 await Tap(Key.Enter);
-                View(Counter(session), false, false, canRepair);
+                var displayed = Counter(session);
+                View(displayed, false, false, canRepair);
                 await Tap(Key.Enter);
+                if (item == LavaLamp)
+                    Check(!displayed.GetComponentInChildren<Light>(true).isActiveAndEnabled,
+                        "The light goes out when the sold lava lamp leaves the counter.");
                 Check(state.Home.Count == 0 && state.Balance == soldCash && (int)Read(slot)["cash"] == soldCash &&
                     !Read(slot)["home"].Any(), $"Sale pays {salePrice} rubles exactly once and persists the empty stock.");
                 return Report();
@@ -1121,6 +1253,16 @@ internal static class CheckItemRoute
                     Vector3.Distance(view.GetComponent<BoxCollider>().size, new Vector3(.178f, .349f, .146f)) < .0005f,
                     "The blender is loose first-yard loot with a collider enclosing the fitted lid.");
 
+            if (item == EspressoMachine)
+                Check(string.IsNullOrEmpty((string)find["package"]) && !(bool)snapshot["secondYard"] &&
+                    Vector3.Distance(view.GetComponent<BoxCollider>().size, new Vector3(.338f, .4124f, .5494f)) < .0005f,
+                    "The espresso machine is loose first-yard loot at full scale.");
+
+            if (item == LavaLamp)
+                Check(string.IsNullOrEmpty((string)find["package"]) && !(bool)snapshot["secondYard"] &&
+                    Vector3.Distance(view.GetComponent<BoxCollider>().size, new Vector3(.148f, .432f, .148f)) < .0005f,
+                    "The lava lamp is loose first-yard loot at full scale.");
+
             Check(Resources.Load<Sprite>("LootIcons/" + id) != null, "The item uses its own inventory sprite.");
             var entrance = player.transform.position;
             await Tap(Key.E);
@@ -1130,7 +1272,7 @@ internal static class CheckItemRoute
             Check(Vector3.Distance(inside, player.transform.position) > .15f, "The player can move away from the entry landing.");
             if (!heavy)
                 return Report();
-            if ((item == TvRemote || item == AlarmClock || item == WallClock || item == DeskFan || item == ElectricKettle || item == Toaster || item == TableBlender) && inside.x - player.transform.position.x < .42f)
+            if ((item == TvRemote || item == AlarmClock || item == WallClock || item == DeskFan || item == ElectricKettle || item == Toaster || item == TableBlender || item == EspressoMachine || item == LavaLamp) && inside.x - player.transform.position.x < .42f)
                 await MoveKeys(Key.A, 8);
 
             if (phase == "route")
@@ -1172,7 +1314,7 @@ internal static class CheckItemRoute
             }
             var facesPlayer = item == Vcr || item == CrtMonitor || item == DesktopComputer || item == Boombox ||
                 item == Typewriter || item == Speaker || item == AlarmClock || item == WallClock ||
-                item == DeskFan || item == ElectricKettle || item == Toaster || item == TableBlender;
+                item == DeskFan || item == ElectricKettle || item == Toaster || item == TableBlender || item == EspressoMachine || item == LavaLamp;
             if (facesPlayer)
             {
                 var facing = Vector3.Dot(view.transform.forward, -player.ViewCamera.transform.forward);
@@ -1264,10 +1406,19 @@ internal static class CheckItemRoute
             session = await SettlementReady("Trader");
             await Tap(Key.Enter);
             View(Counter(session), false, false, false);
+            if (item == LavaLamp)
+            {
+                var drop = Counter(session).GetComponentsInChildren<Transform>().Single(part => part.name == "LavaWaxLower");
+                var still = drop.localPosition;
+                await Frames(15);
+                Check(still == drop.localPosition, "The cold wax stays still before repair.");
+            }
             await Tap(Key.M);
             TextIncludes(item.RepairTitle, item.RepairDetail);
             await Tap(Key.Enter);
             View(Counter(session), false, false, true);
+            if (item == LavaLamp)
+                await CheckLavaMotion(Counter(session));
             TextIncludes(item.Repaired);
             Check(Flag(state.Home.Single(), "IsRepaired") && state.Balance == repairedCash && state.Quote(state.Home.Single()).Price == item.RepairedPrice,
                 $"Specialist work costs {item.RepairFee} rubles, repairs the part and raises the quote to {item.RepairedPrice} rubles.");
@@ -1475,6 +1626,46 @@ internal static class CheckItemRoute
                     "The motor socket, handle and wear stay visible; the front badge sits below the jar and the lid fits its rim.");
             }
 
+            if (item == LavaLamp)
+            {
+                var vessel = parts["LavaVessel"].GetComponent<MeshRenderer>();
+                var plate = parts[item.Plate].GetComponent<MeshRenderer>().bounds;
+                var ink = parts[item.Ink].GetComponent<MeshRenderer>().bounds;
+                var wax = parts.Values.Where(part => part.name.StartsWith("LavaWax", StringComparison.Ordinal))
+                    .Select(part => part.GetComponent<MeshRenderer>()).ToArray();
+                var bulb = model.GetComponentInChildren<Light>(true);
+                var effect = model.GetComponentInChildren<LavaLampEffect>(true);
+                Check(vessel.gameObject.activeInHierarchy && vessel.sharedMaterial.renderQueue >= 3000 &&
+                    wax.Length == 5 && wax.All(blob => blob.gameObject.activeInHierarchy &&
+                        blob.sharedMaterial.IsKeywordEnabled("_EMISSION") == repaired) &&
+                    bulb != null && bulb.type == LightType.Point && bulb.intensity > 0f && bulb.isActiveAndEnabled == repaired &&
+                    parts["LavaWear"].gameObject.activeInHierarchy &&
+                    ink.size.magnitude > .043f && model.transform.InverseTransformDirection(ink.center - plate.center).z > 0,
+                    $"The glass, wax and front mark are visible. Repaired={repaired}, " +
+                    $"emissive wax={wax.Count(blob => blob.sharedMaterial.IsKeywordEnabled("_EMISSION"))}/{wax.Length}, " +
+                    $"light={bulb?.type}/{bulb?.isActiveAndEnabled}, effect={effect?.isActiveAndEnabled}, material={wax[0].sharedMaterial.name}.");
+            }
+
+            if (item == EspressoMachine)
+            {
+                var housing = parts[item.Housing].GetComponent<MeshRenderer>();
+                var plate = parts[item.Plate].GetComponent<MeshRenderer>().bounds;
+                var ink = parts[item.Ink].GetComponent<MeshRenderer>().bounds;
+                var tray = parts[item.RepairedPart].GetComponent<MeshRenderer>().bounds;
+                var baseBounds = parts["EspressoTrayBase"].GetComponent<MeshRenderer>().bounds;
+                Check(parts["EspressoTrayBase"].gameObject.activeInHierarchy &&
+                    parts["EspressoGauge"].gameObject.activeInHierarchy &&
+                    parts["EspressoWear"].gameObject.activeInHierarchy &&
+                    parts["EspressoTrayGrille"].gameObject.activeInHierarchy == repaired &&
+                    housing.sharedMaterial.shader.name == "Universal Render Pipeline/Lit" &&
+                    housing.sharedMaterial.GetFloat("_Metallic") < .30f &&
+                    housing.sharedMaterial.GetFloat("_Smoothness") < .35f &&
+                    model.transform.InverseTransformDirection(ink.center - plate.center).z > 0 &&
+                    ink.size.magnitude > .05f &&
+                    model.transform.InverseTransformDirection(tray.center - baseBounds.center).y > .01f,
+                    "The satin body retains its gauge, scuffs and front badge. A fitted tray covers the exposed rails.");
+            }
+
             if (item == Microwave)
                 Check(parts["MicrowaveDoor"].TryGetComponent<MeshRenderer>(out var door) &&
                       door.sharedMaterials.Length == 2 && door.sharedMaterials[1].renderQueue >= 3000 &&
@@ -1608,6 +1799,16 @@ internal static class CheckItemRoute
             await Frames();
             ScreenCapture.CaptureScreenshot(Path.Combine(folder, name + ".png"));
             await Frames();
+        }
+
+        async Task CheckLavaMotion(GameObject model)
+        {
+            var drop = model.GetComponentsInChildren<Transform>().Single(part => part.name == "LavaWaxLower");
+            var y = drop.localPosition.y;
+            var scale = drop.localScale;
+            await Wait.Until(() => Mathf.Abs(drop.localPosition.y - y) > .003f && (drop.localScale - scale).magnitude > .015f,
+                because: "the warm wax drifts and stretches across rendered frames");
+            Check(true, "Repaired wax moves more than 3 mm and visibly stretches with time.");
         }
 
         async Task Tap(Key key) => await MoveKeys(key, 3);

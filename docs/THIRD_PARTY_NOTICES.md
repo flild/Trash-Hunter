@@ -472,3 +472,64 @@ SHA-256 `9416d18230363811b153433f8f60c8c731910720de8065d4dde8b84f01f0883d`.
 упрощены мелкие звенья механизма, адаптированы отделка и точка привязки,
 добавлены сломанный рычаг каретки, смываемые пятна и клеймо «Сейкол».
 Игровые файлы в `Assets/TrashHunter/Content/Models/Items/Typewriter/`.
+
+## Кофеварка Vinish Kitchen
+
+«Espresso Machine» by vinish.dev, CC BY 4.0. Атрибуция из поля
+`asset.copyright` исходного `espresso-machine.glb` из набора Kitchen.
+
+[Страница Kitchen](https://vinish.dev/free-3d-models/kitchen#espresso-machine) ·
+[Исходный GLB](https://models.vinish.dev/kitchen/espresso-machine.glb) ·
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+
+SHA-256 `b1c6c265cbb678b8752a9cebed7863a4a4817fb6bad8a665a12d6e3adb628fbe`.
+Из узла `Espresso_Machine` использованы корпус, манометр, паровая трубка,
+рукоятка и поддон с решёткой. Чашка и кофе удалены. Изменены отделка
+и точка привязки. Добавлены основание поддона, следы износа, смываемые
+пятна и передняя табличка с маркой проекта.
+Игровые файлы в `Assets/TrashHunter/Content/Models/Items/EspressoMachine/`.
+
+## Лавовая лампа Grab3D
+
+**Grab3D, Lava Lamp, Cozy Home Kit, публикация 26 сентября 2026 года.**
+`LICENSE.txt` подтверждает CC0 1.0 для моделей, текстур и изображений.
+Разрешено коммерческое использование. Обязательной атрибуции нет.
+Поля источника, даты и лицензии в GLB сверены с манифестом.
+Grab3D сообщает о процедурной генерации через Blender и использовании
+ИИ-помощника при написании скриптов.
+
+[Страница модели](https://grab3d.com/models/furniture/lava-lamp/) ·
+[Исходный GLB](https://grab3d.com/dl/lava-lamp/lava-lamp.glb) ·
+[LICENSE.txt](https://grab3d.com/dl/lava-lamp/LICENSE.txt) ·
+[Манифест](https://grab3d.com/dl/lava-lamp/manifest.json) ·
+[CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
+
+| Файл | SHA-256 |
+|---|---|
+| `lava-lamp.glb` | `9e64bbea7ee7ae3173210a139994845c94392a2e77719a7b74d0d0d420652e54` |
+| `LICENSE.txt` | `01908a56d6cada52704b20c5094c2aa16c9d8be6f124349c986764067abfd921` |
+| `manifest.json` | `ae97a3adacfef1fa3a9128b940e06e21ee381caf39e445ee20e095d34cb8467f` |
+
+Имя, размер 738 708 байт и 16 132 треугольника в GLB совпали с манифестом.
+Использованы отдельные части корпуса, плафона и воска. Геометрия упрощена,
+сетевой шнур исключён, исходные PBR-карты заменены материалами проекта.
+Игровые файлы в `Assets/TrashHunter/Content/Models/Items/LavaLamp/`.
+
+## Металлический ящик из PSX Industrial Props Vol. 1
+
+**Big Fat Caracal, PSX Industrial Props Vol. 1, версия 1.0.0.** Для ITM-270
+использован только `glb/toolbox_red.glb` и соответствующая карта
+`tex_hazard_red.png`, экспортированные также в OBJ/MTL для импорта Unity.
+Приложенный `LICENSE_CC0.txt` подтверждает CC0 1.0 Universal для моделей и
+текстур. [Страница автора](https://bigfatcaracal.itch.io/psx-industrial-props-vol-1) ·
+[CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
+
+- SHA-256 архива `7521f8c62924d2b2e8cb6f2ddfcb97258916dd0a941f395c65df09341dacbdcb`.
+- SHA-256 GLB `02c3e92b74cdd5aa34efb3446ffd165466156fbff4d1f64c408003efb8fb3f46`.
+- SHA-256 OBJ `6298edc55050ac499dd0ec8f00481e346aca9fd00c189142bb9048847a1416f7`.
+- SHA-256 карты `785ba3d780063664e3ed00ef56380264ce4f27e20c17cb622f3be0120e5fc6ca`.
+
+В игре сохранён красный корпус с ручкой и штампом. Добавлена отдельная
+геометрия защёлки для повреждённого и исправного состояния, а открытие крышки
+отложено до общего механизма открываемых предметов. Игровые файлы находятся в
+`Assets/TrashHunter/Content/Models/Items/Toolbox/`.
