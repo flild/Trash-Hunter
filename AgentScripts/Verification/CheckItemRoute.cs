@@ -165,6 +165,13 @@ public static class CheckITM270
     public static void Restore() => CheckItemRoute.Restore();
 }
 
+public static class CheckITM280
+{
+    public static object Prepare(string phase) => CheckItemRoute.Prepare(CheckItemRoute.Wrench, phase);
+    public static Task<object> Run(string phase) => CheckItemRoute.Run(CheckItemRoute.Wrench, phase);
+    public static void Restore() => CheckItemRoute.Restore();
+}
+
 public static class CheckITM250
 {
     public static object Prepare(string phase) => CheckItemRoute.Prepare(CheckItemRoute.EspressoMachine, phase);
@@ -930,7 +937,35 @@ internal static class CheckItemRoute
         EnglishRepairDetail = "The repairer will replace the broken lid latch.",
     };
 
-    private const int YardVersion = 27;
+    internal static readonly RouteItem Wrench = new()
+    {
+        Step = "ITM-280",
+        PreviousVersion = 27,
+        PreviousSlot = "AgentScripts/Fixtures/itm260-first-yard-v25.json",
+        Id = "wrench-a",
+        BrandId = "shurup",
+        RunId = "00000004000000000000000000000001",
+        Brand = "Шуруп",
+        Housing = "WrenchBody",
+        BrokenPart = "WrenchJawDamaged",
+        RepairedPart = "WrenchJawRepaired",
+        LightLayer = "WrenchDirtLight",
+        HeavyLayer = "WrenchDirtHeavy",
+        Size = new(1, 2),
+        DirtyPrice = 12,
+        WashedPrice = 15,
+        RepairFee = 5,
+        RepairedPrice = 22,
+        Damage = "Губки ключа погнуты.",
+        RepairTitle = "Мастер · Гаечный ключ",
+        RepairDetail = "Мастер выправит губки ключа.",
+        Repaired = "Губки ключа выправлены.",
+        EnglishName = "Wrench",
+        EnglishDamage = "The wrench jaws are bent.",
+        EnglishRepairDetail = "The repairer will straighten the wrench jaws.",
+    };
+
+    private const int YardVersion = 28;
     private const int StandardFinds = 50;
     private const int BackpackCost = 45;
     private const int StartingCash = 20;

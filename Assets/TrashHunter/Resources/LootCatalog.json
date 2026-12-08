@@ -59,6 +59,7 @@
     {"id": "toaster", "baseValue": 36, "referenceBrandId": "samsunduk"},
     {"id": "lava-lamp", "baseValue": 34, "referenceBrandId": "lampochkin"},
     {"id": "toolbox", "baseValue": 35, "referenceBrandId": "shurup"},
+    {"id": "wrench", "baseValue": 18, "referenceBrandId": "shurup"},
     {"id": "espresso-machine", "baseValue": 72, "referenceBrandId": "samsunduk"},
     {"id": "table-blender", "baseValue": 48, "referenceBrandId": "samsunduk"},
     {"id": "electric-kettle", "baseValue": 42, "referenceBrandId": "samsunduk"},
@@ -483,6 +484,23 @@
       "condition": "Защёлка крышки сломана.",
       "inspectionEuler": { "x": 12, "y": 190, "z": 0 },
       "size": { "x": 2, "y": 1 }
+    },
+    {
+      "id": "wrench-a",
+      "modelId": "wrench",
+      "firstYardOnly": true,
+      "introducedInPile": 28,
+      "name": "Гаечный ключ",
+      "tier": 1,
+      "conditionDiscount": 7,
+      "lightDirtDiscount": 2,
+      "heavyDirtDiscount": 4,
+      "specialistFee": 5,
+      "specialistSaleValue": 22,
+      "specialistCondition": "Губки ключа выправлены.",
+      "condition": "Губки ключа погнуты.",
+      "inspectionEuler": { "x": 12, "y": 190, "z": 0 },
+      "size": { "x": 1, "y": 2 }
     },
     {
       "id": "crate-a",

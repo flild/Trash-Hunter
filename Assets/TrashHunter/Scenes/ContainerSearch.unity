@@ -5741,6 +5741,158 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 578842001}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!1001 &585899358
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 1081578370}
+    m_Modifications:
+    - target: {fileID: 2838150656717008756, guid: 480cae58dfe3fcc4483a25b0c404ade5, type: 3}
+      propertyPath: m_Name
+      value: Wrench
+      objectReference: {fileID: 0}
+    - target: {fileID: 3442833241573820407, guid: 480cae58dfe3fcc4483a25b0c404ade5, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0.71000004
+      objectReference: {fileID: 0}
+    - target: {fileID: 3442833241573820407, guid: 480cae58dfe3fcc4483a25b0c404ade5, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0.625
+      objectReference: {fileID: 0}
+    - target: {fileID: 3442833241573820407, guid: 480cae58dfe3fcc4483a25b0c404ade5, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 3.26
+      objectReference: {fileID: 0}
+    - target: {fileID: 3442833241573820407, guid: 480cae58dfe3fcc4483a25b0c404ade5, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 3442833241573820407, guid: 480cae58dfe3fcc4483a25b0c404ade5, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3442833241573820407, guid: 480cae58dfe3fcc4483a25b0c404ade5, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3442833241573820407, guid: 480cae58dfe3fcc4483a25b0c404ade5, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3442833241573820407, guid: 480cae58dfe3fcc4483a25b0c404ade5, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3442833241573820407, guid: 480cae58dfe3fcc4483a25b0c404ade5, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3442833241573820407, guid: 480cae58dfe3fcc4483a25b0c404ade5, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 2838150656717008756, guid: 480cae58dfe3fcc4483a25b0c404ade5, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 585899363}
+    - targetCorrespondingSourceObject: {fileID: 2838150656717008756, guid: 480cae58dfe3fcc4483a25b0c404ade5, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 585899362}
+    - targetCorrespondingSourceObject: {fileID: 2838150656717008756, guid: 480cae58dfe3fcc4483a25b0c404ade5, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 585899361}
+  m_SourcePrefab: {fileID: 100100000, guid: 480cae58dfe3fcc4483a25b0c404ade5, type: 3}
+--- !u!1 &585899359 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 2838150656717008756, guid: 480cae58dfe3fcc4483a25b0c404ade5, type: 3}
+  m_PrefabInstance: {fileID: 585899358}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &585899360 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 3442833241573820407, guid: 480cae58dfe3fcc4483a25b0c404ade5, type: 3}
+  m_PrefabInstance: {fileID: 585899358}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &585899361
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 585899359}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 89e92046210c3a2429e9d4f8ce513ec6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TrashHunter.SearchItem
+  itemId: wrench-a
+  bagLabel: "\u0413\u0430\u0435\u0447\u043D\u044B\u0439 \u043A\u043B\u044E\u0447"
+  packageClosure: {fileID: 0}
+  packageInterior: {fileID: 0}
+  alternatePose: {fileID: 0}
+  thirdPose: {fileID: 0}
+  lampShell: []
+  secondLayoutFinish: {fileID: 0}
+  displayName: 
+  bagSize: {x: 0, y: 0}
+  baseValue: 0
+  conditionDiscount: 0
+  tier: 0
+  packageContents: []
+  saleCondition: 
+  legacyLayoutOnly: 0
+--- !u!65 &585899362
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 585899359}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 0.048, y: 0.2404, z: 0.012}
+  m_Center: {x: 0, y: 0.1202, z: 0}
+--- !u!54 &585899363
+Rigidbody:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 585899359}
+  serializedVersion: 5
+  m_Mass: 0.18
+  m_LinearDamping: 0
+  m_AngularDamping: 0.05
+  m_CenterOfMass: {x: 0, y: 0, z: 0}
+  m_InertiaTensor: {x: 1, y: 1, z: 1}
+  m_InertiaRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ImplicitCom: 1
+  m_ImplicitTensor: 1
+  m_UseGravity: 1
+  m_IsKinematic: 0
+  m_Interpolate: 0
+  m_Constraints: 0
+  m_CollisionDetection: 2
 --- !u!1 &593384396
 GameObject:
   m_ObjectHideFlags: 0
@@ -12344,6 +12496,7 @@ Transform:
   - {fileID: 1662101309}
   - {fileID: 691836492}
   - {fileID: 368508257}
+  - {fileID: 585899360}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1091594584
@@ -21479,6 +21632,7 @@ MonoBehaviour:
   - {fileID: 1662101310}
   - {fileID: 691836493}
   - {fileID: 368508258}
+  - {fileID: 585899361}
   starterBag: {fileID: 978394220}
   radioInspectionPrefab: {fileID: 4261918748164366935, guid: 68addb77976b195448662de036cdcf3e, type: 3}
   rimReach: 1.15

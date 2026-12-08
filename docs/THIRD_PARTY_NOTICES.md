@@ -110,6 +110,23 @@ SHA-256 файла Blender —
 [PSX Retro Props Pack — Lewie](https://lewie-kowalski.itch.io/psx-retro-props-pack) ·
 [CC0 1.0 Universal](https://creativecommons.org/publicdomain/zero/1.0/).
 
+## Гаечный ключ из PSX Retro Props Pack
+
+Автор — Lewie. Для ITM-280 использован объект `Wrench` из
+`retro_props/Source/retro_props.blend`. Архив `retro_props.zip` (itch.io,
+upload 16841027) имеет SHA-256
+`0adc4fc66c2840ded23006929580be7402b6aad98f6358e0384f34277f7350a3`;
+локальный Blender-файл —
+`27de06c79dfa7f21081feaac8aef836a6a6d88361c801eb0ee62ea3135519fe4`.
+Модель масштабирована и ориентирована для игры, экспортирована в FBX,
+получила отдельные состояния губок, слои грязи, марку и иконку.
+
+Условия CC0 сверены на странице автора и в `retro_props/retro_props_lists.txt`.
+Разрешены коммерческое использование, изменения и распространение.
+Атрибуция добровольна.
+[PSX Retro Props Pack — Lewie](https://lewie-kowalski.itch.io/psx-retro-props-pack) ·
+[CC0 1.0 Universal](https://creativecommons.org/publicdomain/zero/1.0/).
+
 ## Будильник из Room Table Clock Kit
 
 Издатель — Free Game 3D Assets. Набор `room-table-clock-kit`, версия
