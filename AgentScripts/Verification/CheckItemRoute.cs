@@ -273,6 +273,14 @@ public static class CheckITM310
     public static void Restore() => CheckItemRoute.Restore();
 }
 
+public static class CheckITM320
+{
+    public static object PrepareRoute() => CheckItemRoute.Prepare(CheckItemRoute.Scissors, "route");
+    public static Task<object> RunRoute() => CheckItemRoute.Run(CheckItemRoute.Scissors, "route");
+    public static Task<object> RunResume() => CheckItemRoute.Run(CheckItemRoute.Scissors, "resume");
+    public static void Restore() => CheckItemRoute.Restore();
+}
+
 public static class CheckITM250
 {
     public static object Prepare(string phase) => CheckItemRoute.Prepare(CheckItemRoute.EspressoMachine, phase);
@@ -1116,8 +1124,22 @@ internal static class CheckItemRoute
         EnglishDamage = string.Empty,
     };
 
-    private const int YardVersion = 31;
-    private const int StandardFinds = 55;
+    internal static readonly RouteItem Scissors = new()
+    {
+        Step = "ITM-320",
+        PreviousVersion = 31,
+        Id = "scissors-a",
+        RunId = "00000004100000000000000000000004",
+        Brand = "Ножницы",
+        Damage = "Перекошен шарнир.",
+        Size = new(1, 2),
+        DirtyPrice = 10,
+        EnglishName = "Scissors",
+        EnglishDamage = "Bent hinge.",
+    };
+
+    private const int YardVersion = 32;
+    private const int StandardFinds = 56;
     private const int BackpackCost = 45;
     private const int StartingCash = 20;
     private const string SaveDir = "TRASH_HUNTER_EDITOR_SAVE_DIR";
@@ -1460,6 +1482,15 @@ internal static class CheckItemRoute
                     Vector3.Distance(view.GetComponent<BoxCollider>().size, new Vector3(.148f, .432f, .148f)) < .0005f,
                     "The lava lamp is loose first-yard loot at full scale.");
 
+            if (item == Scissors)
+            {
+                var collider = view.GetComponent<BoxCollider>();
+                var expectedSize = new Vector3(.19568f, .02944f, .10713f);
+                Check(string.IsNullOrEmpty((string)find["package"]) &&
+                    Vector3.Distance(collider.size, expectedSize) < .001f,
+                    "The scissors spawn loose with a collider fitted to the bent model.");
+            }
+
             if (item == BowSaw)
                 Check(string.IsNullOrEmpty((string)find["package"]) &&
                     Vector3.Distance(view.GetComponent<BoxCollider>().size, new Vector3(.358f, .175f, .016f)) < .001f &&
@@ -1549,10 +1580,13 @@ internal static class CheckItemRoute
                     "The initial inspection pose shows the remote's button face.");
                 await Capture($"{id}-search-inspection");
             }
+            if (item == Scissors)
+                await Capture($"{id}-search-inspection");
+
             InputSystem.QueueDeltaStateEvent(mouse.delta, new Vector2(58, -16));
             await Frames();
             Check(Quaternion.Angle(orientation, view.transform.rotation) > 5, "Mouse input rotates the held item in inspection.");
-            if (item != VhsTape && item != TvRemote && !facesPlayer)
+            if (item != VhsTape && item != TvRemote && item != Scissors && !facesPlayer)
                 await Capture($"{id}-search-inspection");
             await Tap(Key.Q);
             await Tap(Key.Tab);
@@ -1672,6 +1706,19 @@ internal static class CheckItemRoute
         void View(GameObject model, bool light, bool heavy, bool repaired)
         {
             var parts = model.GetComponentsInChildren<Transform>(true).ToDictionary(part => part.name);
+            if (item == Scissors)
+            {
+                var body = parts["ScissorsBody"];
+                var lever = parts["ScissorsLever"];
+                var material = body.GetComponent<MeshRenderer>().sharedMaterial;
+                var bend = Quaternion.Angle(body.rotation, lever.rotation);
+                Check(body.gameObject.activeInHierarchy && lever.gameObject.activeInHierarchy &&
+                    Mathf.Abs(bend - 9f) < .1f &&
+                    material.IsKeywordEnabled("_METALLICSPECGLOSSMAP") &&
+                    material.GetTexture("_MetallicGlossMap") != null,
+                    $"{model.scene.name}: both scissors halves, the bent hinge and the metal/plastic map are present.");
+                return;
+            }
             if (item == TireWrench || item == WoodenHammer || item == BowSaw)
             {
                 var renderers = model.GetComponentsInChildren<MeshRenderer>(true);

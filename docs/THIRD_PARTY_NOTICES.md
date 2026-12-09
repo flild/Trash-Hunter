@@ -169,6 +169,30 @@ SHA-256 минимального игрового Blender-исходника `So
 указывает CC0. Коммерческое использование, изменения и распространение разрешены,
 атрибуция добровольна. [CC0 1.0 Universal](https://creativecommons.org/publicdomain/zero/1.0/).
 
+## Ножницы Office Scissors из Cozy Office Kit
+
+Автор и издатель — Grab3D. В ITM-320 использован `scissors.glb` со страницы
+Office Scissors от 26 октября 2026 года. Исходные меши `scissors_body`,
+`scissors_lever` и их карты цвета, металличности и шероховатости адаптированы
+для модели с перекошенным шарниром и URP. Манифест описывает процедурное
+создание в Blender с помощью ИИ при написании скриптов.
+
+| Файл | SHA-256 |
+|---|---|
+| Исходный `scissors.glb` | `93c86d24c987ca62dfc5d48f3cf316d143c2bb6113ad46e5e211f6decfe9439a` |
+| Игровой `Export/Scissors.fbx` | `70690022bf73ed96617c1612b2b95a81c9483c4e502c495ff7272b332133f822` |
+| `Source~/Scissors.blend` | `1e6d13b0e38363c6ef8ca700d4c5ea4a295712f8e270323f4b97237707e6b7b1` |
+| `Textures/ScissorsBaseColor.png` | `3727bc3d9eb74908bf3eb9a2b43117b46f2a3bf01262ffe2f2dad82869b228d9` |
+| `Textures/ScissorsMetallicSmoothness.png` | `bcd697c23ae7af125dfdf8e32f4fbcd927225ca5e6f01b7e7572a5f0e97df503` |
+
+Игровые файлы лежат в `Assets/TrashHunter/Content/Models/Items/Scissors/`.
+Поставщик распространяет модель и текстуры по CC0 1.0. Коммерческое
+использование, адаптация и распространение разрешены, атрибуция добровольна.
+[Страница модели](https://grab3d.com/models/props/scissors/) ·
+[Лицензия поставщика](https://grab3d.com/dl/scissors/LICENSE.txt) ·
+[Манифест](https://grab3d.com/dl/scissors/manifest.json) ·
+[CC0 1.0 Universal](https://creativecommons.org/publicdomain/zero/1.0/).
+
 ## Будильник из Room Table Clock Kit
 
 Издатель — Free Game 3D Assets. Набор `room-table-clock-kit`, версия

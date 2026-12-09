@@ -52,6 +52,10 @@
 | `F:\System\Temp\opencode\itm290-retro_props.fbx` | Временная копия FBX моделей Lewie для осмотра `Tire Wrench` через штатный импортёр Blender; удалить после проверки. |
 | `Logs/ITM-310/` | Изолированный слот, результаты route/resume и кадры лучковой пилы. |
 | `Logs/ItemRoutes/CheckITM310-896559918bc54641980887518dc5acec/` | JSON-результаты итогового route/resume ITM-310. |
+| `Logs/ITM-320/` | Исходники Lewie и Grab3D, рабочий авторинг, изолированные слоты, кадры и результаты проверки второго двора. |
+| `Logs/ItemRoutes/CheckITM320-eb27397f958345da89d6c84365cda057/` | Диагностика запуска до окончания перекомпиляции Editor. |
+| `Logs/ItemRoutes/CheckITM320-6e56386da644421590580f4d1078e1b3/` | Route/resume до визуальной доработки материала. |
+| `Logs/ItemRoutes/CheckITM320-78ad3e17f18d40a1aa32342f1de874c4/` | JSON-результаты итогового route/resume ITM-320. |
 
 ## Сохраняемые файлы
 
