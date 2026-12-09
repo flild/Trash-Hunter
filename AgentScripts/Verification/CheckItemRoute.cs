@@ -237,9 +237,11 @@ public static class CheckITM280
 
     public static object Prepare(string phase) => CheckItemRoute.Prepare(CheckItemRoute.Wrench, phase);
     public static object PrepareRoute() => CheckItemRoute.Prepare(CheckItemRoute.Wrench, "route");
+    public static object PreparePrevious() => CheckItemRoute.Prepare(CheckItemRoute.Wrench, "previous");
     public static Task<object> Run(string phase) => CheckItemRoute.Run(CheckItemRoute.Wrench, phase);
     public static Task<object> RunRoute() => CheckItemRoute.Run(CheckItemRoute.Wrench, "route");
     public static Task<object> RunResume() => CheckItemRoute.Run(CheckItemRoute.Wrench, "resume");
+    public static Task<object> RunPrevious() => CheckItemRoute.Run(CheckItemRoute.Wrench, "previous");
     public static void Restore() => CheckItemRoute.Restore();
 }
 
@@ -1020,8 +1022,8 @@ internal static class CheckItemRoute
     internal static readonly RouteItem Wrench = new()
     {
         Step = "ITM-280",
-        PreviousVersion = 27,
-        PreviousSlot = "AgentScripts/Fixtures/itm260-first-yard-v25.json",
+        PreviousVersion = 26,
+        PreviousSlot = "AgentScripts/Fixtures/itm280-first-yard-v26.json",
         Id = "wrench-a",
         BrandId = "shurup",
         RunId = "00000004000000000000000000000001",

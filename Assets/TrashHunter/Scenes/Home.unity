@@ -2834,7 +2834,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 3442833241573820407, guid: 480cae58dfe3fcc4483a25b0c404ade5, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 3.346414
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 3442833241573820407, guid: 480cae58dfe3fcc4483a25b0c404ade5, type: 3}
       propertyPath: m_LocalPosition.z

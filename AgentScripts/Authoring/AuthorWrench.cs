@@ -47,9 +47,9 @@ public static class AuthorWrench
         importer.importCameras = false;
         importer.importLights = false;
         importer.SaveAndReimport();
-        var steel = Material("Wrench steel", new Color(.28f, .30f, .29f), .34f, .78f);
-        var worn = Material("Worn jaw", new Color(.18f, .19f, .18f), .50f, .62f);
-        var dirt = Material("Grip dirt", new Color(.18f, .10f, .045f), .90f, 0f);
+        var steel = Material("Wrench steel", new Color(.43f, .46f, .45f), .45f, .45f);
+        var stamp = Material("Worn jaw", new Color(.08f, .09f, .09f), .65f, .05f);
+        var dirt = Material("Grip dirt", new Color(.23f, .115f, .051f), .90f, 0f);
         var scene = EditorSceneManager.NewPreviewScene();
         try
         {
@@ -59,21 +59,24 @@ public static class AuthorWrench
             PrefabUtility.UnpackPrefabInstance(model, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
             model.name = "WrenchBody";
             model.transform.SetParent(root.transform, false);
-            var renderer = model.GetComponentInChildren<MeshRenderer>(true) ?? throw new InvalidOperationException("Wrench FBX has no renderer.");
-            renderer.sharedMaterial = steel;
-
-            var jawDamaged = Cube(root.transform, "WrenchJawDamaged", new Vector3(.001f, .222f, .001f), new Vector3(.022f, .027f, .012f), worn, scene);
-            var jawRepaired = Cube(root.transform, "WrenchJawRepaired", new Vector3(.001f, .222f, .001f), new Vector3(.031f, .027f, .012f), steel, scene);
+            var jawDamaged = SetFinish(model, "WrenchJawDamaged", steel);
+            var jawRepaired = SetFinish(model, "WrenchJawRepaired", steel);
+            var lightDirt = SetFinish(model, "WrenchDirtLight", dirt);
+            var heavyDirt = SetFinish(model, "WrenchDirtHeavy", dirt);
+            SetFinish(model, "WrenchSizeStamp", stamp);
             jawRepaired.SetActive(false);
-            var lightDirt = Cube(root.transform, "WrenchDirtLight", new Vector3(0f, .125f, -.008f), new Vector3(.028f, .045f, .002f), dirt, scene);
-            var heavyDirt = Cube(root.transform, "WrenchDirtHeavy", new Vector3(0f, .125f, -.010f), new Vector3(.035f, .075f, .002f), dirt, scene);
             heavyDirt.SetActive(false);
+
+            var visualBounds = Bounds(model);
+            var allowedBounds = new Bounds(Vector3.up * (Size.y * .5f), Size + Vector3.one * .0002f);
+            if (!allowedBounds.Contains(visualBounds.min) || !allowedBounds.Contains(visualBounds.max))
+                throw new InvalidOperationException($"Wrench meshes must fit the authored collider. Measured {visualBounds:F4}.");
 
             var mount = new GameObject("Brand mount");
             SceneManager.MoveGameObjectToScene(mount, scene);
             mount.transform.SetParent(root.transform, false);
-            mount.transform.SetLocalPositionAndRotation(new Vector3(.012f, .145f, .009f), Quaternion.Euler(90f, 0, 0));
-            mount.transform.localScale = new Vector3(.45f, .45f, .45f);
+            mount.transform.SetLocalPositionAndRotation(new Vector3(0f, .155f, .0022f), Quaternion.Euler(90f, 0, 90f));
+            mount.transform.localScale = Vector3.one * .19f;
             var brand = new SerializedObject(mount.AddComponent<ItemBrandMount>());
             brand.FindProperty("library").objectReferenceValue = AssetDatabase.LoadAssetAtPath<GameObject>(MarksPath).transform;
             brand.FindProperty("usePlate").boolValue = false;
@@ -93,17 +96,11 @@ public static class AuthorWrench
         finally { EditorSceneManager.ClosePreviewScene(scene); }
     }
 
-    private static GameObject Cube(Transform parent, string name, Vector3 position, Vector3 scale, Material material, Scene scene)
+    private static GameObject SetFinish(GameObject model, string name, Material material)
     {
-        var cube = GameObject.CreatePrimitive(PrimitiveType.Cube);
-        SceneManager.MoveGameObjectToScene(cube, scene);
-        cube.name = name;
-        cube.transform.SetParent(parent, false);
-        cube.transform.localPosition = position;
-        cube.transform.localScale = scale;
-        cube.GetComponent<MeshRenderer>().sharedMaterial = material;
-        UnityEngine.Object.DestroyImmediate(cube.GetComponent<BoxCollider>());
-        return cube;
+        var renderer = model.GetComponentsInChildren<MeshRenderer>(true).Single(part => part.name == name);
+        renderer.sharedMaterial = material;
+        return renderer.gameObject;
     }
 
     private static void AddFind(SearchSession session, GameObject prefab)
