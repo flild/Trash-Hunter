@@ -129,6 +129,46 @@ upload 16841027) имеет SHA-256
 [PSX Retro Props Pack — Lewie](https://lewie-kowalski.itch.io/psx-retro-props-pack) ·
 [CC0 1.0 Universal](https://creativecommons.org/publicdomain/zero/1.0/).
 
+## Баллонный ключ из PSX Retro Props Pack
+
+Автор — Lewie. Для ITM-290 использован объект `TireWrench` из
+`retro_props/Models/retro_props.fbx` в архиве `retro_props.zip` (itch.io,
+upload 16841027). SHA-256 архива —
+`0adc4fc66c2840ded23006929580be7402b6aad98f6358e0384f34277f7350a3`,
+исходного FBX — `8c696cc981bf97ebc56bb150026c4f91c1af5626a4cbc585173eed324feaa44b`.
+Модель переориентирована и уменьшена до 350 × 29 × 84 мм, получила единый
+металлический материал и инвентарную иконку. Игровой FBX:
+`Assets/TrashHunter/Content/Models/Items/TireWrench/Export/TireWrench.fbx`;
+рабочий исходник Blender сохранён в `Source~/TireWrench.blend`.
+
+Условия CC0 сверены на странице автора и в `retro_props/retro_props_lists.txt`.
+Разрешены коммерческое использование, изменения и распространение.
+Атрибуция добровольна.
+[PSX Retro Props Pack — Lewie](https://lewie-kowalski.itch.io/psx-retro-props-pack) ·
+[CC0 1.0 Universal](https://creativecommons.org/publicdomain/zero/1.0/).
+
+## Лучковая пила из PSX Retro Props Pack
+
+Автор — Lewie. Для ITM-310 использован объект `BowSaw` из
+`retro_props/Models/retro_props.fbx` и цветовая палитра
+`retro_props/Textures/gradient_pallete_texture/gradient_pallete_texture (256x256).png`
+архива `retro_props.zip` (itch.io upload 16841027). SHA-256 архива —
+`0adc4fc66c2840ded23006929580be7402b6aad98f6358e0384f34277f7350a3`;
+общего исходного FBX —
+`53d75aa82710b077da5372961fba6454daa8de5ed02be137f00d32d2f2e162dd`.
+SHA-256 палитры — `c1622018327b4f171eb3ed29a6cb35180acd7080e9e2946d2d95683bfb8db728`;
+игрового `BowSaw.fbx` — `4cf88aa16b54812cc423b248f0ed7c543ff1affb2f813e9accd00057a12031c1`.
+SHA-256 минимального игрового Blender-исходника `Source~/BowSaw.blend` —
+`defc084a3bd4917c21a5dad02f4ac95fd560150ab4a8a71d0bce9e8ba194f03c`.
+Модель уменьшена, центрирована, ориентирована для Unity; палитра приглушена
+под игру. Игровой исходник и экспорт находятся в
+`Assets/TrashHunter/Content/Models/Items/BowSaw/`.
+
+Условия CC0 сверены в `retro_props/retro_props_lists.txt` из архива;
+[страница автора](https://lewie-kowalski.itch.io/psx-retro-props-pack) также
+указывает CC0. Коммерческое использование, изменения и распространение разрешены,
+атрибуция добровольна. [CC0 1.0 Universal](https://creativecommons.org/publicdomain/zero/1.0/).
+
 ## Будильник из Room Table Clock Kit
 
 Издатель — Free Game 3D Assets. Набор `room-table-clock-kit`, версия
@@ -552,3 +592,29 @@ Grab3D сообщает о процедурной генерации через 
 геометрия защёлки для повреждённого и исправного состояния, а открытие крышки
 отложено до общего механизма открываемых предметов. Игровые файлы находятся в
 `Assets/TrashHunter/Content/Models/Items/Toolbox/`.
+
+## Wooden Hammer 01 · Poly Haven
+
+Автор модели — James Ray Cock. Модель опубликована 15 июля 2022 года;
+ревизия Poly Haven API `c22831042768eda727123fc44399e4a897b99604`.
+Лицензия CC0 1.0 разрешает адаптацию, коммерческое использование и
+распространение; атрибуция добровольная. [Страница модели](https://polyhaven.com/a/wooden_hammer_01) ·
+[лицензия Poly Haven](https://polyhaven.com/license) ·
+[CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
+
+Использованы FBX 1K и карты diffuse, metal, normal и roughness. SHA-256:
+
+| Файл | SHA-256 |
+|---|---|
+| `wooden_hammer_01_1k.fbx` | `000bb354cfc01dcf55a768b9eab6a48f0820e40ca012db1ce681919c06e35eac` |
+| `textures/wooden_hammer_01_diff_1k.jpg` | `f4b2f9e151acd26028dc731677a776b885f51fc26e8f9155ae7ba5a959daed77` |
+| `textures/wooden_hammer_01_metal_1k.jpg` | `9701204f115020d131279f72f82eb37907b0aa8789f13a6dff8e5760fe576da1` |
+| `textures/wooden_hammer_01_nor_gl_1k.jpg` | `ee7c8f5206c22e358aeab11a5054a5769f72e70b4ac437624d7757e0499b4dd9` |
+| `textures/wooden_hammer_01_rough_1k.jpg` | `5853d0496969351858d50bf6f1f543823f8e38513467eac209207f5ef6e80246` |
+
+В URP metal используется как metallic RGB, а roughness инвертируется в alpha
+для smoothness metallic/smoothness карты. Модель подогнана к игре и получила
+коллайдер и прозрачную инвентарную иконку; игровой префаб и текстуры хранятся
+в `Assets/TrashHunter/Content/Models/Items/WoodenHammer/`. Исходный архивный
+нейминг сохранён в `Logs/ITM-300/vendor/wooden_hammer_01/`; Unity-копии карт
+переименованы по роли (`WoodenHammer_Diffuse.jpg` и т. д.).

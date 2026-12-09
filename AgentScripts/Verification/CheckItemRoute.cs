@@ -245,6 +245,34 @@ public static class CheckITM280
     public static void Restore() => CheckItemRoute.Restore();
 }
 
+public static class CheckITM290
+{
+    public static object Prepare(string phase) => CheckItemRoute.Prepare(CheckItemRoute.TireWrench, phase);
+    public static Task<object> Run(string phase) => CheckItemRoute.Run(CheckItemRoute.TireWrench, phase);
+    public static object PrepareEnglish() => CheckItemRoute.Prepare(CheckItemRoute.TireWrench, "en");
+    public static Task<object> RunEnglish() => CheckItemRoute.Run(CheckItemRoute.TireWrench, "en");
+    public static object PrepareRoute() => CheckItemRoute.Prepare(CheckItemRoute.TireWrench, "route");
+    public static Task<object> RunRoute() => CheckItemRoute.Run(CheckItemRoute.TireWrench, "route");
+    public static Task<object> RunResume() => CheckItemRoute.Run(CheckItemRoute.TireWrench, "resume");
+    public static void Restore() => CheckItemRoute.Restore();
+}
+
+public static class CheckITM300
+{
+    public static object PrepareRoute() => CheckItemRoute.Prepare(CheckItemRoute.WoodenHammer, "route");
+    public static Task<object> RunRoute() => CheckItemRoute.Run(CheckItemRoute.WoodenHammer, "route");
+    public static Task<object> RunResume() => CheckItemRoute.Run(CheckItemRoute.WoodenHammer, "resume");
+    public static void Restore() => CheckItemRoute.Restore();
+}
+
+public static class CheckITM310
+{
+    public static object PrepareRoute() => CheckItemRoute.Prepare(CheckItemRoute.BowSaw, "route");
+    public static Task<object> RunRoute() => CheckItemRoute.Run(CheckItemRoute.BowSaw, "route");
+    public static Task<object> RunResume() => CheckItemRoute.Run(CheckItemRoute.BowSaw, "resume");
+    public static void Restore() => CheckItemRoute.Restore();
+}
+
 public static class CheckITM250
 {
     public static object Prepare(string phase) => CheckItemRoute.Prepare(CheckItemRoute.EspressoMachine, phase);
@@ -1049,8 +1077,47 @@ internal static class CheckItemRoute
         EnglishRepairDetail = "The repairer will straighten the wrench jaws.",
     };
 
-    private const int YardVersion = 28;
-    private const int StandardFinds = 52;
+    internal static readonly RouteItem TireWrench = new()
+    {
+        Step = "ITM-290",
+        PreviousVersion = 28,
+        Id = "tire-wrench-a",
+        RunId = "00000004000000000000000000000002",
+        Brand = "Баллонный ключ",
+        Size = new(1, 2),
+        DirtyPrice = 14,
+        EnglishName = "Wheel wrench",
+        EnglishDamage = string.Empty,
+    };
+
+    internal static readonly RouteItem WoodenHammer = new()
+    {
+        Step = "ITM-300",
+        PreviousVersion = 29,
+        Id = "wooden-hammer-a",
+        RunId = "00000004000000000000000000000003",
+        Brand = "Молоток",
+        Size = new(1, 2),
+        DirtyPrice = 16,
+        EnglishName = "Wooden hammer",
+        EnglishDamage = string.Empty,
+    };
+
+    internal static readonly RouteItem BowSaw = new()
+    {
+        Step = "ITM-310",
+        PreviousVersion = 30,
+        Id = "bow-saw-a",
+        RunId = "00000004000000000000000000000004",
+        Brand = "Лучковая пила",
+        Size = new(1, 2),
+        DirtyPrice = 16,
+        EnglishName = "Bow saw",
+        EnglishDamage = string.Empty,
+    };
+
+    private const int YardVersion = 31;
+    private const int StandardFinds = 55;
     private const int BackpackCost = 45;
     private const int StartingCash = 20;
     private const string SaveDir = "TRASH_HUNTER_EDITOR_SAVE_DIR";
@@ -1142,16 +1209,26 @@ internal static class CheckItemRoute
         var input = settings.editorInputBehaviorInPlayMode;
         var oldKeyboard = Keyboard.current;
         var oldMouse = Mouse.current;
-        settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
-        settings.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
-        var keyboard = InputSystem.AddDevice<Keyboard>();
-        var mouse = InputSystem.AddDevice<Mouse>();
-        keyboard.MakeCurrent();
-        mouse.MakeCurrent();
-        var started = Time.frameCount;
+        var isolatedDevices = Array.Empty<InputDevice>();
+        Keyboard keyboard = null;
+        Mouse mouse = null;
+        var started = 0;
 
         try
         {
+            settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+            settings.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+            isolatedDevices = InputSystem.devices.Where(device => device.enabled && device is (Keyboard or Mouse)).ToArray();
+            foreach (var device in isolatedDevices)
+                InputSystem.DisableDevice(device);
+            keyboard = InputSystem.AddDevice<Keyboard>();
+            mouse = InputSystem.AddDevice<Mouse>();
+            keyboard.MakeCurrent();
+            mouse.MakeCurrent();
+            started = Time.frameCount;
+            Check(isolatedDevices.All(device => !device.enabled) && keyboard.enabled && mouse.enabled,
+                $"Virtual input is enabled and {isolatedDevices.Length} existing keyboard/mouse devices are muted in Input System.");
+
             if (phase is "legacy" or "previous")
             {
                 var oldSearch = await SearchReady();
@@ -1207,8 +1284,9 @@ internal static class CheckItemRoute
                 }
                 if (!canRepair)
                 {
-                    TextIncludes("VHS-кассета", item.Damage, $"{salePrice} ₽");
-                    await Capture($"{id}-counter");
+                    TextIncludes(item.Brand ?? "VHS-кассета", item.Damage ?? string.Empty, $"{salePrice} ₽");
+                    if (item == VhsTape || item == TireWrench || item == WoodenHammer || item == BowSaw)
+                        await Capture($"{id}-counter");
                 }
                 await Tap(Key.Escape);
                 await Tap(Key.E);
@@ -1217,7 +1295,7 @@ internal static class CheckItemRoute
                 View(Bench(session), false, false, canRepair);
                 if (item == LavaLamp)
                     await CheckLavaMotion(Bench(session));
-                TextIncludes(canRepair ? item.Repaired : item.Damage);
+                TextIncludes(item.Brand ?? "VHS-кассета", canRepair ? item.Repaired : item.Damage ?? string.Empty);
                 if (canRepair)
                     await Capture($"{id}-repaired-bench");
                 await Tap(Key.Q);
@@ -1284,7 +1362,7 @@ internal static class CheckItemRoute
             Check((int)find["dirt"] == (canRepair ? (heavy ? 2 : 1) : 0) &&
                 ((string)find["brandId"] ?? "") == (item.BrandId ?? "") &&
                 view.GetComponent<BoxCollider>().enabled && !view.GetComponent<Rigidbody>().isKinematic,
-                "The physical find has the expected brand and dirt grade.");
+                "The physical find restores its catalog state and has an enabled rigid collider.");
             View(view.gameObject, canRepair, canRepair && heavy, false);
             if (item == CassettePlayer)
                 Check(string.IsNullOrEmpty((string)find["package"]) && !(bool)snapshot["secondYard"],
@@ -1382,6 +1460,18 @@ internal static class CheckItemRoute
                     Vector3.Distance(view.GetComponent<BoxCollider>().size, new Vector3(.148f, .432f, .148f)) < .0005f,
                     "The lava lamp is loose first-yard loot at full scale.");
 
+            if (item == BowSaw)
+                Check(string.IsNullOrEmpty((string)find["package"]) &&
+                    Vector3.Distance(view.GetComponent<BoxCollider>().size, new Vector3(.358f, .175f, .016f)) < .001f &&
+                    view.GetComponent<LootVisualState>() == null,
+                    "The bow saw is loose loot with a full frame-and-handle collider and no repair state.");
+
+            if (item == TireWrench || item == WoodenHammer)
+                Check(string.IsNullOrEmpty((string)find["package"]) && !(bool)snapshot["secondYard"] &&
+                    Vector3.Distance(view.GetComponent<BoxCollider>().size, item == WoodenHammer ? new Vector3(.112f, .280f, .024f) : new Vector3(.35f, .02913f, .08383f)) < .002f &&
+                    view.GetComponentInChildren<ItemBrandMount>(true) == null && view.GetComponent<LootVisualState>() == null,
+                    $"The {item.EnglishName} is a loose unbranded find with no repair or dirt state.");
+
             Check(Resources.Load<Sprite>("LootIcons/" + id) != null, "The item uses its own inventory sprite.");
             var entrance = player.transform.position;
             await Tap(Key.E);
@@ -1432,7 +1522,7 @@ internal static class CheckItemRoute
             await Frames();
             Check(state.HeldItemId == id && view.IsHeld, "LMB picks up the physical find.");
             await Tap(Key.Q);
-            TextIncludes(item.Brand ?? "VHS-кассета", item.Damage);
+            TextIncludes(item.Brand ?? "VHS-кассета", item.Damage ?? string.Empty);
             var orientation = view.transform.rotation;
             if (item == VhsTape)
             {
@@ -1498,20 +1588,20 @@ internal static class CheckItemRoute
                 var saved = Read(slot);
                 Check(stored.key == id && stored.expedition == 3 && string.IsNullOrEmpty((string)Field(stored, "brandId")) &&
                     !Flag(stored, "IsDirty") && !Flag(stored, "IsRepaired") && state.Quote(stored).Price == salePrice,
-                    "The ordinary unbranded tape reaches home stock with its scuffed-case quote.");
+                    "The ordinary unbranded find reaches home stock at its catalog value.");
                 Check((int)saved["story"] == (int)snapshot["story"] && (string)saved["home"].Single()["key"] == id,
-                    "Putting the cassette in stock writes the ordinary item and leaves story facts unchanged.");
+                "Putting the unbranded find in stock writes the ordinary item and leaves story facts unchanged.");
                 await Tap(Key.B);
                 View(Bench(session), false, false, false);
                 await Tap(Key.Q);
-                TextIncludes("VHS-кассета", item.Damage);
+                TextIncludes(item.Brand ?? "VHS-кассета", item.Damage ?? string.Empty);
                 await Tap(Key.Q);
                 await Tap(Key.Escape);
                 await Tap(Key.T);
                 session = await SettlementReady("Trader");
                 await Tap(Key.Enter);
                 View(Counter(session), false, false, false);
-                TextIncludes("VHS-кассета", item.Damage, $"{salePrice} ₽");
+                TextIncludes(item.Brand ?? "VHS-кассета", item.Damage ?? string.Empty, $"{salePrice} ₽");
                 await Tap(Key.Escape);
                 return Report();
             }
@@ -1558,10 +1648,14 @@ internal static class CheckItemRoute
         }
         finally
         {
-            InputSystem.RemoveDevice(mouse);
-            InputSystem.RemoveDevice(keyboard);
-            if (oldMouse?.added == true) oldMouse.MakeCurrent();
-            if (oldKeyboard?.added == true) oldKeyboard.MakeCurrent();
+            if (mouse?.added == true) InputSystem.RemoveDevice(mouse);
+            if (keyboard?.added == true) InputSystem.RemoveDevice(keyboard);
+            foreach (var device in isolatedDevices)
+            {
+                if (device.added) InputSystem.EnableDevice(device);
+            }
+            if (oldMouse?.added == true && oldMouse.enabled) oldMouse.MakeCurrent();
+            if (oldKeyboard?.added == true && oldKeyboard.enabled) oldKeyboard.MakeCurrent();
             settings.backgroundBehavior = background;
             settings.editorInputBehaviorInPlayMode = input;
         }
@@ -1578,6 +1672,14 @@ internal static class CheckItemRoute
         void View(GameObject model, bool light, bool heavy, bool repaired)
         {
             var parts = model.GetComponentsInChildren<Transform>(true).ToDictionary(part => part.name);
+            if (item == TireWrench || item == WoodenHammer || item == BowSaw)
+            {
+                var renderers = model.GetComponentsInChildren<MeshRenderer>(true);
+                Check(renderers.Length > 0 && renderers.All(renderer => renderer.enabled) &&
+                    model.GetComponentInChildren<ItemBrandMount>(true) == null && model.GetComponent<LootVisualState>() == null,
+                    $"{model.scene.name}: the unbranded, single-state {item.EnglishName} is visible.");
+                return;
+            }
             if (item == VhsTape)
             {
                 Check(parts[item.Housing].gameObject.activeInHierarchy && parts["CaseWear"].gameObject.activeInHierarchy &&

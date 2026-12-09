@@ -9,8 +9,8 @@ namespace TrashHunter
 {
     internal sealed class SearchPile
     {
-        public const int StoryGeneratorVersion = 3;
-        public const int GeneratorVersion = 28;
+        public const int StoryGeneratorVersion = 6;
+        public const int GeneratorVersion = 31;
         private const float GridStep = 0.10f;
         private const float FallbackGridStep = 0.04f;
         private const int FirstYardLayoutAttempts = 12;

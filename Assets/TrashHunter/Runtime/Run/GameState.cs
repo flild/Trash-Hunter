@@ -723,8 +723,18 @@ namespace TrashHunter
                 keys.ExceptWith(catalog.PackageKeys);
                 if (data.pileGeneratorVersion >= 3)
                     keys.ExceptWith(catalog.OptionalLayoutKeys);
-                return keys.SetEquals(data.secondYard ? catalog.SecondYardKeys :
-                    catalog.FirstYardKeys(data.pileGeneratorVersion));
+                IEnumerable<string> expectedKeys;
+                if (data.secondYard)
+                {
+                    var storyKeys = new HashSet<string>(StringComparer.Ordinal);
+                    foreach (var id in catalog.SecondYardKeys)
+                        if (catalog[id].introducedInStoryPile <= data.pileGeneratorVersion)
+                            storyKeys.Add(id);
+                    expectedKeys = storyKeys;
+                }
+                else
+                    expectedKeys = catalog.FirstYardKeys(data.pileGeneratorVersion);
+                return keys.SetEquals(expectedKeys);
             }
 
             // I-040 expeditions predate the cabinet. Preserve their exact set of finds.

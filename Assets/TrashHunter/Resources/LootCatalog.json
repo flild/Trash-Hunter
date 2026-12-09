@@ -60,6 +60,9 @@
     {"id": "lava-lamp", "baseValue": 34, "referenceBrandId": "lampochkin"},
     {"id": "toolbox", "baseValue": 35, "referenceBrandId": "shurup"},
     {"id": "wrench", "baseValue": 18, "referenceBrandId": "shurup"},
+    {"id": "tire-wrench", "baseValue": 14},
+    {"id": "wooden-hammer", "baseValue": 16},
+    {"id": "bow-saw", "baseValue": 16},
     {"id": "espresso-machine", "baseValue": 72, "referenceBrandId": "samsunduk"},
     {"id": "table-blender", "baseValue": 48, "referenceBrandId": "samsunduk"},
     {"id": "electric-kettle", "baseValue": 42, "referenceBrandId": "samsunduk"},
@@ -500,6 +503,39 @@
       "specialistCondition": "Губки ключа выправлены.",
       "condition": "Губки ключа погнуты.",
       "inspectionEuler": { "x": 12, "y": 190, "z": 0 },
+      "size": { "x": 1, "y": 2 }
+    },
+    {
+      "id": "tire-wrench-a",
+      "modelId": "tire-wrench",
+      "introducedInPile": 29,
+      "introducedInStoryPile": 4,
+      "name": "Баллонный ключ",
+      "tier": 1,
+      "conditionDiscount": 0,
+      "condition": "",
+      "size": { "x": 1, "y": 2 }
+    },
+    {
+      "id": "wooden-hammer-a",
+      "modelId": "wooden-hammer",
+      "introducedInPile": 30,
+      "introducedInStoryPile": 5,
+      "name": "Молоток",
+      "tier": 1,
+      "conditionDiscount": 0,
+      "condition": "",
+      "size": { "x": 1, "y": 2 }
+    },
+    {
+      "id": "bow-saw-a",
+      "modelId": "bow-saw",
+      "introducedInPile": 31,
+      "introducedInStoryPile": 6,
+      "name": "Лучковая пила",
+      "tier": 1,
+      "conditionDiscount": 0,
+      "condition": "",
       "size": { "x": 1, "y": 2 }
     },
     {

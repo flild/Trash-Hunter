@@ -28,6 +28,7 @@ namespace TrashHunter
             public int specialistSaleValue;
             public string specialistCondition;
             public string condition;
+            public int introducedInStoryPile;
             public Vector2Int size;
             public Vector3 inspectionEuler;
             public bool legacyLayoutOnly;

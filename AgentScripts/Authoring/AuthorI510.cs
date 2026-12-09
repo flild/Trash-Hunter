@@ -235,6 +235,28 @@ public static class AuthorI510
         }
     }
 
+    public static object RenderWoodenHammerIcon()
+    {
+        if (EditorApplication.isPlayingOrWillChangePlaymode)
+            throw new InvalidOperationException("Run in Edit Mode.");
+        const string prefabPath = "Assets/TrashHunter/Content/Models/Items/WoodenHammer/Prefabs/WoodenHammer.prefab";
+        const string iconPath = "Assets/TrashHunter/Resources/LootIcons/wooden-hammer-a.png";
+        var source = AssetDatabase.LoadAssetAtPath<GameObject>(prefabPath);
+        if (source == null)
+            throw new InvalidOperationException("Wooden hammer prefab is missing.");
+        Directory.CreateDirectory(Path.GetDirectoryName(iconPath)!);
+        File.WriteAllBytes(iconPath, Render(source));
+        AssetDatabase.ImportAsset(iconPath, ImportAssetOptions.ForceSynchronousImport);
+        var importer = (TextureImporter)AssetImporter.GetAtPath(iconPath);
+        importer.textureType = TextureImporterType.Sprite;
+        importer.spriteImportMode = SpriteImportMode.Single;
+        importer.alphaIsTransparency = true;
+        importer.mipmapEnabled = false;
+        importer.textureCompression = TextureImporterCompression.Uncompressed;
+        importer.SaveAndReimport();
+        return new { iconPath, size = 128 };
+    }
+
     private static byte[] Render(GameObject source)
     {
         const int size = 128;
