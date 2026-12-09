@@ -22,13 +22,20 @@ public static class CheckITM010
 {
     public static object Prepare(string phase) => CheckItemRoute.Prepare(CheckItemRoute.Flashlight, phase);
     public static Task<object> Run(string phase) => CheckItemRoute.Run(CheckItemRoute.Flashlight, phase);
+    public static object PrepareRoute() => CheckItemRoute.Prepare(CheckItemRoute.Flashlight, "route");
+    public static Task<object> RunRoute() => CheckItemRoute.Run(CheckItemRoute.Flashlight, "route");
+    public static Task<object> RunResume() => CheckItemRoute.Run(CheckItemRoute.Flashlight, "resume");
     public static void Restore() => CheckItemRoute.Restore();
+
 }
 
 public static class CheckITM020
 {
     public static object Prepare(string phase) => CheckItemRoute.Prepare(CheckItemRoute.Radio, phase);
     public static Task<object> Run(string phase) => CheckItemRoute.Run(CheckItemRoute.Radio, phase);
+    public static object PrepareRoute() => CheckItemRoute.Prepare(CheckItemRoute.Radio, "route");
+    public static Task<object> RunRoute() => CheckItemRoute.Run(CheckItemRoute.Radio, "route");
+    public static Task<object> RunResume() => CheckItemRoute.Run(CheckItemRoute.Radio, "resume");
     public static void Restore() => CheckItemRoute.Restore();
 }
 
@@ -36,6 +43,9 @@ public static class CheckITM030
 {
     public static object Prepare(string phase) => CheckItemRoute.Prepare(CheckItemRoute.Camcorder, phase);
     public static Task<object> Run(string phase) => CheckItemRoute.Run(CheckItemRoute.Camcorder, phase);
+    public static object PrepareRoute() => CheckItemRoute.Prepare(CheckItemRoute.Camcorder, "route");
+    public static Task<object> RunRoute() => CheckItemRoute.Run(CheckItemRoute.Camcorder, "route");
+    public static Task<object> RunResume() => CheckItemRoute.Run(CheckItemRoute.Camcorder, "resume");
     public static void Restore() => CheckItemRoute.Restore();
 }
 
@@ -43,6 +53,9 @@ public static class CheckITM040
 {
     public static object Prepare(string phase) => CheckItemRoute.Prepare(CheckItemRoute.Microwave, phase);
     public static Task<object> Run(string phase) => CheckItemRoute.Run(CheckItemRoute.Microwave, phase);
+    public static object PrepareRoute() => CheckItemRoute.Prepare(CheckItemRoute.Microwave, "route");
+    public static Task<object> RunRoute() => CheckItemRoute.Run(CheckItemRoute.Microwave, "route");
+    public static Task<object> RunResume() => CheckItemRoute.Run(CheckItemRoute.Microwave, "resume");
     public static void Restore() => CheckItemRoute.Restore();
 }
 
@@ -50,6 +63,9 @@ public static class CheckITM050
 {
     public static object Prepare(string phase) => CheckItemRoute.Prepare(CheckItemRoute.Drill, phase);
     public static Task<object> Run(string phase) => CheckItemRoute.Run(CheckItemRoute.Drill, phase);
+    public static object PrepareRoute() => CheckItemRoute.Prepare(CheckItemRoute.Drill, "route");
+    public static Task<object> RunRoute() => CheckItemRoute.Run(CheckItemRoute.Drill, "route");
+    public static Task<object> RunResume() => CheckItemRoute.Run(CheckItemRoute.Drill, "resume");
     public static void Restore() => CheckItemRoute.Restore();
 }
 
@@ -57,6 +73,9 @@ public static class CheckITM060
 {
     public static object Prepare(string phase) => CheckItemRoute.Prepare(CheckItemRoute.CassettePlayer, phase);
     public static Task<object> Run(string phase) => CheckItemRoute.Run(CheckItemRoute.CassettePlayer, phase);
+    public static object PrepareRoute() => CheckItemRoute.Prepare(CheckItemRoute.CassettePlayer, "route");
+    public static Task<object> RunRoute() => CheckItemRoute.Run(CheckItemRoute.CassettePlayer, "route");
+    public static Task<object> RunResume() => CheckItemRoute.Run(CheckItemRoute.CassettePlayer, "resume");
     public static void Restore() => CheckItemRoute.Restore();
 }
 
@@ -64,6 +83,9 @@ public static class CheckITM080
 {
     public static object Prepare(string phase) => CheckItemRoute.Prepare(CheckItemRoute.RotaryPhone, phase);
     public static Task<object> Run(string phase) => CheckItemRoute.Run(CheckItemRoute.RotaryPhone, phase);
+    public static object PrepareRoute() => CheckItemRoute.Prepare(CheckItemRoute.RotaryPhone, "route");
+    public static Task<object> RunRoute() => CheckItemRoute.Run(CheckItemRoute.RotaryPhone, "route");
+    public static Task<object> RunResume() => CheckItemRoute.Run(CheckItemRoute.RotaryPhone, "resume");
     public static void Restore() => CheckItemRoute.Restore();
 }
 
@@ -71,6 +93,9 @@ public static class CheckITM090
 {
     public static object Prepare(string phase) => CheckItemRoute.Prepare(CheckItemRoute.VhsTape, phase);
     public static Task<object> Run(string phase) => CheckItemRoute.Run(CheckItemRoute.VhsTape, phase);
+    public static object PrepareRoute() => CheckItemRoute.Prepare(CheckItemRoute.VhsTape, "route");
+    public static Task<object> RunRoute() => CheckItemRoute.Run(CheckItemRoute.VhsTape, "route");
+    public static Task<object> RunResume() => CheckItemRoute.Run(CheckItemRoute.VhsTape, "resume");
     public static void Restore() => CheckItemRoute.Restore();
 }
 
@@ -78,6 +103,9 @@ public static class CheckITM100
 {
     public static object Prepare(string phase) => CheckItemRoute.Prepare(CheckItemRoute.Vcr, phase);
     public static Task<object> Run(string phase) => CheckItemRoute.Run(CheckItemRoute.Vcr, phase);
+    public static object PrepareRoute() => CheckItemRoute.Prepare(CheckItemRoute.Vcr, "route");
+    public static Task<object> RunRoute() => CheckItemRoute.Run(CheckItemRoute.Vcr, "route");
+    public static Task<object> RunResume() => CheckItemRoute.Run(CheckItemRoute.Vcr, "resume");
     public static void Restore() => CheckItemRoute.Restore();
 }
 
@@ -85,6 +113,9 @@ public static class CheckITM120
 {
     public static object Prepare(string phase) => CheckItemRoute.Prepare(CheckItemRoute.CrtMonitor, phase);
     public static Task<object> Run(string phase) => CheckItemRoute.Run(CheckItemRoute.CrtMonitor, phase);
+    public static object PrepareRoute() => CheckItemRoute.Prepare(CheckItemRoute.CrtMonitor, "route");
+    public static Task<object> RunRoute() => CheckItemRoute.Run(CheckItemRoute.CrtMonitor, "route");
+    public static Task<object> RunResume() => CheckItemRoute.Run(CheckItemRoute.CrtMonitor, "resume");
     public static void Restore() => CheckItemRoute.Restore();
 }
 
@@ -92,6 +123,9 @@ public static class CheckITM130
 {
     public static object Prepare(string phase) => CheckItemRoute.Prepare(CheckItemRoute.DesktopComputer, phase);
     public static Task<object> Run(string phase) => CheckItemRoute.Run(CheckItemRoute.DesktopComputer, phase);
+    public static object PrepareRoute() => CheckItemRoute.Prepare(CheckItemRoute.DesktopComputer, "route");
+    public static Task<object> RunRoute() => CheckItemRoute.Run(CheckItemRoute.DesktopComputer, "route");
+    public static Task<object> RunResume() => CheckItemRoute.Run(CheckItemRoute.DesktopComputer, "resume");
     public static void Restore() => CheckItemRoute.Restore();
 }
 
@@ -99,6 +133,9 @@ public static class CheckITM150
 {
     public static object Prepare(string phase) => CheckItemRoute.Prepare(CheckItemRoute.Boombox, phase);
     public static Task<object> Run(string phase) => CheckItemRoute.Run(CheckItemRoute.Boombox, phase);
+    public static object PrepareRoute() => CheckItemRoute.Prepare(CheckItemRoute.Boombox, "route");
+    public static Task<object> RunRoute() => CheckItemRoute.Run(CheckItemRoute.Boombox, "route");
+    public static Task<object> RunResume() => CheckItemRoute.Run(CheckItemRoute.Boombox, "resume");
     public static void Restore() => CheckItemRoute.Restore();
 }
 
@@ -106,6 +143,9 @@ public static class CheckITM160
 {
     public static object Prepare(string phase) => CheckItemRoute.Prepare(CheckItemRoute.Typewriter, phase);
     public static Task<object> Run(string phase) => CheckItemRoute.Run(CheckItemRoute.Typewriter, phase);
+    public static object PrepareRoute() => CheckItemRoute.Prepare(CheckItemRoute.Typewriter, "route");
+    public static Task<object> RunRoute() => CheckItemRoute.Run(CheckItemRoute.Typewriter, "route");
+    public static Task<object> RunResume() => CheckItemRoute.Run(CheckItemRoute.Typewriter, "resume");
     public static void Restore() => CheckItemRoute.Restore();
 }
 
@@ -113,6 +153,9 @@ public static class CheckITM170
 {
     public static object Prepare(string phase) => CheckItemRoute.Prepare(CheckItemRoute.Speaker, phase);
     public static Task<object> Run(string phase) => CheckItemRoute.Run(CheckItemRoute.Speaker, phase);
+    public static object PrepareRoute() => CheckItemRoute.Prepare(CheckItemRoute.Speaker, "route");
+    public static Task<object> RunRoute() => CheckItemRoute.Run(CheckItemRoute.Speaker, "route");
+    public static Task<object> RunResume() => CheckItemRoute.Run(CheckItemRoute.Speaker, "resume");
     public static void Restore() => CheckItemRoute.Restore();
 }
 
@@ -120,6 +163,9 @@ public static class CheckITM180
 {
     public static object Prepare(string phase) => CheckItemRoute.Prepare(CheckItemRoute.TvRemote, phase);
     public static Task<object> Run(string phase) => CheckItemRoute.Run(CheckItemRoute.TvRemote, phase);
+    public static object PrepareRoute() => CheckItemRoute.Prepare(CheckItemRoute.TvRemote, "route");
+    public static Task<object> RunRoute() => CheckItemRoute.Run(CheckItemRoute.TvRemote, "route");
+    public static Task<object> RunResume() => CheckItemRoute.Run(CheckItemRoute.TvRemote, "resume");
     public static void Restore() => CheckItemRoute.Restore();
 }
 
@@ -127,6 +173,9 @@ public static class CheckITM190
 {
     public static object Prepare(string phase) => CheckItemRoute.Prepare(CheckItemRoute.AlarmClock, phase);
     public static Task<object> Run(string phase) => CheckItemRoute.Run(CheckItemRoute.AlarmClock, phase);
+    public static object PrepareRoute() => CheckItemRoute.Prepare(CheckItemRoute.AlarmClock, "route");
+    public static Task<object> RunRoute() => CheckItemRoute.Run(CheckItemRoute.AlarmClock, "route");
+    public static Task<object> RunResume() => CheckItemRoute.Run(CheckItemRoute.AlarmClock, "resume");
     public static void Restore() => CheckItemRoute.Restore();
 }
 
@@ -134,6 +183,9 @@ public static class CheckITM200
 {
     public static object Prepare(string phase) => CheckItemRoute.Prepare(CheckItemRoute.WallClock, phase);
     public static Task<object> Run(string phase) => CheckItemRoute.Run(CheckItemRoute.WallClock, phase);
+    public static object PrepareRoute() => CheckItemRoute.Prepare(CheckItemRoute.WallClock, "route");
+    public static Task<object> RunRoute() => CheckItemRoute.Run(CheckItemRoute.WallClock, "route");
+    public static Task<object> RunResume() => CheckItemRoute.Run(CheckItemRoute.WallClock, "resume");
     public static void Restore() => CheckItemRoute.Restore();
 }
 
@@ -141,6 +193,9 @@ public static class CheckITM210
 {
     public static object Prepare(string phase) => CheckItemRoute.Prepare(CheckItemRoute.DeskFan, phase);
     public static Task<object> Run(string phase) => CheckItemRoute.Run(CheckItemRoute.DeskFan, phase);
+    public static object PrepareRoute() => CheckItemRoute.Prepare(CheckItemRoute.DeskFan, "route");
+    public static Task<object> RunRoute() => CheckItemRoute.Run(CheckItemRoute.DeskFan, "route");
+    public static Task<object> RunResume() => CheckItemRoute.Run(CheckItemRoute.DeskFan, "resume");
     public static void Restore() => CheckItemRoute.Restore();
 }
 
@@ -148,6 +203,9 @@ public static class CheckITM220
 {
     public static object Prepare(string phase) => CheckItemRoute.Prepare(CheckItemRoute.ElectricKettle, phase);
     public static Task<object> Run(string phase) => CheckItemRoute.Run(CheckItemRoute.ElectricKettle, phase);
+    public static object PrepareRoute() => CheckItemRoute.Prepare(CheckItemRoute.ElectricKettle, "route");
+    public static Task<object> RunRoute() => CheckItemRoute.Run(CheckItemRoute.ElectricKettle, "route");
+    public static Task<object> RunResume() => CheckItemRoute.Run(CheckItemRoute.ElectricKettle, "resume");
     public static void Restore() => CheckItemRoute.Restore();
 }
 
@@ -155,6 +213,9 @@ public static class CheckITM260
 {
     public static object Prepare(string phase) => CheckItemRoute.Prepare(CheckItemRoute.LavaLamp, phase);
     public static Task<object> Run(string phase) => CheckItemRoute.Run(CheckItemRoute.LavaLamp, phase);
+    public static object PrepareRoute() => CheckItemRoute.Prepare(CheckItemRoute.LavaLamp, "route");
+    public static Task<object> RunRoute() => CheckItemRoute.Run(CheckItemRoute.LavaLamp, "route");
+    public static Task<object> RunResume() => CheckItemRoute.Run(CheckItemRoute.LavaLamp, "resume");
     public static void Restore() => CheckItemRoute.Restore();
 }
 
@@ -162,13 +223,23 @@ public static class CheckITM270
 {
     public static object Prepare(string phase) => CheckItemRoute.Prepare(CheckItemRoute.Toolbox, phase);
     public static Task<object> Run(string phase) => CheckItemRoute.Run(CheckItemRoute.Toolbox, phase);
+    public static object PrepareRoute() => CheckItemRoute.Prepare(CheckItemRoute.Toolbox, "route");
+    public static Task<object> RunRoute() => CheckItemRoute.Run(CheckItemRoute.Toolbox, "route");
+    public static Task<object> RunResume() => CheckItemRoute.Run(CheckItemRoute.Toolbox, "resume");
     public static void Restore() => CheckItemRoute.Restore();
 }
 
 public static class CheckITM280
 {
+    public static void RefreshCatalog() => AssetDatabase.ImportAsset(
+        "Assets/TrashHunter/Resources/LootCatalog.json",
+        ImportAssetOptions.ForceSynchronousImport | ImportAssetOptions.ForceUpdate);
+
     public static object Prepare(string phase) => CheckItemRoute.Prepare(CheckItemRoute.Wrench, phase);
+    public static object PrepareRoute() => CheckItemRoute.Prepare(CheckItemRoute.Wrench, "route");
     public static Task<object> Run(string phase) => CheckItemRoute.Run(CheckItemRoute.Wrench, phase);
+    public static Task<object> RunRoute() => CheckItemRoute.Run(CheckItemRoute.Wrench, "route");
+    public static Task<object> RunResume() => CheckItemRoute.Run(CheckItemRoute.Wrench, "resume");
     public static void Restore() => CheckItemRoute.Restore();
 }
 
@@ -176,6 +247,9 @@ public static class CheckITM250
 {
     public static object Prepare(string phase) => CheckItemRoute.Prepare(CheckItemRoute.EspressoMachine, phase);
     public static Task<object> Run(string phase) => CheckItemRoute.Run(CheckItemRoute.EspressoMachine, phase);
+    public static object PrepareRoute() => CheckItemRoute.Prepare(CheckItemRoute.EspressoMachine, "route");
+    public static Task<object> RunRoute() => CheckItemRoute.Run(CheckItemRoute.EspressoMachine, "route");
+    public static Task<object> RunResume() => CheckItemRoute.Run(CheckItemRoute.EspressoMachine, "resume");
     public static void Restore() => CheckItemRoute.Restore();
 }
 
@@ -183,6 +257,9 @@ public static class CheckITM240
 {
     public static object Prepare(string phase) => CheckItemRoute.Prepare(CheckItemRoute.TableBlender, phase);
     public static Task<object> Run(string phase) => CheckItemRoute.Run(CheckItemRoute.TableBlender, phase);
+    public static object PrepareRoute() => CheckItemRoute.Prepare(CheckItemRoute.TableBlender, "route");
+    public static Task<object> RunRoute() => CheckItemRoute.Run(CheckItemRoute.TableBlender, "route");
+    public static Task<object> RunResume() => CheckItemRoute.Run(CheckItemRoute.TableBlender, "resume");
     public static void Restore() => CheckItemRoute.Restore();
 }
 
@@ -190,6 +267,9 @@ public static class CheckITM230
 {
     public static object Prepare(string phase) => CheckItemRoute.Prepare(CheckItemRoute.Toaster, phase);
     public static Task<object> Run(string phase) => CheckItemRoute.Run(CheckItemRoute.Toaster, phase);
+    public static object PrepareRoute() => CheckItemRoute.Prepare(CheckItemRoute.Toaster, "route");
+    public static Task<object> RunRoute() => CheckItemRoute.Run(CheckItemRoute.Toaster, "route");
+    public static Task<object> RunResume() => CheckItemRoute.Run(CheckItemRoute.Toaster, "resume");
     public static void Restore() => CheckItemRoute.Restore();
 }
 
@@ -951,11 +1031,13 @@ internal static class CheckItemRoute
         RepairedPart = "WrenchJawRepaired",
         LightLayer = "WrenchDirtLight",
         HeavyLayer = "WrenchDirtHeavy",
+        Plate = "Brand mount",
+        Ink = "Brand mount",
         Size = new(1, 2),
-        DirtyPrice = 12,
-        WashedPrice = 15,
+        DirtyPrice = 7,
+        WashedPrice = 11,
         RepairFee = 5,
-        RepairedPrice = 22,
+        RepairedPrice = 18,
         Damage = "Губки ключа погнуты.",
         RepairTitle = "Мастер · Гаечный ключ",
         RepairDetail = "Мастер выправит губки ключа.",
@@ -966,7 +1048,7 @@ internal static class CheckItemRoute
     };
 
     private const int YardVersion = 28;
-    private const int StandardFinds = 50;
+    private const int StandardFinds = 52;
     private const int BackpackCost = 45;
     private const int StartingCash = 20;
     private const string SaveDir = "TRASH_HUNTER_EDITOR_SAVE_DIR";
@@ -1314,13 +1396,24 @@ internal static class CheckItemRoute
                 CheckSeeds(search);
             var shape = view.GetComponent<BoxCollider>();
             var aim = FindAim(player.ViewCamera.transform.position, shape);
+            // Movement is camera-relative: face the target before approaching it.
+            // Turning does not change ray visibility, but changes where W takes us.
+            if (!aim.HasValue)
+            {
+                var toTarget = shape.bounds.center - player.ViewCamera.transform.position;
+                var yaw = Mathf.Atan2(toTarget.x, toTarget.z) * Mathf.Rad2Deg;
+                var pitch = Mathf.Atan2(-toTarget.y, new Vector2(toTarget.x, toTarget.z).magnitude) * Mathf.Rad2Deg;
+                await AimAt(player, player.ViewCamera.transform.position + Quaternion.Euler(pitch, yaw, 0f) * Vector3.forward);
+                aim = FindAim(player.ViewCamera.transform.position, shape);
+            }
             // Walk along the left aisle until nearby finds no longer obscure the target.
             for (var step = 0; !aim.HasValue && step < 8; step++)
             {
                 await MoveKeys(Key.W, 12);
                 aim = FindAim(player.ViewCamera.transform.position, shape);
             }
-            Check(aim.HasValue, "The generated find can be reached from inside the container.");
+            var aimDiagnostics = aim.HasValue ? "" : DescribeAimFailure(player, shape);
+            Check(aim.HasValue, $"The generated find can be reached from inside the container.{aimDiagnostics}");
             await AimAt(player, aim.Value);
             // Thin finds can settle between the visibility probe and the next physics step.
             for (var attempt = 0; attempt < 8 && (SearchItem)Field(search, "aimedItem") != view; attempt++)
@@ -1900,6 +1993,25 @@ internal static class CheckItemRoute
                 where Physics.Raycast(origin, point - origin, out var hit, 3f, Physics.DefaultRaycastLayers,
                     QueryTriggerInteraction.Ignore) && hit.collider == collider
                 select (Vector3?)point).FirstOrDefault();
+    }
+
+    private static string DescribeAimFailure(SearchPlayer player, BoxCollider shape)
+    {
+        var camera = player.ViewCamera.transform;
+        var bounds = shape.bounds;
+        var offset = bounds.center - camera.position;
+        var blocker = "none";
+        if (Physics.Raycast(camera.position, offset.normalized, out var hit, offset.magnitude + .1f,
+                Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+        {
+            blocker = $"{hit.collider.name} (tag={hit.collider.tag}, layer={LayerMask.LayerToName(hit.collider.gameObject.layer)}, distance={hit.distance:F3} m)";
+        }
+
+        return $"\nDiagnostics: player={player.transform.position:F3}, camera={camera.position:F3}, " +
+               $"forward={camera.forward:F3}, target={bounds.center:F3}, boundsSize={bounds.size:F3}, " +
+               $"distance={offset.magnitude:F3} m, angle={Vector3.Angle(camera.forward, offset):F1}°, " +
+               $"collider={shape.name} (enabled={shape.enabled}, trigger={shape.isTrigger}, " +
+               $"layer={LayerMask.LayerToName(shape.gameObject.layer)}), firstBlocker={blocker}";
     }
 
     private static async Task<SearchSession> SearchReady()

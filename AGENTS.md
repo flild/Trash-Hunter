@@ -53,6 +53,15 @@ I-240–I-470, доработок I-480–I-540 и P-013 (I-550–I-600) зак�
 - Использовать официальный Unity-плагин, его unity-cli и unity-pipeline skills.
   Для Editor — Unity CLI/Pipeline с полным --project-path и маркировкой
   --caller plugin --skill unity-pipeline. Схемы команд сверять локально.
+- Для route/resume общей проверки предметов использовать
+  `AgentScripts/Verification/RunItemRoute.ps1` и parameterless entrypoints;
+  не передавать JSON `--args` через PowerShell, если можно обойтись ими.
+  Runner запрещает вмешательство в активный пользовательский Play Mode,
+  проверяет создание слота и продвижение кадров, в `finally` останавливает
+  только свою Play-сессию, вызывает `Restore` и возвращает настройки Editor.
+- При физическом или input-сбое сначала зафиксировать позицию игрока, камеру,
+  фактический ввод, target bounds и первый raycast-hit. Не менять collider,
+  слои или runtime, пока эти данные не указывают на такую причину.
 - Не менять сцены и сериализованные ассеты ручной генерацией YAML.
   Перемещение ассетов — через Editor, GUID и .meta сохранять.
 - Скрипты автоматизации Pipeline хранить в AgentScripts/ вне Assets/.

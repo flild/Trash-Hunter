@@ -496,7 +496,7 @@
       "lightDirtDiscount": 2,
       "heavyDirtDiscount": 4,
       "specialistFee": 5,
-      "specialistSaleValue": 22,
+      "specialistSaleValue": 18,
       "specialistCondition": "Губки ключа выправлены.",
       "condition": "Губки ключа погнуты.",
       "inspectionEuler": { "x": 12, "y": 190, "z": 0 },

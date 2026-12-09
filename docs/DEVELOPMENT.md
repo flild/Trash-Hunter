@@ -41,6 +41,51 @@ unity command editor status --caller plugin --skill unity-pipeline --project-pat
 unity command script run --caller plugin --skill unity-pipeline --project-path $projectPath --format json -- --file AgentScripts/Diagnostics/SetupCheck.cs --entry SetupCheck.Inspect
 ```
 
+## Надёжный runner маршрута Editor
+
+Для сквозных проверок предмета использовать
+[`RunItemRoute.ps1`](../AgentScripts/Verification/RunItemRoute.ps1) из Windows
+PowerShell 5.1. Он запускает только `route` и `resume`, сохраняет JSON в
+игнорируемую папку `Logs/ItemRoutes/`, проверяет создание изолированного слота
+и реальное продвижение кадров. Уже активный Play Mode runner не останавливает:
+сначала нужно сознательно завершить его вручную.
+
+```powershell
+Set-Location 'F:\UnityProjects\Trash-Hunter'
+& .\AgentScripts\Verification\RunItemRoute.ps1 -Check CheckITM280
+# Для только что подготовленного другого предмета:
+& .\AgentScripts\Verification\RunItemRoute.ps1 -Check CheckITM280 -Phases @('route')
+```
+
+Для использования runner у проверки должны быть parameterless Editor entrypoints
+`PrepareRoute()`, `RunRoute()`, `RunResume()` и `Restore()`. Route создаёт слот,
+resume запускается на нём после отдельной свежей Play-сессии; не вызывать Prepare
+между этими фазами. Вызовы сделаны без `--args`, чтобы PowerShell 5.1 не ломал
+JSON-аргументы. Для дополнительных отдельных фаз оставлять прежние
+`Prepare(string)`/`Run(string)` и использовать отдельный сценарий.
+
+Runner проверяет отказ записи результата через ненулевой CLI exit code,
+диагностики компиляции, фазу/число проверок, наличие файла слота и изменение
+`Time.frameCount`. В `finally` останавливает только начатую им Play-сессию,
+вызывает `Restore`, восстанавливает ранее сохранённое Pipeline auto-tick и
+значение Run In Background; в любом случае печатает финальный console/editor
+status. Если восстановление не удалось, печатает явное предупреждение и не
+скрывает исходный сбой.
+
+При ошибке физической доступности сначала фиксировать player position, camera
+position/forward, target bounds, угол на цель, collider enabled/trigger/layer
+и первый collider на реальном physics raycast. Проверять ввод и направление
+движения до изменения геометрии, масштаба или collision layer. Физический тест
+должен завершаться реальным raycast и обычным игровым вводом, а не подменой
+результата проверки.
+
+**Минимальный разбор падения:** взять первую строку `FAILED` и предшествующие
+проверки из JSON; проверить editor status и console status; затем повторить
+только ближайший независимый этап с подробными координатами/состоянием. Не
+читать целиком `Library/` или все `Logs/`; не считать сбой запуска CLI провалом
+игровой проверки. После исправления повторить сначала упавший этап, затем route
+и resume на одном изолированном слоте.
+
 Фактически получены: `state: ready`, Editor PID 20700, порт 7800,
 `projectPath: F:\UnityProjects\Trash-Hunter`, версия 6000.6.9f1.
 Дополнительный вызов внутри Editor подтвердил

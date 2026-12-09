@@ -65,8 +65,8 @@ public static class AuthorToolbox
 
         var red = Material("Hazard red enamel", new Color(.48f, .025f, .018f), .52f, .18f);
         var latch = Material("Latch steel", new Color(.20f, .22f, .21f), .34f, .65f);
-        var dirt = Material("Dried dirt", new Color(.16f, .085f, .035f), .90f, 0f);
         var wear = Material("Exposed red edge", new Color(.30f, .045f, .025f), .72f, .10f);
+        var dirt = Material("Dried dirt", new Color(.16f, .085f, .035f), .90f, 0f);
 
         var preview = EditorSceneManager.NewPreviewScene();
         try
@@ -103,9 +103,30 @@ public static class AuthorToolbox
             UnityEngine.Object.DestroyImmediate(repaired.GetComponent<BoxCollider>());
             repaired.SetActive(false);
 
+            var lightDirt = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            lightDirt.name = "ToolboxDirtLight";
+            SceneManager.MoveGameObjectToScene(lightDirt, preview);
+            lightDirt.transform.SetParent(model.transform, false);
+            lightDirt.transform.localPosition = new Vector3(0f, .12f, -.113f);
+            lightDirt.transform.localScale = new Vector3(.28f, .075f, .002f);
+            lightDirt.GetComponent<MeshRenderer>().sharedMaterial = dirt;
+            UnityEngine.Object.DestroyImmediate(lightDirt.GetComponent<BoxCollider>());
+
+            var heavyDirt = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            heavyDirt.name = "ToolboxDirtHeavy";
+            SceneManager.MoveGameObjectToScene(heavyDirt, preview);
+            heavyDirt.transform.SetParent(model.transform, false);
+            heavyDirt.transform.localPosition = new Vector3(0f, .12f, -.114f);
+            heavyDirt.transform.localScale = new Vector3(.34f, .12f, .002f);
+            heavyDirt.GetComponent<MeshRenderer>().sharedMaterial = dirt;
+            UnityEngine.Object.DestroyImmediate(heavyDirt.GetComponent<BoxCollider>());
+            heavyDirt.SetActive(false);
+
             var state = new SerializedObject(model.AddComponent<LootVisualState>());
             state.FindProperty("damagedParts").objectReferenceValue = latchObject;
             state.FindProperty("repairedParts").objectReferenceValue = repaired;
+            state.FindProperty("lightDirt").objectReferenceValue = lightDirt;
+            state.FindProperty("heavyDirt").objectReferenceValue = heavyDirt;
             state.ApplyModifiedPropertiesWithoutUndo();
             return PrefabUtility.SaveAsPrefabAsset(model, PrefabPath) ??
                 throw new InvalidOperationException("Could not save toolbox prefab.");

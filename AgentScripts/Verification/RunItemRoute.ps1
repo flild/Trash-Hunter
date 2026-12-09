@@ -1,0 +1,163 @@
+[CmdletBinding()]
+param(
+    [Parameter(Mandatory = $true)]
+    [ValidatePattern('^CheckITM\d{3,}$')]
+    [string] $Check,
+
+    [ValidateSet('route', 'resume')]
+    [string[]] $Phases = @('route', 'resume'),
+
+    [int] $RunTimeoutSeconds = 55
+)
+
+$ErrorActionPreference = 'Stop'
+$projectPath = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
+$pipeline = @('--caller', 'plugin', '--skill', 'unity-pipeline', '--project-path', $projectPath, '--format', 'json')
+$originalBackground = $null
+$scriptOriginalAutoTick = $null
+$scriptOriginalAutoTickInterval = 16
+$script:startedByRunner = $false
+$preparedByRunner = $false
+$cleanupErrors = @()
+$outputDirectory = Join-Path $projectPath ('Logs\ItemRoutes\' + $Check + '-' + [Guid]::NewGuid().ToString('N'))
+
+if (($Phases -join ',') -notin @('route', 'route,resume')) {
+    throw 'Use route or route,resume in that order. Resume uses the slot created by this invocation.'
+}
+
+function Invoke-Pipeline {
+    param([Parameter(Mandatory = $true)][string[]] $Arguments)
+    $separator = [Array]::IndexOf($Arguments, '--')
+    if ($separator -lt 0) {
+        $output = & unity command @Arguments @pipeline
+    }
+    else {
+        $command = $Arguments[0..($separator - 1)]
+        $parameters = if ($separator -lt ($Arguments.Length - 1)) { $Arguments[($separator + 1)..($Arguments.Length - 1)] } else { @() }
+        $output = & unity command @command @pipeline -- @parameters
+    }
+    $exitCode = $LASTEXITCODE
+    if (Test-Path -LiteralPath $outputDirectory) {
+        Add-Content -LiteralPath (Join-Path $outputDirectory 'commands.log') -Encoding UTF8 -Value (
+            "unity command $($Arguments -join ' ')`nexit=$exitCode`n$($output -join [Environment]::NewLine)")
+    }
+    if ($exitCode -ne 0) {
+        throw "Unity command failed (exit $exitCode): unity command $($Arguments -join ' ')`n$($output -join [Environment]::NewLine)"
+    }
+    return ($output -join [Environment]::NewLine)
+}
+
+function Invoke-Entry {
+    param([Parameter(Mandatory = $true)][string] $Entry, [int] $Timeout = 30)
+    Invoke-Pipeline @('script', 'run', '--', '--file', 'AgentScripts/Verification/CheckItemRoute.cs', '--entry', "$Check.$Entry", '--timeout', "$Timeout")
+}
+
+function Wait-Editor {
+    & unity status --until-ready --timeout 45 --project-path $projectPath --format json | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw 'Unity Editor did not become ready.' }
+}
+
+function Stop-RunnerPlayMode {
+    if (-not $script:startedByRunner) {
+        return
+    }
+    $status = (Invoke-Pipeline @('editor', 'status') | ConvertFrom-Json)
+    if ($status.playMode -ne 'stopped') {
+        Invoke-Pipeline @('editor.playmode', 'stop') | Out-Null
+        Wait-Editor
+    }
+    $script:startedByRunner = $false
+}
+
+function Start-RunnerPlayMode {
+    Invoke-Pipeline @('editor', 'set_auto_tick', '--', '--enabled', 'true', '--persist', 'false') | Out-Null
+    Invoke-Pipeline @('editor.playmode', 'set_run_in_background', '--', '--enabled', 'true') | Out-Null
+    $script:startedByRunner = $true
+    Invoke-Pipeline @('editor.playmode', 'start') | Out-Null
+    Wait-Editor
+
+    $frame = (Invoke-Pipeline @('script', 'run', '--', '--file', 'AgentScripts/Verification/ReadVerificationState.cs', '--entry', 'ReadVerificationState.Frames', '--timeout', '18') | ConvertFrom-Json)
+    if ($frame.result.frames -lt 1) {
+        throw "Play Mode started but no frames advanced: $($frame | ConvertTo-Json -Compress)"
+    }
+}
+
+try {
+    $editor = (Invoke-Pipeline @('editor', 'status') | ConvertFrom-Json)
+    if ($editor.playMode -ne 'stopped') {
+        throw "Refusing to interfere with an existing Play Mode session (state: $($editor.playMode)). Stop it deliberately, then rerun."
+    }
+
+    $originalBackground = [bool]$editor.runInBackground
+    New-Item -ItemType Directory -Path $outputDirectory -Force | Out-Null
+    $tickResponse = Invoke-Pipeline @('script', 'run', '--', '--file', 'AgentScripts/Verification/ReadVerificationState.cs', '--entry', 'ReadVerificationState.AutoTick') | ConvertFrom-Json
+    $tickState = $tickResponse.result
+    if ($null -eq $tickState.enabled -or $null -eq $tickState.intervalMs) {
+        throw 'Pipeline auto-tick state could not be read. Check the installed package API.'
+    }
+    $scriptOriginalAutoTick = [bool]$tickState.enabled
+    $scriptOriginalAutoTickInterval = [int]$tickState.intervalMs
+    Invoke-Pipeline @('editor', 'set_auto_tick', '--', '--enabled', 'true', '--persist', 'false') | Out-Null
+
+    foreach ($phase in $Phases) {
+        if ($phase -eq 'route') {
+            $preparedByRunner = $true
+            $prepare = Invoke-Entry -Entry 'PrepareRoute'
+            $prepareResult = $prepare | ConvertFrom-Json
+            if ($prepareResult.diagnostics.Count -gt 0) { throw "PrepareRoute diagnostics: $($prepareResult.diagnostics | ConvertTo-Json -Compress)" }
+            if ($null -eq $prepareResult.result.folder -or -not (Test-Path -LiteralPath (Join-Path $prepareResult.result.folder 'slot.json'))) {
+                throw "PrepareRoute did not create its isolated slot: $prepare"
+            }
+        }
+
+        try {
+            Start-RunnerPlayMode
+            $entry = if ($phase -eq 'route') { 'RunRoute' } else { 'RunResume' }
+            $resultText = Invoke-Entry -Entry $entry -Timeout $RunTimeoutSeconds
+            $result = $resultText | ConvertFrom-Json
+            if ($result.diagnostics.Count -gt 0) { throw "$entry diagnostics: $($result.diagnostics | ConvertTo-Json -Compress)" }
+            if ($null -eq $result.result -or $result.result.phase -ne $phase -or $result.result.passed -le 0) {
+                throw "$entry returned no successful phase result: $resultText"
+            }
+            $resultPath = Join-Path $outputDirectory "$Check-$phase.json"
+            [IO.File]::WriteAllText($resultPath, ($result | ConvertTo-Json -Depth 50), (New-Object System.Text.UTF8Encoding($false)))
+            [pscustomobject]@{ check = $Check; phase = $phase; passed = $result.result.passed; frames = $result.result.frames; folder = $result.result.folder; result = $resultPath }
+        }
+        finally { Stop-RunnerPlayMode }
+    }
+}
+finally {
+    try {
+        Stop-RunnerPlayMode
+    }
+    catch { $cleanupErrors += "Could not confirm Play Mode stopped: $_" }
+    if ($preparedByRunner) {
+        try { Invoke-Entry -Entry 'Restore' | Out-Null }
+        catch { $cleanupErrors += "Check restore failed: $_" }
+    }
+
+    if ($null -ne $originalBackground) {
+        try { Invoke-Pipeline @('editor.playmode', 'set_run_in_background', '--', '--enabled', $originalBackground.ToString().ToLowerInvariant()) | Out-Null }
+        catch { $cleanupErrors += "Could not restore runInBackground: $_" }
+    }
+    if ($null -ne $scriptOriginalAutoTick) {
+        try { Invoke-Pipeline @('editor', 'set_auto_tick', '--', '--enabled', $scriptOriginalAutoTick.ToString().ToLowerInvariant(), '--interval-ms', "$scriptOriginalAutoTickInterval", '--persist', 'false') | Out-Null }
+        catch { $cleanupErrors += "Could not restore auto-tick: $_" }
+    }
+
+    try {
+        $consoleText = Invoke-Pipeline @('console', 'status')
+        Write-Output $consoleText
+        $console = $consoleText | ConvertFrom-Json
+        if ($console.groundTruth.consoleErrors -gt 0 -or $console.groundTruth.compilationFailed) {
+            $cleanupErrors += 'Unity console contains errors or compilation failed.'
+        }
+    }
+    catch { $cleanupErrors += "Could not read Unity console status: $_" }
+    try { Invoke-Pipeline @('editor', 'status') | Write-Output }
+    catch { $cleanupErrors += "Could not read final Editor status: $_" }
+    foreach ($cleanupError in $cleanupErrors) { Write-Warning $cleanupError }
+}
+if ($cleanupErrors.Count -gt 0) {
+    throw ($cleanupErrors -join [Environment]::NewLine)
+}
