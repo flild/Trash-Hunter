@@ -281,6 +281,14 @@ public static class CheckITM320
     public static void Restore() => CheckItemRoute.Restore();
 }
 
+public static class CheckITM330
+{
+    public static object PrepareRoute() => CheckItemRoute.Prepare(CheckItemRoute.Padlock, "route");
+    public static Task<object> RunRoute() => CheckItemRoute.Run(CheckItemRoute.Padlock, "route");
+    public static Task<object> RunResume() => CheckItemRoute.Run(CheckItemRoute.Padlock, "resume");
+    public static void Restore() => CheckItemRoute.Restore();
+}
+
 public static class CheckITM250
 {
     public static object Prepare(string phase) => CheckItemRoute.Prepare(CheckItemRoute.EspressoMachine, phase);
@@ -1138,8 +1146,22 @@ internal static class CheckItemRoute
         EnglishDamage = "Bent hinge.",
     };
 
-    private const int YardVersion = 32;
-    private const int StandardFinds = 56;
+    internal static readonly RouteItem Padlock = new()
+    {
+        Step = "ITM-330",
+        PreviousVersion = 32,
+        Id = "padlock-a",
+        RunId = "00000008000000000000000000000005",
+        Brand = "Навесной замок",
+        Damage = "Дужка не входит в гнездо.",
+        Size = new(1, 1),
+        DirtyPrice = 12,
+        EnglishName = "Padlock",
+        EnglishDamage = "The shackle misses its socket.",
+    };
+
+    private const int YardVersion = 33;
+    private const int StandardFinds = 57;
     private const int BackpackCost = 45;
     private const int StartingCash = 20;
     private const string SaveDir = "TRASH_HUNTER_EDITOR_SAVE_DIR";
@@ -1491,6 +1513,21 @@ internal static class CheckItemRoute
                     "The scissors spawn loose with a collider fitted to the bent model.");
             }
 
+            if (item == Padlock)
+            {
+                var catalogType = typeof(SearchSession).Assembly.GetType("TrashHunter.LootCatalog");
+                var catalog = catalogType.GetMethod("Load").Invoke(null, null);
+                var firstYard = catalogType.GetMethod("FirstYardKeys", Members);
+                var before = (IEnumerable<string>)firstYard.Invoke(catalog, new object[] { item.PreviousVersion });
+                var current = (IEnumerable<string>)firstYard.Invoke(catalog, new object[] { YardVersion });
+                var secondYard = (HashSet<string>)catalogType.GetProperty("SecondYardKeys").GetValue(catalog);
+                Check(current.Except(before).SequenceEqual(new[] { id }) && !before.Except(current).Any() &&
+                    !secondYard.Contains(id), "The padlock adds exactly one key to the first yard in version 33.");
+                Check(string.IsNullOrEmpty((string)find["package"]) && !(bool)snapshot["secondYard"] &&
+                    Vector3.Distance(view.GetComponent<BoxCollider>().size, new Vector3(.043482f, .064162f, .024355f)) < .0005f,
+                    "The padlock is loose with a collider fitted to its case and crooked shackle.");
+            }
+
             if (item == BowSaw)
                 Check(string.IsNullOrEmpty((string)find["package"]) &&
                     Vector3.Distance(view.GetComponent<BoxCollider>().size, new Vector3(.358f, .175f, .016f)) < .001f &&
@@ -1580,13 +1617,13 @@ internal static class CheckItemRoute
                     "The initial inspection pose shows the remote's button face.");
                 await Capture($"{id}-search-inspection");
             }
-            if (item == Scissors)
+            if (item == Scissors || item == Padlock)
                 await Capture($"{id}-search-inspection");
 
             InputSystem.QueueDeltaStateEvent(mouse.delta, new Vector2(58, -16));
             await Frames();
             Check(Quaternion.Angle(orientation, view.transform.rotation) > 5, "Mouse input rotates the held item in inspection.");
-            if (item != VhsTape && item != TvRemote && item != Scissors && !facesPlayer)
+            if (item != VhsTape && item != TvRemote && item != Scissors && item != Padlock && !facesPlayer)
                 await Capture($"{id}-search-inspection");
             await Tap(Key.Q);
             await Tap(Key.Tab);
@@ -1706,6 +1743,18 @@ internal static class CheckItemRoute
         void View(GameObject model, bool light, bool heavy, bool repaired)
         {
             var parts = model.GetComponentsInChildren<Transform>(true).ToDictionary(part => part.name);
+            if (item == Padlock)
+            {
+                var body = parts["PadlockBody"].GetComponent<MeshRenderer>();
+                var shackle = parts["PadlockShackle"].GetComponent<MeshRenderer>();
+                var atlas = body.sharedMaterial.mainTexture;
+                Check(body.enabled && body.gameObject.activeInHierarchy &&
+                    shackle.enabled && shackle.gameObject.activeInHierarchy &&
+                    shackle.sharedMaterial != body.sharedMaterial && shackle.sharedMaterial.mainTexture == atlas &&
+                    atlas.width == 256 && model.GetComponentInChildren<ItemBrandMount>(true) == null,
+                    $"{model.scene.name}: the unbranded case and separate steel shackle use the padlock atlas.");
+                return;
+            }
             if (item == Scissors)
             {
                 var body = parts["ScissorsBody"];

@@ -64,6 +64,7 @@
     {"id": "wooden-hammer", "baseValue": 16},
     {"id": "bow-saw", "baseValue": 16},
     {"id": "scissors", "baseValue": 10},
+    {"id": "padlock", "baseValue": 12},
     {"id": "espresso-machine", "baseValue": 72, "referenceBrandId": "samsunduk"},
     {"id": "table-blender", "baseValue": 48, "referenceBrandId": "samsunduk"},
     {"id": "electric-kettle", "baseValue": 42, "referenceBrandId": "samsunduk"},
@@ -550,6 +551,18 @@
       "condition": "Перекошен шарнир.",
       "inspectionEuler": { "x": 68, "y": 0, "z": 155 },
       "size": { "x": 1, "y": 2 }
+    },
+    {
+      "id": "padlock-a",
+      "modelId": "padlock",
+      "introducedInPile": 33,
+      "firstYardOnly": true,
+      "name": "Навесной замок",
+      "tier": 1,
+      "conditionDiscount": 0,
+      "condition": "Дужка не входит в гнездо.",
+      "inspectionEuler": { "x": -14, "y": 25, "z": 0 },
+      "size": { "x": 1, "y": 1 }
     },
     {
       "id": "crate-a",

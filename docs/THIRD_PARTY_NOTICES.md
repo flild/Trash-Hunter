@@ -45,6 +45,24 @@ CC0 сверена на странице автора и в `LICENSE:LICENCIA.tx
 [Страница автора](https://3dexter.itch.io/retrohorrorkit) ·
 [CC0 1.0 Universal](https://creativecommons.org/publicdomain/zero/1.0/).
 
+## Навесной замок из Horror Items
+
+Автор — 3Dexter3D. В ITM-330 использованы корпус `Lock_Body-V2.0` и дужка
+`Lock_Bar-V2.0` из того же архива `HorrorKit-V2.0.zip`, upload 17463469,
+что и у [переносной рации](#переносная-рация-из-horror-items).
+SHA-256 архива `fef21d1a4666a0f385993fce9baa9ef1682ddd21a6d119934d88cf3f8c3dc78a`.
+
+| Исходный файл в архиве | SHA-256 |
+|---|---|
+| `Mesh/GLB_GLTF/HorrorKit-2.0.glb` | `1bae23ddd9db1c4bf018c1b0f857d7daa6bfa192f3b2183a5e71909c72717960` |
+| `Texture/Default/LockBake-V2.0_256.png` | `c3cf9ab2f0fe3071a3bb20b9fa57745d607e48869612a1986068ebc34e82f327` |
+
+Габарит, посадка дужки и палитра адаптированы для игры. Автор указал CC0 1.0.
+Коммерческое использование, изменения и распространение разрешены.
+Атрибуция добровольна.
+[Страница набора](https://3dexter.itch.io/retrohorrorkit) ·
+[CC0 1.0 Universal](https://creativecommons.org/publicdomain/zero/1.0/).
+
 ## VHS-видеокамера draws4kids
 
 **VHS Camera Retro PS1 Asset**, автор draws4kids (атрибуция автора «Asset creado por Draws4kid»).

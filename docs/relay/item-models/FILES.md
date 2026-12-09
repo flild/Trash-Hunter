@@ -16,6 +16,7 @@
 | `docs/relay/item-models/FILES.md` | Этот учёт и режим уборки. |
 | `Logs/ITM-010/` | Локальный архив Retro Office Pack, извлечённые файлы фонаря, изолированные слоты и результаты проверки ITM-010. |
 | `Logs/ITM-020/` | Архив Horror Items, рабочие файлы Blender, изолированные слоты и результаты проверки ITM-020. |
+| `Logs/ITM-330/` | Замеры и текстуры исходного замка, промежуточный авторинг и результаты проверки ITM-330. |
 | `Logs/ITM-030/` | Файлы draws4kids, рабочий авторинг Blender, изолированные слоты и результаты проверки камеры. |
 | `Logs/ITM-040/` | Архив GodNacha, замеры модели, изолированные слоты и результаты проверки микроволновки. |
 | `Logs/I-530/ru-b5de853430654b5d9739d6436ba2ba0b/` | Изолированный слот сравнения с SV-17 перед ITM-010. |
@@ -56,6 +57,11 @@
 | `Logs/ItemRoutes/CheckITM320-eb27397f958345da89d6c84365cda057/` | Диагностика запуска до окончания перекомпиляции Editor. |
 | `Logs/ItemRoutes/CheckITM320-6e56386da644421590580f4d1078e1b3/` | Route/resume до визуальной доработки материала. |
 | `Logs/ItemRoutes/CheckITM320-78ad3e17f18d40a1aa32342f1de874c4/` | JSON-результаты итогового route/resume ITM-320. |
+| `Logs/ItemRoutes/CheckITM330-ed30273ec0ca445da25d26dc418f880d/` | Route/resume до поворота замка на верстаке и прилавке. |
+| `Logs/ItemRoutes/CheckITM330-fa5590c6c30a4c5d86962072cb35216c/` | Остановленная проверка чтения вершин FBX в Play Mode. |
+| `Logs/ItemRoutes/CheckITM330-cf1384d8a54a40a39d9dac21882609cd/` | Повторный маршрут исходной укладки с перекрытым лучом подбора. |
+| `Logs/ItemRoutes/CheckITM330-078d5505ee6d467a834301257c014a49/` | Повтор исходной укладки после правки части GUID, не участвующей в выборе seed. |
+| `Logs/ItemRoutes/CheckITM330-b87199ff9fe4417db6d5eed4b9e891b1/` | Итоговые JSON route/resume и журнал команд ITM-330. |
 
 ## Сохраняемые файлы
 
