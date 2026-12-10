@@ -21,6 +21,7 @@ namespace TrashHunter
         [SerializeField] private Transform thirdPose;
         [SerializeField] private Renderer[] lampShell;
         [SerializeField] private Material secondLayoutFinish;
+        [SerializeField] private Collider physicsShape;
 
         // Serialized inputs used by the historical Editor authoring scripts.
         // The runtime binds the shared definitions from LootCatalog.
@@ -37,7 +38,8 @@ namespace TrashHunter
         private LootCatalog.Entry entry;
         private SearchItem[] boundContents;
         private Rigidbody body;
-        private BoxCollider shape;
+        private BoxCollider layoutBounds;
+        private Collider shape;
         private WorldItem firstPose;
         private DirtLevel dirt;
         private string brandId;
@@ -49,7 +51,7 @@ namespace TrashHunter
         public string Id => itemId;
         public string DisplayName => Definition.Name;
         public string BagLabel => bagLabel;
-        public Vector3 HalfSize => shape.size * 0.5f;
+        public Vector3 HalfSize => layoutBounds.size * 0.5f;
         public bool IsHeld { get; private set; }
         internal bool HeldInWorld { get; private set; }
         internal Collider Shape => shape;
@@ -124,7 +126,8 @@ namespace TrashHunter
         public void Restore(GameState state)
         {
             body = GetComponent<Rigidbody>();
-            shape = GetComponent<BoxCollider>();
+            layoutBounds = GetComponent<BoxCollider>();
+            shape = physicsShape != null ? physicsShape : layoutBounds;
             if (!state.TryGetWorldItem(Id, out var item))
             {
                 Store();

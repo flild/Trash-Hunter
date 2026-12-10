@@ -321,6 +321,14 @@ public static class CheckITM370
     public static void Restore() => CheckItemRoute.Restore();
 }
 
+public static class CheckITM380
+{
+    public static object PrepareRoute() => CheckItemRoute.Prepare(CheckItemRoute.RolyPolyDoll, "route");
+    public static Task<object> RunRoute() => CheckItemRoute.Run(CheckItemRoute.RolyPolyDoll, "route");
+    public static Task<object> RunResume() => CheckItemRoute.Run(CheckItemRoute.RolyPolyDoll, "resume");
+    public static void Restore() => CheckItemRoute.Restore();
+}
+
 public static class CheckITM250
 {
     public static object Prepare(string phase) => CheckItemRoute.Prepare(CheckItemRoute.EspressoMachine, phase);
@@ -1248,8 +1256,22 @@ internal static class CheckItemRoute
         EnglishDamage = "The rim is chipped.",
     };
 
-    private const int YardVersion = 37;
-    private const int StandardFinds = 63;
+    internal static readonly RouteItem RolyPolyDoll = new()
+    {
+        Step = "ITM-380",
+        PreviousVersion = 37,
+        Id = "roly-poly-doll-a",
+        RunId = "00000008000000000000000000000007",
+        Brand = "Неваляшка",
+        Damage = "Краска на корпусе потёрлась.",
+        Size = new(1, 1),
+        DirtyPrice = 6,
+        EnglishName = "Roly-poly doll",
+        EnglishDamage = "The paint is scuffed.",
+    };
+
+    private const int YardVersion = 38;
+    private const int StandardFinds = 64;
     private const int BackpackCost = 45;
     private const int StartingCash = 20;
     private const string SaveDir = "TRASH_HUNTER_EDITOR_SAVE_DIR";
@@ -1497,13 +1519,14 @@ internal static class CheckItemRoute
             var snapshot = Read(slot);
             var world = snapshot["world"];
             var find = world.Single(row => (string)row["key"] == id);
+            var shape = item == RolyPolyDoll ? (Collider)view.GetComponent<CapsuleCollider>() : view.GetComponent<BoxCollider>();
             var heavy = phase is "route" or "waist";
             Check((int)snapshot["pileGeneratorVersion"] == YardVersion && world.Count() == StandardFinds + 1 &&
                 world.Select(row => (string)row["key"]).Distinct().Count() == world.Count(),
                 $"The first yard generates {world.Count()} distinct IDs in version {YardVersion}, including the story tag.");
             Check((int)find["dirt"] == (canRepair ? (heavy ? 2 : 1) : 0) &&
                 ((string)find["brandId"] ?? "") == (item.BrandId ?? "") &&
-                view.GetComponent<BoxCollider>().enabled && !view.GetComponent<Rigidbody>().isKinematic,
+                shape.enabled && !view.GetComponent<Rigidbody>().isKinematic,
                 "The physical find restores its catalog state and has an enabled rigid collider.");
             View(view.gameObject, canRepair, canRepair && heavy, false);
             if (item == CassettePlayer)
@@ -1611,7 +1634,7 @@ internal static class CheckItemRoute
                     "The scissors spawn loose with a collider fitted to the bent model.");
             }
 
-            if (item == Padlock || item == DuctTape || item == CoffeeTin || item == CeramicMug)
+            if (item == Padlock || item == DuctTape || item == CoffeeTin || item == CeramicMug || item == RolyPolyDoll)
             {
                 var catalogType = typeof(SearchSession).Assembly.GetType("TrashHunter.LootCatalog");
                 var catalog = catalogType.GetMethod("Load").Invoke(null, null);
@@ -1625,7 +1648,8 @@ internal static class CheckItemRoute
                 var size = item == Padlock ? new Vector3(.043482f, .064162f, .024355f)
                     : item == DuctTape ? new Vector3(.096f, .048f, .096f)
                     : item == CoffeeTin ? new Vector3(.081f, .125f, .081f)
-                    : new Vector3(.12483f, .100f, .080f);
+                    : item == CeramicMug ? new Vector3(.12483f, .100f, .080f)
+                    : new Vector3(.142f, .2439f, .125f);
                 Check(string.IsNullOrEmpty((string)find["package"]) && !(bool)snapshot["secondYard"] &&
                     Vector3.Distance(view.GetComponent<BoxCollider>().size, size) < .0005f,
                     $"The {item.EnglishName} is loose first-yard loot with a fitted collider.");
@@ -1656,7 +1680,6 @@ internal static class CheckItemRoute
                 await MoveKeys(Key.A, 8);
             if (phase == "route")
                 CheckSeeds(search);
-            var shape = view.GetComponent<BoxCollider>();
             var aim = FindAim(player.ViewCamera.transform.position, shape);
             // Movement is camera-relative: face the target before approaching it.
             // Turning does not change ray visibility, but changes where W takes us.
@@ -1676,7 +1699,7 @@ internal static class CheckItemRoute
             }
             // Nearby loot can hide small finds from the left aisle.
             // Test visibility while sidestepping through the container.
-            if (item == DuctTape || item == CeramicMug || canPaint)
+            if (item == DuctTape || item == CeramicMug || item == RolyPolyDoll || canPaint)
             {
                 for (var direction = 0; !aim.HasValue && direction < 2; direction++)
                 {
@@ -1790,6 +1813,9 @@ internal static class CheckItemRoute
             Check(state.HeldItemId == null && state.Bag.TryGetPlacement(id, out var placement) &&
                 placement.Column == 0 && placement.Row == 0 && placement.Width == item.Size.x && placement.Height == item.Size.y,
                 $"The item occupies {item.Size.x} by {item.Size.y} cells in the {(item.NeedsBackpack ? "backpack" : "waist bag")}.");
+            if (item == RolyPolyDoll)
+                player = await PlaceAndPickUpDoll(search, view, player, state, pointer);
+
             if (item.NeedsBackpack)
                 Check(state.Bag.Check(new BagPlacement(2, 2, 1, 1, false)) == BagFit.Occupied,
                     "The item leaves no room in the backpack.");
@@ -1927,6 +1953,16 @@ internal static class CheckItemRoute
                 Check(cap.gameObject.activeInHierarchy && !parts["Nozzle"].gameObject.activeSelf &&
                     can.sharedMaterial.mainTexture.width == 512 && can.sharedMaterial.mainTexture.height == 256,
                     "The stock model shows the cap and its own label.");
+                return;
+            }
+            if (item == RolyPolyDoll)
+            {
+                var renderers = model.GetComponentsInChildren<MeshRenderer>();
+                Check(renderers.Length == 5 && parts.ContainsKey("Face") && parts.ContainsKey("Shell") &&
+                    renderers.All(renderer => renderer.enabled &&
+                        renderer.sharedMaterial.shader.name == "Universal Render Pipeline/Lit" &&
+                        renderer.sharedMaterial.mainTexture is { width: 512, height: 512 }),
+                    $"{model.scene.name}: the doll displays its faceted shell, face and weathered plastic.");
                 return;
             }
             if (item == CeramicMug)
@@ -2241,6 +2277,72 @@ internal static class CheckItemRoute
                 "Visible text fits: " + string.Join(" / ", snippets));
         }
 
+        async Task<SearchPlayer> PlaceAndPickUpDoll(SearchSession search, SearchItem doll, SearchPlayer player,
+            GameState state, Vector2 pointer)
+        {
+            await Tap(Key.Tab);
+            player.Place(GameObject.Find("Yard Exit").transform);
+            var camera = player.ViewCamera.transform;
+            await AimAt(player, camera.position + Vector3.forward - Vector3.up * .55f);
+            var forward = Vector3.ProjectOnPlane(camera.forward, Vector3.up).normalized;
+            await Tap(Key.Tab);
+            InputSystem.QueueStateEvent(mouse, new MouseState { position = pointer });
+            await Frames();
+            await Tap(Key.G);
+
+            var collider = doll.GetComponent<CapsuleCollider>();
+            var body = doll.GetComponent<Rigidbody>();
+            Check(!state.Bag.TryGetPlacement(id, out _) && state.HeldItemId == null && collider.enabled &&
+                !doll.GetComponent<BoxCollider>().enabled && !body.isKinematic && body.centerOfMass.y < collider.radius,
+                $"G places the tilted doll with its rounded collider and low weight. {DescribeAimFailure(player, collider)}");
+            var initialTilt = Vector3.Dot(doll.transform.up, forward);
+            var minimumTilt = initialTilt;
+            var maximumTilt = initialTilt;
+            var deadline = Time.fixedTime + 6f;
+            while (Time.fixedTime < deadline && !(minimumTilt < -.04f && maximumTilt > .2f &&
+                Vector3.Angle(doll.transform.up, Vector3.up) < 3f && body.angularVelocity.magnitude < .18f))
+            {
+                var tilt = Vector3.Dot(doll.transform.up, forward);
+                minimumTilt = Mathf.Min(minimumTilt, tilt);
+                maximumTilt = Mathf.Max(maximumTilt, tilt);
+                await Frames(1);
+            }
+            Check(minimumTilt < -.04f && maximumTilt > .2f &&
+                Vector3.Angle(doll.transform.up, Vector3.up) < 3f && body.angularVelocity.magnitude < .18f,
+                $"The placed doll rocks through vertical and settles upright (signed tilt {minimumTilt:F3} to " +
+                $"{maximumTilt:F3}, final angle {Vector3.Angle(doll.transform.up, Vector3.up):F2}°, " +
+                $"bottom {collider.bounds.min.y:F3} m, asleep {body.IsSleeping()}, " +
+                $"angular speed {body.angularVelocity.magnitude:F3} rad/s).");
+
+            await Tap(Key.F5);
+            var placed = Read(slot)["world"].Single(row => (string)row["key"] == id);
+            var savedRotation = placed["rotation"].ToObject<Quaternion>();
+            Check(!(bool)placed["packed"] && Vector3.Angle(savedRotation * Vector3.up, Vector3.up) < 3f,
+                "Saving the placed doll writes its settled world pose.");
+            await Wait.Until(() => search == null, because: "the yard scene reloads after F5");
+            var restored = await SearchReady();
+            player = (SearchPlayer)Field(restored, "player");
+            doll = FindItem(restored, id);
+            collider = doll.GetComponent<CapsuleCollider>();
+            var savedPosition = placed["position"].ToObject<Vector3>();
+            Check(collider.enabled && Vector3.Distance(doll.transform.position, savedPosition) < .04f &&
+                Vector3.Angle(doll.transform.up, Vector3.up) < 3f,
+                "The reloaded yard restores the doll upright in the same place.");
+
+            var aim = FindAim(player.ViewCamera.transform.position, collider);
+            Check(aim.HasValue, $"The placed doll can be aimed at again. {DescribeAimFailure(player, collider)}");
+            await AimAt(player, aim.Value);
+            InputSystem.QueueStateEvent(mouse, new MouseState { buttons = 1 });
+            await Frames();
+            Check(state.HeldItemId == id && doll.IsHeld, "LMB picks up the placed doll again.");
+            await Tap(Key.Tab);
+            InputSystem.QueueStateEvent(mouse, new MouseState());
+            await Frames();
+            await Click(1, pointer);
+            Check(state.Bag.TryGetPlacement(id, out _), "The recovered doll fits back into the bag.");
+            return player;
+        }
+
         void CheckSeeds(SearchSession search)
         {
             var pile = Field(search, "pile");
@@ -2480,18 +2582,23 @@ internal static class CheckItemRoute
     private static SearchItem FindItem(SearchSession session, string id) =>
         ((SearchItem[])Field(session, "items")).Single(item => item.Id == id);
 
-    private static Vector3? FindAim(Vector3 origin, BoxCollider collider)
+    private static Vector3? FindAim(Vector3 origin, Collider collider)
     {
+        var box = collider as BoxCollider;
+        var bounds = collider.bounds;
         return (from x in new[] { 0f, -.34f, .34f }
                 from y in new[] { .31f, 0f, -.31f }
                 from z in new[] { 0f, -.34f, .34f }
-                let point = collider.transform.TransformPoint(collider.center + Vector3.Scale(collider.size, new Vector3(x, y, z)))
+                let sample = new Vector3(x, y, z)
+                let point = box != null
+                    ? box.transform.TransformPoint(box.center + Vector3.Scale(box.size, sample))
+                    : bounds.center + Vector3.Scale(bounds.size, sample)
                 where Physics.Raycast(origin, point - origin, out var hit, 3f, Physics.DefaultRaycastLayers,
                     QueryTriggerInteraction.Ignore) && hit.collider == collider
                 select (Vector3?)point).FirstOrDefault();
     }
 
-    private static string DescribeAimFailure(SearchPlayer player, BoxCollider shape)
+    private static string DescribeAimFailure(SearchPlayer player, Collider shape)
     {
         var camera = player.ViewCamera.transform;
         var bounds = shape.bounds;

@@ -78,6 +78,12 @@
 | `Logs/ItemRoutes/CheckITM350-a1446194dc6b49ee9f50b0a495f0d62c/` | Итоговые route/resume и журнал ITM-350. |
 | `Logs/ItemRoutes/CheckITM350-b2194c153f604b5c8cac7f81680b26f9/` | Промежуточный прогон ITM-350. |
 | `Logs/ItemRoutes/CheckITM350-fcb7ea1902404d1aa4cb30186ee52db9/` | Промежуточный прогон ITM-350. |
+| `Logs/ITM-380/` | Извлечённая неваляшка, исходная текстура и лицензия, изолированные слоты и кадры ITM-380. |
+| `Logs/ItemRoutes/CheckITM380-b8ad5a7622394973bac6587e50dbcf08/` | Первичный маршрут и измерение раскачивания. |
+| `Logs/ItemRoutes/CheckITM380-daa977bea9c54fb187e1f714efd640d2/` | Измерение после первой настройки затухания. |
+| `Logs/ItemRoutes/CheckITM380-94fd3f480a0e486cab56b4394386583f/` | Проверка итоговой физики и диагностика перезагрузки F5. |
+| `Logs/ItemRoutes/CheckITM380-834e2dc6812b49a3bd981757fbb17405/` | Итоговый route/resume и журнал команд. |
+| `Logs/ItemRoutes/CheckITM370-c94162a2c92c4482bd5e01b07d3e4541/` | Контрольный маршрут кружки после изменения выбора коллайдера в ITM-380. |
 
 ## Сохраняемые файлы
 

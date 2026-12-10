@@ -731,3 +731,21 @@ Grab3D сообщает о процедурной генерации через 
 ободка, исходная текстура с товарным знаком заменена собственной глазурью
 и клеймом партии на донышке. Файлы адаптации находятся в
 `Assets/TrashHunter/Content/Models/Items/CeramicMug/`.
+
+## Неваляшка из PSX Soviet Apartment Props
+
+- Модель Red Roly-Poly Doll, автор PSXgraphics / Flipperside. Версия 1.1.
+  [Страница набора](https://flipperside.itch.io/psx-soviet-apartment-props).
+- `LICENSE.txt` в архиве распространяет CC0 1.0 на модели и текстуры.
+  Коммерческое использование, переработка и распространение разрешены.
+  Атрибуция добровольна. [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
+
+| Исходный файл | SHA-256 |
+|---|---|
+| `PSXgraphics-SovietApartment-CC0-v1.1.zip` | `309e9d1a0e2ae0a773b373c30d7bcc84fa0e39f09180a2309dfba9c1c0aae38d` |
+| `RolyPolyDoll/RolyPolyDoll.glb` | `27e80b740f4630b7f550953d5bb6e8e8a927f8571168f885233a48aa2e318893` |
+| `RolyPolyDoll/RolyPolyDoll_BaseColor.png` | `5cda4be070fc20eb9b47db274719ca66fa8dd7e7171b00cab3d2ae6231e0492e` |
+
+В ITM-380 сохранены исходная геометрия и узнаваемые черты лица. Палитра
+пластика приглушена, усилен след шва, добавлены потёртости по низу корпуса.
+Файлы адаптации находятся в `Assets/TrashHunter/Content/Models/Items/RolyPolyDoll/`.
