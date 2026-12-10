@@ -15,6 +15,7 @@ namespace TrashHunter
         private RunSnapshot current;
         private SaveSlot slot;
         private BagInventory bag = new();
+        private readonly List<PaintMark> pendingPaint = new();
 
         internal GameState(LootCatalog catalog, QuestCatalog quests, StoryCatalog story)
         {
@@ -597,6 +598,10 @@ namespace TrashHunter
             return next;
         }
 
+        internal void RecordPaint(PaintMark mark) => pendingPaint.Add(mark);
+
+        internal bool HasUnsavedPaint => pendingPaint.Count > 0;
+
         internal bool Save()
         {
             var next = current.Copy();
@@ -612,6 +617,14 @@ namespace TrashHunter
 
         internal bool Publish(RunSnapshot next)
         {
+            if (HasUnsavedPaint)
+            {
+                var previous = current.homePaint;
+                next.homePaint = new PaintMark[previous.Length + pendingPaint.Count];
+                previous.CopyTo(next.homePaint, 0);
+                pendingPaint.CopyTo(next.homePaint, previous.Length);
+            }
+
             next.revision = current.revision + 1;
             next.utcTicks = DateTime.UtcNow.Ticks;
             var writeStart = Time.realtimeSinceStartupAsDouble;
@@ -622,6 +635,7 @@ namespace TrashHunter
                 return false;
 
             current = next;
+            pendingPaint.Clear();
             RestoreBag();
             return true;
         }
@@ -648,7 +662,8 @@ namespace TrashHunter
                 data.pileGeneratorVersion is < 0 or > SearchPile.GeneratorVersion ||
                 !Finite(data.player.position) || !float.IsFinite(data.player.yaw) ||
                 !float.IsFinite(data.player.pitch) || Mathf.Abs(data.player.pitch) > 82f ||
-                data.learnedSkills == null ||
+                data.learnedSkills == null || data.homePaint == null ||
+                Array.Exists(data.homePaint, mark => !mark.IsValid) ||
                 (data.readTraderLessons & ~(TraderLesson.Selling | TraderLesson.Carrying)) != TraderLesson.None ||
                 !Quests.Validate(data) || !Story.ValidateSnapshot(data))
                 return false;

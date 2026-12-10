@@ -216,7 +216,10 @@ namespace TrashHunter
                         snapshot.format = RunSnapshot.CurrentFormat;
                     }
                     if (snapshot != null)
+                    {
                         snapshot.washerLoad ??= Array.Empty<HomeItem>();
+                        snapshot.homePaint ??= Array.Empty<PaintMark>();
+                    }
                     if (snapshot != null && validate(snapshot))
                     {
                         checksum = envelope.checksum;

@@ -8,7 +8,7 @@ namespace TrashHunter
 {
     public sealed class SearchSession : MonoBehaviour
     {
-        private enum Mode { Search, Return, Pause, Continue, LoadError, Journal }
+        private enum Mode { Search, Paint, Return, Pause, Continue, LoadError, Journal }
 
         [SerializeField] private Transform outside;
         [SerializeField] private Transform yardEntry;
@@ -29,6 +29,7 @@ namespace TrashHunter
         private SearchPlayer player;
         private SearchHud hud;
         private SearchItem held;
+        private SprayPaintSurface paintSurface;
         private SearchItem aimedItem;
         private SearchItem highlightedItem;
         private MaterialPropertyBlock aimProperties;
@@ -177,13 +178,18 @@ namespace TrashHunter
                 return;
 
             var keyboard = Keyboard.current;
+            var mouse = Mouse.current;
+            if (mode == Mode.Paint)
+            {
+                UpdatePainting(keyboard, mouse);
+                return;
+            }
             if (mode != Mode.Search)
             {
                 UpdateOverlay(keyboard);
                 return;
             }
 
-            var mouse = Mouse.current;
             if (keyboard?.f5Key.wasPressedThisFrame == true)
             {
                 if (!scenes.SaveAndTravel(SaveWorld))
@@ -268,6 +274,17 @@ namespace TrashHunter
                     inspectRotation = Vector3.Dot(inspectRotation * Vector3.forward, Vector3.forward) >= 0
                         ? Quaternion.Euler(0f, 180f, 0f) : Quaternion.identity;
                 InspectEvidence();
+                return;
+            }
+
+            var canPaint = held != null && catalog[held.Id].sprayColor != SprayColor.None;
+            if (canPaint && keyboard?.rKey.wasPressedThisFrame == true)
+            {
+                paintSurface ??= gameObject.AddComponent<SprayPaintSurface>();
+                held.TakeInHand(false);
+                SprayPaintSurface.OpenCan(held.gameObject, true);
+                mode = Mode.Paint;
+                hud.Show(string.Empty, strings.Get("paint.searchControls"), true);
                 return;
             }
 
@@ -357,10 +374,45 @@ namespace TrashHunter
                 action = nearby;
                 nearby = string.Empty;
             }
-            hud.Show(action, strings.Get(held == null ? "search.controlsWithBag" : awaitingGrip
-                ? "search.storedHandControls" : "search.holdControls"),
-                true, aimedItem, nearby);
+            var controls = strings.Get(held == null ? "search.controlsWithBag" : awaitingGrip
+                ? "search.storedHandControls" : "search.holdControls");
+            if (canPaint && held != null)
+                controls += "\n" + strings.Get("paint.equip");
+            hud.Show(action, controls, true, aimedItem, nearby);
             UpdateError();
+        }
+
+        private void UpdatePainting(Keyboard keyboard, Mouse mouse)
+        {
+            if (keyboard?.f5Key.wasPressedThisFrame == true)
+            {
+                if (!scenes.SaveAndTravel(SaveWorld))
+                    UpdateError();
+                return;
+            }
+            if (keyboard?.escapeKey.wasPressedThisFrame == true || keyboard?.rKey.wasPressedThisFrame == true)
+            {
+                paintSurface.BreakStroke();
+                SprayPaintSurface.OpenCan(held.gameObject, false);
+                awaitingGrip = true;
+                mode = Mode.Search;
+                return;
+            }
+            if (Cursor.lockState != CursorLockMode.Locked)
+            {
+                paintSurface.BreakStroke();
+                hud.Show(strings.Get("search.returnFocus"), strings.Get("paint.searchControls"), false);
+                if (mouse?.leftButton.wasPressedThisFrame == true)
+                    LockCursor();
+                return;
+            }
+
+            player.Move(keyboard, mouse?.delta.ReadValue() ?? Vector2.zero);
+            if (mouse?.leftButton.isPressed == true)
+                paintSurface.Spray(player.ViewCamera.transform, catalog[held.Id].sprayColor);
+            else
+                paintSurface.BreakStroke();
+            hud.Show(string.Empty, strings.Get("paint.searchControls"), true);
         }
 
         private void BeginInspection()
@@ -964,10 +1016,17 @@ namespace TrashHunter
 
         private void PresentHand()
         {
-            if (held == null || !scenes.HasControl || (held.HeldInWorld && !inspecting))
+            if (held == null || !scenes.HasControl)
                 return;
 
             var view = player.ViewCamera.transform;
+            if (mode == Mode.Paint)
+            {
+                held.Present(view.TransformPoint(SprayPaintSurface.HandOffset), view.rotation * SprayPaintSurface.HandRotation);
+                return;
+            }
+            if (held.HeldInWorld && !inspecting)
+                return;
             var inspectionDepth = held.Id == "duct-tape-a"
                 ? Mathf.Max(0.46f, 2f * held.HalfSize.magnitude)
                 : Mathf.Max(0.88f, 2f * held.HalfSize.magnitude);

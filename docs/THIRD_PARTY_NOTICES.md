@@ -679,3 +679,19 @@ Grab3D сообщает о процедурной генерации через 
 в `Assets/TrashHunter/Content/Models/Items/WoodenHammer/`. Исходный архивный
 нейминг сохранён в `Logs/ITM-300/vendor/wooden_hammer_01/`; Unity-копии карт
 переименованы по роли (`WoodenHammer_Diffuse.jpg` и т. д.).
+
+## Баллончик краски из Spray Paint Bottles
+
+- Модель `spray_paint_bottles` («Spray Paint Bottles»), автор James Ray Cock.
+  Ревизия списка файлов `cd5a69aed9685418177fb5c8908e8f8290782ef4`.
+  [Страница модели](https://polyhaven.com/a/spray_paint_bottles) ·
+  [Метаданные](https://api.polyhaven.com/info/spray_paint_bottles) ·
+  [Файлы](https://api.polyhaven.com/files/spray_paint_bottles).
+- [Исходный FBX 1K](https://dl.polyhaven.org/file/ph-assets/Models/fbx/1k/spray_paint_bottles/spray_paint_bottles_1k.fbx).
+  SHA-256 `a9b95aae518a857a68834fd8c40d11a599578d9c9ce22e51f055abf02e7ee082`.
+- CC0 1.0 разрешает адаптацию, коммерческое использование и распространение.
+  Атрибуция добровольна. [Лицензия Poly Haven](https://polyhaven.com/license) ·
+  [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
+- Для ITM-350 взята геометрия левого баллона. У корпуса новая UV-развёртка,
+  три этикетки, карты проекта и сопло для открытого состояния. Игровые файлы в
+  `Assets/TrashHunter/Content/Models/Items/SprayPaint/`.

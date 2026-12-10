@@ -10,10 +10,11 @@ namespace TrashHunter
         private const int VisibleRows = 5;
         private const string QuestId = QuestCatalog.TraderTurntable;
         private const string TurntableOffer = "trader-turntable-offer";
-        private enum Mode { Home, Trader, Sale, SaleTable, Pause, Continue, Journal, Bench, BenchInspect, BenchParts, Repair, Backpack, Evidence, Dialogue, Washer }
+        private enum Mode { Home, Trader, Sale, SaleTable, Pause, Continue, Journal, Bench, BenchInspect, BenchParts, Repair, Backpack, Evidence, Dialogue, Washer, Paint }
 
         [SerializeField] private Workbench workbench;
         [SerializeField] private CounterDisplay counter;
+        [SerializeField] private GameObject[] paintCans;
 
         private GameState state;
         private LootCatalog catalog;
@@ -22,6 +23,15 @@ namespace TrashHunter
         private ExpeditionView view;
         private SearchHud hud;
         private Camera viewCamera;
+        private SearchPlayer player;
+        private SprayPaintSurface paintSurface;
+        private SprayColor paintColor;
+        private GameObject handCan;
+        private PlayerPose paintPose;
+        private PlayerPose stockPose;
+        private Vector3 playerCameraOffset;
+        private Vector3 stockCameraPosition;
+        private Quaternion stockCameraRotation;
         private HomeItem benchItem;
         private UiStrings strings;
         private RunLocation location;
@@ -60,7 +70,15 @@ namespace TrashHunter
             location = sceneLocation;
             hud = searchHud;
             view = hud.Expedition;
+            this.player = player;
             viewCamera = player.ViewCamera;
+            playerCameraOffset = viewCamera.transform.localPosition;
+            paintPose = spawn;
+            if (sceneLocation == RunLocation.Home)
+            {
+                paintSurface = gameObject.AddComponent<SprayPaintSurface>();
+                paintSurface.RestoreHome(state);
+            }
             strings = new UiStrings();
             player.Restore(spawn);
             workbench?.FrameStock(viewCamera);
@@ -90,6 +108,9 @@ namespace TrashHunter
             var cancel = keyboard.escapeKey.wasPressedThisFrame;
             switch (mode)
             {
+                case Mode.Paint:
+                    UpdatePainting(keyboard);
+                    break;
                 case Mode.Continue:
                     if (confirm)
                     {
@@ -271,6 +292,11 @@ namespace TrashHunter
             }
             else if (state.Home.Count > 0)
             {
+                if (keyboard.rKey.wasPressedThisFrame && SelectedPaint != SprayColor.None)
+                {
+                    BeginPainting();
+                    return;
+                }
                 if (AtTrader && keyboard.qKey.wasPressedThisFrame && state.Story.Evidence(state.Home[selection].key) != null)
                 {
                     BeginStockInspection();
@@ -291,6 +317,94 @@ namespace TrashHunter
 
                 ShowStock();
             }
+        }
+
+        private SprayColor SelectedPaint => state.Home.Count > 0
+            ? catalog[state.Home[selection].key].sprayColor
+            : SprayColor.None;
+
+        private void BeginPainting()
+        {
+            var key = state.Home[selection].key;
+            var prefab = System.Array.Find(paintCans, candidate => candidate.GetComponent<SearchItem>().Id == key);
+            if (prefab == null)
+                return;
+
+            paintSurface ??= gameObject.AddComponent<SprayPaintSurface>();
+            paintColor = SelectedPaint;
+            stockPose = player.Capture(false);
+            stockCameraPosition = viewCamera.transform.position;
+            stockCameraRotation = viewCamera.transform.rotation;
+            player.Restore(paintPose);
+            viewCamera.transform.localPosition = playerCameraOffset;
+            handCan = new GameObject("Held spray paint");
+            handCan.transform.SetParent(viewCamera.transform, false);
+            handCan.transform.SetLocalPositionAndRotation(SprayPaintSurface.HandOffset, SprayPaintSurface.HandRotation);
+            var model = Instantiate(prefab.transform.Find("SprayPaintModel"), handCan.transform, false);
+            model.name = "SprayPaintModel";
+            SprayPaintSurface.OpenCan(handCan, true);
+            mode = Mode.Paint;
+            view.Hide();
+            Cursor.lockState = CursorLockMode.Locked;
+            Cursor.visible = false;
+            hud.Show(string.Empty, strings.Get("paint.settlementControls"), true);
+        }
+
+        private void UpdatePainting(Keyboard keyboard)
+        {
+            if (keyboard.escapeKey.wasPressedThisFrame || keyboard.rKey.wasPressedThisFrame)
+            {
+                EndPainting();
+                if (state.HasUnsavedPaint)
+                    state.Save();
+                ShowStock();
+                return;
+            }
+            if (keyboard.f5Key.wasPressedThisFrame)
+            {
+                EndPainting();
+                if (!scenes.SaveAndTravel(state.Save))
+                    ShowStock();
+                return;
+            }
+
+            var mouse = Mouse.current;
+            if (Cursor.lockState != CursorLockMode.Locked)
+            {
+                paintSurface.BreakStroke();
+                if (mouse?.leftButton.wasPressedThisFrame == true)
+                {
+                    Cursor.lockState = CursorLockMode.Locked;
+                    Cursor.visible = false;
+                }
+                return;
+            }
+
+            player.Move(keyboard, mouse?.delta.ReadValue() ?? Vector2.zero);
+            if (mouse?.leftButton.isPressed == true)
+                paintSurface.Spray(viewCamera.transform, paintColor);
+            else
+            {
+                paintSurface.BreakStroke();
+                if (mouse?.leftButton.wasReleasedThisFrame == true && state.HasUnsavedPaint)
+                {
+                    state.Save();
+                    hud.ShowError(state.Error);
+                }
+            }
+        }
+
+        private void EndPainting()
+        {
+            paintSurface.BreakStroke();
+            Destroy(handCan);
+            paintPose = player.Capture(false);
+            player.Restore(stockPose);
+            viewCamera.transform.SetPositionAndRotation(stockCameraPosition, stockCameraRotation);
+            Cursor.lockState = CursorLockMode.None;
+            Cursor.visible = true;
+            hud.Show(string.Empty, string.Empty, false);
+            hud.ShowError(null);
         }
 
         private bool ClickedCounter()
@@ -928,6 +1042,9 @@ namespace TrashHunter
                 if (stockActions.Count > 0)
                     keys = $"{string.Join("     ", stockActions)}\n{keys}";
             }
+            if (SelectedPaint != SprayColor.None)
+                keys = $"{strings.Get("paint.equip")}     {keys}";
+
             error ??= state.Error;
             view.Show(Title, BalanceLabel(), details, keys,
                 error ?? receipt, error != null, homeStock: workbench != null || counter != null);
@@ -1217,7 +1334,13 @@ namespace TrashHunter
 
             if (!state.Save())
             {
-                Pause();
+                if (mode == Mode.Paint)
+                {
+                    EndPainting();
+                    ShowStock();
+                }
+                else
+                    Pause();
                 return false;
             }
 

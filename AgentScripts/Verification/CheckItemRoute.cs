@@ -289,6 +289,14 @@ public static class CheckITM330
     public static void Restore() => CheckItemRoute.Restore();
 }
 
+public static class CheckITM350
+{
+    public static object PrepareRoute() => CheckItemRoute.Prepare(CheckItemRoute.SprayPaint, "route");
+    public static Task<object> RunRoute() => CheckItemRoute.Run(CheckItemRoute.SprayPaint, "route");
+    public static Task<object> RunResume() => CheckItemRoute.Run(CheckItemRoute.SprayPaint, "resume");
+    public static void Restore() => CheckItemRoute.Restore();
+}
+
 public static class CheckITM340
 {
     public static object PrepareRoute() => CheckItemRoute.Prepare(CheckItemRoute.DuctTape, "route");
@@ -1182,8 +1190,22 @@ internal static class CheckItemRoute
         EnglishDamage = "The edge of the roll is scuffed.",
     };
 
-    private const int YardVersion = 34;
-    private const int StandardFinds = 58;
+    internal static readonly RouteItem SprayPaint = new()
+    {
+        Step = "ITM-350",
+        PreviousVersion = 34,
+        Id = "spray-paint-ochre",
+        RunId = "00000008000000000000000000000007",
+        Brand = "Баллончик краски (охра)",
+        Damage = "Колпачок потёрт.",
+        Size = new(1, 1),
+        DirtyPrice = 8,
+        EnglishName = "Spray paint (ochre)",
+        EnglishDamage = "The cap is scuffed.",
+    };
+
+    private const int YardVersion = 35;
+    private const int StandardFinds = 61;
     private const int BackpackCost = 45;
     private const int StartingCash = 20;
     private const string SaveDir = "TRASH_HUNTER_EDITOR_SAVE_DIR";
@@ -1260,6 +1282,7 @@ internal static class CheckItemRoute
     {
         var id = item.Id;
         var canRepair = item.RepairFee > 0;
+        var canPaint = item == SprayPaint;
         var salePrice = canRepair ? item.RepairedPrice : item.DirtyPrice;
         var repairedCash = StartingCash - item.RepairFee;
         var soldCash = repairedCash + salePrice;
@@ -1357,6 +1380,13 @@ internal static class CheckItemRoute
                 await Tap(Key.Escape);
                 await Tap(Key.E);
                 session = await SettlementReady("Home");
+                if (canPaint)
+                {
+                    var savedPaint = Read(slot)["homePaint"].ToArray();
+                    Check(savedPaint.Length > 2 && savedPaint.All(mark => (int)mark["color"] == 1) &&
+                        PaintMeshes().Sum(mesh => mesh.sharedMesh.vertexCount) == savedPaint.Length * 25,
+                        "A new Play session restores the same ochre painting vertices at home.");
+                }
                 await Tap(Key.B);
                 View(Bench(session), false, false, canRepair);
                 if (item == LavaLamp)
@@ -1395,6 +1425,8 @@ internal static class CheckItemRoute
                         "The light goes out when the sold lava lamp leaves the counter.");
                 Check(state.Home.Count == 0 && state.Balance == soldCash && (int)Read(slot)["cash"] == soldCash &&
                     !Read(slot)["home"].Any(), $"Sale pays {salePrice} rubles exactly once and persists the empty stock.");
+                if (canPaint)
+                    await PaintOtherColorsAtHome(session, state);
                 return Report();
             }
 
@@ -1598,7 +1630,7 @@ internal static class CheckItemRoute
             // The roll can be hidden behind the folding lamp from the left aisle.
             // Sweep the normal lateral movement controls, checking visibility after
             // each step, rather than depending on one generated pile layout.
-            if (item == DuctTape)
+            if (item == DuctTape || canPaint)
             {
                 for (var direction = 0; !aim.HasValue && direction < 2; direction++)
                 {
@@ -1676,6 +1708,22 @@ internal static class CheckItemRoute
             if (item != VhsTape && item != TvRemote && item != Scissors && item != Padlock && item != DuctTape && !facesPlayer)
                 await Capture($"{id}-search-inspection");
             await Tap(Key.Q);
+            var yardPaint = Array.Empty<MeshFilter>();
+            if (canPaint)
+            {
+                await Tap(Key.R);
+                var model = view.transform.Find("SprayPaintModel");
+                Check(!model.Find("Cap").gameObject.activeSelf && model.Find("Nozzle").gameObject.activeSelf,
+                    "R uncaps the physical can held in the yard.");
+                player.Place(GameObject.Find("Yard Exit").transform);
+                await PaintAtFeet(player, false);
+                yardPaint = PaintMeshes();
+                Check(yardPaint.Length > 0 && !Read(slot)["homePaint"].Any(),
+                    "LMB applies paint in the yard without writing it to home paint.");
+                await Tap(Key.R);
+                Check(model.Find("Cap").gameObject.activeSelf && !model.Find("Nozzle").gameObject.activeSelf &&
+                    state.HeldItemId == id, "R puts the cap back and leaves the same can in hand.");
+            }
             await Tap(Key.Tab);
             InputSystem.QueueStateEvent(mouse, new MouseState());
             await Frames();
@@ -1705,6 +1753,20 @@ internal static class CheckItemRoute
             session = await SettlementReady("Home");
             if (!canRepair)
             {
+                if (canPaint)
+                {
+                    Check(yardPaint.All(mesh => mesh == null) && PaintMeshes().Length == 0,
+                        "Leaving the yard unloads its paint.");
+                    await Tap(Key.R);
+                    Check((GameObject)Field(session, "handCan") != null, "R equips the stocked can at home.");
+                    await PaintAtFeet((SearchPlayer)Field(session, "player"), true);
+                    await Capture("spray-paint-home-stroke");
+                    await Tap(Key.Escape);
+                    var savedPaint = Read(slot)["homePaint"].ToArray();
+                    Check(savedPaint.Length > 2 && savedPaint.All(mark => (int)mark["color"] == 1) &&
+                        PaintMeshes().Sum(mesh => mesh.sharedMesh.vertexCount) == savedPaint.Length * 25,
+                        "Releasing LMB saves the home stroke and its ochre color to the same slot.");
+                }
                 var stored = state.Home.Single();
                 var saved = Read(slot);
                 Check(stored.key == id && stored.expedition == 3 && string.IsNullOrEmpty((string)Field(stored, "brandId")) &&
@@ -1721,6 +1783,22 @@ internal static class CheckItemRoute
                 await Tap(Key.Escape);
                 await Tap(Key.T);
                 session = await SettlementReady("Trader");
+                if (canPaint)
+                {
+                    Check(PaintMeshes().Length == 0, "Home paint does not appear at the trader.");
+                    var savedPaint = Read(slot)["homePaint"].ToString();
+                    await Tap(Key.R);
+                    await PaintAtFeet((SearchPlayer)Field(session, "player"), false);
+                    Check(PaintMeshes().Length > 0 && Read(slot)["homePaint"].ToString() == savedPaint,
+                        "The can paints the trader floor without changing the saved home drawing.");
+                    await Tap(Key.Escape);
+                    await Tap(Key.E);
+                    session = await SettlementReady("Home");
+                    Check(PaintMeshes().Length > 0, "Returning from the trader restores the home drawing.");
+                    await Tap(Key.T);
+                    session = await SettlementReady("Trader");
+                    Check(PaintMeshes().Length == 0, "Returning to the trader starts with a clean floor.");
+                }
                 await Tap(Key.Enter);
                 View(Counter(session), false, false, false);
                 await Capture($"{id}-counter");
@@ -1795,6 +1873,15 @@ internal static class CheckItemRoute
         void View(GameObject model, bool light, bool heavy, bool repaired)
         {
             var parts = model.GetComponentsInChildren<Transform>(true).ToDictionary(part => part.name);
+            if (canPaint)
+            {
+                var cap = parts["Cap"];
+                var can = parts["CanBody"].GetComponent<MeshRenderer>();
+                Check(cap.gameObject.activeInHierarchy && !parts["Nozzle"].gameObject.activeSelf &&
+                    can.sharedMaterial.mainTexture.width == 512 && can.sharedMaterial.mainTexture.height == 256,
+                    "The stock model shows the cap and its own label.");
+                return;
+            }
             if (item == DuctTape)
             {
                 var roll = model.GetComponentsInChildren<MeshRenderer>(true).Single();
@@ -2112,6 +2199,80 @@ internal static class CheckItemRoute
                     area.Contains(new Vector2(pos.x, pos.z)) && pos.x - dx >= area.xMin - .001f,
                     $"Seed {seed} generates all finds with the find clear of the left aisle.");
             }
+        }
+
+        async Task PaintOtherColorsAtHome(SettlementSession session, GameState state)
+        {
+            // Start the color-specific check with the other variants in the isolated stock.
+            var snapshot = Field(state, "current");
+            snapshot.GetType().GetField("home", Members).SetValue(snapshot, new[]
+            {
+                new HomeItem { key = "spray-paint-blue", expedition = 3 },
+                new HomeItem { key = "spray-paint-red", expedition = 3 }
+            });
+            await Tap(Key.E);
+            session = await SettlementReady("Home");
+            await Tap(Key.R);
+            TextIncludes("ЛКМ — распылять");
+            var player = (SearchPlayer)Field(session, "player");
+            var eye = player.ViewCamera.transform.position;
+            var wall = GameObject.Find("Left Wall").GetComponent<BoxCollider>();
+            await AimAt(player, wall.ClosestPoint(eye));
+            for (var attempt = 0; attempt < 8 &&
+                Vector3.Distance(player.ViewCamera.transform.position, wall.ClosestPoint(player.ViewCamera.transform.position)) > 2.2f; attempt++)
+                await MoveKeys(Key.W, 12);
+            eye = player.ViewCamera.transform.position;
+            var target = wall.ClosestPoint(eye);
+            await AimAt(player, target);
+            Check(Physics.Raycast(eye, player.ViewCamera.transform.forward, out var hit, 3f,
+                Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore) && hit.collider == wall,
+                $"The player approaches and aims at the left wall. {DescribeAimFailure(player, wall)}");
+            await Click(1);
+            await Tap(Key.R);
+            var blue = Read(slot)["homePaint"].Where(mark => (int)mark["color"] == 2).ToArray();
+            Check(blue.Length > 0 && blue.All(mark => Mathf.Abs((float)mark["normal"]["y"]) < .1f),
+                "Selecting the blue can paints a vertical home surface.");
+
+            await Tap(Key.DownArrow);
+            await Tap(Key.R);
+            await PaintAtFeet(player, false);
+            await Tap(Key.R);
+            var marks = Read(slot)["homePaint"].ToArray();
+            Check(marks.Select(mark => (int)mark["color"]).ToHashSet().SetEquals(new[] { 1, 2, 3 }),
+                "The red can adds its color without replacing earlier home paint.");
+
+            var prior = session;
+            await Tap(Key.F5);
+            await Wait.Until(() => prior == null, because: "the painted home scene unloads");
+            session = await SettlementReady("Home");
+            Check(PaintMeshes().Sum(mesh => mesh.sharedMesh.vertexCount) == marks.Length * 25 &&
+                Read(slot)["homePaint"].ToArray().SequenceEqual(marks, JToken.EqualityComparer),
+                "Reload rebuilds all three colors on the original floor and wall surfaces.");
+        }
+
+        MeshFilter[] PaintMeshes() => Object.FindObjectsByType<MeshFilter>()
+            .Where(mesh => mesh.name == "Spray paint" && mesh.sharedMesh.vertexCount > 0).ToArray();
+
+        async Task PaintAtFeet(SearchPlayer player, bool stroke)
+        {
+            var view = player.ViewCamera.transform;
+            var forward = Vector3.ProjectOnPlane(view.forward, Vector3.up).normalized;
+            await AimAt(player, view.position + forward * .9f + Vector3.down * 1.5f);
+            Check(Physics.Raycast(view.position, view.forward, out var hit, 3f, Physics.DefaultRaycastLayers,
+                QueryTriggerInteraction.Ignore) && hit.collider.gameObject.scene == player.gameObject.scene,
+                $"The normal crosshair ray reaches a paint surface ({hit.collider?.name}).");
+            InputSystem.QueueStateEvent(mouse, new MouseState { buttons = 1 });
+            await Frames();
+            if (stroke)
+            {
+                for (var index = 0; index < 4; index++)
+                {
+                    InputSystem.QueueDeltaStateEvent(mouse.delta, new Vector2(62, 0));
+                    await Frames();
+                }
+            }
+            InputSystem.QueueStateEvent(mouse, new MouseState());
+            await Frames();
         }
 
         async Task ViewRemoteBack(SettlementSession session)

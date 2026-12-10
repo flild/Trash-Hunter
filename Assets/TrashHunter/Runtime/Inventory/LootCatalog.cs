@@ -16,6 +16,7 @@ namespace TrashHunter
             public string name;
             public int tier;
             public string modelId;
+            public SprayColor sprayColor;
             public string brandId;
             public bool fixedBrand;
             public bool brandMarkingUnreadable;

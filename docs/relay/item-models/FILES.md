@@ -65,6 +65,13 @@
 | `F:\System\Temp\opencode\itm340-retro_props.fbx` | Временная копия общего FBX Lewie, извлечённая из учтённого архива для изолированной проверки геометрии DuctTape; удалить после проверки. |
 | `Logs/ITM-340/` | Исходный архив Lewie, проверка меша, авторинг, изолированный слот, игровые кадры и результаты ITM-340. |
 | `Logs/ItemRoutes/CheckITM340-b15324f237d84e87b8a358637e3e6bf6/` | Итоговые JSON route/resume и журнал команд ITM-340. |
+| `Logs/ITM-350/` | Исходный FBX, метаданные Poly Haven, скрипты авторинга, кадр и результаты проверки ITM-350. |
+| `Logs/ItemRoutes/CheckITM350-163ff9c55aba4b67807256215e6da7cd/` | Промежуточный прогон ITM-350. |
+| `Logs/ItemRoutes/CheckITM350-40557344602641eea23a433198e2c276/` | Промежуточный прогон ITM-350. |
+| `Logs/ItemRoutes/CheckITM350-48247f2ba6a84ee9a42bdc56b26c5930/` | Промежуточный прогон ITM-350. |
+| `Logs/ItemRoutes/CheckITM350-a1446194dc6b49ee9f50b0a495f0d62c/` | Итоговые route/resume и журнал ITM-350. |
+| `Logs/ItemRoutes/CheckITM350-b2194c153f604b5c8cac7f81680b26f9/` | Промежуточный прогон ITM-350. |
+| `Logs/ItemRoutes/CheckITM350-fcb7ea1902404d1aa4cb30186ee52db9/` | Промежуточный прогон ITM-350. |
 
 ## Сохраняемые файлы
 
