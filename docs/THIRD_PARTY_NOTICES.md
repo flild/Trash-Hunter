@@ -187,6 +187,25 @@ SHA-256 минимального игрового Blender-исходника `So
 указывает CC0. Коммерческое использование, изменения и распространение разрешены,
 атрибуция добровольна. [CC0 1.0 Universal](https://creativecommons.org/publicdomain/zero/1.0/).
 
+## Рулон клейкой ленты из PSX Retro Props Pack
+
+Автор — Lewie. В ITM-340 использован меш `DuctTape` из
+`retro_props/Models/retro_props.fbx` архива `retro_props.zip` (itch.io upload
+16841027). В `retro_props/retro_props_lists.txt` он указан как `Duct Tape`.
+Меш уменьшен, отделён от общего файла и получил новую UV-развёртку и карту
+цвета. Игровые файлы находятся в `Assets/TrashHunter/Content/Models/Items/DuctTape/`.
+
+| Файл | SHA-256 |
+|---|---|
+| Архив `retro_props.zip` | `0adc4fc66c2840ded23006929580be7402b6aad98f6358e0384f34277f7350a3` |
+| Общий `retro_props.fbx` | `53d75aa82710b077da5372961fba6454daa8de5ed02be137f00d32d2f2e162dd` |
+| Игровой `Export/DuctTape.fbx` | `e682754ae71fee05b1490d4970ef5c30bfae6470466e405b430d182fb13323c0` |
+
+Лицензия CC0 1.0 сверена по перечню в архиве. Разрешены коммерческое
+использование, изменения и распространение. Атрибуция добровольна.
+[PSX Retro Props Pack — Lewie](https://lewie-kowalski.itch.io/psx-retro-props-pack) ·
+[CC0 1.0 Universal](https://creativecommons.org/publicdomain/zero/1.0/).
+
 ## Ножницы Office Scissors из Cozy Office Kit
 
 Автор и издатель — Grab3D. В ITM-320 использован `scissors.glb` со страницы

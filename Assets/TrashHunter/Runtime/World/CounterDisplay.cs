@@ -24,6 +24,7 @@ namespace TrashHunter
         private readonly List<GameObject> tableModels = new();
         private Vector3 stockPosition;
         private Quaternion stockRotation;
+        private Vector3 stockScale;
 
         internal bool IsPointedAt(Camera camera, Vector2 pointer) =>
             surface.Raycast(camera.ScreenPointToRay(pointer), out _, camera.farClipPlane);
@@ -40,7 +41,10 @@ namespace TrashHunter
             displayed = model.view;
             stockPosition = displayed.transform.localPosition;
             stockRotation = displayed.transform.localRotation;
+            stockScale = displayed.transform.localScale;
             displayed.SetActive(true);
+            if (item.key == "duct-tape-a")
+                displayed.transform.localScale = stockScale * 2.5f;
             ShowRadioDial(displayed, item);
             ApplyFinish(model.lampShell, item);
             LootVisualState.Show(displayed, item.Dirt, item.IsRepaired);
@@ -165,6 +169,7 @@ namespace TrashHunter
             if (displayed != null)
             {
                 displayed.transform.SetLocalPositionAndRotation(stockPosition, stockRotation);
+                displayed.transform.localScale = stockScale;
                 displayed.SetActive(false);
             }
             displayed = null;

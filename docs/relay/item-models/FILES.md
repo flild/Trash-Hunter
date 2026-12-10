@@ -62,6 +62,9 @@
 | `Logs/ItemRoutes/CheckITM330-cf1384d8a54a40a39d9dac21882609cd/` | Повторный маршрут исходной укладки с перекрытым лучом подбора. |
 | `Logs/ItemRoutes/CheckITM330-078d5505ee6d467a834301257c014a49/` | Повтор исходной укладки после правки части GUID, не участвующей в выборе seed. |
 | `Logs/ItemRoutes/CheckITM330-b87199ff9fe4417db6d5eed4b9e891b1/` | Итоговые JSON route/resume и журнал команд ITM-330. |
+| `F:\System\Temp\opencode\itm340-retro_props.fbx` | Временная копия общего FBX Lewie, извлечённая из учтённого архива для изолированной проверки геометрии DuctTape; удалить после проверки. |
+| `Logs/ITM-340/` | Исходный архив Lewie, проверка меша, авторинг, изолированный слот, игровые кадры и результаты ITM-340. |
+| `Logs/ItemRoutes/CheckITM340-b15324f237d84e87b8a358637e3e6bf6/` | Итоговые JSON route/resume и журнал команд ITM-340. |
 
 ## Сохраняемые файлы
 

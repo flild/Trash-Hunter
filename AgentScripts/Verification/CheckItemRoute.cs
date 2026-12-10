@@ -289,6 +289,14 @@ public static class CheckITM330
     public static void Restore() => CheckItemRoute.Restore();
 }
 
+public static class CheckITM340
+{
+    public static object PrepareRoute() => CheckItemRoute.Prepare(CheckItemRoute.DuctTape, "route");
+    public static Task<object> RunRoute() => CheckItemRoute.Run(CheckItemRoute.DuctTape, "route");
+    public static Task<object> RunResume() => CheckItemRoute.Run(CheckItemRoute.DuctTape, "resume");
+    public static void Restore() => CheckItemRoute.Restore();
+}
+
 public static class CheckITM250
 {
     public static object Prepare(string phase) => CheckItemRoute.Prepare(CheckItemRoute.EspressoMachine, phase);
@@ -1160,8 +1168,22 @@ internal static class CheckItemRoute
         EnglishDamage = "The shackle misses its socket.",
     };
 
-    private const int YardVersion = 33;
-    private const int StandardFinds = 57;
+    internal static readonly RouteItem DuctTape = new()
+    {
+        Step = "ITM-340",
+        PreviousVersion = 33,
+        Id = "duct-tape-a",
+        RunId = "00000008000000000000000000000006",
+        Brand = "Рулон клейкой ленты",
+        Damage = "Край рулона потёрт.",
+        Size = new(1, 1),
+        DirtyPrice = 5,
+        EnglishName = "Roll of duct tape",
+        EnglishDamage = "The edge of the roll is scuffed.",
+    };
+
+    private const int YardVersion = 34;
+    private const int StandardFinds = 58;
     private const int BackpackCost = 45;
     private const int StartingCash = 20;
     private const string SaveDir = "TRASH_HUNTER_EDITOR_SAVE_DIR";
@@ -1513,19 +1535,21 @@ internal static class CheckItemRoute
                     "The scissors spawn loose with a collider fitted to the bent model.");
             }
 
-            if (item == Padlock)
+            if (item == Padlock || item == DuctTape)
             {
                 var catalogType = typeof(SearchSession).Assembly.GetType("TrashHunter.LootCatalog");
                 var catalog = catalogType.GetMethod("Load").Invoke(null, null);
                 var firstYard = catalogType.GetMethod("FirstYardKeys", Members);
+                var introduced = item.PreviousVersion + 1;
                 var before = (IEnumerable<string>)firstYard.Invoke(catalog, new object[] { item.PreviousVersion });
-                var current = (IEnumerable<string>)firstYard.Invoke(catalog, new object[] { YardVersion });
+                var current = (IEnumerable<string>)firstYard.Invoke(catalog, new object[] { introduced });
                 var secondYard = (HashSet<string>)catalogType.GetProperty("SecondYardKeys").GetValue(catalog);
                 Check(current.Except(before).SequenceEqual(new[] { id }) && !before.Except(current).Any() &&
-                    !secondYard.Contains(id), "The padlock adds exactly one key to the first yard in version 33.");
+                    !secondYard.Contains(id), $"The first yard adds only {id} in version {introduced}.");
+                var size = item == Padlock ? new Vector3(.043482f, .064162f, .024355f) : new Vector3(.096f, .048f, .096f);
                 Check(string.IsNullOrEmpty((string)find["package"]) && !(bool)snapshot["secondYard"] &&
-                    Vector3.Distance(view.GetComponent<BoxCollider>().size, new Vector3(.043482f, .064162f, .024355f)) < .0005f,
-                    "The padlock is loose with a collider fitted to its case and crooked shackle.");
+                    Vector3.Distance(view.GetComponent<BoxCollider>().size, size) < .0005f,
+                    $"The {item.EnglishName} is loose first-yard loot with a fitted collider.");
             }
 
             if (item == BowSaw)
@@ -1551,7 +1575,6 @@ internal static class CheckItemRoute
                 return Report();
             if ((item == TvRemote || item == AlarmClock || item == WallClock || item == DeskFan || item == ElectricKettle || item == Toaster || item == TableBlender || item == EspressoMachine || item == LavaLamp) && inside.x - player.transform.position.x < .42f)
                 await MoveKeys(Key.A, 8);
-
             if (phase == "route")
                 CheckSeeds(search);
             var shape = view.GetComponent<BoxCollider>();
@@ -1572,6 +1595,23 @@ internal static class CheckItemRoute
                 await MoveKeys(Key.W, 12);
                 aim = FindAim(player.ViewCamera.transform.position, shape);
             }
+            // The roll can be hidden behind the folding lamp from the left aisle.
+            // Sweep the normal lateral movement controls, checking visibility after
+            // each step, rather than depending on one generated pile layout.
+            if (item == DuctTape)
+            {
+                for (var direction = 0; !aim.HasValue && direction < 2; direction++)
+                {
+                    var key = direction == 0 ? Key.A : Key.D;
+                    for (var step = 0; !aim.HasValue && step < 12; step++)
+                    {
+                        await MoveKeys(key, 6);
+                        aim = FindAim(player.ViewCamera.transform.position, shape);
+                    }
+                    if (!aim.HasValue)
+                        await MoveKeys(direction == 0 ? Key.D : Key.A, 72);
+                }
+            }
             var aimDiagnostics = aim.HasValue ? "" : DescribeAimFailure(player, shape);
             Check(aim.HasValue, $"The generated find can be reached from inside the container.{aimDiagnostics}");
             await AimAt(player, aim.Value);
@@ -1589,6 +1629,12 @@ internal static class CheckItemRoute
             InputSystem.QueueStateEvent(mouse, new MouseState { buttons = 1 });
             await Frames();
             Check(state.HeldItemId == id && view.IsHeld, "LMB picks up the physical find.");
+            if (item == DuctTape)
+            {
+                var camera = player.ViewCamera.transform;
+                var horizontal = Vector3.ProjectOnPlane(camera.forward, Vector3.up).normalized;
+                await AimAt(player, camera.position + horizontal + Vector3.up * .8f);
+            }
             await Tap(Key.Q);
             TextIncludes(item.Brand ?? "VHS-кассета", item.Damage ?? string.Empty);
             var orientation = view.transform.rotation;
@@ -1617,13 +1663,17 @@ internal static class CheckItemRoute
                     "The initial inspection pose shows the remote's button face.");
                 await Capture($"{id}-search-inspection");
             }
-            if (item == Scissors || item == Padlock)
+            if (item == Scissors || item == Padlock || item == DuctTape)
+            {
+                // Let the inspection pose reach the rendered frame before capture.
+                await Frames(8);
                 await Capture($"{id}-search-inspection");
+            }
 
             InputSystem.QueueDeltaStateEvent(mouse.delta, new Vector2(58, -16));
             await Frames();
             Check(Quaternion.Angle(orientation, view.transform.rotation) > 5, "Mouse input rotates the held item in inspection.");
-            if (item != VhsTape && item != TvRemote && item != Scissors && item != Padlock && !facesPlayer)
+            if (item != VhsTape && item != TvRemote && item != Scissors && item != Padlock && item != DuctTape && !facesPlayer)
                 await Capture($"{id}-search-inspection");
             await Tap(Key.Q);
             await Tap(Key.Tab);
@@ -1664,6 +1714,7 @@ internal static class CheckItemRoute
                 "Putting the unbranded find in stock writes the ordinary item and leaves story facts unchanged.");
                 await Tap(Key.B);
                 View(Bench(session), false, false, false);
+                await Capture($"{id}-bench-detail");
                 await Tap(Key.Q);
                 TextIncludes(item.Brand ?? "VHS-кассета", item.Damage ?? string.Empty);
                 await Tap(Key.Q);
@@ -1672,6 +1723,7 @@ internal static class CheckItemRoute
                 session = await SettlementReady("Trader");
                 await Tap(Key.Enter);
                 View(Counter(session), false, false, false);
+                await Capture($"{id}-counter");
                 TextIncludes(item.Brand ?? "VHS-кассета", item.Damage ?? string.Empty, $"{salePrice} ₽");
                 await Tap(Key.Escape);
                 return Report();
@@ -1743,6 +1795,17 @@ internal static class CheckItemRoute
         void View(GameObject model, bool light, bool heavy, bool repaired)
         {
             var parts = model.GetComponentsInChildren<Transform>(true).ToDictionary(part => part.name);
+            if (item == DuctTape)
+            {
+                var roll = model.GetComponentsInChildren<MeshRenderer>(true).Single();
+                var material = roll.sharedMaterial;
+                Check(roll.enabled && roll.gameObject.activeInHierarchy &&
+                    material.shader.name == "Universal Render Pipeline/Lit" &&
+                    material.mainTexture is { width: 256, height: 128 } &&
+                    model.GetComponentInChildren<ItemBrandMount>(true) == null && model.GetComponent<LootVisualState>() == null,
+                    $"{model.scene.name}: the unbranded roll uses its textured URP material and has a single visual state.");
+                return;
+            }
             if (item == Padlock)
             {
                 var body = parts["PadlockBody"].GetComponent<MeshRenderer>();

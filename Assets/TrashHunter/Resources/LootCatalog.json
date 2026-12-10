@@ -65,6 +65,7 @@
     {"id": "bow-saw", "baseValue": 16},
     {"id": "scissors", "baseValue": 10},
     {"id": "padlock", "baseValue": 12},
+    {"id": "duct-tape", "baseValue": 7},
     {"id": "espresso-machine", "baseValue": 72, "referenceBrandId": "samsunduk"},
     {"id": "table-blender", "baseValue": 48, "referenceBrandId": "samsunduk"},
     {"id": "electric-kettle", "baseValue": 42, "referenceBrandId": "samsunduk"},
@@ -562,6 +563,18 @@
       "conditionDiscount": 0,
       "condition": "Дужка не входит в гнездо.",
       "inspectionEuler": { "x": -14, "y": 25, "z": 0 },
+      "size": { "x": 1, "y": 1 }
+    },
+    {
+      "id": "duct-tape-a",
+      "modelId": "duct-tape",
+      "introducedInPile": 34,
+      "firstYardOnly": true,
+      "name": "Рулон клейкой ленты",
+      "tier": 1,
+      "conditionDiscount": 2,
+      "condition": "Край рулона потёрт.",
+      "inspectionEuler": { "x": -52, "y": 0, "z": 0 },
       "size": { "x": 1, "y": 1 }
     },
     {

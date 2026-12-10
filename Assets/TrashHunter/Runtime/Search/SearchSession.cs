@@ -968,7 +968,10 @@ namespace TrashHunter
                 return;
 
             var view = player.ViewCamera.transform;
-            var offset = inspecting ? new Vector3(0f, -0.035f, Mathf.Max(0.88f, 2f * held.HalfSize.magnitude)) :
+            var inspectionDepth = held.Id == "duct-tape-a"
+                ? Mathf.Max(0.46f, 2f * held.HalfSize.magnitude)
+                : Mathf.Max(0.88f, 2f * held.HalfSize.magnitude);
+            var offset = inspecting ? new Vector3(0f, -0.035f, inspectionDepth) :
                 new Vector3(0.37f, -0.27f, 0.82f);
             if (radioInspection != null)
                 offset = new Vector3(0f, -0.02f, 0.30f);
