@@ -66,6 +66,7 @@
     {"id": "scissors", "baseValue": 10},
     {"id": "padlock", "baseValue": 12},
     {"id": "duct-tape", "baseValue": 7},
+    {"id": "coffee-tin", "baseValue": 8},
     {"id": "spray-paint", "baseValue": 10},
     {"id": "espresso-machine", "baseValue": 72, "referenceBrandId": "samsunduk"},
     {"id": "table-blender", "baseValue": 48, "referenceBrandId": "samsunduk"},
@@ -576,6 +577,18 @@
       "conditionDiscount": 2,
       "condition": "Край рулона потёрт.",
       "inspectionEuler": { "x": -52, "y": 0, "z": 0 },
+      "size": { "x": 1, "y": 1 }
+    },
+    {
+      "id": "coffee-tin-a",
+      "modelId": "coffee-tin",
+      "introducedInPile": 36,
+      "firstYardOnly": true,
+      "name": "Кофейная банка",
+      "tier": 1,
+      "conditionDiscount": 2,
+      "condition": "На крышке вмятина.",
+      "inspectionEuler": { "x": 32, "y": 180, "z": 0 },
       "size": { "x": 1, "y": 1 }
     },
     {

@@ -695,3 +695,21 @@ Grab3D сообщает о процедурной генерации через 
 - Для ITM-350 взята геометрия левого баллона. У корпуса новая UV-развёртка,
   три этикетки, карты проекта и сопло для открытого состояния. Игровые файлы в
   `Assets/TrashHunter/Content/Models/Items/SprayPaint/`.
+
+## Кофейная банка из PSX Soviet Apartment Props
+
+- Модель Coffee Tin, автор PSXgraphics / Flipperside. Версия 1.1.
+  [Страница набора](https://flipperside.itch.io/psx-soviet-apartment-props).
+- `LICENSE.txt` в архиве распространяет CC0 1.0 на модели и текстуры.
+  Коммерческое использование, переработка и распространение разрешены.
+  Атрибуция добровольна. [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
+
+| Исходный файл | SHA-256 |
+|---|---|
+| `PSXgraphics-SovietApartment-CC0-v1.1.zip` | `309e9d1a0e2ae0a773b373c30d7bcc84fa0e39f09180a2309dfba9c1c0aae38d` |
+| `CoffeeTin/CoffeeTin.glb` | `27f2f7621f2f7342d33f81a77258bc607e659fb7d4c988deb8dea6ba8ac4862c` |
+
+В ITM-360 использована геометрия корпуса, крышки и завальцованного дна из GLB.
+Добавлена вмятина крышки. Исходная текстура с товарным знаком заменена
+этикеткой проекта «Кофе». Адаптированные файлы находятся в
+`Assets/TrashHunter/Content/Models/Items/CoffeeTin/`.

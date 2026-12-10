@@ -66,6 +66,9 @@
 | `Logs/ITM-340/` | Исходный архив Lewie, проверка меша, авторинг, изолированный слот, игровые кадры и результаты ITM-340. |
 | `Logs/ItemRoutes/CheckITM340-b15324f237d84e87b8a358637e3e6bf6/` | Итоговые JSON route/resume и журнал команд ITM-340. |
 | `Logs/ITM-350/` | Исходный FBX, метаданные Poly Haven, скрипты авторинга, кадр и результаты проверки ITM-350. |
+| `Logs/ITM-360/` | Исходный архив Soviet Apartment, файлы и замеры кофейной банки, локальные результаты проверки ITM-360. |
+| `Logs/ItemRoutes/CheckITM360-3439c17877f4488ab150ffe0673cf7f3/` | Route/resume до разворота этикетки на верстаке и прилавке. |
+| `Logs/ItemRoutes/CheckITM360-746914c1dbde4ce4a20718b1aee0762d/` | Route/resume модели с итоговой ориентацией и журнал команд ITM-360. |
 | `Logs/ItemRoutes/CheckITM350-163ff9c55aba4b67807256215e6da7cd/` | Промежуточный прогон ITM-350. |
 | `Logs/ItemRoutes/CheckITM350-40557344602641eea23a433198e2c276/` | Промежуточный прогон ITM-350. |
 | `Logs/ItemRoutes/CheckITM350-48247f2ba6a84ee9a42bdc56b26c5930/` | Промежуточный прогон ITM-350. |

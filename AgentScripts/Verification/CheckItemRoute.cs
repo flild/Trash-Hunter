@@ -305,6 +305,14 @@ public static class CheckITM340
     public static void Restore() => CheckItemRoute.Restore();
 }
 
+public static class CheckITM360
+{
+    public static object PrepareRoute() => CheckItemRoute.Prepare(CheckItemRoute.CoffeeTin, "route");
+    public static Task<object> RunRoute() => CheckItemRoute.Run(CheckItemRoute.CoffeeTin, "route");
+    public static Task<object> RunResume() => CheckItemRoute.Run(CheckItemRoute.CoffeeTin, "resume");
+    public static void Restore() => CheckItemRoute.Restore();
+}
+
 public static class CheckITM250
 {
     public static object Prepare(string phase) => CheckItemRoute.Prepare(CheckItemRoute.EspressoMachine, phase);
@@ -1204,8 +1212,22 @@ internal static class CheckItemRoute
         EnglishDamage = "The cap is scuffed.",
     };
 
-    private const int YardVersion = 35;
-    private const int StandardFinds = 61;
+    internal static readonly RouteItem CoffeeTin = new()
+    {
+        Step = "ITM-360",
+        PreviousVersion = 35,
+        Id = "coffee-tin-a",
+        RunId = "00000008000000000000000000000007",
+        Brand = "Кофейная банка",
+        Damage = "На крышке вмятина.",
+        Size = new(1, 1),
+        DirtyPrice = 6,
+        EnglishName = "Coffee tin",
+        EnglishDamage = "The lid is dented.",
+    };
+
+    private const int YardVersion = 36;
+    private const int StandardFinds = 62;
     private const int BackpackCost = 45;
     private const int StartingCash = 20;
     private const string SaveDir = "TRASH_HUNTER_EDITOR_SAVE_DIR";
@@ -1567,7 +1589,7 @@ internal static class CheckItemRoute
                     "The scissors spawn loose with a collider fitted to the bent model.");
             }
 
-            if (item == Padlock || item == DuctTape)
+            if (item == Padlock || item == DuctTape || item == CoffeeTin)
             {
                 var catalogType = typeof(SearchSession).Assembly.GetType("TrashHunter.LootCatalog");
                 var catalog = catalogType.GetMethod("Load").Invoke(null, null);
@@ -1578,7 +1600,8 @@ internal static class CheckItemRoute
                 var secondYard = (HashSet<string>)catalogType.GetProperty("SecondYardKeys").GetValue(catalog);
                 Check(current.Except(before).SequenceEqual(new[] { id }) && !before.Except(current).Any() &&
                     !secondYard.Contains(id), $"The first yard adds only {id} in version {introduced}.");
-                var size = item == Padlock ? new Vector3(.043482f, .064162f, .024355f) : new Vector3(.096f, .048f, .096f);
+                var size = item == Padlock ? new Vector3(.043482f, .064162f, .024355f)
+                    : item == DuctTape ? new Vector3(.096f, .048f, .096f) : new Vector3(.081f, .125f, .081f);
                 Check(string.IsNullOrEmpty((string)find["package"]) && !(bool)snapshot["secondYard"] &&
                     Vector3.Distance(view.GetComponent<BoxCollider>().size, size) < .0005f,
                     $"The {item.EnglishName} is loose first-yard loot with a fitted collider.");
@@ -1695,7 +1718,7 @@ internal static class CheckItemRoute
                     "The initial inspection pose shows the remote's button face.");
                 await Capture($"{id}-search-inspection");
             }
-            if (item == Scissors || item == Padlock || item == DuctTape)
+            if (item == Scissors || item == Padlock || item == DuctTape || item == CoffeeTin)
             {
                 // Let the inspection pose reach the rendered frame before capture.
                 await Frames(8);
@@ -1705,7 +1728,8 @@ internal static class CheckItemRoute
             InputSystem.QueueDeltaStateEvent(mouse.delta, new Vector2(58, -16));
             await Frames();
             Check(Quaternion.Angle(orientation, view.transform.rotation) > 5, "Mouse input rotates the held item in inspection.");
-            if (item != VhsTape && item != TvRemote && item != Scissors && item != Padlock && item != DuctTape && !facesPlayer)
+            if (item != VhsTape && item != TvRemote && item != Scissors && item != Padlock && item != DuctTape &&
+                item != CoffeeTin && !facesPlayer)
                 await Capture($"{id}-search-inspection");
             await Tap(Key.Q);
             var yardPaint = Array.Empty<MeshFilter>();
@@ -1880,6 +1904,17 @@ internal static class CheckItemRoute
                 Check(cap.gameObject.activeInHierarchy && !parts["Nozzle"].gameObject.activeSelf &&
                     can.sharedMaterial.mainTexture.width == 512 && can.sharedMaterial.mainTexture.height == 256,
                     "The stock model shows the cap and its own label.");
+                return;
+            }
+            if (item == CoffeeTin)
+            {
+                var renderers = model.GetComponentsInChildren<MeshRenderer>(true);
+                Check(renderers.Length == 3 && parts.ContainsKey("DentedLid") && parts.ContainsKey("PrintedBody") &&
+                    renderers.All(renderer => renderer.enabled && renderer.gameObject.activeInHierarchy &&
+                        renderer.sharedMaterial.shader.name == "Universal Render Pipeline/Lit" &&
+                        renderer.sharedMaterial.mainTexture is { width: 512, height: 512 }) &&
+                    model.GetComponentInChildren<ItemBrandMount>(true) == null && model.GetComponent<LootVisualState>() == null,
+                    $"{model.scene.name}: the lid, printed body and rolled base use the unbranded tin model.");
                 return;
             }
             if (item == DuctTape)
