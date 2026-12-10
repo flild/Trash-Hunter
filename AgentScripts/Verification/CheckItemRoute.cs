@@ -313,6 +313,14 @@ public static class CheckITM360
     public static void Restore() => CheckItemRoute.Restore();
 }
 
+public static class CheckITM370
+{
+    public static object PrepareRoute() => CheckItemRoute.Prepare(CheckItemRoute.CeramicMug, "route");
+    public static Task<object> RunRoute() => CheckItemRoute.Run(CheckItemRoute.CeramicMug, "route");
+    public static Task<object> RunResume() => CheckItemRoute.Run(CheckItemRoute.CeramicMug, "resume");
+    public static void Restore() => CheckItemRoute.Restore();
+}
+
 public static class CheckITM250
 {
     public static object Prepare(string phase) => CheckItemRoute.Prepare(CheckItemRoute.EspressoMachine, phase);
@@ -1226,8 +1234,22 @@ internal static class CheckItemRoute
         EnglishDamage = "The lid is dented.",
     };
 
-    private const int YardVersion = 36;
-    private const int StandardFinds = 62;
+    internal static readonly RouteItem CeramicMug = new()
+    {
+        Step = "ITM-370",
+        PreviousVersion = 36,
+        Id = "ceramic-mug-a",
+        RunId = "00000008000000000000000000000007",
+        Brand = "Керамическая кружка",
+        Damage = "На ободке скол.",
+        Size = new(1, 1),
+        DirtyPrice = 6,
+        EnglishName = "Ceramic mug",
+        EnglishDamage = "The rim is chipped.",
+    };
+
+    private const int YardVersion = 37;
+    private const int StandardFinds = 63;
     private const int BackpackCost = 45;
     private const int StartingCash = 20;
     private const string SaveDir = "TRASH_HUNTER_EDITOR_SAVE_DIR";
@@ -1589,7 +1611,7 @@ internal static class CheckItemRoute
                     "The scissors spawn loose with a collider fitted to the bent model.");
             }
 
-            if (item == Padlock || item == DuctTape || item == CoffeeTin)
+            if (item == Padlock || item == DuctTape || item == CoffeeTin || item == CeramicMug)
             {
                 var catalogType = typeof(SearchSession).Assembly.GetType("TrashHunter.LootCatalog");
                 var catalog = catalogType.GetMethod("Load").Invoke(null, null);
@@ -1601,7 +1623,9 @@ internal static class CheckItemRoute
                 Check(current.Except(before).SequenceEqual(new[] { id }) && !before.Except(current).Any() &&
                     !secondYard.Contains(id), $"The first yard adds only {id} in version {introduced}.");
                 var size = item == Padlock ? new Vector3(.043482f, .064162f, .024355f)
-                    : item == DuctTape ? new Vector3(.096f, .048f, .096f) : new Vector3(.081f, .125f, .081f);
+                    : item == DuctTape ? new Vector3(.096f, .048f, .096f)
+                    : item == CoffeeTin ? new Vector3(.081f, .125f, .081f)
+                    : new Vector3(.12483f, .100f, .080f);
                 Check(string.IsNullOrEmpty((string)find["package"]) && !(bool)snapshot["secondYard"] &&
                     Vector3.Distance(view.GetComponent<BoxCollider>().size, size) < .0005f,
                     $"The {item.EnglishName} is loose first-yard loot with a fitted collider.");
@@ -1650,10 +1674,9 @@ internal static class CheckItemRoute
                 await MoveKeys(Key.W, 12);
                 aim = FindAim(player.ViewCamera.transform.position, shape);
             }
-            // The roll can be hidden behind the folding lamp from the left aisle.
-            // Sweep the normal lateral movement controls, checking visibility after
-            // each step, rather than depending on one generated pile layout.
-            if (item == DuctTape || canPaint)
+            // Nearby loot can hide small finds from the left aisle.
+            // Test visibility while sidestepping through the container.
+            if (item == DuctTape || item == CeramicMug || canPaint)
             {
                 for (var direction = 0; !aim.HasValue && direction < 2; direction++)
                 {
@@ -1718,7 +1741,7 @@ internal static class CheckItemRoute
                     "The initial inspection pose shows the remote's button face.");
                 await Capture($"{id}-search-inspection");
             }
-            if (item == Scissors || item == Padlock || item == DuctTape || item == CoffeeTin)
+            if (item == Scissors || item == Padlock || item == DuctTape || item == CoffeeTin || item == CeramicMug)
             {
                 // Let the inspection pose reach the rendered frame before capture.
                 await Frames(8);
@@ -1729,7 +1752,7 @@ internal static class CheckItemRoute
             await Frames();
             Check(Quaternion.Angle(orientation, view.transform.rotation) > 5, "Mouse input rotates the held item in inspection.");
             if (item != VhsTape && item != TvRemote && item != Scissors && item != Padlock && item != DuctTape &&
-                item != CoffeeTin && !facesPlayer)
+                item != CoffeeTin && item != CeramicMug && !facesPlayer)
                 await Capture($"{id}-search-inspection");
             await Tap(Key.Q);
             var yardPaint = Array.Empty<MeshFilter>();
@@ -1904,6 +1927,20 @@ internal static class CheckItemRoute
                 Check(cap.gameObject.activeInHierarchy && !parts["Nozzle"].gameObject.activeSelf &&
                     can.sharedMaterial.mainTexture.width == 512 && can.sharedMaterial.mainTexture.height == 256,
                     "The stock model shows the cap and its own label.");
+                return;
+            }
+            if (item == CeramicMug)
+            {
+                var body = parts["CupBody"].GetComponent<MeshRenderer>();
+                var handle = parts["CeramicHandle"].GetComponent<MeshRenderer>();
+                var glaze = body.sharedMaterial;
+                Check(body.enabled && body.gameObject.activeInHierarchy &&
+                    handle.enabled && handle.gameObject.activeInHierarchy && glaze == handle.sharedMaterial &&
+                    glaze.shader.name == "Universal Render Pipeline/Lit" &&
+                    glaze.mainTexture is { width: 256, height: 256 } &&
+                    model.GetComponentInChildren<ItemBrandMount>(true) == null &&
+                    model.GetComponent<LootVisualState>() == null,
+                    $"{model.scene.name}: the mug and handle use the unbranded glaze.");
                 return;
             }
             if (item == CoffeeTin)

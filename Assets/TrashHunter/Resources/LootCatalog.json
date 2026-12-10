@@ -67,6 +67,7 @@
     {"id": "padlock", "baseValue": 12},
     {"id": "duct-tape", "baseValue": 7},
     {"id": "coffee-tin", "baseValue": 8},
+    {"id": "ceramic-mug", "baseValue": 8},
     {"id": "spray-paint", "baseValue": 10},
     {"id": "espresso-machine", "baseValue": 72, "referenceBrandId": "samsunduk"},
     {"id": "table-blender", "baseValue": 48, "referenceBrandId": "samsunduk"},
@@ -588,6 +589,18 @@
       "tier": 1,
       "conditionDiscount": 2,
       "condition": "На крышке вмятина.",
+      "inspectionEuler": { "x": 32, "y": 180, "z": 0 },
+      "size": { "x": 1, "y": 1 }
+    },
+    {
+      "id": "ceramic-mug-a",
+      "modelId": "ceramic-mug",
+      "introducedInPile": 37,
+      "firstYardOnly": true,
+      "name": "Керамическая кружка",
+      "tier": 1,
+      "conditionDiscount": 2,
+      "condition": "На ободке скол.",
       "inspectionEuler": { "x": 32, "y": 180, "z": 0 },
       "size": { "x": 1, "y": 1 }
     },

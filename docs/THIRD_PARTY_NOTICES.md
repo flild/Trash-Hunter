@@ -713,3 +713,21 @@ Grab3D сообщает о процедурной генерации через 
 Добавлена вмятина крышки. Исходная текстура с товарным знаком заменена
 этикеткой проекта «Кофе». Адаптированные файлы находятся в
 `Assets/TrashHunter/Content/Models/Items/CoffeeTin/`.
+
+## Керамическая кружка из PSX Soviet Apartment Props
+
+- Модель Red Coffee Mug, автор PSXgraphics / Flipperside. Версия 1.1.
+  [Страница набора](https://flipperside.itch.io/psx-soviet-apartment-props).
+- `LICENSE.txt` в архиве распространяет CC0 1.0 на модели и текстуры.
+  Коммерческое использование, переработка и распространение разрешены.
+  Атрибуция добровольна. [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
+
+| Исходный файл | SHA-256 |
+|---|---|
+| `PSXgraphics-SovietApartment-CC0-v1.1.zip` | `309e9d1a0e2ae0a773b373c30d7bcc84fa0e39f09180a2309dfba9c1c0aae38d` |
+| `RedCoffeeMug/RedCoffeeMug.glb` | `17f26d363fea2f83fae50d867c3ab9d1da9d8214cf08f32e8b256487d23420d4` |
+
+В ITM-370 использована геометрия открытой чаши и ручки. Добавлен скол
+ободка, исходная текстура с товарным знаком заменена собственной глазурью
+и клеймом партии на донышке. Файлы адаптации находятся в
+`Assets/TrashHunter/Content/Models/Items/CeramicMug/`.
