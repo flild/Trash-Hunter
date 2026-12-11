@@ -749,3 +749,21 @@ Grab3D сообщает о процедурной генерации через 
 В ITM-380 сохранены исходная геометрия и узнаваемые черты лица. Палитра
 пластика приглушена, усилен след шва, добавлены потёртости по низу корпуса.
 Файлы адаптации находятся в `Assets/TrashHunter/Content/Models/Items/RolyPolyDoll/`.
+
+## Игрушка-пружинка из PSX Soviet Apartment Props
+
+- Rainbow Spring, PSXgraphics / Flipperside, версия 1.1.
+  [Страница набора](https://flipperside.itch.io/psx-soviet-apartment-props).
+- `LICENSE.txt` в архиве распространяет CC0 1.0 на модели и текстуры.
+  Коммерческое использование, переработка и распространение разрешены.
+  Атрибуция добровольна. [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
+
+| Исходный файл | SHA-256 |
+|---|---|
+| `PSXgraphics-SovietApartment-CC0-v1.1.zip` | `309e9d1a0e2ae0a773b373c30d7bcc84fa0e39f09180a2309dfba9c1c0aae38d` |
+| `RainbowSpring/RainbowSpring.glb` | `b24800a0d855a8b9417080af8d1c40e97c81314a6f412fbdc9452263ccae6f7f` |
+| `RainbowSpring/RainbowSpring_BaseColor.png` | `4006cc9711c10e7f3124baed7da149418cb4b416ec09c4ad28f053051253a083` |
+
+В ITM-390 сохранена лента витков исходной модели. Приглушён цвет пластика,
+созданы положение при сжатии и отдельная геометрия смятых витков.
+Файлы адаптации находятся в `Assets/TrashHunter/Content/Models/Items/SpringToy/`.

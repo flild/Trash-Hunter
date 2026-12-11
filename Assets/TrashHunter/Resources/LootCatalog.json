@@ -69,6 +69,7 @@
     {"id": "coffee-tin", "baseValue": 8},
     {"id": "ceramic-mug", "baseValue": 8},
     {"id": "roly-poly-doll", "baseValue": 8},
+    {"id": "spring-toy", "baseValue": 8},
     {"id": "spray-paint", "baseValue": 10},
     {"id": "espresso-machine", "baseValue": 72, "referenceBrandId": "samsunduk"},
     {"id": "table-blender", "baseValue": 48, "referenceBrandId": "samsunduk"},
@@ -591,6 +592,30 @@
       "conditionDiscount": 2,
       "condition": "На крышке вмятина.",
       "inspectionEuler": { "x": 32, "y": 180, "z": 0 },
+      "size": { "x": 1, "y": 1 }
+    },
+    {
+      "id": "spring-toy-a",
+      "modelId": "spring-toy",
+      "introducedInPile": 39,
+      "firstYardOnly": true,
+      "name": "Игрушка-пружинка",
+      "tier": 1,
+      "conditionDiscount": 0,
+      "condition": "Витки расправляются.",
+      "inspectionEuler": { "x": 12, "y": 17, "z": 0 },
+      "size": { "x": 1, "y": 1 }
+    },
+    {
+      "id": "spring-toy-crushed",
+      "modelId": "spring-toy",
+      "introducedInPile": 39,
+      "firstYardOnly": true,
+      "name": "Игрушка-пружинка",
+      "tier": 1,
+      "conditionDiscount": 3,
+      "condition": "Несколько витков смяты.",
+      "inspectionEuler": { "x": 12, "y": 17, "z": 0 },
       "size": { "x": 1, "y": 1 }
     },
     {

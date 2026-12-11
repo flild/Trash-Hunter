@@ -84,6 +84,15 @@
 | `Logs/ItemRoutes/CheckITM380-94fd3f480a0e486cab56b4394386583f/` | Проверка итоговой физики и диагностика перезагрузки F5. |
 | `Logs/ItemRoutes/CheckITM380-834e2dc6812b49a3bd981757fbb17405/` | Итоговый route/resume и журнал команд. |
 | `Logs/ItemRoutes/CheckITM370-c94162a2c92c4482bd5e01b07d3e4541/` | Контрольный маршрут кружки после изменения выбора коллайдера в ITM-380. |
+| `Logs/ITM-390/` | Извлечённый Rainbow Spring, лицензия и локальные материалы проверок ITM-390. |
+| `Logs/ItemRoutes/CheckITM390-9921f39bd4f14720aa6ae96b5686c1a9/` | Первичная проверка представления модели. |
+| `Logs/ItemRoutes/CheckITM390-f099f35ce87a48629634eb80bd7109b9/` | Прогон, выявивший сбой осмотра на верстаке. |
+| `Logs/ItemRoutes/CheckITM390-bad614e2e64c40b4b4c1c98cf7cb81f7/` | Проверка целой пружинки после исправления осмотра. |
+| `Logs/ItemRoutes/CheckITM390Crushed-60e0d6b1da7b4abbb0ae00a056d7caf2/` | Промежуточный прогон смятой пружинки. |
+| `Logs/ItemRoutes/CheckITM370-3fa770e10895489fbf4af5010e4f3ac7/` | Промежуточная проверка кружки. |
+| `Logs/ItemRoutes/CheckITM390-487a85c1111e46a8a7e7fceaf0fbaa7d/` | Итоговые route/resume целой пружинки. |
+| `Logs/ItemRoutes/CheckITM390Crushed-a389030e696441718f28e0cf1bbe3057/` | Итоговые route/resume смятой пружинки. |
+| `Logs/ItemRoutes/CheckITM370-a0a4f80a334a45e48c6e679c005875fb/` | Итоговый контроль керамической кружки. |
 
 ## Сохраняемые файлы
 

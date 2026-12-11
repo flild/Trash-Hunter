@@ -46,7 +46,7 @@ namespace TrashHunter
         private bool showingInspection;
         private Vector3 inspectionPosition;
         private Quaternion inspectionRotation;
-        private MeshRenderer[] highlightRenderers;
+        private Renderer[] highlightRenderers;
 
         public string Id => itemId;
         public string DisplayName => Definition.Name;
@@ -79,8 +79,9 @@ namespace TrashHunter
 
         internal void SetAimHighlight(bool highlighted, MaterialPropertyBlock properties)
         {
-            highlightRenderers ??= Array.FindAll(GetComponentsInChildren<MeshRenderer>(true),
-                renderer => renderer.GetComponentInParent<ItemBrandMount>(true) == null);
+            highlightRenderers ??= Array.FindAll(GetComponentsInChildren<Renderer>(true),
+                renderer => renderer is (MeshRenderer or SkinnedMeshRenderer) &&
+                    renderer.GetComponentInParent<ItemBrandMount>(true) == null);
             foreach (var renderer in highlightRenderers)
             {
                 if (!renderer.enabled)

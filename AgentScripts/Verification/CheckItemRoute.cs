@@ -329,6 +329,22 @@ public static class CheckITM380
     public static void Restore() => CheckItemRoute.Restore();
 }
 
+public static class CheckITM390
+{
+    public static object PrepareRoute() => CheckItemRoute.Prepare(CheckItemRoute.SpringToyIntact, "route");
+    public static Task<object> RunRoute() => CheckItemRoute.Run(CheckItemRoute.SpringToyIntact, "route");
+    public static Task<object> RunResume() => CheckItemRoute.Run(CheckItemRoute.SpringToyIntact, "resume");
+    public static void Restore() => CheckItemRoute.Restore();
+}
+
+public static class CheckITM390Crushed
+{
+    public static object PrepareRoute() => CheckItemRoute.Prepare(CheckItemRoute.SpringToyCrushed, "route");
+    public static Task<object> RunRoute() => CheckItemRoute.Run(CheckItemRoute.SpringToyCrushed, "route");
+    public static Task<object> RunResume() => CheckItemRoute.Run(CheckItemRoute.SpringToyCrushed, "resume");
+    public static void Restore() => CheckItemRoute.Restore();
+}
+
 public static class CheckITM250
 {
     public static object Prepare(string phase) => CheckItemRoute.Prepare(CheckItemRoute.EspressoMachine, phase);
@@ -1270,8 +1286,36 @@ internal static class CheckItemRoute
         EnglishDamage = "The paint is scuffed.",
     };
 
-    private const int YardVersion = 38;
-    private const int StandardFinds = 64;
+    internal static readonly RouteItem SpringToyIntact = new()
+    {
+        Step = "ITM-390",
+        PreviousVersion = 38,
+        Id = "spring-toy-a",
+        RunId = "00000008000000000000000000000007",
+        Brand = "Игрушка-пружинка",
+        Damage = "Витки расправляются.",
+        Size = new(1, 1),
+        DirtyPrice = 8,
+        EnglishName = "Spring toy",
+        EnglishDamage = "The coils spring back.",
+    };
+
+    internal static readonly RouteItem SpringToyCrushed = new()
+    {
+        Step = "ITM-390",
+        PreviousVersion = 38,
+        Id = "spring-toy-crushed",
+        RunId = "00000008000000000000000000000007",
+        Brand = "Игрушка-пружинка",
+        Damage = "Несколько витков смяты.",
+        Size = new(1, 1),
+        DirtyPrice = 5,
+        EnglishName = "Spring toy",
+        EnglishDamage = "Several coils are crushed.",
+    };
+
+    private const int YardVersion = 39;
+    private const int StandardFinds = 66;
     private const int BackpackCost = 45;
     private const int StartingCash = 20;
     private const string SaveDir = "TRASH_HUNTER_EDITOR_SAVE_DIR";
@@ -1482,6 +1526,8 @@ internal static class CheckItemRoute
                 await Tap(Key.Escape);
                 await Tap(Key.T);
                 session = await SettlementReady("Trader");
+                if (item == SpringToyIntact)
+                    CheckSpringSaleTable(session, state);
                 await Tap(Key.Enter);
                 var displayed = Counter(session);
                 View(displayed, false, false, canRepair);
@@ -1655,6 +1701,27 @@ internal static class CheckItemRoute
                     $"The {item.EnglishName} is loose first-yard loot with a fitted collider.");
             }
 
+            var isSpring = item == SpringToyIntact || item == SpringToyCrushed;
+            if (isSpring)
+            {
+                var catalogType = typeof(SearchSession).Assembly.GetType("TrashHunter.LootCatalog");
+                var catalog = catalogType.GetMethod("Load").Invoke(null, null);
+                var firstYard = catalogType.GetMethod("FirstYardKeys", Members);
+                var before = ((IEnumerable<string>)firstYard.Invoke(catalog, new object[] { 38 })).ToHashSet();
+                var current = ((IEnumerable<string>)firstYard.Invoke(catalog, new object[] { 39 })).ToHashSet();
+                var secondYard = (HashSet<string>)catalogType.GetProperty("SecondYardKeys").GetValue(catalog);
+                var springIds = new[] { SpringToyIntact.Id, SpringToyCrushed.Id };
+                Check(current.Except(before).ToHashSet().SetEquals(springIds) && before.IsSubsetOf(current) &&
+                    !secondYard.Overlaps(springIds) && Read(slot)["world"].Count(row =>
+                        springIds.Contains((string)row["key"]) && string.IsNullOrEmpty((string)row["package"])) == 2,
+                    "Version 39 adds both loose spring conditions only to the first yard.");
+                var crushedView = FindItem(search, SpringToyCrushed.Id);
+                var intactView = FindItem(search, SpringToyIntact.Id);
+                Check(crushedView.GetComponent<BoxCollider>().size.z > intactView.GetComponent<BoxCollider>().size.z + .025f &&
+                    Mathf.Abs(intactView.GetComponent<BoxCollider>().size.x - .22310f) < .001f,
+                    "The fitted colliders enclose the intact outline and the bowed crushed mesh.");
+            }
+
             if (item == BowSaw)
                 Check(string.IsNullOrEmpty((string)find["package"]) &&
                     Vector3.Distance(view.GetComponent<BoxCollider>().size, new Vector3(.358f, .175f, .016f)) < .001f &&
@@ -1699,7 +1766,7 @@ internal static class CheckItemRoute
             }
             // Nearby loot can hide small finds from the left aisle.
             // Test visibility while sidestepping through the container.
-            if (item == DuctTape || item == CeramicMug || item == RolyPolyDoll || canPaint)
+            if (item == DuctTape || item == CeramicMug || item == RolyPolyDoll || isSpring || canPaint)
             {
                 for (var direction = 0; !aim.HasValue && direction < 2; direction++)
                 {
@@ -1727,6 +1794,12 @@ internal static class CheckItemRoute
             }
             Check((SearchItem)Field(search, "aimedItem") == view,
                 $"The search ray identifies the find from {player.ViewCamera.transform.position:F3} looking {player.ViewCamera.transform.forward:F3} towards {shape.bounds.center:F3}.");
+            if (isSpring)
+            {
+                await Frames();
+                Check(view.GetComponentInChildren<Renderer>().HasPropertyBlock(),
+                    "Aiming at the spring highlights the ribbon.");
+            }
             InputSystem.QueueStateEvent(mouse, new MouseState { buttons = 1 });
             await Frames();
             Check(state.HeldItemId == id && view.IsHeld, "LMB picks up the physical find.");
@@ -1739,6 +1812,8 @@ internal static class CheckItemRoute
             await Tap(Key.Q);
             TextIncludes(item.Brand ?? "VHS-кассета", item.Damage ?? string.Empty);
             var orientation = view.transform.rotation;
+            if (isSpring)
+                await CheckSpring(view);
             if (item == VhsTape)
             {
                 var cameraTransform = player.ViewCamera.transform;
@@ -1775,7 +1850,7 @@ internal static class CheckItemRoute
             await Frames();
             Check(Quaternion.Angle(orientation, view.transform.rotation) > 5, "Mouse input rotates the held item in inspection.");
             if (item != VhsTape && item != TvRemote && item != Scissors && item != Padlock && item != DuctTape &&
-                item != CoffeeTin && item != CeramicMug && !facesPlayer)
+                item != CoffeeTin && item != CeramicMug && !isSpring && !facesPlayer)
                 await Capture($"{id}-search-inspection");
             await Tap(Key.Q);
             var yardPaint = Array.Empty<MeshFilter>();
@@ -1945,6 +2020,17 @@ internal static class CheckItemRoute
 
         void View(GameObject model, bool light, bool heavy, bool repaired)
         {
+            if (item == SpringToyIntact || item == SpringToyCrushed)
+            {
+                var renderer = model.GetComponentsInChildren<Renderer>().Single();
+                var intact = item == SpringToyIntact;
+                Check(renderer.enabled && renderer.sharedMaterial.shader.name == "Universal Render Pipeline/Lit" &&
+                    renderer.sharedMaterial.mainTexture is { width: 64, height: 64 } &&
+                    (renderer is SkinnedMeshRenderer) == intact &&
+                    (model.GetComponent<SpringToy>() != null) == intact,
+                    $"{model.scene.name}: the model shows its ribbon geometry and muted plastic.");
+                return;
+            }
             var parts = model.GetComponentsInChildren<Transform>(true).ToDictionary(part => part.name);
             if (canPaint)
             {
@@ -2475,6 +2561,11 @@ internal static class CheckItemRoute
 
         async Task CloseUp()
         {
+            var isSpring = item == SpringToyIntact || item == SpringToyCrushed;
+            var spring = isSpring ? Bench(Object.FindAnyObjectByType<SettlementSession>()) : null;
+            var scaleBeforeZoom = spring != null ? spring.transform.localScale.x : 0f;
+            if (isSpring)
+                TextIncludes("ПКМ  Вращать");
             if (item == Flashlight)
             {
                 InputSystem.QueueStateEvent(mouse, new MouseState { buttons = 2 });
@@ -2517,6 +2608,9 @@ internal static class CheckItemRoute
                 InputSystem.QueueDeltaStateEvent(mouse.scroll, new Vector2(0, 120));
                 await Frames();
             }
+            if (isSpring)
+                Check(spring.transform.localScale.x > scaleBeforeZoom * 1.1f,
+                    "The workbench frames the ribbon and zooms it with the mouse wheel.");
         }
 
         async Task Capture(string name)
@@ -2525,6 +2619,62 @@ internal static class CheckItemRoute
             await Frames();
             ScreenCapture.CaptureScreenshot(Path.Combine(folder, name + ".png"));
             await Frames();
+        }
+
+        void CheckSpringSaleTable(SettlementSession session, GameState state)
+        {
+            var counter = Object.FindAnyObjectByType<CounterDisplay>();
+            var quote = state.Quote(state.Home.Single());
+            typeof(CounterDisplay).GetMethod("ShowTable", Members).Invoke(counter,
+                new object[] { new[] { quote, quote }, Field(session, "catalog") });
+            try
+            {
+                var copies = (List<GameObject>)Field(counter, "tableModels");
+                var top = ((Collider)Field(counter, "surface")).bounds.max.y;
+                Check(copies.Count == 2 && Vector3.Distance(copies[0].transform.position, copies[1].transform.position) > .2f &&
+                    copies.All(copy => Mathf.Abs(copy.GetComponentInChildren<SkinnedMeshRenderer>().bounds.min.y - top) < .002f),
+                    "The sale table fits two deformable ribbon models on its surface.");
+            }
+            finally
+            {
+                typeof(CounterDisplay).GetMethod("Hide", Members).Invoke(counter, null);
+            }
+        }
+
+        async Task CheckSpring(SearchItem view)
+        {
+            await Capture($"{id}-inspection");
+            var ribbon = view.GetComponentInChildren<SkinnedMeshRenderer>();
+            InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.R));
+            if (item == SpringToyCrushed)
+            {
+                await Frames(20);
+                Check(ribbon == null && view.GetComponent<SpringToy>() == null && view.IsHeld,
+                    "Holding R leaves the permanently crushed ribbon in the same inspected pose.");
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState());
+                await Frames();
+                return;
+            }
+
+            TextIncludes("Удерживать R — сжать витки");
+            Check(ribbon != null && ribbon.GetBlendShapeWeight(0) == 0f, "The intact ribbon starts relaxed.");
+            await Wait.Until(() => ribbon.GetBlendShapeWeight(0) >= 99f, because: "R visibly compresses the ribbon");
+            var baked = new Mesh();
+            try
+            {
+                ribbon.BakeMesh(baked);
+                baked.RecalculateBounds();
+                Check(baked.bounds.size.x < .75f * ribbon.sharedMesh.bounds.size.x,
+                    "Held R reduces the actual mesh width by at least 25 percent.");
+                await Capture($"{id}-compressed");
+            }
+            finally
+            {
+                Object.Destroy(baked);
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState());
+            }
+            await Wait.Until(() => ribbon.GetBlendShapeWeight(0) == 0f, because: "the released coils spring back");
+            Check(true, "Releasing R restores the original ribbon in hand.");
         }
 
         async Task CheckLavaMotion(GameObject model)

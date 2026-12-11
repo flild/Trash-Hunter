@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true)]
-    [ValidatePattern('^CheckITM\d{3,}$')]
+    [ValidatePattern('^CheckITM\d{3,}(?:[A-Z][A-Za-z]*)?$')]
     [string] $Check,
 
     [ValidateSet('route', 'resume')]
@@ -14,6 +14,7 @@ $ErrorActionPreference = 'Stop'
 $projectPath = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 $pipeline = @('--caller', 'plugin', '--skill', 'unity-pipeline', '--project-path', $projectPath, '--format', 'json')
 $originalBackground = $null
+$consoleAtStart = $null
 $scriptOriginalAutoTick = $null
 $scriptOriginalAutoTickInterval = 16
 $script:startedByRunner = $false
@@ -90,6 +91,7 @@ try {
 
     $originalBackground = [bool]$editor.runInBackground
     New-Item -ItemType Directory -Path $outputDirectory -Force | Out-Null
+    $consoleAtStart = Invoke-Pipeline @('console', 'status') | ConvertFrom-Json
     $tickResponse = Invoke-Pipeline @('script', 'run', '--', '--file', 'AgentScripts/Verification/ReadVerificationState.cs', '--entry', 'ReadVerificationState.AutoTick') | ConvertFrom-Json
     $tickState = $tickResponse.result
     if ($null -eq $tickState.enabled -or $null -eq $tickState.intervalMs) {
@@ -149,8 +151,18 @@ finally {
         $consoleText = Invoke-Pipeline @('console', 'status')
         Write-Output $consoleText
         $console = $consoleText | ConvertFrom-Json
-        if ($console.groundTruth.consoleErrors -gt 0 -or $console.groundTruth.compilationFailed) {
-            $cleanupErrors += 'Unity console contains errors or compilation failed.'
+        if ($console.groundTruth.compilationFailed) {
+            $cleanupErrors += 'Unity compilation failed.'
+        }
+        if ($null -ne $consoleAtStart) {
+            $errors = Invoke-Pipeline @('console', 'get', '--', '--level', 'error',
+                '--since', "$($consoleAtStart.cursor)", '--since-session', "$($consoleAtStart.session)") | ConvertFrom-Json
+            if ($errors.reset -or $errors.dropped) {
+                $cleanupErrors += 'Unity console history changed during the route. Check commands.log.'
+            }
+            elseif ($errors.returned -gt 0) {
+                $cleanupErrors += 'Unity logged new errors during the route. Check commands.log.'
+            }
         }
     }
     catch { $cleanupErrors += "Could not read Unity console status: $_" }

@@ -1,3 +1,4 @@
+using System.Linq;
 using UnityEngine;
 
 namespace TrashHunter
@@ -24,7 +25,8 @@ namespace TrashHunter
             restRotation = model.localRotation;
             restScale = model.localScale;
 
-            var renderers = model.GetComponentsInChildren<MeshRenderer>();
+            var renderers = model.GetComponentsInChildren<Renderer>()
+                .Where(renderer => renderer is MeshRenderer or SkinnedMeshRenderer).ToArray();
             var bounds = renderers[0].bounds;
             for (var i = 1; i < renderers.Length; i++)
                 bounds.Encapsulate(renderers[i].bounds);

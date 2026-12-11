@@ -89,7 +89,8 @@ namespace TrashHunter
                 }
                 ItemBrandMount.Show(copy, item.brandId, item.Dirt, catalog[item.key].brandMarkingUnreadable);
 
-                var renderers = copy.GetComponentsInChildren<MeshRenderer>();
+                var renderers = Array.FindAll(copy.GetComponentsInChildren<Renderer>(),
+                    renderer => renderer is MeshRenderer or SkinnedMeshRenderer);
                 var bounds = GetBounds(renderers);
                 var scale = Mathf.Min(1f, 0.9f * width / bounds.size.x, 0.9f * depth / bounds.size.z);
                 copy.transform.localScale *= scale;
@@ -138,7 +139,7 @@ namespace TrashHunter
             Workbench.ApplyFinish(shell, enamel ? lampEnamel : safetyPaint, item.Dirt);
         }
 
-        private static Bounds GetBounds(MeshRenderer[] renderers)
+        private static Bounds GetBounds(Renderer[] renderers)
         {
             var bounds = renderers[0].bounds;
             for (var i = 1; i < renderers.Length; i++)
