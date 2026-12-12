@@ -1,0 +1,20 @@
+{
+  "asset_id": "FuseBox",
+  "format": 1,
+  "source_blend": "Assets/TrashHunter/Content/Models/Environment/FuseBox/Source~/FuseBox.blend",
+  "fbx": "Assets/TrashHunter/Content/Models/Environment/FuseBox/Export/FuseBox.fbx",
+  "materials": [
+    "FuseBoxBakelite",
+    "FuseBoxCeramic",
+    "FuseBoxOchre",
+    "FuseBoxOxide",
+    "FuseBoxSteel"
+  ],
+  "textures": [
+    {
+      "source_name": "tex_dark_steel.png",
+      "project_path": "Assets/TrashHunter/Content/Models/Environment/FuseBox/Textures/Steel.png"
+    }
+  ],
+  "unity_note": "Unity .mat assets are created/configured during U-* integration; FBX material slots remain intact."
+}

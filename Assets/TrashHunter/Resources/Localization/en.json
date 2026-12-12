@@ -220,6 +220,8 @@
     {"key": "bag.packControls", "value": "R  Rotate   Tab / Esc  Close"},
     {"key": "bag.fullControls", "value": "RMB  Move   R  Rotate   Tab / Esc  Close"},
     {"key": "bag.moveControls", "value": "R  Rotate   RMB / Esc  Cancel   Tab  Close"},
+    {"key": "search.openFuseBox", "value": "LMB  Open fuse box"},
+    {"key": "search.closeFuseBox", "value": "LMB  Close fuse box"},
     {"key": "search.pickUpBag", "value": "E  Pick up waist bag"},
     {"key": "search.findBag", "value": "Pick up the waist bag"},
     {"key": "search.controlsWithoutBag", "value": "Shift  Sprint     Esc  Pause     H  Hide\nJ  Journal"},

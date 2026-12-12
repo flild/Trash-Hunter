@@ -220,6 +220,8 @@
     {"key": "bag.packControls", "value": "R  Поворот   Tab / Esc  Закрыть"},
     {"key": "bag.fullControls", "value": "ПКМ  Перенос   R  Поворот   Tab / Esc  Закрыть"},
     {"key": "bag.moveControls", "value": "R  Поворот   ПКМ / Esc  Отмена   Tab  Закрыть"},
+    {"key": "search.openFuseBox", "value": "ЛКМ  Открыть щиток"},
+    {"key": "search.closeFuseBox", "value": "ЛКМ  Закрыть щиток"},
     {"key": "search.pickUpBag", "value": "E  Подобрать поясную сумку"},
     {"key": "search.findBag", "value": "Подберите поясную сумку"},
     {"key": "search.controlsWithoutBag", "value": "Shift  Бег     Esc  Пауза     H  Скрыть\nJ  Журнал"},

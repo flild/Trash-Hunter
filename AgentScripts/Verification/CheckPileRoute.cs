@@ -62,6 +62,14 @@ public static class CheckITM410
     public static void Restore() => CheckPileRoute.Restore();
 }
 
+public static class CheckITM420
+{
+    public static object PrepareRoute() => CheckPileRoute.Prepare("SecondYard");
+    public static Task<object> RunRoute() => CheckPileRoute.Run("route", fuseBox: true);
+    public static Task<object> RunResume() => CheckPileRoute.Run("resume", fuseBox: true);
+    public static void Restore() => CheckPileRoute.Restore();
+}
+
 internal static class CheckPileRoute
 {
     private const string SaveDir = "TRASH_HUNTER_EDITOR_SAVE_DIR";
@@ -108,7 +116,7 @@ internal static class CheckPileRoute
     }
 
     public static async Task<object> Run(string phase, bool training = false, bool physical = false, bool english = false,
-        bool shoeBox = false)
+        bool shoeBox = false, bool fuseBox = false)
     {
         var folder = Environment.GetEnvironmentVariable(SaveDir);
         if (!Application.isPlaying || folder == null || !folder.StartsWith(Path.GetFullPath("Logs/ItemRoutes/GP010-"), StringComparison.OrdinalIgnoreCase))
@@ -185,6 +193,11 @@ internal static class CheckPileRoute
             await Tap(Key.Enter);
             await Frames(15);
             if (Cursor.lockState != CursorLockMode.Locked) await Click(1);
+            if (fuseBox)
+            {
+                await VerifyFuseBox();
+                return Report();
+            }
             if (shoeBox)
             {
                 await VerifyShoeBox();
@@ -352,6 +365,94 @@ internal static class CheckPileRoute
                 var ok=aim.HasValue && Physics.Raycast(view.position,view.forward,out var hit,3f,Physics.DefaultRaycastLayers,
                     QueryTriggerInteraction.Ignore) && hit.collider==shape;
                 Check(ok, "Aim "+id+(ok?"":DescribeAimFailure(player,shape)+$" delta={mouse.delta.ReadValue()}"));
+            }
+
+            async Task VerifyFuseBox()
+            {
+                var box = Object.FindObjectsByType<WorkshopFuseBox>().Single();
+                Check(second && box && !box.IsOpen && !box.GetComponent<SearchItem>(),
+                    "The workshop starts with one closed, fixed fuse box");
+                var body = box.GetComponent<BoxCollider>();
+                var door = box.transform.Find("Lid").GetComponent<BoxCollider>();
+                var closed = door.transform.localRotation;
+                var parts = box.GetComponentsInChildren<MeshRenderer>();
+                Check(parts.Length == 2 && parts.All(p => p.enabled && p.sharedMaterials.All(m =>
+                    m && m.shader.name == "Universal Render Pipeline/Lit")) &&
+                    parts.All(p => p.sharedMaterials.Any(m => m.name == "FuseBoxSteel" && m.GetTexture("_BaseMap"))) &&
+                    Vector3.Distance(body.bounds.size, new Vector3(.18f, .64f, .48f)) < .001f &&
+                    Mathf.Abs(body.bounds.max.x - 4.8f) < .001f, "Steel, URP parts and flush wall mount");
+                if (phase == "route")
+                {
+                    await Aim("parcel-a");
+                    Check(VisibleText("ЛКМ  Открыть") && !VisibleText("Открыть щиток"),
+                        "A nearby carton still has its package action");
+                }
+                var before = File.ReadAllText(slot);
+                var active = items.Values.Count(i => i.gameObject.activeInHierarchy);
+                var bag = state.Bag.Count;
+                var view = player.ViewCamera.transform;
+                player.Place((Transform)Field(session, "yardEntry"));
+                await Frames();
+                await WalkTo(-2.55f);
+                await Face(door, "ЛКМ  Открыть щиток");
+                if (phase == "resume")
+                {
+                    Check(!items["fuse-a"].gameObject.activeSelf && !box.IsOpen,
+                        "A fresh scene resets the lid and keeps the holder inside the carton");
+                    return;
+                }
+
+                await Toggle(true);
+                await Face(body, "ЛКМ  Закрыть щиток");
+                await Toggle(false);
+                await Face(door, "ЛКМ  Открыть щиток");
+                await Toggle(true);
+                await Face(door, "ЛКМ  Закрыть щиток");
+                await Toggle(false);
+                await Face(door, "ЛКМ  Открыть щиток");
+                await Toggle(true);
+                Check(File.ReadAllText(slot) == before && state.Bag.Count == bag && Field(session, "held") == null &&
+                    active == items.Values.Count(i => i.gameObject.activeInHierarchy) && !items["fuse-a"].gameObject.activeSelf,
+                    "Repeated use leaves the slot, hand, bag and workshop loot unchanged");
+                await WalkTo(-1.25f);
+                await WalkTo(-2.28f, true);
+                await AimAt(player, (body.bounds.center + door.bounds.center) * .5f);
+
+                async Task WalkTo(float z, bool back = false)
+                {
+                    await AimAt(player, view.position + (back ? Vector3.back : Vector3.forward));
+                    InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.W));
+                    var deadline = Time.time + 2f;
+                    bool Reached() => back ? player.transform.position.z <= z : player.transform.position.z >= z;
+                    await Wait.Until(() => Reached() || Time.time > deadline);
+                    var pressed = keyboard.wKey.isPressed;
+                    InputSystem.QueueStateEvent(keyboard, new KeyboardState());
+                    await Frames();
+                    Check(Reached() && pressed && Mathf.Abs(player.transform.position.x - 3.5f) < .2f,
+                        $"Walk through gate lane to Z={z}" + (Reached() ? "" : $" W={pressed} " + DescribeAimFailure(player, body)));
+                }
+
+                async Task Face(Collider shape, string hint)
+                {
+                    await AimAt(player, shape.bounds.center);
+                    var ok = Physics.Raycast(view.position, view.forward, out var hit, 3f,
+                        Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore) && hit.collider == shape && VisibleText(hint);
+                    Check(ok, $"First hit {shape.name}, {hint}" + (ok ? "" : DescribeAimFailure(player, shape)
+                        + $" delta={mouse.delta.ReadValue()} actual={hit.collider}"));
+                }
+
+                async Task Toggle(bool open)
+                {
+                    await Click(1);
+                    var until = Time.time + .55f;
+                    await Wait.Until(() => Time.time >= until);
+                    var angle = Quaternion.Angle(closed, door.transform.localRotation);
+                    var ok = box.IsOpen == open && Mathf.Abs(angle - (open ? 165f : 0f)) < .1f &&
+                        !Physics.ComputePenetration(body, body.transform.position, body.transform.rotation,
+                            door, door.transform.position, door.transform.rotation, out _, out _);
+                    Check(ok, $"Lid at {angle:F1} degrees" + (ok ? "" : DescribeAimFailure(player, door)
+                        + $" LMB={mouse.leftButton.isPressed}"));
+                }
             }
 
             async Task VerifyShoeBox()

@@ -14,6 +14,13 @@
 | `docs/relay/item-models/CONTEXT.md` | Решения и порядок подключения. |
 | `docs/relay/item-models/HANDOFF.md` | Текущая передача этапа. |
 | `docs/relay/item-models/FILES.md` | Этот учёт и режим уборки. |
+| `Logs/ITM-420/` | Копия GLB и диагностика размещения и импорта щитка. |
+| `Logs/ItemRoutes/CheckITM420-41b24cbee81348d796a6ef4ea1fee8b8/` | Первый маршрут и кадры до уточнения UV и размещения номера. |
+| `Logs/ItemRoutes/GP010-9de3b60ee7a54483abae004ccb4d10c6/` | Слот первого прогона ITM-420. |
+| `Logs/ItemRoutes/CheckITM420-14805de35caa451c99c18c2d4fd6927e/` | Диагностика устаревшей перегрузки FindObjectsByType в проверке. |
+| `Logs/ItemRoutes/GP010-21ba867e658e4b00998365426dfbd5b4/` | Слот подготовки до исправления проверки ITM-420. |
+| `Logs/ItemRoutes/CheckITM420-c209eaef7df54c92b739c23bde920f52/` | Журнал, JSON и кадры открытого и закрытого щитка. |
+| `Logs/ItemRoutes/GP010-d8788a054efe487883f057e78081eb8d/` | Слот повторного маршрута ITM-420. |
 | `Logs/ITM-410/` | Исходный GLB, первый экспорт Blender и сценарии диагностики ITM-410. |
 | `Logs/ItemRoutes/CheckITM410-d52dbbe1131747cab9a4d4dd210f34a0/` | Маршрут и первый кадр до исправления корпуса. |
 | `Logs/ItemRoutes/GP010-45f27d634ff54c318bd57585d0d98196/` | Изолированный слот первого прогона ITM-410. |

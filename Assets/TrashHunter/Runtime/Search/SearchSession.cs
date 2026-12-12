@@ -347,6 +347,8 @@ namespace TrashHunter
 
             var hit = AimHit();
             var target = held == null && hit.collider != null ? hit.collider.GetComponent<SearchItem>() : null;
+            var fuseBox = held == null && target == null && hit.collider != null
+                ? hit.collider.GetComponentInParent<WorkshopFuseBox>() : null;
             var emptyPackage = target != null && target.IsPackage && state.IsPackageEmpty(target.Id);
             if (target != null && (!target.IsPackage || emptyPackage) && player.IsSupportedBy(hit.collider))
                 target = null;
@@ -388,9 +390,13 @@ namespace TrashHunter
                     }
                 }
             }
+            else if (fuseBox != null && mouse?.leftButton.wasPressedThisFrame == true)
+                fuseBox.Toggle();
 
             aimedItem = held == null ? target : null;
             var action = aimedItem != null ? AimLabel(aimedItem, emptyPackage) : string.Empty;
+            if (fuseBox != null)
+                action = strings.Get(fuseBox.IsOpen ? "search.closeFuseBox" : "search.openFuseBox");
             if (Time.unscaledTime < blockedUntil)
                 action = strings.Get("search.blockedPlacement");
             var nearby = atExit

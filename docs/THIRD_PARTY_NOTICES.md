@@ -635,6 +635,18 @@ Grab3D сообщает о процедурной генерации через 
 сетевой шнур исключён, исходные PBR-карты заменены материалами проекта.
 Игровые файлы в `Assets/TrashHunter/Content/Models/Items/LavaLamp/`.
 
+## Коробка предохранителей из PSX Industrial Props Vol. 1
+
+**Big Fat Caracal, версия 1.0.0.** ITM-420 использует `glb/fuse_box.glb`
+со встроенной картой стали. Крышка и ручка отделены от корпуса, добавлены
+панель, петли, номер и следы износа. По `LICENSE_CC0.txt` модель и карта
+переданы по [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
+Атрибуция добровольная. [Страница автора](https://bigfatcaracal.itch.io/psx-industrial-props-vol-1).
+
+- SHA-256 архива `7521f8c62924d2b2e8cb6f2ddfcb97258916dd0a941f395c65df09341dacbdcb`.
+- SHA-256 GLB `f4dec50e328eb44388fe807f8c1f302c400ea4cdb345fb8de0e50aa06d6a47d7`.
+- SHA-256 `textures/tex_dark_steel.png` `41bb1f83c8cf95878add895e5dc606e190a4d79f653dfcc1196d7cc8e4798a39`.
+
 ## Металлический ящик из PSX Industrial Props Vol. 1
 
 **Big Fat Caracal, PSX Industrial Props Vol. 1, версия 1.0.0.** Для ITM-270

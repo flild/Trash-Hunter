@@ -50,7 +50,7 @@ function Invoke-Pipeline {
 
 function Invoke-Entry {
     param([Parameter(Mandatory = $true)][string] $Entry, [int] $Timeout = 30)
-    $file = if ($Check.StartsWith('CheckGP') -or $Check -eq 'CheckITM410') { 'CheckPileRoute' } else { 'CheckItemRoute' }
+    $file = if ($Check.StartsWith('CheckGP') -or $Check -in 'CheckITM410','CheckITM420') { 'CheckPileRoute' } else { 'CheckItemRoute' }
     Invoke-Pipeline @('script', 'run', '--', '--file', "AgentScripts/Verification/$file.cs", '--entry', "$Check.$Entry", '--timeout', "$Timeout")
 }
 
@@ -130,6 +130,10 @@ try {
                 }
                 $view = if ($phase -eq 'route') { 'approach' } else { 'inside' }
                 Invoke-Pipeline @('capture','game_view','--','--source','camera','--output-path',"$outputDirectory/$view.png") | Out-Null
+            }
+            if ($Check -eq 'CheckITM420') {
+                $view = if ($phase -eq 'route') { 'open' } else { 'closed' }
+                Invoke-Pipeline @('capture','game_view','--','--source','camera','--output-path',"$outputDirectory/fuse-box-$view.png") | Out-Null
             }
             if ($Check -eq 'CheckITM410' -and $phase -eq 'route') {
                 Invoke-Pipeline @('capture','game_view','--','--source','camera','--output-path',"$outputDirectory/shoe-box-open.png") | Out-Null
