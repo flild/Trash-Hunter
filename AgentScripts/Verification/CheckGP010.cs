@@ -1,0 +1,165 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using Newtonsoft.Json.Linq;
+using TrashHunter;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+
+public static class CheckGP010
+{
+    const BindingFlags Members = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.Instance;
+    static Type Runtime(string name) => typeof(GameState).Assembly.GetType("TrashHunter." + name, true);
+    static object Call(object target, string name, params object[] args) =>
+        (target as Type ?? target.GetType()).GetMethod(name, Members).Invoke(target is Type ? null : target, args);
+    static object Get(object target, string name) => target.GetType().GetField(name, Members).GetValue(target);
+    static void Set(object target, string name, object value) => target.GetType().GetField(name, Members).SetValue(target, value);
+    static string Id(object item) => (string)Get(item, "key");
+    static object Entry(object loot, string key) => loot.GetType().GetProperty("Item", Members).GetValue(loot,new object[]{key});
+    static string Histogram(int[] counts) => string.Join("/",counts);
+
+    public static string Inspect()
+    {
+        if (EditorApplication.isPlayingOrWillChangePlaymode) throw new InvalidOperationException("Stop Play first");
+        var log = new List<string>();
+        var loot = Call(Runtime("LootCatalog"), "Load");
+        var story = Call(Runtime("StoryCatalog"), "Load", loot);
+        var rules = Call(Runtime("PileRules"), "Load", story, loot);
+        var edited = JObject.Parse(Resources.Load<TextAsset>("PileGeneration").text);
+        var first = edited["stages"][0];
+        first["chances"] = new JArray(0, 0, 0);
+        try
+        {
+            Call(Runtime("PileRules"), "Parse", edited.ToString(), story, loot);
+            throw new Exception("Empty class distribution accepted");
+        }
+        catch (TargetInvocationException e) when (e.InnerException is InvalidDataException)
+        {
+            log.Add("Empty class distribution rejected");
+        }
+        first["chances"] = new JArray(0, 0, 1);
+        first["modelWeights"] = new JArray(new JObject { ["model"]="typewriter", ["weight"]=0 });
+        var overrideRules = Call(Runtime("PileRules"), "Parse", edited.ToString(), story, loot);
+        using var state = (GameState)Activator.CreateInstance(typeof(GameState), Members, null,
+            new[] { loot, Call(Runtime("QuestCatalog"), "Load", loot), story }, null);
+        var signatures = new Dictionary<(int,int,int),string>();
+        foreach (var second in new[] { false, true })
+        {
+            var name = second ? "SecondYard" : "ContainerSearch";
+            var scene = SceneManager.GetSceneByName(name);
+            var loaded = scene.isLoaded;
+            if (!loaded) scene = EditorSceneManager.OpenScene($"Assets/TrashHunter/Scenes/{name}.unity", OpenSceneMode.Additive);
+            try
+            {
+                var session = scene.GetRootGameObjects().SelectMany(g => g.GetComponentsInChildren<SearchSession>(true)).Single();
+                var items = (SearchItem[])Get(session, "items");
+                foreach (var item in items) Call(item, "CacheLayout");
+                Set(session, "searchPrepared", false);
+                Set(session, "pile", null);
+                var pile = Call(session, "PreparePile", loot);
+                var old = JsonUtility.FromJson(File.ReadAllText($"AgentScripts/Fixtures/gp010-{name}.json"),
+                    Runtime("SaveSlot").GetNestedType("Envelope",Members));
+                var run = JsonUtility.FromJson((string)Get(old,"payload"), Runtime("RunSnapshot"));
+                if (!(bool)Call(state,"Validate",run)) throw new Exception("Legacy validation failed");
+                log.Add($"{name} v{Get(run,"pileGeneratorVersion")} restored");
+                Set(run,"pileGeneratorVersion",41);
+                Set(run,"hasSold",true);
+                for (int seed=0; seed<20; seed++)
+                {
+                    Set(run,"pileSeed",seed);
+                    var test = (Array)Call(pile,"Generate",run,overrideRules,null,null,-1);
+                    if ((int)Get(run,"pileClass") != 2 || test.Cast<object>().Any(item=>Id(item)=="typewriter-a"))
+                        throw new Exception("Stage override ignored");
+                    Set(run,"world",test);
+                    Set(run,"pileStage","retired-stage");
+                    if (!(bool)Call(state,"Validate",run)) throw new Exception("Stage change invalidated save");
+                    var index = Array.FindIndex(test.Cast<object>().ToArray(),item=>Id(item)=="sack-a");
+                    var sack = test.GetValue(index);
+                    Set(sack,"opened",true);
+                    test.SetValue(sack,index);
+                    if ((bool)Call(state,"Validate",run)) throw new Exception("Open sack with hidden items accepted");
+                }
+                log.Add("20 overrides, retired stage and inconsistent package checks passed");
+                foreach (var progress in new[]{0,7,31})
+                for (int grade = -1; grade < (progress == 31 ? 0 : 3); grade++)
+                {
+                    var attempts = new int[4];
+                    var classes = new int[3];
+                    var tiers = new int[5];
+                    var forms = new int[3];
+                    var groups = new int[((Array)Get(rules,"groups")).Length];
+                    var condition = new int[3];
+                    var dirt = new int[3];
+                    var variants = new HashSet<string>();
+                    var min = 100;
+                    var repeats = 0;
+                    Set(run,"story",progress);
+                    for (int n = 1; n <= (grade < 0 ? 300 : 100); n++)
+                    {
+                        var seed = unchecked(n*1597334677);
+                        Set(run,"pileSeed",seed);
+                        Array Generate() => (Array)Call(pile,"Generate",run,rules,second?null:"turntable-rp07",
+                            second?"batch-recorder":"home-tag",grade);
+                        try
+                        {
+                            var world = Generate();
+                            Set(run,"world",world);
+                            if (!(bool)Call(state,"Validate",run)) throw new Exception("Invalid slot");
+                            if (n <= 10)
+                            {
+                                var before=JsonUtility.ToJson(run);
+                                Set(run,"world",Generate());
+                                if (before!=JsonUtility.ToJson(run)) throw new Exception("Seed mismatch");
+                            }
+                            var itemsOut = world.Cast<object>().Where(i=>Id(i) is not ("crate-a" or "cabinet-a"
+                                or "sack-a" or "parcel-a" or "turntable-rp07" or "home-tag" or "batch-recorder")).ToArray();
+                            var key = (progress,grade,n);
+                            var signature = string.Join(",",itemsOut.OrderBy(Id).Select(i=>
+                                $"{Id(i)}:{Get(i,"brandId")}:{Get(i,"dirt")}:{Get(i,"package")}"));
+                            if (second && signatures[key]!=signature) throw new Exception("Yard-dependent goods");
+                            signatures[key]=signature;
+                            variants.Add(signature);
+                            classes[(int)Get(run,"pileClass")]++;
+                            attempts[(int)pile.GetType().GetProperty("Attempts",Members).GetValue(pile)-1]++;
+                            var models = new HashSet<string>();
+                            int singles = 0;
+                            foreach (var item in itemsOut)
+                            {
+                                var entry = Entry(loot,Id(item));
+                                var model = (string)Get(entry,"modelId");
+                                var size = (Vector2Int)Get(entry,"size");
+                                var cells = size.x*size.y;
+                                models.Add(model);
+                                groups[(int)Call(rules,"Category",model)]++;
+                                forms[cells <= 2 ? 0 : cells <= 6 ? 1 : 2]++;
+                                tiers[(int)Call(entry,"TierFor",Get(item,"brandId"))-1]++;
+                                dirt[Convert.ToInt32(Get(item,"dirt"))]++;
+                                condition[(int)Call(rules,"Condition",entry)]++;
+                                if (cells==1 && string.IsNullOrEmpty((string)Get(item,"package")) &&
+                                    (int)Call(entry,"BaseValueFor",Get(item,"brandId"))-(int)Get(entry,"conditionDiscount")-
+                                    (int)Call(entry,"DirtDiscount",Get(item,"dirt"))>0) singles++;
+                            }
+                            if (singles < 2 || itemsOut.Length != (progress==0?10:12) ||
+                                models.Count < (progress==0?7:9)) throw new Exception("Composition");
+                            min=Math.Min(min,models.Count);
+                            repeats+=itemsOut.Length-models.Count;
+                        }
+                        catch (Exception ex)
+                        {
+                            var placed = (System.Collections.IDictionary)Get(pile,"placed");
+                            var blockers = (Collider[])Get(pile,"hits");
+                            throw new Exception($"{name} progress={progress} grade={grade} n={n} seed={seed} placed {string.Join(",", placed.Keys.Cast<string>())}, hits {string.Join(",", blockers.Where(b=>b!=null).Select(b=>b.name+b.bounds))} {ex.GetBaseException()}");
+                        }
+                    }
+                    log.Add($"{Get(run,"pileStage")} {grade} classes {Histogram(classes)} attempts {Histogram(attempts)} distinct {variants.Count} min {min} repeats {repeats} tiers {Histogram(tiers)} forms {Histogram(forms)} groups {Histogram(groups)} condition {Histogram(condition)} dirt {Histogram(dirt)}");
+                }
+            }
+            finally { if (!loaded) EditorSceneManager.CloseScene(scene,true); }
+        }
+        return string.Join("\n",log);
+    }
+}

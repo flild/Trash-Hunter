@@ -15,6 +15,10 @@ namespace TrashHunter
         public int expedition;
         public int pileSeed;
         public int pileGeneratorVersion;
+        public string pileStage;
+        public int pileClass;
+        public int goodsCount;
+        public bool hasParcel;
         public RunLocation location;
         public bool hasBag;
         public bool hasBackpack;
@@ -69,6 +73,7 @@ namespace TrashHunter
         public Vector3 position;
         public Quaternion rotation;
         public string package;
+        public string originalPackage;
         public bool opened;
         public bool packed;
         public int column;

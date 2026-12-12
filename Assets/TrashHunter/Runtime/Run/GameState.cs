@@ -12,6 +12,7 @@ namespace TrashHunter
         private const string CabinetId = "cabinet-a";
         private static readonly string[] LegacyLayout = { "crate-a", "lamp-a", "radio-a", "strip-a", "dial-a" };
         private readonly LootCatalog catalog;
+        private PileRules pileRules;
         private RunSnapshot current;
         private SaveSlot slot;
         private BagInventory bag = new();
@@ -165,10 +166,10 @@ namespace TrashHunter
             return index >= 0 && current.world[index].opened;
         }
 
-        internal bool IsInPackage(string id)
+        internal bool IsInPackage(string id, string package)
         {
             var index = FindWorldItem(id);
-            return index >= 0 && !string.IsNullOrEmpty(current.world[index].package);
+            return index >= 0 && current.world[index].package == package;
         }
 
         internal bool OpenPackage(string id, IReadOnlyDictionary<string, Vector3> drops)
@@ -720,10 +721,16 @@ namespace TrashHunter
                     return false;
                 if (item.opened)
                     opened.Add(item.key);
-                if (nested && (!hasPackages || item.packed || item.key == data.held ||
+                if (data.pileGeneratorVersion >= SearchPile.ProfileVersion)
+                {
+                    if (nested && (item.packed || item.key == data.held || item.package != item.originalPackage))
+                        return false;
+                }
+                else if (nested && (!hasPackages || item.packed || item.key == data.held ||
                     !catalog.InitialPackages.TryGetValue(item.key, out var owner) || item.package != owner))
                     return false;
-                if (hasPackages && !nested && catalog.InitialPackages.TryGetValue(item.key, out var originalPackage))
+                if (hasPackages && data.pileGeneratorVersion < SearchPile.ProfileVersion &&
+                    !nested && catalog.InitialPackages.TryGetValue(item.key, out var originalPackage))
                     extracted.Add(originalPackage);
                 if (item.packed && (!data.hasBag || item.key == data.held || definition.Price <= 0 ||
                     !packed.TryPack(item.key, definition.Placement(item))))
@@ -731,6 +738,8 @@ namespace TrashHunter
             }
             if (hasHand && !keys.Contains(data.held))
                 return false;
+            if (data.pileGeneratorVersion >= SearchPile.ProfileVersion)
+                return ValidProfile(data, keys, opened);
             if (hasPackages)
             {
                 if (!extracted.IsSubsetOf(opened) || !catalog.PackageKeys.IsSubsetOf(keys))
@@ -759,6 +768,32 @@ namespace TrashHunter
             return keys.SetEquals(layoutKeys) || keys.SetEquals(LegacyLayout) || beforeCabinet;
         }
 
+        private bool ValidProfile(RunSnapshot data, HashSet<string> keys, HashSet<string> opened)
+        {
+            // The saved manifest is authoritative, even if a stage was renamed or rebalanced.
+            if (string.IsNullOrWhiteSpace(data.pileStage) || data.pileClass is < 0 or > 2 ||
+                data.goodsCount < (data.hasParcel ? 5 : 4) || data.goodsCount > 16 ||
+                !keys.Contains(CabinetId) || !keys.Contains("crate-a") || !keys.Contains("sack-a") ||
+                keys.Contains("parcel-a") != data.hasParcel || data.secondYard && keys.Contains("turntable-rp07"))
+                return false;
+            int goods = 0, sack = 0, parcel = 0;
+            foreach (var item in data.world)
+            {
+                var cargo = catalog.LayoutKeys.Contains(item.key) && item.key is not ("crate-a" or CabinetId);
+                if (cargo) goods++;
+                else if (!catalog.OptionalLayoutKeys.Contains(item.key) &&
+                    item.key is not ("crate-a" or CabinetId or "sack-a" or "parcel-a")) return false;
+                if (string.IsNullOrEmpty(item.originalPackage)) continue;
+                var size = catalog[item.key].size;
+                if (!cargo || size.x * size.y > 2 ||
+                    opened.Contains(item.originalPackage) != string.IsNullOrEmpty(item.package)) return false;
+                if (item.originalPackage == "sack-a") sack++;
+                else if (item.originalPackage == "parcel-a") parcel++;
+                else return false;
+            }
+            return goods == data.goodsCount && sack == 2 && parcel == (data.hasParcel ? 1 : 0);
+        }
+
         private static bool Finite(Vector3 value) =>
             float.IsFinite(value.x) && float.IsFinite(value.y) && float.IsFinite(value.z);
 
@@ -780,17 +815,15 @@ namespace TrashHunter
             snapshot.pileSeed = unchecked(runSeed + snapshot.expedition * 1009);
             var questFind = snapshot.secondYard ? null : Quests.ExpeditionFind(snapshot);
             var evidence = Story.ExpeditionEvidence(snapshot);
-            snapshot.pileGeneratorVersion = snapshot.secondYard
-                ? SearchPile.StoryGeneratorVersion : SearchPile.GeneratorVersion;
+            snapshot.pileGeneratorVersion = SearchPile.GeneratorVersion;
             try
             {
-                snapshot.world = pile.Generate(snapshot.pileSeed, snapshot.expedition, questFind, evidence);
-                for (var i = 0; i < snapshot.world.Length; i++)
-                    snapshot.world[i].brandId = catalog[snapshot.world[i].key].DefaultBrandId;
+                pileRules ??= PileRules.Load(Story, catalog);
+                snapshot.world = pile.Generate(snapshot, pileRules, questFind, evidence);
                 Error = null;
                 return true;
             }
-            catch (InvalidDataException exception)
+            catch (Exception exception) when (exception is InvalidDataException or ArgumentException or InvalidOperationException)
             {
                 Error = exception.Message;
                 return false;

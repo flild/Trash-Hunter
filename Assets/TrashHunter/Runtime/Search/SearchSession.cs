@@ -79,11 +79,11 @@ namespace TrashHunter
             }
         }
 
-        internal SearchPile PreparePile(LootCatalog catalog, bool secondYard = false)
+        internal SearchPile PreparePile(LootCatalog catalog)
         {
             BindSearchItems(catalog);
             Physics.SyncTransforms();
-            return Pile(secondYard);
+            return Pile();
         }
 
         internal void Initialize(GameState gameState, LootCatalog catalog, SceneCoordinator coordinator,
@@ -145,11 +145,13 @@ namespace TrashHunter
                 strings.Get("continue.actions"), state.RecoveryNotice);
         }
 
-        private SearchPile Pile(bool secondYard = false) =>
-            pile ??= new SearchPile(items, containerFloor, inside.position, secondYard);
+        private SearchPile Pile() =>
+            pile ??= new SearchPile(items, containerFloor);
 
         private void ApplySnapshot()
         {
+            if (state.Snapshot.pileGeneratorVersion >= SearchPile.ProfileVersion)
+                PileSupport.Install(containerFloor, state.Snapshot.hasParcel, state.Snapshot.pileSeed);
             held = null;
             starterBag.gameObject.SetActive(!state.HasBag);
             foreach (var item in items)
@@ -503,8 +505,8 @@ namespace TrashHunter
         {
             if (item.IsPackage && state.IsPackageOpen(item.Id))
             {
-                foreach (var content in item.InitialContents)
-                    if (state.IsInPackage(content.Id))
+                foreach (var content in items)
+                    if (state.IsInPackage(content.Id, item.Id))
                         return aimLabels[item];
                 return strings.Get("package.empty");
             }
@@ -519,9 +521,9 @@ namespace TrashHunter
             if (towardsPlayer == Vector3.zero)
                 towardsPlayer = Vector3.forward;
             var bottom = mouth.max.y + 0.04f;
-            foreach (var item in package.InitialContents)
+            foreach (var item in items)
             {
-                if (!state.IsInPackage(item.Id))
+                if (!state.IsInPackage(item.Id, package.Id))
                     continue;
                 // Separate spawn volumes keep the contents clear of each other and the shell.
                 var position = new Vector3(mouth.center.x, bottom + item.HalfSize.y, mouth.center.z);
@@ -540,11 +542,11 @@ namespace TrashHunter
             if (!state.OpenPackage(package.Id, drops))
                 return;
             package.ShowPackageOpened(true);
-            for (var i = 0; i < package.InitialContents.Length; i++)
+            var i = 0;
+            foreach (var item in items)
             {
-                var item = package.InitialContents[i];
                 if (drops.TryGetValue(item.Id, out var position))
-                    item.Spill(position, Quaternion.AngleAxis(i % 2 == 0 ? -34f : 34f, Vector3.up) * towardsPlayer);
+                    item.Spill(position, Quaternion.AngleAxis(i++ % 2 == 0 ? -34f : 34f, Vector3.up) * towardsPlayer);
             }
         }
 

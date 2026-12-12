@@ -139,7 +139,7 @@ namespace TrashHunter
                 RunSnapshot next;
                 using (PrepareDepartureMarker.Auto())
                 {
-                    var pile = scope.Session.PreparePile(catalog, secondYard);
+                    var pile = scope.Session.PreparePile(catalog);
                     next = state.PrepareDeparture(departure.Value, pile, scope.EntryPose, secondYard);
                 }
 

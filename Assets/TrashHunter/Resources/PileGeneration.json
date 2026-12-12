@@ -1,0 +1,34 @@
+{
+  "stages": [
+    { "id": "start", "fromExpedition": 1, "profile": "small", "chances": [25,60,15] },
+    { "id": "lead", "requiresFacts": ["workshop-lead"], "profile": "large", "chances": [25,60,15] },
+    { "id": "recording", "requiresFacts": ["recorder-recording"], "profile": "large", "chances": [15,60,25],
+      "modelWeights": [{"model":"typewriter","weight":3},{"model":"sv04","weight":2}] }
+  ],
+  "profiles": [
+    {
+      "id": "small", "parcel": false, "minimumModels": 7, "categories": [55,35,5,5],
+      "batches": [
+        {"tiers":[5,3,2,0,0],"forms":[9,1,0],"condition":[2,4,4],"dirt":[1,3,6]},
+        {"tiers":[5,3,2,0,0],"forms":[9,1,0],"condition":[4,4,2],"dirt":[2,5,3]},
+        {"tiers":[5,3,1,1,0],"forms":[9,0,1],"condition":[5,4,1],"dirt":[3,6,1]}
+      ]
+    },
+    {
+      "id": "large", "parcel": true, "minimumModels": 9, "categories": [40,25,25,10],
+      "batches": [
+        {"tiers":[6,2,3,1,0],"forms":[9,2,1],"condition":[2,4,6],"dirt":[1,3,8]},
+        {"tiers":[6,2,3,1,0],"forms":[9,2,1],"condition":[4,5,3],"dirt":[1,7,4]},
+        {"tiers":[6,2,2,1,1],"forms":[9,2,1],"condition":[7,4,1],"dirt":[5,7,0]}
+      ]
+    }
+  ],
+  "groups": [
+    {"models":["plug","fuse","bell","strip","dial","motor","adapter","pack","power-drill","toolbox","wrench","tire-wrench","wooden-hammer","bow-saw","scissors","padlock","duct-tape"]},
+    {"models":["sv17","sv04","portable-cassette-player","vhs-tape","vcr","boombox","speaker","tv-remote","electric-kettle","toaster","table-blender","espresso-machine","desk-fan","microwave","lava-lamp","rotary-phone","alarm-clock","wall-clock"]},
+    {"models":["flashlight","handheld-radio","vhs-camcorder","desktop-computer","crt-monitor","typewriter"]},
+    {"models":["tin","coffee-tin","ceramic-mug","teddy-bear","spring-toy","roly-poly-doll","spray-paint"]}
+  ],
+  "damaged": ["lamp-cracked","radio-b","padlock-a","motor-b","adapter-b","pack-b","handheld-radio-a","power-drill-a","rotary-phone-a","wrench-a","vhs-camcorder-a","table-blender-a","toaster-a","typewriter-a","vcr-a","espresso-machine-a","portable-cassette-player-a"],
+  "worn": ["scissors-a"]
+}

@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true)]
-    [ValidatePattern('^CheckITM\d{3,}(?:[A-Z][A-Za-z]*)?$')]
+    [ValidatePattern('^Check(?:ITM\d{3,}(?:[A-Z][A-Za-z]*)?|GP010(?:Yard|Workshop|Training))$')]
     [string] $Check,
 
     [ValidateSet('route', 'resume')]
@@ -50,7 +50,8 @@ function Invoke-Pipeline {
 
 function Invoke-Entry {
     param([Parameter(Mandatory = $true)][string] $Entry, [int] $Timeout = 30)
-    Invoke-Pipeline @('script', 'run', '--', '--file', 'AgentScripts/Verification/CheckItemRoute.cs', '--entry', "$Check.$Entry", '--timeout', "$Timeout")
+    $file = if ($Check.StartsWith('CheckGP010')) { 'CheckPileRoute' } else { 'CheckItemRoute' }
+    Invoke-Pipeline @('script', 'run', '--', '--file', "AgentScripts/Verification/$file.cs", '--entry', "$Check.$Entry", '--timeout', "$Timeout")
 }
 
 function Wait-Editor {
@@ -107,7 +108,8 @@ try {
             $prepare = Invoke-Entry -Entry 'PrepareRoute'
             $prepareResult = $prepare | ConvertFrom-Json
             if ($prepareResult.diagnostics.Count -gt 0) { throw "PrepareRoute diagnostics: $($prepareResult.diagnostics | ConvertTo-Json -Compress)" }
-            if ($null -eq $prepareResult.result.folder -or -not (Test-Path -LiteralPath (Join-Path $prepareResult.result.folder 'slot.json'))) {
+            if ($null -eq $prepareResult.result.folder -or ($Check -ne 'CheckGP010Training' -and
+                -not (Test-Path -LiteralPath (Join-Path $prepareResult.result.folder 'slot.json')))) {
                 throw "PrepareRoute did not create its isolated slot: $prepare"
             }
         }
@@ -122,6 +124,13 @@ try {
                 throw "$entry returned no successful phase result: $resultText"
             }
             $resultPath = Join-Path $outputDirectory "$Check-$phase.json"
+            if ($Check -eq 'CheckGP010Training') {
+                if (-not (Test-Path -LiteralPath (Join-Path $prepareResult.result.folder 'slot.json'))) {
+                    throw 'First pickup did not create the training slot.'
+                }
+                $view = if ($phase -eq 'route') { 'approach' } else { 'inside' }
+                Invoke-Pipeline @('capture','game_view','--','--source','camera','--output-path',"$outputDirectory/$view.png") | Out-Null
+            }
             [IO.File]::WriteAllText($resultPath, ($result | ConvertTo-Json -Depth 50), (New-Object System.Text.UTF8Encoding($false)))
             [pscustomobject]@{ check = $Check; phase = $phase; passed = $result.result.passed; frames = $result.result.frames; folder = $result.result.folder; result = $resultPath }
         }

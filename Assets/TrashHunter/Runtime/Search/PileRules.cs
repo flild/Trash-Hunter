@@ -1,0 +1,125 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using UnityEngine;
+using Random = System.Random;
+
+namespace TrashHunter
+{
+    // Order in the file is significant: the last unlocked stage wins.
+    [Serializable]
+    internal sealed class PileRules
+    {
+        [Serializable] internal sealed class Stage
+        {
+            public string id, profile;
+            public int fromExpedition;
+            public bool requiresSale;
+            public string[] requiresFacts;
+            public int[] chances;
+            public Weight[] modelWeights = Array.Empty<Weight>();
+            [NonSerialized] internal int facts;
+            [NonSerialized] internal Profile settings;
+        }
+
+        [Serializable] internal sealed class Weight { public string model; public int weight; }
+        [Serializable] internal sealed class Group { public string[] models; }
+        [Serializable] internal sealed class Profile
+        {
+            public string id;
+            public bool parcel;
+            public int minimumModels;
+            public int[] categories;
+            public Batch[] batches;
+        }
+
+        [Serializable] internal sealed class Batch
+        {
+            public int[] tiers, forms, condition, dirt;
+        }
+
+        public Stage[] stages;
+        public Profile[] profiles;
+        public Group[] groups;
+        public string[] damaged, worn;
+
+        internal static PileRules Load(StoryCatalog story, LootCatalog catalog) =>
+            Parse(Resources.Load<TextAsset>("PileGeneration")?.text, story, catalog);
+
+        internal static PileRules Parse(string json, StoryCatalog story, LootCatalog catalog)
+        {
+            var rules = string.IsNullOrEmpty(json) ? null : JsonUtility.FromJson<PileRules>(json);
+            if (rules?.stages is not { Length: > 0 } || rules.profiles is not { Length: > 0 } ||
+                rules.groups is not { Length: > 0 } || rules.damaged == null || rules.worn == null)
+                throw Invalid("root");
+
+            var models = new HashSet<string>();
+            var available = catalog.LayoutKeys.Select(key => catalog[key].modelId).ToHashSet();
+            foreach (var group in rules.groups)
+            {
+                if (group?.models == null || group.models.Any(id => !available.Contains(id) || !models.Add(id)))
+                    throw Invalid("groups");
+            }
+            if (rules.damaged.Concat(rules.worn).Any(id => !catalog.LayoutKeys.Contains(id)) ||
+                rules.damaged.Intersect(rules.worn).Any()) throw Invalid("condition");
+
+            var profiles = new Dictionary<string, Profile>();
+            foreach (var profile in rules.profiles)
+            {
+                if (profile == null || string.IsNullOrWhiteSpace(profile.id) || !profiles.TryAdd(profile.id, profile) ||
+                    !Valid(profile.categories, rules.groups.Length) || profile.batches is not { Length: 3 })
+                    throw Invalid("profiles");
+                foreach (var batch in profile.batches)
+                {
+                    if (batch == null || !Valid(batch.tiers, 5) || !Valid(batch.forms, 3) ||
+                        !Valid(batch.condition, 3) || !Valid(batch.dirt, 3)) throw Invalid(profile.id);
+                    var count = batch.forms.Sum();
+                    if (count < (profile.parcel ? 5 : 4) || count > 16 || batch.forms[0] < (profile.parcel ? 5 : 4) ||
+                        profile.minimumModels < 1 || profile.minimumModels > count ||
+                        batch.tiers.Sum() != count || batch.condition.Sum() != count || batch.dirt.Sum() != count)
+                        throw Invalid(profile.id);
+                }
+            }
+
+            var ids = new HashSet<string>();
+            foreach (var stage in rules.stages)
+            {
+                if (stage == null || string.IsNullOrWhiteSpace(stage.id) || !ids.Add(stage.id) ||
+                    string.IsNullOrEmpty(stage.profile) || !profiles.TryGetValue(stage.profile, out stage.settings) ||
+                    stage.fromExpedition < 0 || !Valid(stage.chances, 3)) throw Invalid("stages");
+                if (stage.requiresFacts != null && stage.requiresFacts.Any(string.IsNullOrEmpty))
+                    throw Invalid(stage.id);
+                stage.facts = story.Mask(stage.requiresFacts);
+                var weighted = new HashSet<string>();
+                foreach (var weight in stage.modelWeights ?? Array.Empty<Weight>())
+                    if (weight == null || !models.Contains(weight.model) || !weighted.Add(weight.model) ||
+                        weight.weight is < 0 or > 1000) throw Invalid(stage.id);
+            }
+            var initial = rules.stages[0];
+            if (initial.fromExpedition > 1 || initial.facts != 0 || initial.requiresSale) throw Invalid(initial.id);
+            return rules;
+        }
+
+        private static bool Valid(int[] values, int count) => values?.Length == count &&
+            values.All(value => value is >= 0 and <= 10000) && values.Any(value => value > 0);
+
+        private static InvalidDataException Invalid(string field) => new($"PileGeneration.json: {field}");
+
+        internal Stage Resolve(RunSnapshot run) => stages.Last(stage => run.expedition >= stage.fromExpedition &&
+            (!stage.requiresSale || run.hasSold) && (run.story & stage.facts) == stage.facts);
+
+        internal int Condition(LootCatalog.Entry entry) => damaged.Contains(entry.id) ? 2 :
+            entry.conditionDiscount != 0 || worn.Contains(entry.id) ? 1 : 0;
+
+        internal int Category(string model) => Array.FindIndex(groups, group => group.models.Contains(model));
+
+        internal static int Roll(Random random, int[] weights)
+        {
+            var roll = random.Next(weights.Sum());
+            for (int i = 0; i < weights.Length; i++)
+                if ((roll -= weights[i]) < 0) return i;
+            throw Invalid("weights");
+        }
+    }
+}

@@ -57,6 +57,15 @@ namespace TrashHunter
             public bool AcceptsBrand(string assignedBrandId) => model.AcceptsBrand(assignedBrandId) &&
                 (!fixedBrand || assignedBrandId == DefaultBrandId);
 
+            internal IEnumerable<string> Brands()
+            {
+                yield return DefaultBrandId;
+                if (fixedBrand) yield break;
+                if (model.ReferenceBrandId != DefaultBrandId) yield return model.ReferenceBrandId;
+                foreach (var alternate in model.alternateBrandIds)
+                    if (alternate != DefaultBrandId) yield return alternate;
+            }
+
             public Brand BrandFor(string assignedBrandId) => model.BrandFor(assignedBrandId);
 
             public int TierFor(string assignedBrandId) => BrandFor(assignedBrandId)?.tier ?? model.UnbrandedTier;
