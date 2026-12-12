@@ -15,6 +15,7 @@ namespace TrashHunter
         [SerializeField] private Workbench workbench;
         [SerializeField] private CounterDisplay counter;
         [SerializeField] private GameObject[] paintCans;
+        [SerializeField] private GameObject extinguisher;
 
         private GameState state;
         private LootCatalog catalog;
@@ -25,6 +26,8 @@ namespace TrashHunter
         private Camera viewCamera;
         private SearchPlayer player;
         private SprayPaintSurface paintSurface;
+        private FoamSpray foamSpray;
+        private Transform foamOutlet;
         private SprayColor paintColor;
         private GameObject handCan;
         private PlayerPose paintPose;
@@ -292,7 +295,7 @@ namespace TrashHunter
             }
             else if (state.Home.Count > 0)
             {
-                if (keyboard.rKey.wasPressedThisFrame && SelectedPaint != SprayColor.None)
+                if (keyboard.rKey.wasPressedThisFrame && (SelectedPaint != SprayColor.None || SelectedExtinguisher))
                 {
                     BeginPainting();
                     return;
@@ -319,6 +322,9 @@ namespace TrashHunter
             }
         }
 
+        private bool SelectedExtinguisher => state.Home.Count > 0 &&
+            catalog[state.Home[selection].key].modelId == FoamSpray.ModelId;
+
         private SprayColor SelectedPaint => state.Home.Count > 0
             ? catalog[state.Home[selection].key].sprayColor
             : SprayColor.None;
@@ -326,28 +332,41 @@ namespace TrashHunter
         private void BeginPainting()
         {
             var key = state.Home[selection].key;
-            var prefab = System.Array.Find(paintCans, candidate => candidate.GetComponent<SearchItem>().Id == key);
+            var useFoam = SelectedExtinguisher;
+            var prefab = useFoam ? extinguisher : System.Array.Find(paintCans, candidate => candidate.GetComponent<SearchItem>().Id == key);
             if (prefab == null)
                 return;
 
-            paintSurface ??= gameObject.AddComponent<SprayPaintSurface>();
+            if (useFoam)
+                foamSpray ??= gameObject.AddComponent<FoamSpray>();
+            else
+                paintSurface ??= gameObject.AddComponent<SprayPaintSurface>();
             paintColor = SelectedPaint;
             stockPose = player.Capture(false);
             stockCameraPosition = viewCamera.transform.position;
             stockCameraRotation = viewCamera.transform.rotation;
             player.Restore(paintPose);
             viewCamera.transform.localPosition = playerCameraOffset;
-            handCan = new GameObject("Held spray paint");
+            handCan = new GameObject(useFoam ? "Held extinguisher" : "Held spray paint");
             handCan.transform.SetParent(viewCamera.transform, false);
-            handCan.transform.SetLocalPositionAndRotation(SprayPaintSurface.HandOffset, SprayPaintSurface.HandRotation);
-            var model = Instantiate(prefab.transform.Find("SprayPaintModel"), handCan.transform, false);
-            model.name = "SprayPaintModel";
-            SprayPaintSurface.OpenCan(handCan, true);
+            var modelName = useFoam ? FoamSpray.ModelName : "SprayPaintModel";
+            var model = Instantiate(prefab.transform.Find(modelName), handCan.transform, false);
+            model.name = modelName;
+            if (useFoam)
+            {
+                handCan.transform.SetLocalPositionAndRotation(FoamSpray.HandOffset, FoamSpray.HandRotation);
+                foamOutlet = model.Find("Outlet");
+            }
+            else
+            {
+                handCan.transform.SetLocalPositionAndRotation(SprayPaintSurface.HandOffset, SprayPaintSurface.HandRotation);
+                SprayPaintSurface.OpenCan(handCan, true);
+            }
             mode = Mode.Paint;
             view.Hide();
             Cursor.lockState = CursorLockMode.Locked;
             Cursor.visible = false;
-            hud.Show(string.Empty, strings.Get("paint.settlementControls"), true);
+            hud.Show(string.Empty, strings.Get(useFoam ? "foam.controls" : "paint.settlementControls"), true);
         }
 
         private void UpdatePainting(Keyboard keyboard)
@@ -371,7 +390,7 @@ namespace TrashHunter
             var mouse = Mouse.current;
             if (Cursor.lockState != CursorLockMode.Locked)
             {
-                paintSurface.BreakStroke();
+                paintSurface?.BreakStroke();
                 if (mouse?.leftButton.wasPressedThisFrame == true)
                 {
                     Cursor.lockState = CursorLockMode.Locked;
@@ -381,11 +400,17 @@ namespace TrashHunter
             }
 
             player.Move(keyboard, mouse?.delta.ReadValue() ?? Vector2.zero);
+            if (foamOutlet != null)
+            {
+                if (mouse?.leftButton.isPressed == true)
+                    foamSpray.Spray(viewCamera.transform, foamOutlet);
+                return;
+            }
             if (mouse?.leftButton.isPressed == true)
                 paintSurface.Spray(viewCamera.transform, paintColor);
             else
             {
-                paintSurface.BreakStroke();
+                paintSurface?.BreakStroke();
                 if (mouse?.leftButton.wasReleasedThisFrame == true && state.HasUnsavedPaint)
                 {
                     state.Save();
@@ -396,7 +421,8 @@ namespace TrashHunter
 
         private void EndPainting()
         {
-            paintSurface.BreakStroke();
+            paintSurface?.BreakStroke();
+            foamOutlet = null;
             Destroy(handCan);
             paintPose = player.Capture(false);
             player.Restore(stockPose);
@@ -1042,8 +1068,8 @@ namespace TrashHunter
                 if (stockActions.Count > 0)
                     keys = $"{string.Join("     ", stockActions)}\n{keys}";
             }
-            if (SelectedPaint != SprayColor.None)
-                keys = $"{strings.Get("paint.equip")}     {keys}";
+            if (SelectedPaint != SprayColor.None || SelectedExtinguisher)
+                keys = $"{strings.Get(SelectedExtinguisher ? "foam.equip" : "paint.equip")}     {keys}";
 
             error ??= state.Error;
             view.Show(Title, BalanceLabel(), details, keys,

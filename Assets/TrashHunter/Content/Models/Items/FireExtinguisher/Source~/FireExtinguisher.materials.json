@@ -1,0 +1,16 @@
+{
+  "asset_id": "FireExtinguisher",
+  "format": 1,
+  "source_blend": "Assets/TrashHunter/Content/Models/Items/FireExtinguisher/Source~/FireExtinguisher.blend",
+  "fbx": "Assets/TrashHunter/Content/Models/Items/FireExtinguisher/Export/FireExtinguisher.fbx",
+  "materials": [
+    "Enamel"
+  ],
+  "textures": [
+    {
+      "source_name": "FireExtinguisherBaseColor.png",
+      "project_path": "Assets/TrashHunter/Content/Models/Items/FireExtinguisher/Textures/FireExtinguisherBaseColor.png"
+    }
+  ],
+  "unity_note": "Unity .mat assets are created/configured during U-* integration; FBX material slots remain intact."
+}

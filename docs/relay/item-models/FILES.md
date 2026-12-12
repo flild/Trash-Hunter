@@ -14,6 +14,10 @@
 | `docs/relay/item-models/CONTEXT.md` | Решения и порядок подключения. |
 | `docs/relay/item-models/HANDOFF.md` | Текущая передача этапа. |
 | `docs/relay/item-models/FILES.md` | Этот учёт и режим уборки. |
+| `Logs/ItemRoutes/CheckITM440-21a8ff1209f0483e8fb646ff779d06ae/` | Первый маршрут и диагностика проверки цветов. |
+| `Logs/ItemRoutes/CheckITM440-d4ba29311532488db853e5b3b391f3bd/` | Повторный маршрут и диагностика открытия прилавка. |
+| `Logs/ItemRoutes/CheckITM440-5f6b83e263ab41c0be2752dbb6c28486/` | Итоговые журнал и результаты обеих фаз ITM-440. |
+| `Logs/ITM-440/` | Исходник, подготовка модели, кадры и изолированные слоты огнетушителя. |
 | `Logs/ITM-430/` | Разбор CCTV A/B, подготовка модели и два контрольных рендера Blender. |
 | `Logs/ItemRoutes/CheckITM430-b36a208466654a0a8299c13ad1892dad/` | Журнал первой проверки ITM-430 с истечением времени ожидания. |
 | `Logs/ItemRoutes/GP010-3145f9c1472f4999b9c443eb6d8b466f/` | Слот первой проверки ITM-430. |

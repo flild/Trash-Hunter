@@ -30,6 +30,9 @@ namespace TrashHunter
         private SearchHud hud;
         private SearchItem held;
         private SprayPaintSurface paintSurface;
+        private FoamSpray foamSpray;
+        private Transform foamOutlet;
+        private string SprayControls => strings.Get(foamOutlet != null ? "foam.controls" : "paint.searchControls");
         private SqueezableLoot inspectedSqueeze;
         private SearchItem aimedItem;
         private SearchItem highlightedItem;
@@ -289,13 +292,22 @@ namespace TrashHunter
             }
 
             var canPaint = held != null && catalog[held.Id].sprayColor != SprayColor.None;
-            if (canPaint && keyboard?.rKey.wasPressedThisFrame == true)
+            var canFoam = held != null && catalog[held.Id].modelId == FoamSpray.ModelId;
+            if ((canPaint || canFoam) && keyboard?.rKey.wasPressedThisFrame == true)
             {
-                paintSurface ??= gameObject.AddComponent<SprayPaintSurface>();
                 held.TakeInHand(false);
-                SprayPaintSurface.OpenCan(held.gameObject, true);
+                if (canFoam)
+                {
+                    foamSpray ??= gameObject.AddComponent<FoamSpray>();
+                    foamOutlet = held.transform.Find(FoamSpray.ModelName + "/Outlet");
+                }
+                else
+                {
+                    paintSurface ??= gameObject.AddComponent<SprayPaintSurface>();
+                    SprayPaintSurface.OpenCan(held.gameObject, true);
+                }
                 mode = Mode.Paint;
-                hud.Show(string.Empty, strings.Get("paint.searchControls"), true);
+                hud.Show(string.Empty, SprayControls, true);
                 return;
             }
 
@@ -413,8 +425,8 @@ namespace TrashHunter
                     ? (awaitingGrip ? "package.resumeGrip" : "package.holdControls")
                     : (awaitingGrip ? "search.storedHandControls" : "search.holdControls");
             var controls = strings.Get(controlsKey);
-            if (canPaint && held != null)
-                controls += "\n" + strings.Get("paint.equip");
+            if ((canPaint || canFoam) && held != null)
+                controls += "\n" + strings.Get(canFoam ? "foam.equip" : "paint.equip");
             hud.Show(action, controls, true, aimedItem, nearby);
             UpdateError();
         }
@@ -429,27 +441,37 @@ namespace TrashHunter
             }
             if (keyboard?.escapeKey.wasPressedThisFrame == true || keyboard?.rKey.wasPressedThisFrame == true)
             {
-                paintSurface.BreakStroke();
-                SprayPaintSurface.OpenCan(held.gameObject, false);
+                paintSurface?.BreakStroke();
+                if (foamOutlet == null)
+                    SprayPaintSurface.OpenCan(held.gameObject, false);
+                foamOutlet = null;
                 awaitingGrip = true;
                 mode = Mode.Search;
                 return;
             }
             if (Cursor.lockState != CursorLockMode.Locked)
             {
-                paintSurface.BreakStroke();
-                hud.Show(strings.Get("search.returnFocus"), strings.Get("paint.searchControls"), false);
+                paintSurface?.BreakStroke();
+                hud.Show(strings.Get("search.returnFocus"), SprayControls, false);
                 if (mouse?.leftButton.wasPressedThisFrame == true)
                     LockCursor();
                 return;
             }
 
             player.Move(keyboard, mouse?.delta.ReadValue() ?? Vector2.zero);
-            if (mouse?.leftButton.isPressed == true)
+            if (foamOutlet != null)
+            {
+                if (mouse?.leftButton.isPressed == true)
+                {
+                    PresentHand();
+                    foamSpray.Spray(player.ViewCamera.transform, foamOutlet);
+                }
+            }
+            else if (mouse?.leftButton.isPressed == true)
                 paintSurface.Spray(player.ViewCamera.transform, catalog[held.Id].sprayColor);
             else
-                paintSurface.BreakStroke();
-            hud.Show(string.Empty, strings.Get("paint.searchControls"), true);
+                paintSurface?.BreakStroke();
+            hud.Show(string.Empty, SprayControls, true);
         }
 
         private void BeginInspection()
@@ -1063,7 +1085,10 @@ namespace TrashHunter
             var view = player.ViewCamera.transform;
             if (mode == Mode.Paint)
             {
-                held.Present(view.TransformPoint(SprayPaintSurface.HandOffset), view.rotation * SprayPaintSurface.HandRotation);
+                if (foamOutlet != null)
+                    held.Present(view.TransformPoint(FoamSpray.HandOffset), view.rotation * FoamSpray.HandRotation);
+                else
+                    held.Present(view.TransformPoint(SprayPaintSurface.HandOffset), view.rotation * SprayPaintSurface.HandRotation);
                 return;
             }
             if (held.HeldInWorld && !inspecting)

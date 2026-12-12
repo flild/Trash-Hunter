@@ -1,30 +1,35 @@
 # Передача эстафеты интеграции готовых моделей
 
-Корень `F:\UnityProjects\Trash-Hunter`, ветка `main`. До ITM-430 дерево чистое,
-HEAD `24659a3`. Изменения этого этапа относятся к камере, её проверке и
-документации. Незавершённых частей ITM-430 нет. Перед продолжением сверить
-`git status --short` и `git log -1 --oneline`.
+Корень `F:\UnityProjects\Trash-Hunter`, ветка `main`. На старте ITM-440
+дерево было чистым, HEAD `1980e74`. Этап завершён, незаконченных изменений
+и вопросов по огнетушителю нет. Сверить `git status --short` и
+`git log -1 --oneline` перед работой.
 
-## ITM-430 · done · 12.12.2026
+## ITM-440 · done · 13.12.2026
 
-По запросу владельца камера над щитком № 27 в `SecondYard` неинтерактивна.
-У CCTV A неподвижный кронштейн и поворотная голова с `WorkshopCameraPan`.
-[Отчёт и файлы](../../sessions/2026-12-12-itm430-workshop-camera.md) · [Журналы](FILES.md).
+В мастерских появилась находка `fire-extinguisher-a`. За управление отвечают
+SearchSession и SettlementSession, за временную пену — FoamSpray.
+[Решение C-149](../../design/ART_DIRECTION.md#огнетушитель) ·
+[Отчёт и файлы](../../sessions/2026-12-13-itm440-fire-extinguisher.md) ·
+[Журналы](FILES.md).
 
-В Unity 6000.6.9f1 выполнены `script recompile`, `script recompile_status`,
-`script run` с `IntegrateWorkshopCamera.Install`. После исправления лимита
-ожидания `AgentScripts/Verification/RunItemRoute.ps1 -Check CheckITM430 -Phases route`
-на RU прошёл 9 проверок за 1 808 кадров. Подтверждены ход от −40° до +40°,
-неподвижность опоры, проход, попадание луча, отсутствие действия и изменения
-слота. Кадр просмотрен, новых ошибок Console нет. Play Mode остановлен,
-настройки восстановлены. Отдельные resume, EN, Windows Player и ручной
-прогон не выполнялись.
+Unity 6000.6.9f1. Выполнены `script recompile`, `script recompile_status`,
+`script run` с `AuthorFireExtinguisher.Install` и `CheckExtinguisherPile.Run`.
+Из 32 партий огнетушитель найден в семи. Проверены размер партии и границы
+проходов. Итоговый `AgentScripts/Verification/RunItemRoute.ps1 -Check CheckITM440 -RunTimeoutSeconds 100`
+на RU прошёл 37 проверок за 1 664 кадра и 26 за 539 кадров после загрузки
+того же слота. Проверены осмотр, поясная сумка, запас, верстак, пена во
+всех трёх сценах, исчезновение и повторное применение, продажа за 16 ₽
+и сохранение двух цветов краски. Просмотрены кадры. В Console нет новых
+ошибок, Play Mode остановлен, настройки восстановлены. EN проверен по ключам.
+Windows Player, старые слоты и ручной прогон не запускались.
 
-## Следующая задача · ITM-440 · todo
+## Следующая задача · ITM-450 · todo
 
 Прочитать [NEXT_SESSION](../../NEXT_SESSION.md), [план](PLAN.md),
 [контекст](CONTEXT.md) и [реестр](../../sessions/2026-12-05-item-model-relay.md#источники).
-Сначала сверить меш огнетушителя и лицензию в архиве Lewie
-`Logs/ITM-050/vendor/retro_props.zip`. Уточнить у владельца действие по C-134
-до зависимого авторинга. Выбор для камеры относится только к ITM-430.
-ITM-440 не начат. Эстафета GP ожидает [GP-030](../gameplay/HANDOFF.md#gp-030--todo).
+Сначала проверить исходник пустой канистры и лицензию Industrial Props,
+габариты и переноску. Согласовать с владельцем место появления и действие
+по C-134 до авторинга. ITM-450 не начат. ITM-070, ITM-110 и ITM-140 остаются
+[открытыми](CONTEXT.md#открытые-решения). Отдельная эстафета ожидает
+[GP-030](../gameplay/HANDOFF.md#gp-030--todo).

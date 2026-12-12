@@ -289,6 +289,14 @@ public static class CheckITM330
     public static void Restore() => CheckItemRoute.Restore();
 }
 
+public static class CheckITM440
+{
+    public static object PrepareRoute() => CheckItemRoute.Prepare(CheckItemRoute.Extinguisher, "route");
+    public static Task<object> RunRoute() => CheckItemRoute.Run(CheckItemRoute.Extinguisher, "route");
+    public static Task<object> RunResume() => CheckItemRoute.Run(CheckItemRoute.Extinguisher, "resume");
+    public static void Restore() => CheckItemRoute.Restore();
+}
+
 public static class CheckITM350
 {
     public static object PrepareRoute() => CheckItemRoute.Prepare(CheckItemRoute.SprayPaint, "route");
@@ -1238,6 +1246,16 @@ internal static class CheckItemRoute
         EnglishDamage = "The edge of the roll is scuffed.",
     };
 
+    internal static readonly RouteItem Extinguisher = new()
+    {
+        Step = "ITM-440",
+        Id = "fire-extinguisher-a",
+        RunId = "0000000d000000000000000000000007", // Expedition 3, workshop seed 3040.
+        Brand = "Огнетушитель",
+        Size = new(1, 2),
+        DirtyPrice = 16
+    };
+
     internal static readonly RouteItem SprayPaint = new()
     {
         Step = "ITM-350",
@@ -1369,6 +1387,9 @@ internal static class CheckItemRoute
         {
             var data = Read(Exposure);
             data["format"] = 8;
+            data["learnedSkills"] = new JArray();
+            if (item == Extinguisher)
+                data["story"] = 7;
             data["runId"] = item.RunId;
             data["expedition"] = phase == "light" ? 1 : 2;
             data["location"] = (int)(phase == "en" ? RunLocation.Trader : RunLocation.Home);
@@ -1415,6 +1436,7 @@ internal static class CheckItemRoute
         var id = item.Id;
         var canRepair = item.RepairFee > 0;
         var canPaint = item == SprayPaint;
+        var canFoam = item == Extinguisher;
         var salePrice = canRepair ? item.RepairedPrice : item.DirtyPrice;
         var repairedCash = StartingCash - item.RepairFee;
         var soldCash = repairedCash + salePrice;
@@ -1472,7 +1494,12 @@ internal static class CheckItemRoute
             var sceneName = phase is "resume" or "en" ? "Trader" : "Home";
             var session = await SettlementReady(sceneName);
             var state = (GameState)Field(session, "state");
+            if (canFoam)
+                await Frames(6);
             await Tap(Key.Enter);
+            if (canFoam)
+                Check(Field(session, "mode").ToString() == sceneName,
+                    $"Startup Enter opens {sceneName} stock with the virtual keyboard.");
             Check(state.Error == null && state.RecoveryNotice == null, "Startup loads the isolated slot normally.");
 
             if (phase == "en")
@@ -1497,6 +1524,8 @@ internal static class CheckItemRoute
                     Flag(restored, "IsRepaired") == canRepair && !Flag(restored, "IsDirty") && state.Quote(restored).Price == salePrice,
                     $"A fresh Play session restores the same item, condition and brand at {salePrice} rubles.");
                 await Tap(Key.Enter);
+                if (canFoam)
+                    Check(Counter(session) != null, $"Resume Enter opens the offer. Mode: {Field(session, "mode")}.");
                 View(Counter(session), false, false, canRepair);
                 if (item == LavaLamp)
                 {
@@ -1548,6 +1577,12 @@ internal static class CheckItemRoute
                 await Tap(Key.Escape);
                 await Tap(Key.T);
                 session = await SettlementReady("Trader");
+                if (canFoam)
+                {
+                    Check(GameObject.Find("Surface foam") == null, "No temporary foam follows the player to the trader.");
+                    await Tap(Key.R);
+                    await CheckFoam((SearchPlayer)Field(session, "player"), "Trader");
+                }
                 if (item == SpringToyIntact)
                     CheckSpringSaleTable(session, state);
                 await Tap(Key.Enter);
@@ -1559,7 +1594,9 @@ internal static class CheckItemRoute
                         "The light goes out when the sold lava lamp leaves the counter.");
                 Check(state.Home.Count == 0 && state.Balance == soldCash && (int)Read(slot)["cash"] == soldCash &&
                     !Read(slot)["home"].Any(), $"Sale pays {salePrice} rubles exactly once and persists the empty stock.");
-                if (canPaint)
+                if (canFoam)
+                    Check(!Read(slot)["homePaint"].Any(), "The sale persists no foam or paint.");
+                if (canPaint || canFoam)
                     await PaintOtherColorsAtHome(session, state);
                 return Report();
             }
@@ -1579,7 +1616,7 @@ internal static class CheckItemRoute
                 await SettlementReady("Home");
             }
             Check(state.AtHome && state.Home.Count == 0 && state.Balance == StartingCash, "The starting checkpoint has empty stock and repair funds.");
-            await Tap(Key.E);
+            await Tap(canFoam ? Key.V : Key.E);
             var search = await SearchReady();
             var view = FindItem(search, id);
             var player = (SearchPlayer)Field(search, "player");
@@ -1589,9 +1626,20 @@ internal static class CheckItemRoute
             var find = world.Single(row => (string)row["key"] == id);
             var shape = item == RolyPolyDoll ? (Collider)view.GetComponent<CapsuleCollider>() : view.GetComponent<BoxCollider>();
             var heavy = phase is "route" or "waist";
-            Check((int)snapshot["pileGeneratorVersion"] == YardVersion && world.Count() == StandardFinds + 1 &&
-                world.Select(row => (string)row["key"]).Distinct().Count() == world.Count(),
-                $"The first yard generates {world.Count()} distinct IDs in version {YardVersion}, including the story tag.");
+            if (canFoam)
+            {
+                Check((bool)snapshot["secondYard"] && (int)snapshot["pileGeneratorVersion"] == 41 &&
+                    (int)snapshot["goodsCount"] == 12 && string.IsNullOrEmpty((string)find["package"]) &&
+                    Vector3.Distance(((BoxCollider)shape).size, new Vector3(.20106f, .45262f, .11804f)) < .001f,
+                    "Workshop profile 41 yields a loose full-size extinguisher.");
+                player.Place((Transform)Field(search, "outside"));
+                await Frames();
+                if (Cursor.lockState != CursorLockMode.Locked) await Click(1);
+            }
+            else
+                Check((int)snapshot["pileGeneratorVersion"] == YardVersion && world.Count() == StandardFinds + 1 &&
+                    world.Select(row => (string)row["key"]).Distinct().Count() == world.Count(),
+                    $"The first yard generates {world.Count()} distinct IDs in version {YardVersion}, including the story tag.");
             Check((int)find["dirt"] == (canRepair ? (heavy ? 2 : 1) : 0) &&
                 ((string)find["brandId"] ?? "") == (item.BrandId ?? "") &&
                 shape.enabled && !view.GetComponent<Rigidbody>().isKinematic,
@@ -1768,7 +1816,7 @@ internal static class CheckItemRoute
                 return Report();
             if ((item == TvRemote || item == AlarmClock || item == WallClock || item == DeskFan || item == ElectricKettle || item == Toaster || item == TableBlender || item == EspressoMachine || item == LavaLamp) && inside.x - player.transform.position.x < .42f)
                 await MoveKeys(Key.A, 8);
-            if (phase == "route")
+            if (phase == "route" && !canFoam)
                 CheckSeeds(search);
             var aim = FindAim(player.ViewCamera.transform.position, shape);
             // Movement is camera-relative: face the target before approaching it.
@@ -1885,6 +1933,13 @@ internal static class CheckItemRoute
                 item != CoffeeTin && item != CeramicMug && !isSpring && item != TeddyBear && !facesPlayer)
                 await Capture($"{id}-search-inspection");
             await Tap(Key.Q);
+            if (canFoam)
+            {
+                await Tap(Key.R);
+                player.Place(GameObject.Find("Yard Exit").transform);
+                await CheckFoam(player, "SecondYard");
+                Check(state.HeldItemId == id, "R returns the same extinguisher to the hand.");
+            }
             var yardPaint = Array.Empty<MeshFilter>();
             if (canPaint)
             {
@@ -1946,6 +2001,12 @@ internal static class CheckItemRoute
                     Check(savedPaint.Length > 2 && savedPaint.All(mark => (int)mark["color"] == 1) &&
                         PaintMeshes().Sum(mesh => mesh.sharedMesh.vertexCount) == savedPaint.Length * 25,
                         "Releasing LMB saves the home stroke and its ochre color to the same slot.");
+                }
+                if (canFoam)
+                {
+                    Check(GameObject.Find("Surface foam") == null, "The yard foam was unloaded.");
+                    await Tap(Key.R);
+                    await CheckFoam((SearchPlayer)Field(session, "player"), "Home");
                 }
                 var stored = state.Home.Single();
                 var saved = Read(slot);
@@ -2074,6 +2135,16 @@ internal static class CheckItemRoute
                 return;
             }
             var parts = model.GetComponentsInChildren<Transform>(true).ToDictionary(part => part.name);
+            if (canFoam)
+            {
+                var body = parts["FireExtinguisherModel"].GetComponent<MeshRenderer>();
+                Check(body.enabled && body.gameObject.activeInHierarchy,
+                    $"{model.scene.name}: active extinguisher mesh.");
+                Check(body.sharedMaterial.mainTexture is { width: 512, height: 512 } &&
+                    body.sharedMaterial.shader.name == "Universal Render Pipeline/Lit" && parts.ContainsKey("Outlet"),
+                    "The labelled extinguisher uses the URP material and nozzle.");
+                return;
+            }
             if (canPaint)
             {
                 var cap = parts["Cap"];
@@ -2503,6 +2574,43 @@ internal static class CheckItemRoute
             }
         }
 
+        async Task CheckFoam(SearchPlayer hero, string scene)
+        {
+            var yard = scene == "SecondYard";
+            var camera = hero.ViewCamera.transform;
+            var forward = Vector3.ProjectOnPlane(camera.forward, Vector3.up).normalized;
+            await AimAt(hero, camera.position + forward * 1.1f + Vector3.down * 1.5f);
+            Check(Physics.Raycast(camera.position, camera.forward, out var hit, 3f,
+                Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore),
+                $"Crosshair reaches {hit.collider?.name}.");
+            var jet = GameObject.Find("Foam jet").GetComponent<ParticleSystem>();
+            var foam = GameObject.Find("Surface foam").GetComponent<ParticleSystem>();
+            TextIncludes("ЛКМ — подавать пену");
+            InputSystem.QueueStateEvent(mouse, new MouseState { buttons = 1 });
+            await Frames(18);
+            var bubbles = new ParticleSystem.Particle[foam.main.maxParticles];
+            var count = foam.GetParticles(bubbles);
+            Check(jet.particleCount > 0 && count > 0 && bubbles.Take(count).All(b =>
+                Vector3.Distance(b.position, hit.point) < .22f && b.startLifetime == 8f),
+                $"Held LMB produces a jet and {count} temporary bubbles at the hit.");
+            if (yard)
+                await Capture("foam-jet");
+            InputSystem.QueueStateEvent(mouse, new MouseState());
+            await Frames();
+            var released = Time.time;
+            await Tap(yard ? Key.R : Key.Escape);
+            while (Time.time - released < .4f) await Frames();
+            Check(jet.particleCount == 0 && foam.particleCount > 0 && !Read(slot)["homePaint"].Any(),
+                "Release stops the jet, the foam remains outside the slot.");
+            if (scene != "Home") return;
+            while (Time.time - released < 8.2f) await Frames();
+            Check(foam.particleCount == 0, "All bubbles disappear after eight seconds outside spray mode.");
+            await Tap(Key.R);
+            await Click(1);
+            Check(foam.particleCount > 0, "A second use leaves new foam without a refill.");
+            await Tap(Key.Escape);
+        }
+
         async Task PaintOtherColorsAtHome(SettlementSession session, GameState state)
         {
             // Start the color-specific check with the other variants in the isolated stock.
@@ -2540,7 +2648,8 @@ internal static class CheckItemRoute
             await PaintAtFeet(player, false);
             await Tap(Key.R);
             var marks = Read(slot)["homePaint"].ToArray();
-            Check(marks.Select(mark => (int)mark["color"]).ToHashSet().SetEquals(new[] { 1, 2, 3 }),
+            var expectedColors = canFoam ? new[] { 2, 3 } : new[] { 1, 2, 3 };
+            Check(marks.Select(mark => (int)mark["color"]).ToHashSet().SetEquals(expectedColors),
                 "The red can adds its color without replacing earlier home paint.");
 
             var prior = session;
@@ -2549,7 +2658,7 @@ internal static class CheckItemRoute
             session = await SettlementReady("Home");
             Check(PaintMeshes().Sum(mesh => mesh.sharedMesh.vertexCount) == marks.Length * 25 &&
                 Read(slot)["homePaint"].ToArray().SequenceEqual(marks, JToken.EqualityComparer),
-                "Reload rebuilds all three colors on the original floor and wall surfaces.");
+                "Reload rebuilds all saved colors on the original floor and wall surfaces.");
         }
 
         MeshFilter[] PaintMeshes() => Object.FindObjectsByType<MeshFilter>()

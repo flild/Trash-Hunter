@@ -824,3 +824,16 @@ Grab3D сообщает о процедурной генерации через 
   Верхняя грань корпуса заменена кромкой и внутренними стенками, чтобы
   вкладка была видна после вскрытия. Габариты подогнаны под действующую тару.
   Адаптация находится в `Assets/TrashHunter/Content/Models/Items/ShoeBox/`.
+
+## Огнетушитель Lewie
+
+[PSX Retro Props Pack](https://lewie-kowalski.itch.io/psx-retro-props-pack),
+Lewie, itch.io upload 16841027. [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/),
+коммерческое использование и переработка разрешены, атрибуция не обязательна.
+Для ITM-440 взята геометрия FireExtinguisher. Свои UV, окраска, этикетка
+и пломба. Текстура из архива в игру не включена.
+
+| Файл | SHA-256 |
+|---|---|
+| `retro_props.zip` | `0adc4fc66c2840ded23006929580be7402b6aad98f6358e0384f34277f7350a3` |
+| `retro_props/Models/retro_props.fbx` | `53d75aa82710b077da5372961fba6454daa8de5ed02be137f00d32d2f2e162dd` |

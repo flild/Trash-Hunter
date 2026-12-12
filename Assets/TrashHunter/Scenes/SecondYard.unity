@@ -33788,6 +33788,7 @@ Transform:
   - {fileID: 1110096302}
   - {fileID: 85321741}
   - {fileID: 1699943643}
+  - {fileID: 1449313798}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1090870661
@@ -43974,6 +43975,79 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TrashHunter.ItemBrandMount
   library: {fileID: -8679921383154817045, guid: fe88541543fc9424ca299df1fce8d2ac, type: 3}
   usePlate: 0
+--- !u!1001 &1449313796
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 1081578370}
+    m_Modifications:
+    - target: {fileID: 5458541178304752025, guid: 8a8b8c9c5e7fdf54882ef6d9718052bf, type: 3}
+      propertyPath: m_Name
+      value: FireExtinguisher
+      objectReference: {fileID: 0}
+    - target: {fileID: 6410008480097276399, guid: 8a8b8c9c5e7fdf54882ef6d9718052bf, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0.53999996
+      objectReference: {fileID: 0}
+    - target: {fileID: 6410008480097276399, guid: 8a8b8c9c5e7fdf54882ef6d9718052bf, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0.645
+      objectReference: {fileID: 0}
+    - target: {fileID: 6410008480097276399, guid: 8a8b8c9c5e7fdf54882ef6d9718052bf, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 3.3899999
+      objectReference: {fileID: 0}
+    - target: {fileID: 6410008480097276399, guid: 8a8b8c9c5e7fdf54882ef6d9718052bf, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 6410008480097276399, guid: 8a8b8c9c5e7fdf54882ef6d9718052bf, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6410008480097276399, guid: 8a8b8c9c5e7fdf54882ef6d9718052bf, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6410008480097276399, guid: 8a8b8c9c5e7fdf54882ef6d9718052bf, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6410008480097276399, guid: 8a8b8c9c5e7fdf54882ef6d9718052bf, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6410008480097276399, guid: 8a8b8c9c5e7fdf54882ef6d9718052bf, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6410008480097276399, guid: 8a8b8c9c5e7fdf54882ef6d9718052bf, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: 8a8b8c9c5e7fdf54882ef6d9718052bf, type: 3}
+--- !u!114 &1449313797 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 4994868809994113539, guid: 8a8b8c9c5e7fdf54882ef6d9718052bf, type: 3}
+  m_PrefabInstance: {fileID: 1449313796}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 89e92046210c3a2429e9d4f8ce513ec6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TrashHunter.SearchItem
+--- !u!4 &1449313798 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 6410008480097276399, guid: 8a8b8c9c5e7fdf54882ef6d9718052bf, type: 3}
+  m_PrefabInstance: {fileID: 1449313796}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1 &1454903071
 GameObject:
   m_ObjectHideFlags: 0
@@ -58797,6 +58871,7 @@ MonoBehaviour:
   - {fileID: 1110096303}
   - {fileID: 85321742}
   - {fileID: 1699943642}
+  - {fileID: 1449313797}
   starterBag: {fileID: 978394220}
   radioInspectionPrefab: {fileID: 4261918748164366935, guid: 68addb77976b195448662de036cdcf3e, type: 3}
   rimReach: 1.15

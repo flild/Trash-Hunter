@@ -77,7 +77,7 @@ namespace TrashHunter
             var surface = item.Entry.modelId switch
             {
                 "wooden-crate" or "wooden-hammer" => Surface.Wood,
-                "metal-cabinet" or "wrench" or "tire-wrench" or "bearing" => Surface.Metal,
+                "fire-extinguisher" or "metal-cabinet" or "wrench" or "tire-wrench" or "bearing" => Surface.Metal,
                 "cardboard-box" => Surface.Paper,
                 "search-sack" or "teddy-bear" => Surface.Cloth,
                 _ => Surface.Plastic

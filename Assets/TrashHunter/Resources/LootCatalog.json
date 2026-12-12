@@ -62,6 +62,7 @@
     {"id": "wrench", "baseValue": 18, "referenceBrandId": "shurup"},
     {"id": "tire-wrench", "baseValue": 14},
     {"id": "wooden-hammer", "baseValue": 16},
+    {"id": "fire-extinguisher", "baseValue": 16},
     {"id": "bow-saw", "baseValue": 16},
     {"id": "scissors", "baseValue": 10},
     {"id": "padlock", "baseValue": 12},
@@ -534,6 +535,18 @@
       "tier": 1,
       "conditionDiscount": 0,
       "condition": "",
+      "size": { "x": 1, "y": 2 }
+    },
+    {
+      "id": "fire-extinguisher-a",
+      "modelId": "fire-extinguisher",
+      "introducedInPile": 41,
+      "introducedInStoryPile": 41,
+      "name": "Огнетушитель",
+      "tier": 1,
+      "conditionDiscount": 0,
+      "condition": "",
+      "inspectionEuler": { "x": 7, "y": 168, "z": 0 },
       "size": { "x": 1, "y": 2 }
     },
     {
