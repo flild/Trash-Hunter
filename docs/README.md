@@ -14,6 +14,9 @@
 [Контекст](relay/gameplay/CONTEXT.md) · [Передача](relay/gameplay/HANDOFF.md) ·
 [Учёт файлов](relay/gameplay/FILES.md) · [Отчёт о подготовке](sessions/2026-12-12-gameplay-relay.md).
 
+[Как проверить все предметы в ItemTest](DEVELOPMENT.md#проверка-предметов-в-itemtest) ·
+[Как игра выбирает и размещает добычу во дворах](design/LOOT_GENERATION.md#как-появляются-вещи-во-дворах).
+
 [GP-010](sessions/2026-12-12-gp010-piles.md) — генерация по этапам прохождения,
 выборка и продолжение старых вылазок. [Настройка партий](design/LOOT_GENERATION.md#настройка-партий-gp-010).
 
@@ -251,7 +254,7 @@ Blender-эстафета закрыта. Состав моделей, грани
 | [ITEM_TIER_ASSIGNMENTS.md](design/ITEM_TIER_ASSIGNMENTS.md) | Назначения действующих ID, исключения, места шильдиков и стандарт оформления SV-04 |
 | [PROGRESSION_AND_ECONOMY.md](design/PROGRESSION_AND_ECONOMY.md) | Контакты, задания, навыки, ремонт и деньги |
 | [ECONOMY_BALANCE.md](design/ECONOMY_BALANCE.md) | Темп сюжета и 100%, расчёт вылазки и глобальной кассы, профили контейнеров, варианты навыков, контактов и стартовой мотивации |
-| [LOOT_GENERATION.md](design/LOOT_GENERATION.md) | Спецификация трёх профилей, проверочные партии и оценка новых находок |
+| [LOOT_GENERATION.md](design/LOOT_GENERATION.md) | Действующий алгоритм генерации, настройки, расчётные профили и оценка новых находок |
 | [SURVIVAL.md](design/SURVIVAL.md) | Еда, вода, отравления, эффекты и их связь с тайной |
 | [ART_DIRECTION.md](design/ART_DIRECTION.md) | Визуал, звук, UX, доступность и производство ассетов |
 | [BLENDER_MODELS.md](design/BLENDER_MODELS.md) | Общий стиль моделей, список по локациям и предметам, сборка Blender → Unity |
