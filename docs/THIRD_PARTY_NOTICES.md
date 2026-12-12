@@ -767,3 +767,19 @@ Grab3D сообщает о процедурной генерации через 
 В ITM-390 сохранена лента витков исходной модели. Приглушён цвет пластика,
 созданы положение при сжатии и отдельная геометрия смятых витков.
 Файлы адаптации находятся в `Assets/TrashHunter/Content/Models/Items/SpringToy/`.
+
+## Плюшевый медведь из PSX 90s House Free Sampler
+
+- Автор — Lowbit Lab. Источник —
+  [PSX 90s House Free Sampler](https://lowbitlab.itch.io/free-psx-90s-house-sampler),
+  загрузка 12.12.2026.
+- [CC0 1.0 Universal](https://creativecommons.org/publicdomain/zero/1.0/).
+  Страница, README и LICENSE скачанного бесплатного архива совпадают.
+  Коммерческое использование, изменения и распространение разрешены.
+  Указание автора добровольное.
+- SHA-256 скачанного ZIP —
+  `e689df5315796d96975f4701fe7aea3a84da073d0bdd4523b6241ea0d8b06900`.
+- Исходник — `PSX_90s_House_FREE_Sample/teddy_bear.glb`, SHA-256
+  `3f39534cdddc70e203348c233fe25039914cec2b124faf675687d270278b96d3`.
+  Использованы встроенные в GLB `fur_brown`, `plastic_beige`,
+  `plastic_black` и `plastic_red`.

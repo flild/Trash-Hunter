@@ -30,7 +30,7 @@ namespace TrashHunter
         private SearchHud hud;
         private SearchItem held;
         private SprayPaintSurface paintSurface;
-        private SpringToy inspectedSpring;
+        private SqueezableLoot inspectedSqueeze;
         private SearchItem aimedItem;
         private SearchItem highlightedItem;
         private MaterialPropertyBlock aimProperties;
@@ -237,7 +237,7 @@ namespace TrashHunter
             }
             if (Cursor.lockState != CursorLockMode.Locked)
             {
-                inspectedSpring?.Hold(false);
+                inspectedSqueeze?.Hold(false);
                 hud.Show(strings.Get("search.returnFocus"), strings.Get("search.pauseControls"), false);
                 if (mouse?.leftButton.wasPressedThisFrame == true)
                     LockCursor();
@@ -275,7 +275,7 @@ namespace TrashHunter
                 if (inspectedEvidence?.Back != null && keyboard?.rKey.wasPressedThisFrame == true)
                     inspectRotation = Vector3.Dot(inspectRotation * Vector3.forward, Vector3.forward) >= 0
                         ? Quaternion.Euler(0f, 180f, 0f) : Quaternion.identity;
-                inspectedSpring?.Hold(keyboard?.rKey.isPressed == true);
+                inspectedSqueeze?.Hold(keyboard?.rKey.isPressed == true);
                 InspectEvidence();
                 return;
             }
@@ -432,7 +432,7 @@ namespace TrashHunter
             visibleEvidence = null;
             inspectRotation = inspectedEvidence != null ? Quaternion.identity : held.InspectionStartRotation();
             held.BeginInspection();
-            inspectedSpring = held.GetComponent<SpringToy>();
+            inspectedSqueeze = held.GetComponent<SqueezableLoot>();
             if (radioInspectionPrefab != null && RadioInspection.AppliesTo(held.Id))
             {
                 radioInspection = new RadioInspection(radioInspectionPrefab, held);
@@ -442,8 +442,8 @@ namespace TrashHunter
             var controls = radioInspection?.CanTune == true ? "search.radioControls" :
                 inspectedEvidence?.Back != null ? "story.tagControls" : "search.inspectControls";
             var hints = strings.Get(controls);
-            if (inspectedSpring != null)
-                hints += "\n" + strings.Get("search.springControls");
+            if (inspectedSqueeze != null)
+                hints += "\n" + strings.Get(inspectedSqueeze.ControlsKey);
             hud.Show(string.Empty, hints, false);
             InspectEvidence();
         }
@@ -490,8 +490,8 @@ namespace TrashHunter
                 return;
             inspecting = false;
             CloseRadioInspection();
-            inspectedSpring?.ResetCompression();
-            inspectedSpring = null;
+            inspectedSqueeze?.ResetCompression();
+            inspectedSqueeze = null;
             held.EndInspection();
             hud.Inspection.Hide();
         }
@@ -1036,7 +1036,7 @@ namespace TrashHunter
             }
             if (held.HeldInWorld && !inspecting)
                 return;
-            var inspectionDepth = held.Id is "duct-tape-a" or "spring-toy-a" or "spring-toy-crushed"
+            var inspectionDepth = inspectedSqueeze != null || held.Id is "duct-tape-a" or "spring-toy-crushed"
                 ? Mathf.Max(0.46f, 2f * held.HalfSize.magnitude)
                 : Mathf.Max(0.88f, 2f * held.HalfSize.magnitude);
             var offset = inspecting ? new Vector3(0f, -0.035f, inspectionDepth) :

@@ -69,6 +69,7 @@
     {"id": "coffee-tin", "baseValue": 8},
     {"id": "ceramic-mug", "baseValue": 8},
     {"id": "roly-poly-doll", "baseValue": 8},
+    {"id": "teddy-bear", "baseValue": 8},
     {"id": "spring-toy", "baseValue": 8},
     {"id": "spray-paint", "baseValue": 10},
     {"id": "espresso-machine", "baseValue": 72, "referenceBrandId": "samsunduk"},
@@ -592,6 +593,18 @@
       "conditionDiscount": 2,
       "condition": "На крышке вмятина.",
       "inspectionEuler": { "x": 32, "y": 180, "z": 0 },
+      "size": { "x": 1, "y": 1 }
+    },
+    {
+      "id": "teddy-bear-a",
+      "modelId": "teddy-bear",
+      "introducedInPile": 40,
+      "firstYardOnly": true,
+      "name": "Плюшевый медведь",
+      "tier": 1,
+      "conditionDiscount": 2,
+      "condition": "Шов на спине, лапы испачканы.",
+      "inspectionEuler": { "x": 7, "y": 180, "z": 0 },
       "size": { "x": 1, "y": 1 }
     },
     {

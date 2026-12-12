@@ -50,7 +50,7 @@
 | Small Tools | Amos, `PSX_Tools_FBX.zip` или `PSX_Tools_GLTF.zip`. [PSX Small Tools Pack](https://amos-makes.itch.io/psx-tools) | FBX/glTF. CC0. Из набора выбран молоток. |
 | Poly Haven Spray | James Ray Cock, `spray_paint_bottles`. [Spray Paint Bottles](https://polyhaven.com/a/spray_paint_bottles) | Blender, glTF, FBX. CC0. Выделить один баллончик, пересобрать карты под игру. |
 | Soviet Apartment | Flipperside, `PSXgraphics-SovietApartment-CC0-v1.1.zip`. [PSX Soviet Apartment Props](https://flipperside.itch.io/psx-soviet-apartment-props) | Blender, FBX, GLB, OBJ/MTL. CC0. Выбраны банка, кружка, неваляшка и пружинка. |
-| Lowbit Lab | `PSX_90s_House_Interior_FREE_Sample.zip`, Teddy Bear. [PSX 90s House Free Sampler](https://lowbitlab.itch.io/free-psx-90s-house-sampler) | GLB и PNG. Коммерческое использование и правки разрешены, указание автора добровольно. Исходники моделей и текстур отдельно не распространяются. |
+| Lowbit Lab | `PSX_90s_House_Interior_FREE_Sample.zip`, Teddy Bear. [PSX 90s House Free Sampler](https://lowbitlab.itch.io/free-psx-90s-house-sampler) | Бесплатный архив, обновлённый 11.12.2026, — CC0 1.0. [Файлы и хеши](../THIRD_PARTY_NOTICES.md#плюшевый-медведь-из-psx-90s-house-free-sampler). |
 | 3DAssets.dev | 3D Assets, Shoe box with lid off, `25392/v1`. [Shoe Box](https://3dassets.dev/assets/retail-store-fixtures-and-mall-shoe-box-open-36d5b45c) | GLB, CC0. Страница указывает применение AI-инструментов. Крышка в открытой позе рядом с коробкой. |
 
 В резерве [PSX Electronics Asset Pack от Animimo Studios](https://animimostudios.itch.io/psx-electronics-asset-pack-free),

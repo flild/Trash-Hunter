@@ -329,6 +329,14 @@ public static class CheckITM380
     public static void Restore() => CheckItemRoute.Restore();
 }
 
+public static class CheckITM400
+{
+    public static object PrepareRoute() => CheckItemRoute.Prepare(CheckItemRoute.TeddyBear, "route");
+    public static Task<object> RunRoute() => CheckItemRoute.Run(CheckItemRoute.TeddyBear, "route");
+    public static Task<object> RunResume() => CheckItemRoute.Run(CheckItemRoute.TeddyBear, "resume");
+    public static void Restore() => CheckItemRoute.Restore();
+}
+
 public static class CheckITM390
 {
     public static object PrepareRoute() => CheckItemRoute.Prepare(CheckItemRoute.SpringToyIntact, "route");
@@ -1314,8 +1322,22 @@ internal static class CheckItemRoute
         EnglishDamage = "Several coils are crushed.",
     };
 
-    private const int YardVersion = 39;
-    private const int StandardFinds = 66;
+    internal static readonly RouteItem TeddyBear = new()
+    {
+        Step = "ITM-400",
+        PreviousVersion = 39,
+        Id = "teddy-bear-a",
+        RunId = "00000008000000000000000000000007",
+        Brand = "Плюшевый медведь",
+        Damage = "Шов на спине, лапы испачканы.",
+        Size = new(1, 1),
+        DirtyPrice = 6,
+        EnglishName = "Teddy bear",
+        EnglishDamage = "A seam on the back and dirt on the paws.",
+    };
+
+    private const int YardVersion = 40;
+    private const int StandardFinds = 67;
     private const int BackpackCost = 45;
     private const int StartingCash = 20;
     private const string SaveDir = "TRASH_HUNTER_EDITOR_SAVE_DIR";
@@ -1680,7 +1702,7 @@ internal static class CheckItemRoute
                     "The scissors spawn loose with a collider fitted to the bent model.");
             }
 
-            if (item == Padlock || item == DuctTape || item == CoffeeTin || item == CeramicMug || item == RolyPolyDoll)
+            if (item == Padlock || item == DuctTape || item == CoffeeTin || item == CeramicMug || item == RolyPolyDoll || item == TeddyBear)
             {
                 var catalogType = typeof(SearchSession).Assembly.GetType("TrashHunter.LootCatalog");
                 var catalog = catalogType.GetMethod("Load").Invoke(null, null);
@@ -1695,6 +1717,7 @@ internal static class CheckItemRoute
                     : item == DuctTape ? new Vector3(.096f, .048f, .096f)
                     : item == CoffeeTin ? new Vector3(.081f, .125f, .081f)
                     : item == CeramicMug ? new Vector3(.12483f, .100f, .080f)
+                    : item == TeddyBear ? new Vector3(.19283f, .230f, .18373f)
                     : new Vector3(.142f, .2439f, .125f);
                 Check(string.IsNullOrEmpty((string)find["package"]) && !(bool)snapshot["secondYard"] &&
                     Vector3.Distance(view.GetComponent<BoxCollider>().size, size) < .0005f,
@@ -1766,7 +1789,7 @@ internal static class CheckItemRoute
             }
             // Nearby loot can hide small finds from the left aisle.
             // Test visibility while sidestepping through the container.
-            if (item == DuctTape || item == CeramicMug || item == RolyPolyDoll || isSpring || canPaint)
+            if (item == DuctTape || item == CeramicMug || item == RolyPolyDoll || item == TeddyBear || isSpring || canPaint)
             {
                 for (var direction = 0; !aim.HasValue && direction < 2; direction++)
                 {
@@ -1814,6 +1837,15 @@ internal static class CheckItemRoute
             var orientation = view.transform.rotation;
             if (isSpring)
                 await CheckSpring(view);
+            if (item == TeddyBear)
+            {
+                await CheckSqueeze(view, "Удерживать R — сжать медведя", .82f);
+                InputSystem.QueueDeltaStateEvent(mouse.delta, new Vector2(327, -18));
+                await Frames(8);
+                Check(Quaternion.Angle(orientation, view.transform.rotation) > 160f,
+                    "Mouse input turns the bear more than 160 degrees for a view of its back.");
+                await Capture($"{id}-inspection-back");
+            }
             if (item == VhsTape)
             {
                 var cameraTransform = player.ViewCamera.transform;
@@ -1850,7 +1882,7 @@ internal static class CheckItemRoute
             await Frames();
             Check(Quaternion.Angle(orientation, view.transform.rotation) > 5, "Mouse input rotates the held item in inspection.");
             if (item != VhsTape && item != TvRemote && item != Scissors && item != Padlock && item != DuctTape &&
-                item != CoffeeTin && item != CeramicMug && !isSpring && !facesPlayer)
+                item != CoffeeTin && item != CeramicMug && !isSpring && item != TeddyBear && !facesPlayer)
                 await Capture($"{id}-search-inspection");
             await Tap(Key.Q);
             var yardPaint = Array.Empty<MeshFilter>();
@@ -2027,8 +2059,18 @@ internal static class CheckItemRoute
                 Check(renderer.enabled && renderer.sharedMaterial.shader.name == "Universal Render Pipeline/Lit" &&
                     renderer.sharedMaterial.mainTexture is { width: 64, height: 64 } &&
                     (renderer is SkinnedMeshRenderer) == intact &&
-                    (model.GetComponent<SpringToy>() != null) == intact,
+                    (model.GetComponent<SqueezableLoot>() != null) == intact,
                     $"{model.scene.name}: the model shows its ribbon geometry and muted plastic.");
+                return;
+            }
+            if (item == TeddyBear)
+            {
+                var plush = model.GetComponentsInChildren<SkinnedMeshRenderer>().Single();
+                Check(plush.enabled && plush.sharedMaterial.shader.name == "Universal Render Pipeline/Lit" &&
+                    plush.sharedMaterial.mainTexture is { width: 512, height: 512 } &&
+                    plush.sharedMaterial.GetFloat("_Smoothness") < .1f &&
+                    model.GetComponent<SqueezableLoot>() != null && plush.GetBlendShapeWeight(0) == 0f,
+                    $"{model.scene.name}: the bear shows its relaxed cloth mesh and matte material.");
                 return;
             }
             var parts = model.GetComponentsInChildren<Transform>(true).ToDictionary(part => part.name);
@@ -2643,38 +2685,58 @@ internal static class CheckItemRoute
 
         async Task CheckSpring(SearchItem view)
         {
-            await Capture($"{id}-inspection");
-            var ribbon = view.GetComponentInChildren<SkinnedMeshRenderer>();
-            InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.R));
-            if (item == SpringToyCrushed)
+            if (item != SpringToyCrushed)
             {
-                await Frames(20);
-                Check(ribbon == null && view.GetComponent<SpringToy>() == null && view.IsHeld,
-                    "Holding R leaves the permanently crushed ribbon in the same inspected pose.");
-                InputSystem.QueueStateEvent(keyboard, new KeyboardState());
-                await Frames();
+                await CheckSqueeze(view, "Удерживать R — сжать витки", .75f);
                 return;
             }
 
-            TextIncludes("Удерживать R — сжать витки");
-            Check(ribbon != null && ribbon.GetBlendShapeWeight(0) == 0f, "The intact ribbon starts relaxed.");
-            await Wait.Until(() => ribbon.GetBlendShapeWeight(0) >= 99f, because: "R visibly compresses the ribbon");
+            await Capture($"{id}-inspection");
+            InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.R));
+            await Frames(20);
+            Check(view.GetComponentInChildren<SkinnedMeshRenderer>() == null &&
+                view.GetComponent<SqueezableLoot>() == null && view.IsHeld,
+                "Holding R leaves the permanently crushed ribbon in the same inspected pose.");
+            InputSystem.QueueStateEvent(keyboard, new KeyboardState());
+            await Frames();
+        }
+
+        async Task CheckSqueeze(SearchItem view, string hint, float widthRatio)
+        {
+            TextIncludes(hint);
+            await Frames(8);
+            await Capture($"{id}-inspection");
+            var renderer = view.GetComponentInChildren<SkinnedMeshRenderer>();
+            Check(renderer != null && renderer.GetBlendShapeWeight(0) == 0f, "The mesh starts relaxed.");
             var baked = new Mesh();
             try
             {
-                ribbon.BakeMesh(baked);
-                baked.RecalculateBounds();
-                Check(baked.bounds.size.x < .75f * ribbon.sharedMesh.bounds.size.x,
-                    "Held R reduces the actual mesh width by at least 25 percent.");
+                var width = BakedWidth();
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.R));
+                await Wait.Until(() => renderer.GetBlendShapeWeight(0) >= 99f,
+                    because: "R visibly compresses the inspected mesh");
+                var compressedRatio = BakedWidth() / width;
+                Check(compressedRatio < widthRatio,
+                    $"Held R reduces the actual mesh width by {1 - compressedRatio:P0}.");
                 await Capture($"{id}-compressed");
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState());
+                await Wait.Until(() => renderer.GetBlendShapeWeight(0) == 0f,
+                    because: "the mesh returns to its relaxed pose");
+                Check(view.IsHeld && Mathf.Abs(BakedWidth() - width) < .005f * width,
+                    "Releasing R restores the original shape in hand.");
             }
             finally
             {
                 Object.Destroy(baked);
                 InputSystem.QueueStateEvent(keyboard, new KeyboardState());
             }
-            await Wait.Until(() => ribbon.GetBlendShapeWeight(0) == 0f, because: "the released coils spring back");
-            Check(true, "Releasing R restores the original ribbon in hand.");
+
+            float BakedWidth()
+            {
+                renderer.BakeMesh(baked);
+                baked.RecalculateBounds();
+                return baked.bounds.size.x;
+            }
         }
 
         async Task CheckLavaMotion(GameObject model)

@@ -6604,6 +6604,7 @@ Transform:
   - {fileID: 636438439}
   - {fileID: 1335960460}
   - {fileID: 2072994175}
+  - {fileID: 1543841279}
   m_Father: {fileID: 1476356029}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &1271791892
@@ -6749,6 +6750,8 @@ MonoBehaviour:
     view: {fileID: 1335960461}
   - key: spring-toy-crushed
     view: {fileID: 2072994176}
+  - key: teddy-bear-a
+    view: {fileID: 1543841280}
   repairRail: {fileID: 1199858035}
   intactShell:
   - {fileID: 1336276181}
@@ -8058,6 +8061,77 @@ MonoBehaviour:
   - {fileID: 7968583891157489092, guid: 70fb189839c15da4b8165368f69c7812, type: 3}
   - {fileID: 93275833208775030, guid: 43de81badbc0e2f4da90d55a8f046549, type: 3}
   - {fileID: 2711820515575438873, guid: 8daba591700746b4bb61f1968b3231b5, type: 3}
+--- !u!1001 &1543841278
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 1271791891}
+    m_Modifications:
+    - target: {fileID: 2871341640327182716, guid: 1e480a0e912037b46897c3d1eb2dbb76, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2871341640327182716, guid: 1e480a0e912037b46897c3d1eb2dbb76, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2871341640327182716, guid: 1e480a0e912037b46897c3d1eb2dbb76, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2871341640327182716, guid: 1e480a0e912037b46897c3d1eb2dbb76, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: -0.00000004371139
+      objectReference: {fileID: 0}
+    - target: {fileID: 2871341640327182716, guid: 1e480a0e912037b46897c3d1eb2dbb76, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2871341640327182716, guid: 1e480a0e912037b46897c3d1eb2dbb76, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 2871341640327182716, guid: 1e480a0e912037b46897c3d1eb2dbb76, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2871341640327182716, guid: 1e480a0e912037b46897c3d1eb2dbb76, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2871341640327182716, guid: 1e480a0e912037b46897c3d1eb2dbb76, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2871341640327182716, guid: 1e480a0e912037b46897c3d1eb2dbb76, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5291070816562597203, guid: 1e480a0e912037b46897c3d1eb2dbb76, type: 3}
+      propertyPath: m_Name
+      value: teddy-bear-a
+      objectReference: {fileID: 0}
+    - target: {fileID: 5291070816562597203, guid: 1e480a0e912037b46897c3d1eb2dbb76, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: 1e480a0e912037b46897c3d1eb2dbb76, type: 3}
+--- !u!4 &1543841279 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 2871341640327182716, guid: 1e480a0e912037b46897c3d1eb2dbb76, type: 3}
+  m_PrefabInstance: {fileID: 1543841278}
+  m_PrefabAsset: {fileID: 0}
+--- !u!1 &1543841280 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 5291070816562597203, guid: 1e480a0e912037b46897c3d1eb2dbb76, type: 3}
+  m_PrefabInstance: {fileID: 1543841278}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1 &1548085631
 GameObject:
   m_ObjectHideFlags: 0

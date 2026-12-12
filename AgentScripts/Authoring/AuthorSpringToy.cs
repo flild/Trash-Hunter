@@ -73,8 +73,8 @@ public static class AuthorSpringToy
                 var ribbon = renderer as SkinnedMeshRenderer;
                 if (ribbon == null || ribbon.sharedMesh.blendShapeCount != 1)
                     throw new InvalidOperationException("The whole ribbon needs a compression blend shape.");
-                var spring = new SerializedObject(root.AddComponent<SpringToy>());
-                spring.FindProperty("ribbon").objectReferenceValue = ribbon;
+                var spring = new SerializedObject(root.AddComponent<SqueezableLoot>());
+                spring.FindProperty("mesh").objectReferenceValue = ribbon;
                 spring.ApplyModifiedPropertiesWithoutUndo();
             }
 
