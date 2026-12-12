@@ -796,6 +796,21 @@ Grab3D сообщает о процедурной генерации через 
   Использованы встроенные в GLB `fur_brown`, `plastic_beige`,
   `plastic_black` и `plastic_red`.
 
+## Камера наблюдения Lewie
+
+- [PSX Retro Props Pack](https://lewie-kowalski.itch.io/psx-retro-props-pack),
+  Lewie, itch.io upload 16841027. Архив `retro_props.zip`, SHA-256
+  `0adc4fc66c2840ded23006929580be7402b6aad98f6358e0384f34277f7350a3`.
+- Объект `CCTV_A` из `retro_props/Models/retro_props.fbx`, SHA-256
+  `53d75aa82710b077da5372961fba6454daa8de5ed02be137f00d32d2f2e162dd`.
+  Карта `retro_props/Textures/retro_props_texture/CCTV_A_Texture.png`, SHA-256
+  `500656288c88730d314a9c633746efc2a588977ae87185cb64671925c056afe0`.
+- [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Коммерческое
+  применение, изменение и распространение разрешены, атрибуция добровольная.
+  Лицензия указана на странице и в `retro_props/retro_props_lists.txt`.
+- ITM-430. Масштаб, наклон, поворотная голова, загрязнение стекла и крепление
+  адаптированы для `Assets/TrashHunter/Content/Models/Environment/WorkshopCamera/`.
+
 ## Обувная коробка 3DAssets.dev
 
 - 3D Assets, [Shoe box with lid off](https://3dassets.dev/assets/retail-store-fixtures-and-mall-shoe-box-open-36d5b45c),

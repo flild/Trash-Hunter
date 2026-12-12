@@ -1,0 +1,18 @@
+{
+  "asset_id": "WorkshopCamera",
+  "format": 1,
+  "source_blend": "Assets/TrashHunter/Content/Models/Environment/WorkshopCamera/Source~/WorkshopCamera.blend",
+  "fbx": "Assets/TrashHunter/Content/Models/Environment/WorkshopCamera/Export/WorkshopCamera.fbx",
+  "materials": [
+    "BracketSteel",
+    "GlassDeposit",
+    "WeatheredIvory"
+  ],
+  "textures": [
+    {
+      "source_name": "CCTV_A_Texture.png",
+      "project_path": "Assets/TrashHunter/Content/Models/Environment/WorkshopCamera/Textures/CCTV_A_Texture.png"
+    }
+  ],
+  "unity_note": "Unity .mat assets are created/configured during U-* integration; FBX material slots remain intact."
+}

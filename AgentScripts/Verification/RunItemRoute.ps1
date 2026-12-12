@@ -50,7 +50,7 @@ function Invoke-Pipeline {
 
 function Invoke-Entry {
     param([Parameter(Mandatory = $true)][string] $Entry, [int] $Timeout = 30)
-    $file = if ($Check.StartsWith('CheckGP') -or $Check -in 'CheckITM410','CheckITM420') { 'CheckPileRoute' } else { 'CheckItemRoute' }
+    $file = if ($Check.StartsWith('CheckGP') -or $Check -in 'CheckITM410','CheckITM420','CheckITM430') { 'CheckPileRoute' } else { 'CheckItemRoute' }
     Invoke-Pipeline @('script', 'run', '--', '--file', "AgentScripts/Verification/$file.cs", '--entry', "$Check.$Entry", '--timeout', "$Timeout")
 }
 
@@ -137,6 +137,9 @@ try {
             }
             if ($Check -eq 'CheckITM410' -and $phase -eq 'route') {
                 Invoke-Pipeline @('capture','game_view','--','--source','camera','--output-path',"$outputDirectory/shoe-box-open.png") | Out-Null
+            }
+            if ($Check -eq 'CheckITM430') {
+                Invoke-Pipeline @('capture','game_view','--','--source','camera','--output-path',"$outputDirectory/workshop-camera.png") | Out-Null
             }
             [IO.File]::WriteAllText($resultPath, ($result | ConvertTo-Json -Depth 50), (New-Object System.Text.UTF8Encoding($false)))
             [pscustomobject]@{ check = $Check; phase = $phase; passed = $result.result.passed; frames = $result.result.frames; folder = $result.result.folder; result = $resultPath }

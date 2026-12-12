@@ -70,6 +70,14 @@ public static class CheckITM420
     public static void Restore() => CheckPileRoute.Restore();
 }
 
+public static class CheckITM430
+{
+    public static object PrepareRoute() => CheckPileRoute.Prepare("SecondYard");
+    public static Task<object> RunRoute() => CheckPileRoute.Run("route", cameraPan: true);
+    public static Task<object> RunResume() => CheckPileRoute.Run("resume", cameraPan: true);
+    public static void Restore() => CheckPileRoute.Restore();
+}
+
 internal static class CheckPileRoute
 {
     private const string SaveDir = "TRASH_HUNTER_EDITOR_SAVE_DIR";
@@ -116,7 +124,7 @@ internal static class CheckPileRoute
     }
 
     public static async Task<object> Run(string phase, bool training = false, bool physical = false, bool english = false,
-        bool shoeBox = false, bool fuseBox = false)
+        bool shoeBox = false, bool fuseBox = false, bool cameraPan = false)
     {
         var folder = Environment.GetEnvironmentVariable(SaveDir);
         if (!Application.isPlaying || folder == null || !folder.StartsWith(Path.GetFullPath("Logs/ItemRoutes/GP010-"), StringComparison.OrdinalIgnoreCase))
@@ -193,6 +201,11 @@ internal static class CheckPileRoute
             await Tap(Key.Enter);
             await Frames(15);
             if (Cursor.lockState != CursorLockMode.Locked) await Click(1);
+            if (cameraPan)
+            {
+                await VerifyWorkshopCamera();
+                return Report();
+            }
             if (fuseBox)
             {
                 await VerifyFuseBox();
@@ -365,6 +378,67 @@ internal static class CheckPileRoute
                 var ok=aim.HasValue && Physics.Raycast(view.position,view.forward,out var hit,3f,Physics.DefaultRaycastLayers,
                     QueryTriggerInteraction.Ignore) && hit.collider==shape;
                 Check(ok, "Aim "+id+(ok?"":DescribeAimFailure(player,shape)+$" delta={mouse.delta.ReadValue()}"));
+            }
+
+            async Task VerifyWorkshopCamera()
+            {
+                var head = Object.FindObjectsByType<WorkshopCameraPan>().Single().transform;
+                var mount = head.parent.Find("Mount");
+                var shape = head.GetComponent<MeshCollider>();
+                var parts = head.parent.GetComponentsInChildren<MeshRenderer>();
+                Check(second && mount && shape.convex && shape.attachedRigidbody.isKinematic &&
+                    !head.parent.GetComponentInChildren<SearchItem>() && parts.Length == 2 &&
+                    parts.All(p => p.enabled && p.sharedMaterials.All(m => m && m.shader.name == "Universal Render Pipeline/Lit")) &&
+                    head.GetComponent<MeshRenderer>().sharedMaterials.Any(m => m.name == "WeatheredIvory" && m.GetTexture("_BaseMap")),
+                    "One mounted CCTV in SecondYard with textured URP housing and moving collision");
+                var pivot = head.position;
+                var fixedMount = mount.localToWorldMatrix;
+                var plate = mount.GetComponent<MeshRenderer>().bounds;
+                Check(Mathf.Abs(plate.max.x - 4.8f) < .001f && plate.min.y > 2.3f &&
+                    Vector3.Distance(pivot, new Vector3(4.455f, 2.55f, -2.5f)) < .001f,
+                    $"Bracket flush with wall, pivot {pivot:F3}");
+
+                var view = player.ViewCamera.transform;
+                player.Place((Transform)Field(session, "yardEntry"));
+                await Frames();
+                await AimAt(player, view.position + Vector3.forward);
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.W));
+                var deadline = Time.time + 3f;
+                await Wait.Until(() => player.transform.position.z >= -1.75f || Time.time >= deadline);
+                var pressed = keyboard.wKey.isPressed;
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState());
+                await Frames();
+                Check(pressed && player.transform.position.z >= -1.75f && Mathf.Abs(player.transform.position.x - 3.5f) < .2f,
+                    $"Walk past camera from gate to {player.transform.position}, W={pressed}");
+                await AimAt(player, shape.bounds.center);
+                var visible = Physics.Raycast(view.position, view.forward, out var hit, 3f,
+                    Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore) && hit.collider == shape;
+                Check(visible, "First hit is camera head" + (visible ? "" : DescribeAimFailure(player, shape)
+                    + $" delta={mouse.delta.ReadValue()} actual={hit.collider}"));
+                var prompt = (UnityEngine.UI.Text)Field(Object.FindAnyObjectByType<SearchHud>(), "prompt");
+                var before = File.ReadAllText(slot);
+                Check(!prompt.enabled && Field(session, "aimedItem") == null, "No action prompt or item focus");
+                await Click(1);
+                Check(File.ReadAllText(slot) == before && Field(session, "held") == null && !prompt.enabled,
+                    "Click leaves slot and hand unchanged");
+
+                // The FBX lens faces local -Y before the import axis conversion.
+                float Yaw() => Vector3.SignedAngle(head.parent.forward, -head.up, Vector3.up);
+                var min = 180f;
+                var max = -180f;
+                var end = Time.time + 10.2f;
+                await Wait.Until(() =>
+                {
+                    min = Mathf.Min(min, Yaw());
+                    max = Mathf.Max(max, Yaw());
+                    if (mount.localToWorldMatrix != fixedMount || Vector3.Distance(pivot, head.position) > .001f ||
+                        shape.bounds.max.x >= 4.8f || shape.bounds.min.y < 2.5f)
+                        throw new InvalidOperationException($"CCTV mount, pivot or clearance changed: {head.position}, {shape.bounds}");
+                    return Time.time >= end;
+                }, timeoutMs: 25000);
+                Check(Mathf.Abs(min + 40f) < 1f && Mathf.Abs(max - 40f) < 1f,
+                    $"Fixed mount and pivot, sweep {min:F1} to {max:F1} degrees clear of wall and path");
+                await AimAt(player, pivot + Vector3.up * .08f);
             }
 
             async Task VerifyFuseBox()

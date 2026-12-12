@@ -14,6 +14,11 @@
 | `docs/relay/item-models/CONTEXT.md` | Решения и порядок подключения. |
 | `docs/relay/item-models/HANDOFF.md` | Текущая передача этапа. |
 | `docs/relay/item-models/FILES.md` | Этот учёт и режим уборки. |
+| `Logs/ITM-430/` | Разбор CCTV A/B, подготовка модели и два контрольных рендера Blender. |
+| `Logs/ItemRoutes/CheckITM430-b36a208466654a0a8299c13ad1892dad/` | Журнал первой проверки ITM-430 с истечением времени ожидания. |
+| `Logs/ItemRoutes/GP010-3145f9c1472f4999b9c443eb6d8b466f/` | Слот первой проверки ITM-430. |
+| `Logs/ItemRoutes/CheckITM430-1c02a3b77bca4a04b2d37b986a378559/` | Итоговые журнал, JSON и игровой кадр ITM-430. |
+| `Logs/ItemRoutes/GP010-72054218df884107a371fd26c2124d67/` | Изолированный слот итогового маршрута ITM-430. |
 | `Logs/ITM-420/` | Копия GLB и диагностика размещения и импорта щитка. |
 | `Logs/ItemRoutes/CheckITM420-41b24cbee81348d796a6ef4ea1fee8b8/` | Первый маршрут и кадры до уточнения UV и размещения номера. |
 | `Logs/ItemRoutes/GP010-9de3b60ee7a54483abae004ccb4d10c6/` | Слот первого прогона ITM-420. |
