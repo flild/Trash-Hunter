@@ -33,6 +33,7 @@ namespace TrashHunter
         private SqueezableLoot inspectedSqueeze;
         private SearchItem aimedItem;
         private SearchItem highlightedItem;
+        private SearchFeedback feedback;
         private MaterialPropertyBlock aimProperties;
         private SearchItem movingInBag;
         private readonly Dictionary<string, Vector3> drops = new();
@@ -59,6 +60,7 @@ namespace TrashHunter
         private float blockedUntil;
         private float exitBlockedUntil;
         private float holdDistance;
+        private Vector3? localGrip;
         private int returnExpedition;
 
         internal Transform SearchEntry => yardEntry != null ? yardEntry : outside;
@@ -99,8 +101,11 @@ namespace TrashHunter
             hud.Bag.SetStrings(strings);
             BindSearchItems(catalog);
             aimProperties = new MaterialPropertyBlock();
+            feedback = gameObject.AddComponent<SearchFeedback>();
+            feedback.Initialize(player.ViewCamera.transform);
             foreach (var item in items)
             {
+                item.SetFeedback(feedback);
                 var name = ItemName(item);
                 aimLabels.Add(item, item.IsPackage ? string.Format(strings.Get("package.openAim"), name)
                     : strings.Get($"item.{item.Id}.aim", name));
@@ -153,6 +158,7 @@ namespace TrashHunter
             if (state.Snapshot.pileGeneratorVersion >= SearchPile.ProfileVersion)
                 PileSupport.Install(containerFloor, state.Snapshot.hasParcel, state.Snapshot.pileSeed);
             held = null;
+            localGrip = null;
             starterBag.gameObject.SetActive(!state.HasBag);
             foreach (var item in items)
             {
@@ -246,7 +252,7 @@ namespace TrashHunter
                 return;
             }
 
-            if (toggleBag && state.HasBag)
+            if (toggleBag && state.HasBag && held?.IsPackage != true)
             {
                 EndInspection();
                 bagOpen = true;
@@ -260,7 +266,7 @@ namespace TrashHunter
             }
 
             Vector2 delta = mouse == null ? Vector2.zero : mouse.delta.ReadValue();
-            if (keyboard?.qKey.wasPressedThisFrame == true && held != null)
+            if (keyboard?.qKey.wasPressedThisFrame == true && held != null && !held.IsPackage)
             {
                 if (inspecting)
                     EndInspection();
@@ -341,7 +347,8 @@ namespace TrashHunter
 
             var hit = AimHit();
             var target = held == null && hit.collider != null ? hit.collider.GetComponent<SearchItem>() : null;
-            if (target != null && !target.IsPackage && player.IsSupportedBy(hit.collider))
+            var emptyPackage = target != null && target.IsPackage && state.IsPackageEmpty(target.Id);
+            if (target != null && (!target.IsPackage || emptyPackage) && player.IsSupportedBy(hit.collider))
                 target = null;
             if (held != null && mouse != null)
             {
@@ -359,16 +366,31 @@ namespace TrashHunter
                 else if (!awaitingGrip && held.HeldInWorld && Time.unscaledTime >= blockedUntil)
                     ReleaseHand(false);
             }
-            else if (target != null && mouse?.leftButton.wasPressedThisFrame == true)
+            else if (target != null)
             {
-                if (target.IsPackage)
-                    SpillPackage(target);
-                else
-                    TakeInHand(target);
+                if (emptyPackage && target.IsCarton && !target.IsCrushed && keyboard?.rKey.wasPressedThisFrame == true)
+                {
+                    CaptureWorld();
+                    if (state.CrushCarton(target.Id))
+                    {
+                        target.SetCrushed(true);
+                        feedback.Impact(target, hit.point, hit.normal, 2f);
+                    }
+                }
+                else if (mouse?.leftButton.wasPressedThisFrame == true)
+                {
+                    if (target.IsPackage && !emptyPackage)
+                        SpillPackage(target);
+                    else if (TakeInHand(target))
+                    {
+                        localGrip = target.transform.InverseTransformPoint(hit.point);
+                        holdDistance = Mathf.Clamp(hit.distance, target.MinimumHoldDistance, itemReach);
+                    }
+                }
             }
 
             aimedItem = held == null ? target : null;
-            var action = aimedItem != null ? AimLabel(aimedItem) : string.Empty;
+            var action = aimedItem != null ? AimLabel(aimedItem, emptyPackage) : string.Empty;
             if (Time.unscaledTime < blockedUntil)
                 action = strings.Get("search.blockedPlacement");
             var nearby = atExit
@@ -379,8 +401,12 @@ namespace TrashHunter
                 action = nearby;
                 nearby = string.Empty;
             }
-            var controls = strings.Get(held == null ? "search.controlsWithBag" : awaitingGrip
-                ? "search.storedHandControls" : "search.holdControls");
+            var controlsKey = "search.controlsWithBag";
+            if (held != null)
+                controlsKey = held.IsPackage
+                    ? (awaitingGrip ? "package.resumeGrip" : "package.holdControls")
+                    : (awaitingGrip ? "search.storedHandControls" : "search.holdControls");
+            var controls = strings.Get(controlsKey);
             if (canPaint && held != null)
                 controls += "\n" + strings.Get("paint.equip");
             hud.Show(action, controls, true, aimedItem, nearby);
@@ -501,15 +527,11 @@ namespace TrashHunter
         private string ItemName(SearchItem item) =>
             strings.ItemName(item.Id, item.DisplayName);
 
-        private string AimLabel(SearchItem item)
+        private string AimLabel(SearchItem item, bool emptyPackage)
         {
-            if (item.IsPackage && state.IsPackageOpen(item.Id))
-            {
-                foreach (var content in items)
-                    if (state.IsInPackage(content.Id, item.Id))
-                        return aimLabels[item];
-                return strings.Get("package.empty");
-            }
+            if (emptyPackage)
+                return string.Format(strings.Get(item.IsCarton && !item.IsCrushed ? "package.emptyCartonAim" :
+                    "package.emptyAim"), ItemName(item));
             return aimLabels[item];
         }
 
@@ -900,6 +922,7 @@ namespace TrashHunter
                 return false;
             item.TakeInHand(state.HeldInWorld);
             held = item;
+            localGrip = null;
             awaitingGrip = !held.HeldInWorld;
             holdDistance = item.MinimumHoldDistance;
             blockedUntil = 0f;
@@ -909,6 +932,7 @@ namespace TrashHunter
         private void ClearHand()
         {
             held = null;
+            localGrip = null;
             awaitingGrip = false;
             blockedUntil = 0f;
         }
@@ -953,15 +977,15 @@ namespace TrashHunter
 
         private void FixedUpdate()
         {
-            if (held == null || mode != Mode.Search || inspecting || bagOpen || !scenes.HasControl ||
+            if (held == null || awaitingGrip || mode != Mode.Search || inspecting || bagOpen || !scenes.HasControl ||
                 Cursor.lockState != CursorLockMode.Locked ||
                 (!held.HeldInWorld && Mouse.current?.leftButton.isPressed != true))
                 return;
 
             var view = player.ViewCamera.transform;
-            var target = HoldTarget(view, holdDistance);
+            var target = localGrip.HasValue ? view.position + view.forward * holdDistance : HoldTarget(view, holdDistance);
             if (TryMaterializeHand(view, target) && !player.IsSupportedBy(held.Shape))
-                held.PullTo(target);
+                held.PullTo(target, localGrip);
         }
 
         private static Vector3 HoldTarget(Transform view, float distance) =>

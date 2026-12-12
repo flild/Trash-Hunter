@@ -47,6 +47,8 @@ namespace TrashHunter
         private Vector3 inspectionPosition;
         private Quaternion inspectionRotation;
         private Renderer[] highlightRenderers;
+        private Vector3? uncrushedScale;
+        private SearchFeedback feedback;
 
         public string Id => itemId;
         public string DisplayName => Definition.Name;
@@ -61,12 +63,36 @@ namespace TrashHunter
         internal LootDefinition Definition => entry?.Definition ??
             new LootDefinition(displayName, tier, baseValue, conditionDiscount, saleCondition, bagSize);
         internal bool IsPackage => InitialContents is { Length: > 0 };
+        internal bool IsCarton => Id == "parcel-a";
+        internal bool IsCrushed { get; private set; }
         internal SearchItem[] InitialContents => boundContents ?? packageContents;
         internal bool OptionalLayout => entry?.optionalLayout == true;
         internal LootCatalog.Entry Entry => entry;
         internal bool LegacyLayoutOnly => entry?.legacyLayoutOnly ?? legacyLayoutOnly;
 
         internal void ShowBrandOn(GameObject view) => ItemBrandMount.Show(view, brandId, dirt, entry.brandMarkingUnreadable);
+
+        internal void SetFeedback(SearchFeedback effects) => feedback = effects;
+
+        private void OnCollisionEnter(Collision collision)
+        {
+            if (feedback == null || collision.contactCount == 0)
+                return;
+            var contact = collision.GetContact(0);
+            var speed = Mathf.Abs(Vector3.Dot(contact.normal, collision.relativeVelocity));
+            if (speed >= 0.7f)
+                feedback.Impact(this, contact.point, contact.normal, speed);
+        }
+
+        private void OnCollisionStay(Collision collision)
+        {
+            if (feedback == null || !HeldInWorld || collision.contactCount == 0)
+                return;
+            var contact = collision.GetContact(0);
+            var slide = Vector3.ProjectOnPlane(body.GetPointVelocity(contact.point), contact.normal).sqrMagnitude;
+            if (slide > 0.49f)
+                feedback.Dust(contact.point, contact.normal, 0.25f);
+        }
 
         internal void Bind(LootCatalog.Entry definition, IReadOnlyDictionary<string, SearchItem> views)
         {
@@ -145,7 +171,10 @@ namespace TrashHunter
             }
 
             if (IsPackage)
+            {
                 ShowPackageOpened(state.IsPackageOpen(Id));
+                SetCrushed(item.crushed);
+            }
 
             if (secondLayoutFinish != null && GameState.LayoutIndex(state.Expedition) == 1)
                 foreach (var renderer in lampShell)
@@ -168,6 +197,21 @@ namespace TrashHunter
         {
             packageClosure.SetActive(!opened);
             packageInterior.SetActive(opened);
+        }
+
+        internal void SetCrushed(bool crushed)
+        {
+            if (IsCrushed == crushed)
+                return;
+
+            uncrushedScale ??= transform.localScale;
+            var scale = uncrushedScale.Value;
+            if (crushed)
+                scale.y *= 0.17f;
+            transform.localScale = scale;
+            IsCrushed = crushed;
+            if (!body.isKinematic)
+                body.WakeUp();
         }
 
         public void Record(GameState state)
@@ -193,12 +237,16 @@ namespace TrashHunter
             HeldInWorld = true;
         }
 
-        internal void PullTo(Vector3 target)
+        internal void PullTo(Vector3 target, Vector3? localGrip)
         {
             var speed = Mathf.Clamp(5f / Mathf.Sqrt(body.mass), 0.75f, 5f);
-            var desiredVelocity = Vector3.ClampMagnitude((target - body.worldCenterOfMass) * 7f, speed);
-            var force = body.mass * ((desiredVelocity - body.linearVelocity) * 12f - Physics.gravity);
-            body.AddForce(Vector3.ClampMagnitude(force, MaximumPullForce), ForceMode.Force);
+            var grip = localGrip.HasValue ? transform.TransformPoint(localGrip.Value) : body.worldCenterOfMass;
+            var desiredVelocity = Vector3.ClampMagnitude((target - grip) * 7f, speed);
+            var lift = Vector3.ClampMagnitude(-body.mass * Physics.gravity, MaximumPullForce);
+            var gripForce = body.mass * (desiredVelocity - body.GetPointVelocity(grip)) * 12f;
+            body.AddForce(lift, ForceMode.Force);
+            body.AddForceAtPosition(Vector3.ClampMagnitude(gripForce, MaximumPullForce - lift.magnitude),
+                grip, ForceMode.Force);
         }
 
         internal Quaternion InspectionStartRotation()

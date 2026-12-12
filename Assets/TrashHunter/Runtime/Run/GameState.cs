@@ -172,6 +172,29 @@ namespace TrashHunter
             return index >= 0 && current.world[index].package == package;
         }
 
+        internal bool IsPackageEmpty(string id) =>
+            IsPackageOpen(id) && !HasPackageContents(current.world, id);
+
+        private static bool HasPackageContents(WorldItem[] world, string id)
+        {
+            foreach (var item in world)
+                if (item.package == id)
+                    return true;
+            return false;
+        }
+
+        internal bool CrushCarton(string id)
+        {
+            var index = FindWorldItem(id);
+            if (id != "parcel-a" || !HasBag || HeldItemId != null || index < 0 ||
+                current.world[index].crushed || !IsPackageEmpty(id))
+                return false;
+
+            var next = current.Copy();
+            next.world[index].crushed = true;
+            return Publish(next);
+        }
+
         internal bool OpenPackage(string id, IReadOnlyDictionary<string, Vector3> drops)
         {
             var index = FindWorldItem(id);
@@ -199,7 +222,8 @@ namespace TrashHunter
         internal bool Take(string id)
         {
             var index = FindWorldItem(id);
-            if (!HasBag || HeldItemId != null || index < 0 || catalog.PackageKeys.Contains(id))
+            if (!HasBag || HeldItemId != null || index < 0 ||
+                catalog.PackageKeys.Contains(id) && !IsPackageEmpty(id))
                 return false;
 
             if (!string.IsNullOrEmpty(current.world[index].package))
@@ -217,7 +241,7 @@ namespace TrashHunter
         internal bool Pack(BagPlacement placement)
         {
             var index = FindWorldItem(HeldItemId);
-            if (index < 0 || bag.Check(placement) != BagFit.Fits)
+            if (index < 0 || catalog.PackageKeys.Contains(HeldItemId) || bag.Check(placement) != BagFit.Fits)
                 return false;
 
             var next = current.Copy();
@@ -716,7 +740,11 @@ namespace TrashHunter
                     return false;
                 var isPackage = catalog.PackageKeys.Contains(item.key);
                 var nested = !string.IsNullOrEmpty(item.package);
-                if (isPackage && (item.key == data.held || item.packed || nested) ||
+                var heldPackage = isPackage && item.key == data.held;
+                if (isPackage && (item.packed || nested) ||
+                    heldPackage && (!item.opened || !data.heldInWorld || data.heldRotated ||
+                                    HasPackageContents(data.world, item.key)) ||
+                    item.crushed && (item.key != "parcel-a" || !item.opened || HasPackageContents(data.world, item.key)) ||
                     item.opened && (!isPackage || !data.hasBag))
                     return false;
                 if (item.opened)

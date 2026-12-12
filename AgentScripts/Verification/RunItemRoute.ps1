@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true)]
-    [ValidatePattern('^Check(?:ITM\d{3,}(?:[A-Z][A-Za-z]*)?|GP010(?:Yard|Workshop|Training))$')]
+    [ValidatePattern('^Check(?:ITM\d{3,}(?:[A-Z][A-Za-z]*)?|GP010(?:Yard|Workshop|Training)|GP020(?:Workshop|English))$')]
     [string] $Check,
 
     [ValidateSet('route', 'resume')]
@@ -50,7 +50,7 @@ function Invoke-Pipeline {
 
 function Invoke-Entry {
     param([Parameter(Mandatory = $true)][string] $Entry, [int] $Timeout = 30)
-    $file = if ($Check.StartsWith('CheckGP010')) { 'CheckPileRoute' } else { 'CheckItemRoute' }
+    $file = if ($Check.StartsWith('CheckGP')) { 'CheckPileRoute' } else { 'CheckItemRoute' }
     Invoke-Pipeline @('script', 'run', '--', '--file', "AgentScripts/Verification/$file.cs", '--entry', "$Check.$Entry", '--timeout', "$Timeout")
 }
 

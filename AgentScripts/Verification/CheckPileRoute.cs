@@ -39,6 +39,21 @@ public static class CheckGP010Training
     public static void Restore() => CheckPileRoute.Restore();
 }
 
+public static class CheckGP020Workshop
+{
+    public static object PrepareRoute() => CheckPileRoute.Prepare("SecondYard");
+    public static Task<object> RunRoute() => CheckPileRoute.Run("route", physical: true);
+    public static Task<object> RunResume() => CheckPileRoute.Run("resume", physical: true);
+    public static void Restore() => CheckPileRoute.Restore();
+}
+
+public static class CheckGP020English
+{
+    public static object PrepareRoute() => CheckPileRoute.Prepare("SecondYard", "en");
+    public static Task<object> RunRoute() => CheckPileRoute.Run("route", english: true);
+    public static void Restore() => CheckPileRoute.Restore();
+}
+
 internal static class CheckPileRoute
 {
     private const string SaveDir = "TRASH_HUNTER_EDITOR_SAVE_DIR";
@@ -46,7 +61,7 @@ internal static class CheckPileRoute
     private const string RestoreKey = "TrashHunter.PileRoute.Environment";
     private const BindingFlags Members = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
 
-    public static object Prepare(string scene)
+    public static object Prepare(string scene, string locale = "ru")
     {
         if (EditorApplication.isPlayingOrWillChangePlaymode ||
             Environment.GetCommandLineArgs().Any(arg => arg is "-trash-hunter-save-dir" or "-trash-hunter-locale"))
@@ -64,7 +79,7 @@ internal static class CheckPileRoute
         if (scene != null)
             File.Copy($"AgentScripts/Fixtures/gp010-{scene}.json", Path.Combine(folder, "slot.json"));
         Environment.SetEnvironmentVariable(SaveDir, folder);
-        Environment.SetEnvironmentVariable(Locale, "ru");
+        Environment.SetEnvironmentVariable(Locale, locale);
         EditorSceneManager.playModeStartScene = AssetDatabase.LoadAssetAtPath<SceneAsset>("Assets/TrashHunter/Scenes/Startup.unity");
         return new { folder, scene };
     }
@@ -84,7 +99,7 @@ internal static class CheckPileRoute
         SessionState.EraseString(RestoreKey);
     }
 
-    public static async Task<object> Run(string phase, bool training = false)
+    public static async Task<object> Run(string phase, bool training = false, bool physical = false, bool english = false)
     {
         var folder = Environment.GetEnvironmentVariable(SaveDir);
         if (!Application.isPlaying || folder == null || !folder.StartsWith(Path.GetFullPath("Logs/ItemRoutes/GP010-"), StringComparison.OrdinalIgnoreCase))
@@ -167,9 +182,16 @@ internal static class CheckPileRoute
                     "Evidence still packed");
                 Check(rows.Any(row=>(string)row["key"]=="sack-a" && (bool)row["opened"]) &&
                     rows.All(row=>string.IsNullOrEmpty((string)row["package"])), "No respawn in open shells");
+                if (physical)
+                {
+                    var carton = items["parcel-a"];
+                    Check((bool)rows.Single(row => (string)row["key"] == carton.Id)["crushed"] &&
+                        carton.transform.localScale.y < 0.20f, "Crushed carton shape restored");
+                }
                 await Aim("sack-a");
                 await Click(1);
-                Check(Read(slot)["revision"].Value<long>() == saved["revision"].Value<long>(), "No second spill");
+                Check(Read(slot)["world"].Select(row => (string)row["key"]).SequenceEqual(rows.Select(row => (string)row["key"])) &&
+                    Read(slot)["world"].All(row => string.IsNullOrEmpty((string)row["package"])), "No second spill");
                 await Tap(Key.E);
                 Check(player.transform.position.z < 0, "Climbed out");
                 await ReturnHome();
@@ -178,6 +200,18 @@ internal static class CheckPileRoute
             }
             Check(state.Bag.TryGetPlacement("dial-a",out _) && (int)saved["pileGeneratorVersion"] == (second?8:40),
                 "Previous pile with one packed item");
+            if (english)
+            {
+                await Aim("parcel-a");
+                Check(VisibleText("LMB  Open"), "EN full carton action");
+                await Click(1);
+                await Frames(20);
+                await Aim("parcel-a");
+                Check(VisibleText("R  Crush"), "EN empty carton action");
+                await Tap(Key.R);
+                Check(VisibleText("LMB  Drag") && !VisibleText("R  Crush"), "EN flattened carton action");
+                return Report();
+            }
             await Tap(Key.E);
             await ReturnHome();
             // Stage the progress flags at home, then use normal departure and all normal search actions.
@@ -204,23 +238,85 @@ internal static class CheckPileRoute
             Check(support && support.childCount > 0 && support.GetComponentsInChildren<MeshRenderer>()
                 .Count(r=>r.enabled && r.GetComponent<MeshFilter>().sharedMesh != null)==support.childCount,
                 "All support pieces rendered");
-            await Sample(session,state,player,items,second,checks);
+            if (!physical)
+                await Sample(session,state,player,items,second,checks);
             await Frames(30);
             if (!second) await Pack("turntable-rp07",0,0);
             await Pack(evidence,second?0:2,0);
+            var beforeClearing = physical ? await MeasureFrames() : "";
             foreach (var shell in second ? new[]{"parcel-a","sack-a"} : new[]{"sack-a"})
             {
+                if (physical && shell == "parcel-a")
+                {
+                    var carton = items[shell];
+                    var fullSlot = File.ReadAllText(slot);
+                    await Aim(shell);
+                    await Tap(Key.R);
+                    Check(File.ReadAllText(slot) == fullSlot && VisibleText("ЛКМ  Открыть"),
+                        "Full carton offers opening and ignores crush");
+                    var bounds = carton.GetComponent<Collider>().bounds;
+                    var lid = new GameObject("GP020 blocked spill");
+                    try
+                    {
+                        lid.transform.position = new Vector3(bounds.center.x, bounds.max.y + 0.13f, bounds.center.z);
+                        lid.AddComponent<BoxCollider>().size = new Vector3(bounds.size.x, 0.14f, bounds.size.z);
+                        Physics.SyncTransforms();
+                        await Aim(shell);
+                        await Click(1);
+                        Check(File.ReadAllText(slot) == fullSlot, "Blocked spill preserves full carton and revision");
+                    }
+                    finally { Object.Destroy(lid); }
+                    await Frames();
+                }
                 await Aim(shell);
                 await Click(1);
                 await Frames(20);
                 var after = Read(slot)["world"];
                 Check(after.Any(row=>(string)row["key"]==shell && (bool)row["opened"]) &&
                     after.All(row=>(string)row["package"]!=shell), shell+" opened");
+                if (physical && shell == "parcel-a")
+                {
+                    await Aim(shell);
+                    var carton = items[shell];
+                    var fullHeight = carton.transform.localScale.y;
+                    var openSlot = File.ReadAllText(slot);
+                    using (new FileStream(Path.Combine(folder, "slot.pending"), FileMode.Create, FileAccess.Write, FileShare.None))
+                        await Tap(Key.R);
+                    Check(carton.transform.localScale.y == fullHeight && File.ReadAllText(slot) == openSlot,
+                        "Failed write leaves open carton unchanged");
+                    await Aim(shell);
+                    await Tap(Key.R);
+                    Check(carton.transform.localScale.y < fullHeight * 0.2f &&
+                        (bool)Read(slot)["world"].Single(row => (string)row["key"] == shell)["crushed"],
+                        "Smaller carton collider and mesh persisted together");
+                    await Aim(shell);
+                    var revision = Read(slot)["revision"].Value<long>();
+                    await Tap(Key.R);
+                    Check(Read(slot)["revision"].Value<long>() == revision, "Crush is idempotent");
+                }
             }
             var released = Read(slot)["world"].Where(row=>(string)row["originalPackage"]=="sack-a").ToArray();
             var single = released.Select(row=>items[(string)row["key"]]).FirstOrDefault(i=>
                 i.Placement(0,0,false).Width*i.Placement(0,0,false).Height==1);
             if (single!=null) await Pack(single.Id,2,second?0:1);
+            if (physical)
+            {
+                await Aim("sack-a");
+                InputSystem.QueueStateEvent(mouse, new MouseState { buttons = 1 });
+                await Frames();
+                Check(state.HeldItemId == "sack-a" && VisibleText("ПКМ  Бросить"), "Grab empty sack");
+                await Tap(Key.Tab);
+                Check(!Object.FindAnyObjectByType<SearchHud>().Bag.gameObject.activeSelf,
+                    "Empty shell cannot be placed in the bag");
+                InputSystem.QueueStateEvent(mouse, new MouseState { buttons = 3 });
+                await Frames();
+                Check(state.HeldItemId == null && Read(slot)["world"].All(row =>
+                    string.IsNullOrEmpty((string)row["package"])), "Throw empty sack without spawning contents");
+                InputSystem.QueueStateEvent(mouse, new MouseState());
+                await Frames();
+                await VerifyObstruction();
+                checks.Add($"90 frame samples each. Before clearing {beforeClearing}. After clearing {await MeasureFrames()}.");
+            }
             Check(state.Error == null && state.Bag.Count >= (second?1:2), "Partial pile saved");
             return Report();
 
@@ -242,6 +338,95 @@ internal static class CheckPileRoute
                 var ok=aim.HasValue && Physics.Raycast(view.position,view.forward,out var hit,3f,Physics.DefaultRaycastLayers,
                     QueryTriggerInteraction.Ignore) && hit.collider==shape;
                 Check(ok, "Aim "+id+(ok?"":DescribeAimFailure(player,shape)+$" delta={mouse.delta.ReadValue()}"));
+            }
+
+            bool VisibleText(string text) => Object.FindAnyObjectByType<SearchHud>()
+                .GetComponentsInChildren<UnityEngine.UI.Text>().Any(label => label.text.Contains(text));
+
+            async Task<string> MeasureFrames()
+            {
+                var milliseconds = new float[90];
+                for (var i = 0; i < milliseconds.Length; i++)
+                {
+                    await Frames(1);
+                    milliseconds[i] = Time.unscaledDeltaTime * 1000;
+                }
+                Array.Sort(milliseconds);
+                return $"median {milliseconds[45]:F2} ms, p95 {milliseconds[85]:F2} ms, max {milliseconds[89]:F2} ms";
+            }
+
+            async Task VerifyObstruction()
+            {
+                var playerMarker = new GameObject("GP020 player pose");
+                var platform = new GameObject("GP020 verification platform");
+                var cabinet = items["cabinet-a"];
+                var crate = items["crate-a"];
+                var find = released.Select(row => items[(string)row["key"]]).First(item => item.gameObject.activeSelf);
+                var props = new[] { cabinet, crate, find };
+                var poses = props.Select(item => (item.transform.position, item.transform.rotation)).ToArray();
+                var deck = new Vector3(40, 10, 40);
+                playerMarker.transform.SetPositionAndRotation(player.transform.position, player.transform.rotation);
+                platform.transform.position = deck + Vector3.down * 0.1f;
+                platform.AddComponent<BoxCollider>().size = new Vector3(8, 0.2f, 8);
+                try
+                {
+                    var stand = new GameObject("GP020 aiming position");
+                    stand.transform.position = deck + new Vector3(0, 0.03f, -1.7f);
+                    player.Place(stand.transform);
+                    Object.Destroy(stand);
+                    cabinet.Place(deck + new Vector3(0, cabinet.HalfSize.y + 0.03f, -0.14f), Quaternion.identity);
+                    crate.Place(deck + new Vector3(1.8f, crate.HalfSize.y + 1.05f, 0.2f), Quaternion.identity);
+                    find.Place(deck + new Vector3(0, find.HalfSize.y + 0.03f, 0.62f), Quaternion.identity);
+                    Physics.SyncTransforms();
+                    await AimAt(player, find.GetComponent<Collider>().bounds.center);
+                    var view = player.ViewCamera.transform;
+                    var collider = cabinet.GetComponent<Collider>();
+                    Check(Physics.Raycast(view.position, view.forward, out var hit, 3f) && hit.collider == collider,
+                        "Cabinet is first hit in front of the hidden find");
+                    var voices = session.GetComponentsInChildren<AudioSource>();
+                    var dust = session.GetComponentInChildren<ParticleSystem>();
+                    await Wait.Until(() => voices.Any(source => source.clip && source.clip.name == "Hollow wood"));
+                    Check(voices.Any(source => source.clip && source.clip.name == "Hollow wood" && source.spatialBlend == 1f) &&
+                        dust.particleCount > 0 && dust.GetComponent<ParticleSystemRenderer>().sharedMaterial.shader.isSupported,
+                        "Wood collision played a spatial clip and emitted particles using the URP material");
+
+                    var bounds = collider.bounds;
+                    await AimAt(player, new Vector3(bounds.min.x + 0.10f, bounds.max.y - 0.08f, bounds.center.z));
+                    var origin = cabinet.transform.position;
+                    var rotation = cabinet.transform.rotation;
+                    InputSystem.QueueStateEvent(mouse, new MouseState { buttons = 1 });
+                    await Frames();
+                    Check(state.HeldItemId == "cabinet-a", "Grabbed cabinet near its upper edge");
+                    await AimAt(player, deck + new Vector3(-2.0f, 2.6f, 0.4f));
+                    var until = Time.time + 1.15f;
+                    await Wait.Until(() => Time.time >= until);
+                    var moved = cabinet.transform.position - origin;
+                    var angle = Quaternion.Angle(rotation, cabinet.transform.rotation);
+                    Check(Mathf.Abs(moved.x) > 0.32f && moved.y > 0.06f && angle > 12f,
+                        $"Massive obstacle lifted and tilted. Delta {moved}, angle {angle:F1}");
+                    InputSystem.QueueStateEvent(mouse, new MouseState());
+                    await Frames();
+                    await Aim(find.Id);
+                    InputSystem.QueueStateEvent(mouse, new MouseState { buttons = 1 });
+                    await Frames();
+                    Check(state.HeldItemId == find.Id, "Freed find can be grabbed");
+                    InputSystem.QueueStateEvent(mouse, new MouseState());
+                    await Frames();
+                    await Wait.Until(() => voices.Any(source => source.clip && source.clip.name == "Sheet metal"));
+                    Check(voices.Any(source => source.clip && source.clip.name == "Sheet metal" && source.spatialBlend == 1f),
+                        "Cabinet collision chose a distinct spatial metal clip");
+                }
+                finally
+                {
+                    for (var i = 0; i < props.Length; i++)
+                        props[i].Place(poses[i].position, poses[i].rotation);
+                    player.Place(playerMarker.transform);
+                    Object.Destroy(playerMarker);
+                    Object.Destroy(platform);
+                }
+                await Frames();
+                var save = session.GetType().GetMethod("SaveWorld", Members);
+                Check((bool)save.Invoke(session, null), "Restored route poses written after verification fixture");
             }
 
             async Task Pack(string id,int x,int y)
