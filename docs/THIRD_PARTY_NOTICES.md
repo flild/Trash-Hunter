@@ -837,3 +837,14 @@ Lewie, itch.io upload 16841027. [CC0 1.0](https://creativecommons.org/publicdoma
 |---|---|
 | `retro_props.zip` | `0adc4fc66c2840ded23006929580be7402b6aad98f6358e0384f34277f7350a3` |
 | `retro_props/Models/retro_props.fbx` | `53d75aa82710b077da5372961fba6454daa8de5ed02be137f00d32d2f2e162dd` |
+
+## Канистра из PSX Industrial Props Vol. 1
+
+**Big Fat Caracal, версия 1.0.0.** ITM-450 использует геометрию `glb/gas_can.glb`
+из `psx-industrial-props-v1.0.0-cc0.zip`. Изменены форма корпуса и ручки,
+добавлены крышка, собственные UV и текстура. По `LICENSE_CC0.txt` действует
+[CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Атрибуция
+добровольная. [Страница автора](https://bigfatcaracal.itch.io/psx-industrial-props-vol-1).
+
+- SHA-256 архива `7521f8c62924d2b2e8cb6f2ddfcb97258916dd0a941f395c65df09341dacbdcb`.
+- SHA-256 GLB `ce2facf7f7929057f9ca48bae97b703c64ae4987d1a8f0f8e20637b6b4395170`.

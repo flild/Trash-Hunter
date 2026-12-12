@@ -72,6 +72,8 @@ namespace TrashHunter
                 return;
 
             nextDeposit = Time.time + .05f;
+            if (TryGetComponent<FuelTrail>(out var trail))
+                trail.Extinguish(hit.point);
             for (var i = 0; i < 4; i++)
             {
                 var offset = Vector3.ProjectOnPlane(Random.insideUnitSphere, hit.normal) * .15f;

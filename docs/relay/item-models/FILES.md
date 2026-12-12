@@ -14,6 +14,21 @@
 | `docs/relay/item-models/CONTEXT.md` | Решения и порядок подключения. |
 | `docs/relay/item-models/HANDOFF.md` | Текущая передача этапа. |
 | `docs/relay/item-models/FILES.md` | Этот учёт и режим уборки. |
+| `Logs/ItemRoutes/CheckGP010Yard-51f4c436126746a1b889226a88f083e8/` | Проверка стартового двора до правки активности моделей, ITM-450. |
+| `Logs/ItemRoutes/GP010-04ee55ee2553409cac689a4e071ed25a/` | Изолированный слот стартового двора ITM-450. |
+| `Logs/ItemRoutes/CheckITM450-c1ccf137b0d74a5d9e9acf54d8f6d294/` | Итоговая проверка канистры после добавления ItemTest. |
+| `Logs/ItemRoutes/CheckItemTest-2dd646825b6d43a89cce71feba485239/` | Два запуска ItemTest и кадр с кубом в руке. |
+| `Logs/ItemRoutes/GP010-83453f68354e446faa1ece4fa0ea9544/` | Контрольная копия слота для ItemTest. |
+| `Logs/ItemRoutes/CheckGP010Training-0fdd1bd5d79b4bc4a4ac1b4070eafed9/` | Выдача первой сумки после скрытия моделей. |
+| `Logs/ItemRoutes/GP010-bc31313c8c0a467b9cda903d0991befb/` | Слот проверки первой сумки ITM-450. |
+| `Logs/ItemRoutes/CheckGP010Yard-f9f07ab6145a4645887a8ea53978183b/` | Итоговый маршрут стартового двора ITM-450. |
+| `Logs/ItemRoutes/GP010-cda42c4e2da14e6db719bf7516c08d3d/` | Итоговый слот стартового двора ITM-450. |
+| `Logs/ItemRoutes/CheckITM450Lighter-7a0e5fd8e11f4a2abe240c5345c1e19d/` | Итоговый маршрут зажигалки после добавления ItemTest. |
+| `Logs/ITM-450/` | Исходник канистры, подготовка в Blender, кадры, слоты и резервные копии файлов при исправлении изоляции проверки. |
+| `Logs/ItemRoutes/CheckITM450-300149ea1e2140ee947dde6f652d4dc1/` | Первый полный маршрут канистры до правок визуальных эффектов. |
+| `Logs/ItemRoutes/CheckITM450Lighter-d27ecbc870134a15be61e164686c192f/` | Диагностика зажигалки за канистрой. |
+| `Logs/ItemRoutes/CheckITM450Lighter-aeafee34de814384b21f6af3b7ddcd3b/` | Маршрут и продолжение зажигалки после шага в сторону. |
+| `Logs/ItemRoutes/CheckITM450-05779823bdd84e4da75e021a3b957a24/` | Проверка канистры после настройки пламени и струи. |
 | `Logs/ItemRoutes/CheckITM440-21a8ff1209f0483e8fb646ff779d06ae/` | Первый маршрут и диагностика проверки цветов. |
 | `Logs/ItemRoutes/CheckITM440-d4ba29311532488db853e5b3b391f3bd/` | Повторный маршрут и диагностика открытия прилавка. |
 | `Logs/ItemRoutes/CheckITM440-5f6b83e263ab41c0be2752dbb6c28486/` | Итоговые журнал и результаты обеих фаз ITM-440. |

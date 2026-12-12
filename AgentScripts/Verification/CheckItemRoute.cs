@@ -297,6 +297,22 @@ public static class CheckITM440
     public static void Restore() => CheckItemRoute.Restore();
 }
 
+public static class CheckITM450
+{
+    public static object PrepareRoute() => CheckItemRoute.Prepare(CheckItemRoute.GasCan, "route");
+    public static Task<object> RunRoute() => CheckItemRoute.Run(CheckItemRoute.GasCan, "route");
+    public static Task<object> RunResume() => CheckItemRoute.Run(CheckItemRoute.GasCan, "resume");
+    public static void Restore() => CheckItemRoute.Restore();
+}
+
+public static class CheckITM450Lighter
+{
+    public static object PrepareRoute() => CheckItemRoute.Prepare(CheckItemRoute.Lighter, "route");
+    public static Task<object> RunRoute() => CheckItemRoute.Run(CheckItemRoute.Lighter, "route");
+    public static Task<object> RunResume() => CheckItemRoute.Run(CheckItemRoute.Lighter, "resume");
+    public static void Restore() => CheckItemRoute.Restore();
+}
+
 public static class CheckITM350
 {
     public static object PrepareRoute() => CheckItemRoute.Prepare(CheckItemRoute.SprayPaint, "route");
@@ -1246,6 +1262,26 @@ internal static class CheckItemRoute
         EnglishDamage = "The edge of the roll is scuffed.",
     };
 
+    internal static readonly RouteItem GasCan = new()
+    {
+        Step = "ITM-450",
+        Id = "gas-can-a",
+        RunId = "00000015000000000000000000000007", // Workshop seed 3048.
+        Brand = "Канистра",
+        Size = new(2, 2),
+        DirtyPrice = 16
+    };
+
+    internal static readonly RouteItem Lighter = new()
+    {
+        Step = "ITM-450",
+        Id = "lighter-a",
+        RunId = "00000015000000000000000000000007",
+        Brand = "Зажигалка",
+        Size = new(1, 1),
+        DirtyPrice = 8
+    };
+
     internal static readonly RouteItem Extinguisher = new()
     {
         Step = "ITM-440",
@@ -1388,7 +1424,7 @@ internal static class CheckItemRoute
             var data = Read(Exposure);
             data["format"] = 8;
             data["learnedSkills"] = new JArray();
-            if (item == Extinguisher)
+            if (item == Extinguisher || item == GasCan || item == Lighter)
                 data["story"] = 7;
             data["runId"] = item.RunId;
             data["expedition"] = phase == "light" ? 1 : 2;
@@ -1437,6 +1473,7 @@ internal static class CheckItemRoute
         var canRepair = item.RepairFee > 0;
         var canPaint = item == SprayPaint;
         var canFoam = item == Extinguisher;
+        var workshop = canFoam || item == GasCan || item == Lighter;
         var salePrice = canRepair ? item.RepairedPrice : item.DirtyPrice;
         var repairedCash = StartingCash - item.RepairFee;
         var soldCash = repairedCash + salePrice;
@@ -1494,10 +1531,10 @@ internal static class CheckItemRoute
             var sceneName = phase is "resume" or "en" ? "Trader" : "Home";
             var session = await SettlementReady(sceneName);
             var state = (GameState)Field(session, "state");
-            if (canFoam)
+            if (workshop)
                 await Frames(6);
             await Tap(Key.Enter);
-            if (canFoam)
+            if (workshop)
                 Check(Field(session, "mode").ToString() == sceneName,
                     $"Startup Enter opens {sceneName} stock with the virtual keyboard.");
             Check(state.Error == null && state.RecoveryNotice == null, "Startup loads the isolated slot normally.");
@@ -1524,7 +1561,7 @@ internal static class CheckItemRoute
                     Flag(restored, "IsRepaired") == canRepair && !Flag(restored, "IsDirty") && state.Quote(restored).Price == salePrice,
                     $"A fresh Play session restores the same item, condition and brand at {salePrice} rubles.");
                 await Tap(Key.Enter);
-                if (canFoam)
+                if (workshop)
                     Check(Counter(session) != null, $"Resume Enter opens the offer. Mode: {Field(session, "mode")}.");
                 View(Counter(session), false, false, canRepair);
                 if (item == LavaLamp)
@@ -1596,6 +1633,8 @@ internal static class CheckItemRoute
                     !Read(slot)["home"].Any(), $"Sale pays {salePrice} rubles exactly once and persists the empty stock.");
                 if (canFoam)
                     Check(!Read(slot)["homePaint"].Any(), "The sale persists no foam or paint.");
+                if (item == GasCan)
+                    await CheckFire(session, state);
                 if (canPaint || canFoam)
                     await PaintOtherColorsAtHome(session, state);
                 return Report();
@@ -1616,7 +1655,7 @@ internal static class CheckItemRoute
                 await SettlementReady("Home");
             }
             Check(state.AtHome && state.Home.Count == 0 && state.Balance == StartingCash, "The starting checkpoint has empty stock and repair funds.");
-            await Tap(canFoam ? Key.V : Key.E);
+            await Tap(workshop ? Key.V : Key.E);
             var search = await SearchReady();
             var view = FindItem(search, id);
             var player = (SearchPlayer)Field(search, "player");
@@ -1626,12 +1665,14 @@ internal static class CheckItemRoute
             var find = world.Single(row => (string)row["key"] == id);
             var shape = item == RolyPolyDoll ? (Collider)view.GetComponent<CapsuleCollider>() : view.GetComponent<BoxCollider>();
             var heavy = phase is "route" or "waist";
-            if (canFoam)
+            if (workshop)
             {
+                var dimensions = item == GasCan ? new Vector3(.302f, .48f, .182f) :
+                    item == Lighter ? Vector3.one * .08f : new Vector3(.20106f, .45262f, .11804f);
                 Check((bool)snapshot["secondYard"] && (int)snapshot["pileGeneratorVersion"] == 41 &&
                     (int)snapshot["goodsCount"] == 12 && string.IsNullOrEmpty((string)find["package"]) &&
-                    Vector3.Distance(((BoxCollider)shape).size, new Vector3(.20106f, .45262f, .11804f)) < .001f,
-                    "Workshop profile 41 yields a loose full-size extinguisher.");
+                    Vector3.Distance(((BoxCollider)shape).size, dimensions) < .001f,
+                    $"Workshop profile 41 yields loose {id} with the expected dimensions.");
                 player.Place((Transform)Field(search, "outside"));
                 await Frames();
                 if (Cursor.lockState != CursorLockMode.Locked) await Click(1);
@@ -1816,7 +1857,7 @@ internal static class CheckItemRoute
                 return Report();
             if ((item == TvRemote || item == AlarmClock || item == WallClock || item == DeskFan || item == ElectricKettle || item == Toaster || item == TableBlender || item == EspressoMachine || item == LavaLamp) && inside.x - player.transform.position.x < .42f)
                 await MoveKeys(Key.A, 8);
-            if (phase == "route" && !canFoam)
+            if (phase == "route" && !workshop)
                 CheckSeeds(search);
             var aim = FindAim(player.ViewCamera.transform.position, shape);
             // Movement is camera-relative: face the target before approaching it.
@@ -1837,7 +1878,7 @@ internal static class CheckItemRoute
             }
             // Nearby loot can hide small finds from the left aisle.
             // Test visibility while sidestepping through the container.
-            if (item == DuctTape || item == CeramicMug || item == RolyPolyDoll || item == TeddyBear || isSpring || canPaint)
+            if (item == DuctTape || item == CeramicMug || item == RolyPolyDoll || item == TeddyBear || isSpring || canPaint || item == Lighter)
             {
                 for (var direction = 0; !aim.HasValue && direction < 2; direction++)
                 {
@@ -1940,6 +1981,27 @@ internal static class CheckItemRoute
                 await CheckFoam(player, "SecondYard");
                 Check(state.HeldItemId == id, "R returns the same extinguisher to the hand.");
             }
+            if (item == GasCan || item == Lighter)
+            {
+                player.Place(GameObject.Find("Yard Exit").transform);
+                await Tap(Key.R);
+                if (item == GasCan)
+                {
+                    var cap = view.transform.Find("GasCanModel/Cap");
+                    Check(!cap.gameObject.activeSelf, "R removes the cap.");
+                    await Pour(player, true);
+                    await Tap(Key.R);
+                    Check(cap.gameObject.activeSelf, "R replaces the cap.");
+                }
+                else
+                {
+                    TextIncludes("ЛКМ — поджечь бензин");
+                    await Click(1);
+                    Check(GameObject.Find("Fuel flames").GetComponent<ParticleSystem>().particleCount == 0,
+                        "No fuel, no fire.");
+                    await Tap(Key.R);
+                }
+            }
             var yardPaint = Array.Empty<MeshFilter>();
             if (canPaint)
             {
@@ -2007,6 +2069,13 @@ internal static class CheckItemRoute
                     Check(GameObject.Find("Surface foam") == null, "The yard foam was unloaded.");
                     await Tap(Key.R);
                     await CheckFoam((SearchPlayer)Field(session, "player"), "Home");
+                }
+                if (item == GasCan)
+                {
+                    Check(GameObject.Find("Wet fuel") == null, "Yard fuel was unloaded.");
+                    await Tap(Key.R);
+                    await Pour((SearchPlayer)Field(session, "player"), false);
+                    await Tap(Key.Escape);
                 }
                 var stored = state.Home.Single();
                 var saved = Read(slot);
@@ -2135,6 +2204,16 @@ internal static class CheckItemRoute
                 return;
             }
             var parts = model.GetComponentsInChildren<Transform>(true).ToDictionary(part => part.name);
+            if (item == GasCan || item == Lighter)
+            {
+                if (item == GasCan)
+                    Check(parts["Cap"].gameObject.activeInHierarchy && parts.ContainsKey("Outlet") &&
+                        parts["Shell"].GetComponent<Renderer>().sharedMaterial.mainTexture.width == 512,
+                        $"{model.scene.name}: capped can with textured shell and outlet.");
+                else
+                    Check(parts["LighterModel"].gameObject.activeInHierarchy, $"{model.scene.name}: visible placeholder.");
+                return;
+            }
             if (canFoam)
             {
                 var body = parts["FireExtinguisherModel"].GetComponent<MeshRenderer>();
@@ -2572,6 +2651,123 @@ internal static class CheckItemRoute
                     area.Contains(new Vector2(pos.x, pos.z)) && pos.x - dx >= area.xMin - .001f,
                     $"Seed {seed} generates all finds with the find clear of the left aisle.");
             }
+        }
+
+        async Task Pour(SearchPlayer hero, bool yard)
+        {
+            var camera = hero.ViewCamera.transform;
+            var forward = Vector3.ProjectOnPlane(camera.forward, Vector3.up).normalized;
+            await AimAt(hero, camera.position + forward * .86f + Vector3.down * 1.6f);
+            Check(Physics.Raycast(camera.position, camera.forward, out var hit, 3f,
+                Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore) && hit.collider.name is "Floor" or "Asphalt",
+                $"Ground under cursor: {hit.collider?.name}, player={hero.transform.position}, eye={camera.position}, aim={camera.forward}");
+            TextIncludes("ЛКМ — лить бензин");
+            var stream = GameObject.Find("Fuel stream").GetComponent<LineRenderer>();
+            var film = GameObject.Find("Wet fuel").GetComponent<ParticleSystem>();
+            InputSystem.QueueStateEvent(mouse, new MouseState { buttons = 1 });
+            await Frames(5);
+            Check(stream.enabled && film.particleCount > 0 && Vector3.Distance(stream.GetPosition(11), hit.point) < .06f,
+                $"Stream reaches ground, LMB={mouse.leftButton.isPressed}, {DescribeAimFailure(hero, hit.collider)}");
+            if (yard)
+            {
+                await MoveKeys(Key.D, 15);
+                await Capture("fuel-stream");
+                Check(film.particleCount > 2, $"Walking leaves {film.particleCount} wet marks.");
+            }
+            InputSystem.QueueStateEvent(mouse, new MouseState());
+            await Frames();
+            Check(!stream.enabled && film.particleCount > 0 && !Read(slot)["homePaint"].Any(),
+                "Releasing LMB stops pouring and keeps the wet film outside the slot.");
+        }
+
+        async Task CheckFire(SettlementSession shop, GameState game)
+        {
+            // The ordinary sale is complete. Provide both tools and foam together for a controlled test.
+            var snapshot = Field(game, "current");
+            snapshot.GetType().GetField("home", Members).SetValue(snapshot, new[]
+            {
+                new HomeItem { key = GasCan.Id, expedition = 3 },
+                new HomeItem { key = Lighter.Id, expedition = 3 },
+                new HomeItem { key = Extinguisher.Id, expedition = 3 }
+            });
+            await Tap(Key.E);
+            var home = await SettlementReady("Home");
+            var hero = (SearchPlayer)Field(home, "player");
+            await Tap(Key.R);
+            await Pour(hero, false);
+            var trail = Field(home, "fuel");
+            object[] Spots() => ((System.Collections.IEnumerable)Field(trail, "spots")).Cast<object>().ToArray();
+            bool Lit(object spot) => (bool)Field(spot, "Burning");
+            Vector3 Point(object spot) => (Vector3)Field(spot, "Point");
+            var separate = Spots().Single();
+            var film = GameObject.Find("Wet fuel").GetComponent<ParticleSystem>();
+            var flames = GameObject.Find("Fuel flames").GetComponent<ParticleSystem>();
+            var camera = hero.ViewCamera.transform;
+            var side = camera.right;
+            var direction = Vector3.ProjectOnPlane(camera.forward, Vector3.up).normalized;
+            var startPoint = Point(separate) - side * .85f;
+            await AimAt(hero, startPoint);
+            InputSystem.QueueStateEvent(mouse, new MouseState { buttons = 1 });
+            var start = Time.time;
+            while (Time.time - start < 1.3f) await Frames();
+            var puddle = Spots().Last();
+            Check((float)Field(puddle, "Radius") > .25f && Vector3.Distance(Point(puddle), startPoint) < .08f,
+                $"Stationary pour forms a puddle at {Point(puddle)} near {startPoint}.");
+            for (var i = 1; i <= 14; i++)
+                await AimAt(hero, startPoint + direction * .08f * i);
+            InputSystem.QueueStateEvent(mouse, new MouseState());
+            await Frames();
+            var end = Spots().Last();
+            Check(Vector3.Distance(Point(end), startPoint) > .75f, $"Continuous stroke has {Spots().Length} spots.");
+            await Tap(Key.R);
+            await Tap(Key.DownArrow);
+            await Tap(Key.R);
+            TextIncludes("ЛКМ — поджечь бензин");
+            await AimAt(hero, Point(end));
+            await Click(1);
+            Check(Lit(end) && !Lit(puddle) && !Lit(separate), "Click ignites only the end first.");
+            var ignition = Time.time;
+            while (Time.time - ignition < 1.6f) await Frames();
+            Check(Spots().Where(s => s != separate).All(Lit) && !Lit(separate) && flames.particleCount > 0,
+                "Fire runs along the connected trail only.");
+            await AimAt(hero, Vector3.Lerp(Point(end), Point(puddle), .5f));
+            await Capture("fuel-fire");
+            await AimAt(hero, Point(separate));
+            await Click(1);
+            Check(Lit(separate), "A separate click lights the isolated patch.");
+            await Tap(Key.R);
+            await Tap(Key.DownArrow);
+            await Tap(Key.R);
+            await AimAt(hero, Point(separate));
+            await Click(1);
+            Check(!Spots().Contains(separate) && Spots().Contains(puddle) && Lit(puddle),
+                "Foam removes only the burning fuel under its spray.");
+            await Tap(Key.R);
+            var scale = Time.timeScale;
+            try
+            {
+                Time.timeScale = 6f;
+                while (Time.time - ignition < 11.5f) await Frames();
+                Check(!Spots().Contains(end) && Spots().Contains(puddle), "The puddle outlasts the trail.");
+                while (Time.time - ignition < 15.5f) await Frames();
+                Check(Spots().Length == 0 && film.particleCount == 0 && flames.particleCount == 0,
+                    "Burnt fuel and flames disappear.");
+                Time.timeScale = scale;
+                await Tap(Key.UpArrow);
+                await Tap(Key.UpArrow);
+                await Tap(Key.R);
+                await Pour(hero, false);
+                await Tap(Key.Escape);
+                var released = Time.time;
+                Time.timeScale = 8f;
+                while (Time.time - released < 30f) await Frames();
+                var particles = new ParticleSystem.Particle[16];
+                Check(film.GetParticles(particles) > 0 && particles[0].startColor.a is > 90 and < 160,
+                    "Unlit fuel gradually fades.");
+                while (Time.time - released < 61f) await Frames();
+                Check(Spots().Length == 0 && film.particleCount == 0, "Unlit fuel disappears after a minute.");
+            }
+            finally { Time.timeScale = scale; }
         }
 
         async Task CheckFoam(SearchPlayer hero, string scene)

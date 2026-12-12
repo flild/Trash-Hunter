@@ -41,6 +41,26 @@ unity command editor status --caller plugin --skill unity-pipeline --project-pat
 unity command script run --caller plugin --skill unity-pipeline --project-path $projectPath --format json -- --file AgentScripts/Diagnostics/SetupCheck.cs --entry SetupCheck.Inspect
 ```
 
+## Проверка предметов в ItemTest
+
+Открыть [ItemTest](../Assets/TrashHunter/Scenes/ItemTest.unity) и нажать
+обычную кнопку Play в Unity. Сумка уже надета. В первом ряду перед игроком
+находятся канистра, куб зажигалки и огнетушитель. За спиной свободный
+асфальт для разлива. Удерживать ЛКМ для подбора, Q для осмотра, R для
+использования подходящего предмета. Остановка и новый запуск Play Mode
+возвращают предметы на места. Сцена работает только в Editor, не входит
+в сборку, не открывает профиль, не пишет автосохранение и не переходит
+в другие локации. Все находки лежат по отдельности, упаковка пуста.
+
+В ContainerSearch и SecondYard при редактировании скрыты SearchItem
+и стартовая сумка. В игре состав определяет генератор или загруженный
+слот. При добавлении находки обновить тестовую сцену через
+[AuthorItemTest.Install](../AgentScripts/Authoring/AuthorItemTest.cs)
+из Unity Pipeline после сохранения сцен. Команда пересобирает ItemTest
+из двух дворов по каталогу и скрывает добавленные находки в самих дворах.
+Проверка — `RunItemRoute.ps1 -Check CheckItemTest`. Прогон использует
+копию тестового слота и сверяет её содержимое после F5.
+
 ## Надёжный runner маршрута Editor
 
 Для сквозных проверок предмета использовать

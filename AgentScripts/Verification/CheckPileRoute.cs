@@ -15,6 +15,21 @@ using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.LowLevel;
 using Object = UnityEngine.Object;
 
+public static class CheckItemTest
+{
+    public static object PrepareRoute()
+    {
+        var fixture = CheckPileRoute.Prepare("ContainerSearch");
+        EditorSceneManager.playModeStartScene = AssetDatabase.LoadAssetAtPath<SceneAsset>("Assets/TrashHunter/Scenes/ItemTest.unity")
+            ?? throw new InvalidOperationException("Missing ItemTest scene.");
+        return fixture;
+    }
+
+    public static Task<object> RunRoute() => CheckPileRoute.Run("route", itemTest: true);
+    public static Task<object> RunResume() => CheckPileRoute.Run("resume", itemTest: true);
+    public static void Restore() => CheckPileRoute.Restore();
+}
+
 public static class CheckGP010Yard
 {
     public static object PrepareRoute() => CheckPileRoute.Prepare("ContainerSearch");
@@ -124,7 +139,7 @@ internal static class CheckPileRoute
     }
 
     public static async Task<object> Run(string phase, bool training = false, bool physical = false, bool english = false,
-        bool shoeBox = false, bool fuseBox = false, bool cameraPan = false)
+        bool shoeBox = false, bool fuseBox = false, bool cameraPan = false, bool itemTest = false)
     {
         var folder = Environment.GetEnvironmentVariable(SaveDir);
         if (!Application.isPlaying || folder == null || !folder.StartsWith(Path.GetFullPath("Logs/ItemRoutes/GP010-"), StringComparison.OrdinalIgnoreCase))
@@ -188,10 +203,43 @@ internal static class CheckPileRoute
                 await Frames(15);
                 return Report();
             }
-            var saved = Read(slot);
-            var rows = saved["world"].ToArray();
             var player = Object.FindAnyObjectByType<SearchPlayer>();
             var items = ((SearchItem[])Field(session,"items")).ToDictionary(i=>i.Id);
+            if (itemTest)
+            {
+                Check(session.gameObject.scene.name == "ItemTest" && Field(state, "slot") == null &&
+                    state.HasBag && state.HeldItemId == null, "Test session started without opening a save");
+                var ids = JObject.Parse(Resources.Load<TextAsset>("LootCatalog").text)["items"]
+                    .Select(entry => (string)entry["id"]).ToHashSet();
+                await Frames(45);
+                Check(ids.SetEquals(items.Keys) && items.Values.All(item => item.gameObject.activeInHierarchy),
+                    $"All {ids.Count} items active");
+                foreach (var item in items.Values)
+                {
+                    var shape = (Collider)typeof(SearchItem).GetProperty("Shape", Members).GetValue(item);
+                    var origin = new Vector3(shape.bounds.center.x, 1.55f, shape.bounds.center.z - 1.35f);
+                    if (shape.bounds.min.y < .76f || !FindAim(origin, shape).HasValue)
+                        throw new InvalidOperationException(item.Id + DescribeAimFailure(player, shape));
+                }
+                Check(true, "All items supported and reachable from the aisle");
+                if (Cursor.lockState != CursorLockMode.Locked) await Click(1);
+                await Aim("lighter-a");
+                InputSystem.QueueStateEvent(mouse, new MouseState { buttons = 1 });
+                await Frames();
+                Check(state.HeldItemId == "lighter-a", "Picked up the lighter from the first row");
+                await Tap(Key.R);
+                InputSystem.QueueStateEvent(mouse, new MouseState());
+                await Frames();
+                Check(Field(session, "mode").ToString() == "Paint", "Equipped with R");
+                await Tap(Key.F5);
+                await Frames(8);
+                Check(session && HasControl(session) && Field(state, "slot") == null &&
+                    File.ReadAllBytes(slot).SequenceEqual(File.ReadAllBytes("AgentScripts/Fixtures/gp010-ContainerSearch.json")) &&
+                    Directory.GetFiles(folder).Length == 1, "F5 kept the test scene and left the fixture untouched");
+                return Report();
+            }
+            var saved = Read(slot);
+            var rows = saved["world"].ToArray();
             var second = (bool)saved["secondYard"];
             var evidence = second ? "batch-recorder" : "home-tag";
             var run = Field(state,"current");

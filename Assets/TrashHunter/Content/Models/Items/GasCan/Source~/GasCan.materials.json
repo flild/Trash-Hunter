@@ -1,0 +1,16 @@
+{
+  "asset_id": "GasCan",
+  "format": 1,
+  "source_blend": "Assets/TrashHunter/Content/Models/Items/GasCan/Source~/GasCan.blend",
+  "fbx": "Assets/TrashHunter/Content/Models/Items/GasCan/Export/GasCan.fbx",
+  "materials": [
+    "Worn red enamel"
+  ],
+  "textures": [
+    {
+      "source_name": "GasCanBaseColor.png",
+      "project_path": "Assets/TrashHunter/Content/Models/Items/GasCan/Textures/GasCanBaseColor.png"
+    }
+  ],
+  "unity_note": "Unity .mat assets are created/configured during U-* integration; FBX material slots remain intact."
+}

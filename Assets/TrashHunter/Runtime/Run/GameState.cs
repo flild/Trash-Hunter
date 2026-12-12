@@ -71,6 +71,29 @@ namespace TrashHunter
             return clues.AsReadOnly();
         }
 
+#if UNITY_EDITOR
+        internal bool IsItemTest { get; private set; }
+
+        internal void StartItemTest(IEnumerable<SearchItem> items, PlayerPose spawn)
+        {
+            if (SlotLoaded || HasRun)
+                throw new InvalidOperationException("A test layout requires an unused session.");
+            var layout = new List<WorldItem>();
+            foreach (var item in items)
+            {
+                var pose = item.LayoutPose(0);
+                pose.brandId = catalog.DefaultBrandFor(item.Id);
+                layout.Add(pose);
+            }
+            IsItemTest = true;
+            current = new RunSnapshot
+            {
+                expedition = 1, hasBag = true, player = spawn,
+                home = Array.Empty<HomeItem>(), world = layout.ToArray()
+            };
+        }
+#endif
+
         internal bool LoadSlot()
         {
             if (SlotLoaded)
@@ -652,12 +675,17 @@ namespace TrashHunter
 
             next.revision = current.revision + 1;
             next.utcTicks = DateTime.UtcNow.Ticks;
-            var writeStart = Time.realtimeSinceStartupAsDouble;
-            var saved = slot.TryWrite(next, out var error);
-            LastWriteMs = (Time.realtimeSinceStartupAsDouble - writeStart) * 1000;
-            Error = error;
-            if (!saved)
-                return false;
+#if UNITY_EDITOR
+            if (!IsItemTest)
+#endif
+            {
+                var writeStart = Time.realtimeSinceStartupAsDouble;
+                var saved = slot.TryWrite(next, out var error);
+                LastWriteMs = (Time.realtimeSinceStartupAsDouble - writeStart) * 1000;
+                Error = error;
+                if (!saved)
+                    return false;
+            }
 
             current = next;
             pendingPaint.Clear();

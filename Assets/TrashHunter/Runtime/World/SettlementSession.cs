@@ -26,6 +26,9 @@ namespace TrashHunter
         private Camera viewCamera;
         private SearchPlayer player;
         private SprayPaintSurface paintSurface;
+        [SerializeField] private GameObject gasCan;
+        [SerializeField] private GameObject lighter;
+        private FuelTrail fuel;
         private FoamSpray foamSpray;
         private Transform foamOutlet;
         private SprayColor paintColor;
@@ -295,7 +298,7 @@ namespace TrashHunter
             }
             else if (state.Home.Count > 0)
             {
-                if (keyboard.rKey.wasPressedThisFrame && (SelectedPaint != SprayColor.None || SelectedExtinguisher))
+                if (keyboard.rKey.wasPressedThisFrame && (SelectedPaint != SprayColor.None || SelectedExtinguisher || SelectedFuel != null))
                 {
                     BeginPainting();
                     return;
@@ -322,6 +325,15 @@ namespace TrashHunter
             }
         }
 
+        private string SelectedFuel
+        {
+            get
+            {
+                var model = state.Home.Count > 0 ? catalog[state.Home[selection].key].modelId : null;
+                return FuelTrail.Supports(model) ? model : null;
+            }
+        }
+
         private bool SelectedExtinguisher => state.Home.Count > 0 &&
             catalog[state.Home[selection].key].modelId == FoamSpray.ModelId;
 
@@ -333,11 +345,15 @@ namespace TrashHunter
         {
             var key = state.Home[selection].key;
             var useFoam = SelectedExtinguisher;
-            var prefab = useFoam ? extinguisher : System.Array.Find(paintCans, candidate => candidate.GetComponent<SearchItem>().Id == key);
+            var tool = SelectedFuel;
+            var prefab = tool == FuelTrail.Can ? gasCan : tool == FuelTrail.Lighter ? lighter :
+                useFoam ? extinguisher : System.Array.Find(paintCans, candidate => candidate.GetComponent<SearchItem>().Id == key);
             if (prefab == null)
                 return;
 
-            if (useFoam)
+            if (tool != null)
+                fuel ??= gameObject.AddComponent<FuelTrail>();
+            else if (useFoam)
                 foamSpray ??= gameObject.AddComponent<FoamSpray>();
             else
                 paintSurface ??= gameObject.AddComponent<SprayPaintSurface>();
@@ -347,12 +363,17 @@ namespace TrashHunter
             stockCameraRotation = viewCamera.transform.rotation;
             player.Restore(paintPose);
             viewCamera.transform.localPosition = playerCameraOffset;
-            handCan = new GameObject(useFoam ? "Held extinguisher" : "Held spray paint");
+            handCan = new GameObject(tool != null ? "Held " + tool : useFoam ? "Held extinguisher" : "Held spray paint");
             handCan.transform.SetParent(viewCamera.transform, false);
-            var modelName = useFoam ? FoamSpray.ModelName : "SprayPaintModel";
+            var modelName = tool != null ? FuelTrail.ModelName(tool) : useFoam ? FoamSpray.ModelName : "SprayPaintModel";
             var model = Instantiate(prefab.transform.Find(modelName), handCan.transform, false);
             model.name = modelName;
-            if (useFoam)
+            if (tool != null)
+            {
+                fuel.Equip(model, tool);
+                handCan.transform.SetLocalPositionAndRotation(fuel.Offset, fuel.Rotation);
+            }
+            else if (useFoam)
             {
                 handCan.transform.SetLocalPositionAndRotation(FoamSpray.HandOffset, FoamSpray.HandRotation);
                 foamOutlet = model.Find("Outlet");
@@ -366,7 +387,7 @@ namespace TrashHunter
             view.Hide();
             Cursor.lockState = CursorLockMode.Locked;
             Cursor.visible = false;
-            hud.Show(string.Empty, strings.Get(useFoam ? "foam.controls" : "paint.settlementControls"), true);
+            hud.Show(string.Empty, strings.Get(tool != null ? tool + ".controls" : useFoam ? "foam.controls" : "paint.settlementControls"), true);
         }
 
         private void UpdatePainting(Keyboard keyboard)
@@ -391,6 +412,7 @@ namespace TrashHunter
             if (Cursor.lockState != CursorLockMode.Locked)
             {
                 paintSurface?.BreakStroke();
+                fuel?.StopPour();
                 if (mouse?.leftButton.wasPressedThisFrame == true)
                 {
                     Cursor.lockState = CursorLockMode.Locked;
@@ -400,6 +422,11 @@ namespace TrashHunter
             }
 
             player.Move(keyboard, mouse?.delta.ReadValue() ?? Vector2.zero);
+            if (fuel?.Tool != null)
+            {
+                fuel.Use(viewCamera.transform, mouse);
+                return;
+            }
             if (foamOutlet != null)
             {
                 if (mouse?.leftButton.isPressed == true)
@@ -422,6 +449,7 @@ namespace TrashHunter
         private void EndPainting()
         {
             paintSurface?.BreakStroke();
+            fuel?.Unequip();
             foamOutlet = null;
             Destroy(handCan);
             paintPose = player.Capture(false);
@@ -1068,8 +1096,8 @@ namespace TrashHunter
                 if (stockActions.Count > 0)
                     keys = $"{string.Join("     ", stockActions)}\n{keys}";
             }
-            if (SelectedPaint != SprayColor.None || SelectedExtinguisher)
-                keys = $"{strings.Get(SelectedExtinguisher ? "foam.equip" : "paint.equip")}     {keys}";
+            if (SelectedPaint != SprayColor.None || SelectedExtinguisher || SelectedFuel != null)
+                keys = $"{strings.Get(SelectedFuel != null ? SelectedFuel + ".equip" : SelectedExtinguisher ? "foam.equip" : "paint.equip")}     {keys}";
 
             error ??= state.Error;
             view.Show(Title, BalanceLabel(), details, keys,

@@ -38,14 +38,25 @@ namespace TrashHunter
         {
             state = gameState;
             catalog = lootCatalog;
-            var start = Time.realtimeSinceStartupAsDouble;
-            state.LoadSlot();
-            SlotReadMs = Elapsed(start);
         }
 
         private void Start()
         {
             var scene = SceneManager.GetActiveScene();
+#if UNITY_EDITOR
+            // The active scene is known here. Never open a player profile for the item test.
+            if (scene.path == "Assets/TrashHunter/Scenes/ItemTest.unity")
+            {
+                if (!TryGetScope(scene, RunLocation.Search, out var test))
+                    throw new InvalidOperationException("ItemTest requires a configured search scope.");
+                state.StartItemTest(test.Session.TestItems, test.EntryPose);
+                Activate(test);
+                return;
+            }
+#endif
+            var start = Time.realtimeSinceStartupAsDouble;
+            state.LoadSlot();
+            SlotReadMs = Elapsed(start);
             if (scene.path == PathFor(state.Location, state.AtSecondYard) &&
                 TryGetScope(scene, state.Location, out var scope))
                 Activate(scope);
@@ -58,6 +69,10 @@ namespace TrashHunter
             if (!HasControl)
                 return false;
 
+#if UNITY_EDITOR
+            if (state.IsItemTest)
+                return true;
+#endif
             busy = true;
             var start = Time.realtimeSinceStartupAsDouble;
             if (!write())
