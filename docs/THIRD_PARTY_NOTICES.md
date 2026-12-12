@@ -783,3 +783,17 @@ Grab3D сообщает о процедурной генерации через 
   `3f39534cdddc70e203348c233fe25039914cec2b124faf675687d270278b96d3`.
   Использованы встроенные в GLB `fur_brown`, `plastic_beige`,
   `plastic_black` и `plastic_red`.
+
+## Обувная коробка 3DAssets.dev
+
+- 3D Assets, [Shoe box with lid off](https://3dassets.dev/assets/retail-store-fixtures-and-mall-shoe-box-open-36d5b45c),
+  набор Retail Store Fixtures and Mall. Страница указывает применение AI-инструментов.
+- Ревизия `25392/v1`, [исходный model.glb](https://cdn.3dassets.dev/assets/25392/v1/model.glb).
+  SHA-256 `0e01f808ec36f5c01147bbe8dd5348a45091a72a5f3f45a81b1c53e00485b943`.
+- [CC0 1.0 Universal](https://creativecommons.org/publicdomain/zero/1.0/).
+  Коммерческое использование, изменения и распространение разрешены.
+  Указание автора добровольное.
+- В ITM-410 использованы меши корпуса, бумажной вкладки и крышки.
+  Верхняя грань корпуса заменена кромкой и внутренними стенками, чтобы
+  вкладка была видна после вскрытия. Габариты подогнаны под действующую тару.
+  Адаптация находится в `Assets/TrashHunter/Content/Models/Items/ShoeBox/`.

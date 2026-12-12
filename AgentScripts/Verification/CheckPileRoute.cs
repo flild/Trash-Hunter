@@ -54,6 +54,14 @@ public static class CheckGP020English
     public static void Restore() => CheckPileRoute.Restore();
 }
 
+public static class CheckITM410
+{
+    public static object PrepareRoute() => CheckPileRoute.Prepare("SecondYard");
+    public static Task<object> RunRoute() => CheckPileRoute.Run("route", shoeBox: true);
+    public static Task<object> RunResume() => CheckPileRoute.Run("resume", shoeBox: true);
+    public static void Restore() => CheckPileRoute.Restore();
+}
+
 internal static class CheckPileRoute
 {
     private const string SaveDir = "TRASH_HUNTER_EDITOR_SAVE_DIR";
@@ -99,7 +107,8 @@ internal static class CheckPileRoute
         SessionState.EraseString(RestoreKey);
     }
 
-    public static async Task<object> Run(string phase, bool training = false, bool physical = false, bool english = false)
+    public static async Task<object> Run(string phase, bool training = false, bool physical = false, bool english = false,
+        bool shoeBox = false)
     {
         var folder = Environment.GetEnvironmentVariable(SaveDir);
         if (!Application.isPlaying || folder == null || !folder.StartsWith(Path.GetFullPath("Logs/ItemRoutes/GP010-"), StringComparison.OrdinalIgnoreCase))
@@ -176,6 +185,11 @@ internal static class CheckPileRoute
             await Tap(Key.Enter);
             await Frames(15);
             if (Cursor.lockState != CursorLockMode.Locked) await Click(1);
+            if (shoeBox)
+            {
+                await VerifyShoeBox();
+                return Report();
+            }
             if (phase == "resume")
             {
                 Check(state.Bag.TryGetPlacement(evidence,out _) && (second || state.Bag.TryGetPlacement("turntable-rp07",out _)),
@@ -338,6 +352,60 @@ internal static class CheckPileRoute
                 var ok=aim.HasValue && Physics.Raycast(view.position,view.forward,out var hit,3f,Physics.DefaultRaycastLayers,
                     QueryTriggerInteraction.Ignore) && hit.collider==shape;
                 Check(ok, "Aim "+id+(ok?"":DescribeAimFailure(player,shape)+$" delta={mouse.delta.ReadValue()}"));
+            }
+
+            async Task VerifyShoeBox()
+            {
+                const string shell = "parcel-a";
+                var carton = items[shell];
+                var closed = (GameObject)Field(carton, "packageClosure");
+                var opened = (GameObject)Field(carton, "packageInterior");
+                var contents = new[] { "adapter-a", "fuse-a" };
+                Check(second && (int)saved["pileGeneratorVersion"] == 8, "Loaded the existing workshop pile");
+                var closedLid = closed.transform.Find("Lid");
+                var openLid = opened.transform.Find("Lid");
+                Check(closedLid.GetComponent<MeshFilter>().sharedMesh == openLid.GetComponent<MeshFilter>().sharedMesh &&
+                    carton.transform.InverseTransformPoint(closedLid.position).y > carton.transform.InverseTransformPoint(openLid.position).y,
+                    "The same separate imported lid mesh has distinct closed and open positions");
+
+                if (phase == "route")
+                {
+                    Check(closed.activeInHierarchy && !opened.activeSelf && contents.All(id => !items[id].gameObject.activeSelf),
+                        "Closed lid and two nested finds restored");
+                    await Aim(shell);
+                    Check(VisibleText("ЛКМ  Открыть"), "The standard carton interaction is available");
+                    await Click(1);
+                    await Frames(20);
+                    Check(!closed.activeSelf && opened.activeInHierarchy && contents.All(id => items[id].gameObject.activeSelf),
+                        "The lid moves beneath the open tray and both finds spill");
+                    Check(ReleasedOnce(), "The same two instances were released once");
+                    await Pack("fuse-a", 1, 0);
+                    await Pack("adapter-a", 0, 1);
+                    var focus = carton.GetComponent<BoxCollider>().bounds.center;
+                    await AimAt(player, focus + player.ViewCamera.transform.right * 0.48f);
+                    return;
+                }
+
+                Check(!closed.activeSelf && opened.activeInHierarchy && contents.All(id => state.Bag.TryGetPlacement(id, out _)),
+                    "Open pose and both packed finds survived the new Play session");
+                await Aim(shell);
+                await Click(1);
+                Check(ReleasedOnce() && contents.All(id => !items[id].gameObject.activeSelf), "No second spill on input after reload");
+                await Aim(shell);
+                await Tap(Key.R);
+                Check(carton.transform.localScale.y < 0.2f && (bool)Read(slot)["world"].Single(row => (string)row["key"] == shell)["crushed"],
+                    "The new shell uses the existing crush action and records it");
+                await ReturnHome();
+                Check(state.AtHome && contents.All(id => state.Home.Count(item => item.key == id) == 1),
+                    "Exactly one holder and one adapter reached home stock");
+
+                bool ReleasedOnce()
+                {
+                    var world = Read(slot)["world"].ToArray();
+                    return (bool)world.Single(row => (string)row["key"] == shell)["opened"] &&
+                        world.All(row => (string)row["package"] != shell) &&
+                        contents.All(id => world.Count(row => (string)row["key"] == id) == 1);
+                }
             }
 
             bool VisibleText(string text) => Object.FindAnyObjectByType<SearchHud>()

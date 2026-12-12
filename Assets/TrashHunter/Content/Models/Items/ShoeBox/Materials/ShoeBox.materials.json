@@ -1,0 +1,13 @@
+{
+  "asset_id": "ShoeBox",
+  "format": 1,
+  "source_blend": "Assets/TrashHunter/Content/Models/Items/ShoeBox/Source~/ShoeBox.blend",
+  "fbx": "Assets/TrashHunter/Content/Models/Items/ShoeBox/Export/ShoeBox.fbx",
+  "materials": [
+    "ShoeBoxLid",
+    "ShoeBoxTissue",
+    "ShoeBoxTray"
+  ],
+  "textures": [],
+  "unity_note": "Unity .mat assets are created/configured during U-* integration; FBX material slots remain intact."
+}
