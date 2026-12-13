@@ -206,6 +206,19 @@ namespace TrashHunter
             return false;
         }
 
+        internal bool SetDeskLamp(bool on)
+        {
+            var index = FindWorldItem(DeskLamp.Id);
+            if (!HasBag || index < 0 || current.world[index].packed ||
+                !string.IsNullOrEmpty(current.world[index].package) ||
+                HeldItemId != null && HeldItemId != DeskLamp.Id)
+                return false;
+
+            var next = current.Copy();
+            next.world[index].lampOn = on;
+            return Publish(next);
+        }
+
         internal bool CrushCarton(string id)
         {
             var index = FindWorldItem(id);
@@ -269,6 +282,7 @@ namespace TrashHunter
 
             var next = current.Copy();
             next.world[index].packed = true;
+            next.world[index].lampOn = false;
             next.world[index].column = placement.Column;
             next.world[index].row = placement.Row;
             next.world[index].rotated = placement.Rotated;
@@ -772,6 +786,7 @@ namespace TrashHunter
                 if (isPackage && (item.packed || nested) ||
                     heldPackage && (!item.opened || !data.heldInWorld || data.heldRotated ||
                                     HasPackageContents(data.world, item.key)) ||
+                    item.lampOn && (item.key != DeskLamp.Id || item.packed || nested || !data.hasBag) ||
                     item.crushed && (item.key != "parcel-a" || !item.opened || HasPackageContents(data.world, item.key)) ||
                     item.opened && (!isPackage || !data.hasBag))
                     return false;

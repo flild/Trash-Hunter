@@ -53,8 +53,9 @@ public static class CheckFuelPiles
             var fridges = new List<int>();
             var ovens = new List<int>();
             var washers = new List<int>();
+            var lamps = new List<int>();
             var generators = new List<int>();
-            var tools = new[] { "gas-can-a", "lighter-a", "fridge-a", "oven-a", "washer-a", "generator-a" };
+            var tools = new[] { "gas-can-a", "lighter-a", "fridge-a", "oven-a", "washer-a", "generator-a", "desk-lamp-a" };
             var seeds = Enumerable.Range(3027, 64).Concat(new[] { 3308, 636547, 1095849, 1642260, 2101562 }).ToArray();
             foreach (var seed in seeds)
             {
@@ -78,6 +79,7 @@ public static class CheckFuelPiles
                     else if (id == "oven-a") ovens.Add(seed);
                     else if (id == "washer-a") washers.Add(seed);
                     else if (id == "generator-a") generators.Add(seed);
+                    else if (id == "desk-lamp-a") lamps.Add(seed);
                     else cubes.Add(seed);
                     var half = models[id].GetComponent<BoxCollider>().size * .5f;
                     var position = (Vector3)type.GetField("position").GetValue(item);
@@ -95,6 +97,7 @@ public static class CheckFuelPiles
                         throw new Exception($"Placement {id} {seed}: {bounds}");
                 }
             }
+            if (lamps.Count == 0) throw new Exception("Missing desk lamp for ITM-500.");
             if (generators.Count == 0 || second && !generators.Contains(3039))
                 throw new Exception("Missing generator for ITM-490.");
             if (washers.Count == 0 || second && !washers.Contains(3040))
@@ -105,7 +108,7 @@ public static class CheckFuelPiles
             if (second && !fridges.Contains(3066)) throw new Exception("Missing fridge for ITM-460.");
             if (second && (!cans.Contains(3048) || !cubes.Contains(3048)))
                 throw new Exception("Route seed no longer provides both loose items.");
-            return new { hidden = models.Count, samples = seeds.Length, canCount = cans.Count, cubeCount = cubes.Count, cans, cubes, fridges, ovens, washers, generators };
+            return new { hidden = models.Count, samples = seeds.Length, canCount = cans.Count, cubeCount = cubes.Count, cans, cubes, fridges, ovens, washers, generators, lamps };
         }
         finally { EditorSceneManager.CloseScene(scene, true); }
     }

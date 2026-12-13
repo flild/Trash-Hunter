@@ -57,8 +57,8 @@ public static class CheckExtinguisherPile
                 return seed;
             }).ToArray();
             var matches = samples.Where(seed => seed >= 0).ToArray();
-            if (!matches.Contains(3040))
-                throw new Exception("Missing route extinguisher.");
+            if (!matches.Contains(3029))
+                throw new Exception("Missing route extinguisher. Available seeds: " + string.Join(", ", matches));
             return new { samples = samples.Length, matches };
         }
         finally { EditorSceneManager.CloseScene(scene, true); }

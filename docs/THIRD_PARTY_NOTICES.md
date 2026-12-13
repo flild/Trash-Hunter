@@ -373,6 +373,22 @@ itch.io upload 4811061, без номера версии. Страница и а
 маркировка «Самсундук». Вместо исходного атласа используются материалы URP.
 Игровые файлы в `Assets/TrashHunter/Content/Models/Items/ElectricKettle/`.
 
+## Настольная лампа из PSX - FREE PACK
+
+Автор — [Ghinem](https://ghinem.itch.io/psx-free-pack). ITM-500 использует
+меш `DESKLAMP` и встроенный PNG `DESKLAMP_TEXTURE` (128 × 128) из
+`PSX_Old_Objects_90s_TV_Room/models/DESKLAMP.glb`. Архив
+`PSX_Old_Objects_90s_TV_Room_FREE.zip` (itch.io upload 19702751).
+SHA-256 архива — `4A87DCA72098B72AD5A517B58BBA519EB060F8935FA4B49B5569845A71DD6FEE`,
+GLB — `E8E02BFAA1610DBC0DB8A9F10C02461E9C3169A0F337E40CD8AFD0A759DE8C00`,
+PNG — `105CB097B2A24858E7FE39A6CB0E68232FAFC1D3BE28ED6CE64C2739EBC81D5A`.
+
+13 декабря 2026 года сверены страница автора и `README.txt` архива.
+Разрешены модификации и коммерческое использование в игре. Атрибуция
+добровольна. Нельзя перепродавать или распространять модели отдельно
+и в составе других наборов ассетов. В игре выделены тумблер и лампочка,
+добавлены рабочий свет и табличка «Лампочкин».
+
 ## Настенные часы из PSX - FREE PACK
 
 Автор — Ghinem. Для ITM-200 использованы корпус `WALLCLOCK`, три

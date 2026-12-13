@@ -14,6 +14,14 @@
 | `docs/relay/item-models/CONTEXT.md` | Решения и порядок подключения. |
 | `docs/relay/item-models/HANDOFF.md` | Текущая передача этапа. |
 | `docs/relay/item-models/FILES.md` | Этот учёт и режим уборки. |
+| `Logs/ItemRoutes/CheckITM500-b08a4cb6fd804b43b4c05bd6955da061/` | Итоговый маршрут лампы и продолжение. |
+| `Logs/ItemRoutes/CheckITM500-0a88fa1d58f84baebdf3e0a2ce7a3cd9/` | Первый прогон лампы до исправления проверки текста прилавка. |
+| `Logs/ItemRoutes/CheckItemTest-d364def22a0742758703c903ad2c225b/` | Итоговые прогоны 79 предметов. |
+| `Logs/ItemRoutes/GP010-74d6875cbd84444b8474c7674cfa685d/` | Слот и кадры с освещённым столом. |
+| `Logs/ItemRoutes/CheckItemTest-a1a5de9361d444a3bcfa1237e9ee313a/` | Первый прогон с ошибкой записи кадра. |
+| `Logs/ItemRoutes/GP010-1382ab1bd35c419e9bdeeaf4c456de9e/` | Копия слота и кадры до исправления создания папки. |
+| `Logs/ItemRoutes/CheckITM440-ddbf0f9fa63148cfa9d015e77465e25d/` | Проверка огнетушителя после изменения выбора добычи. |
+| `Logs/ITM-500/` | Исходник Ghinem, осмотр, подготовка модели и проверочные кадры лампы. |
 | `Logs/ItemRoutes/CheckITM480-8985c1ed4f2f452790316cbcc23071aa/` | Итоговый маршрут и продолжение со стиральной машиной. |
 | `Logs/ItemRoutes/CheckItemTest-d2971e36e6d74bbd8f36f7df3237d8f5/` | Два запуска ItemTest с 77 вещами. |
 | `Logs/ItemRoutes/GP010-d912d5d5120c4c1c9e7702f7196be06d/` | Слот и кадры открытых дверец в ItemTest. |

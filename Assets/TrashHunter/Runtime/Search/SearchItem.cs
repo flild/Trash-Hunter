@@ -160,6 +160,8 @@ namespace TrashHunter
                 return;
             }
 
+            if (TryGetComponent<DeskLamp>(out var lamp))
+                lamp.SetLight(item.lampOn);
             brandId = item.brandId;
             dirt = item.dirt;
             LootVisualState.Show(gameObject, dirt, false);

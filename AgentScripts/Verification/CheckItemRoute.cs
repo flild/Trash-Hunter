@@ -337,6 +337,14 @@ public static class CheckITM490
     public static void Restore() => CheckItemRoute.Restore();
 }
 
+public static class CheckITM500
+{
+    public static object PrepareRoute() => CheckItemRoute.Prepare(CheckItemRoute.Lamp, "route");
+    public static Task<object> RunRoute() => CheckItemRoute.Run(CheckItemRoute.Lamp, "route");
+    public static Task<object> RunResume() => CheckItemRoute.Run(CheckItemRoute.Lamp, "resume");
+    public static void Restore() => CheckItemRoute.Restore();
+}
+
 public static class CheckITM450Lighter
 {
     public static object PrepareRoute() => CheckItemRoute.Prepare(CheckItemRoute.Lighter, "route");
@@ -1327,6 +1335,17 @@ internal static class CheckItemRoute
         NeedsBackpack = true
     };
 
+    internal static readonly RouteItem Lamp = new()
+    {
+        Step = "ITM-500",
+        Id = "desk-lamp-a",
+        RunId = "00000006000000000000000000000007", // Workshop seed 3033.
+        BrandId = "lampochkin",
+        Brand = "Лампочкин",
+        Size = new(2, 2),
+        DirtyPrice = 34
+    };
+
     internal static readonly RouteItem Generator = new()
     {
         Step = "ITM-490",
@@ -1362,7 +1381,7 @@ internal static class CheckItemRoute
     {
         Step = "ITM-440",
         Id = "fire-extinguisher-a",
-        RunId = "0000000d000000000000000000000007", // Expedition 3, workshop seed 3040.
+        RunId = "00000002000000000000000000000007", // Expedition 3, workshop seed 3029.
         Brand = "Огнетушитель",
         Size = new(1, 2),
         DirtyPrice = 16
@@ -1500,7 +1519,7 @@ internal static class CheckItemRoute
             var data = Read(Exposure);
             data["format"] = 8;
             data["learnedSkills"] = new JArray();
-            if (item == Extinguisher || item == GasCan || item == Lighter || item == Fridge || item == Oven || item == Washer || item == Generator)
+            if (item == Lamp || item == Extinguisher || item == GasCan || item == Lighter || item == Fridge || item == Oven || item == Washer || item == Generator)
                 data["story"] = 7;
             data["runId"] = item.RunId;
             data["expedition"] = phase == "light" ? 1 : 2;
@@ -1550,7 +1569,7 @@ internal static class CheckItemRoute
         var canPaint = item == SprayPaint;
         var canFoam = item == Extinguisher;
         var oversized = item == Fridge || item == Oven || item == Washer || item == Generator;
-        var workshop = canFoam || item == GasCan || item == Lighter || oversized;
+        var workshop = item == Lamp || canFoam || item == GasCan || item == Lighter || oversized;
         var salePrice = canRepair ? item.RepairedPrice : item.DirtyPrice;
         var repairedCash = StartingCash - item.RepairFee;
         var soldCash = repairedCash + salePrice;
@@ -1675,7 +1694,7 @@ internal static class CheckItemRoute
                 }
                 if (!canRepair)
                 {
-                    TextIncludes(item.Brand ?? "VHS-кассета", item.Damage ?? string.Empty, $"{salePrice} ₽");
+                    TextIncludes(item == Lamp ? "Настольная лампа" : item.Brand ?? "VHS-кассета", item.Damage ?? string.Empty, $"{salePrice} ₽");
                     if (item == VhsTape || item == TireWrench || item == WoodenHammer || item == BowSaw)
                         await Capture($"{id}-counter");
                 }
@@ -1771,7 +1790,8 @@ internal static class CheckItemRoute
             var heavy = phase is "route" or "waist";
             if (workshop)
             {
-                var dimensions = item == Generator ? new Vector3(.808f, .5555f, .44f) :
+                var dimensions = item == Lamp ? new Vector3(.262f, .448f, .4216f) :
+                    item == Generator ? new Vector3(.808f, .5555f, .44f) :
                     item == Washer ? new Vector3(.68976f, .86879f, .72618f) :
                     item == Oven ? new Vector3(.80279f, .79449f, .61418f) :
                     item == Fridge ? new Vector3(.70827f, 1.62995f, .67258f) :
@@ -2014,6 +2034,12 @@ internal static class CheckItemRoute
             }
             Check((SearchItem)Field(search, "aimedItem") == view,
                 $"The search ray identifies the find from {player.ViewCamera.transform.position:F3} looking {player.ViewCamera.transform.forward:F3} towards {shape.bounds.center:F3}.");
+            if (item == Lamp)
+            {
+                await Tap(Key.R);
+                CheckLamp(view, true, "aim");
+                TextIncludes("Выключить лампу");
+            }
             if (item == Generator)
             {
                 await Tap(Key.R);
@@ -2055,6 +2081,33 @@ internal static class CheckItemRoute
             InputSystem.QueueStateEvent(mouse, new MouseState { buttons = 1 });
             await Frames();
             Check(state.HeldItemId == id && view.IsHeld, "LMB picks up the physical find.");
+            if (item == Lamp)
+            {
+                await Tap(Key.R);
+                CheckLamp(view, false, "hand");
+                await Tap(Key.R);
+                CheckLamp(view, true, "hand");
+                InputSystem.QueueStateEvent(mouse, new MouseState());
+                await Frames(35);
+                Check(state.HeldItemId == null, "Released the lamp");
+                CheckLamp(view, true, "release");
+                await Tap(Key.F5);
+                await Wait.Until(() => search == null, because: "the yard reloads after F5");
+                search = await SearchReady();
+                state = State(search);
+                player = (SearchPlayer)Field(search, "player");
+                hud = Object.FindAnyObjectByType<SearchHud>();
+                view = FindItem(search, id);
+                shape = view.GetComponent<BoxCollider>();
+                CheckLamp(view, true, "reloaded yard");
+                if (Cursor.lockState != CursorLockMode.Locked) await Click(1);
+                aim = FindAim(player.ViewCamera.transform.position, shape);
+                Check(aim.HasValue, "Reach reloaded lamp." + (aim.HasValue ? "" : DescribeAimFailure(player, shape)));
+                await AimAt(player, aim.Value);
+                InputSystem.QueueStateEvent(mouse, new MouseState { buttons = 1 });
+                await Frames();
+                Check(state.HeldItemId == id, "Picked up the illuminated lamp after F5");
+            }
             if (door)
                 Check(door.localRotation == closed, $"{id} closes on pickup");
             if (item == Fridge)
@@ -2068,6 +2121,15 @@ internal static class CheckItemRoute
             }
             await Tap(Key.Q);
             TextIncludes(item.Brand ?? "VHS-кассета", item.Damage ?? string.Empty);
+            if (item == Lamp)
+            {
+                await Capture("lamp-on");
+                await Tap(Key.R);
+                CheckLamp(view, false, "inspection");
+                await Capture("lamp-off");
+                await Tap(Key.R);
+                CheckLamp(view, true, "inspection");
+            }
             var orientation = view.transform.rotation;
             if (isSpring)
                 await CheckSpring(view);
@@ -2115,7 +2177,7 @@ internal static class CheckItemRoute
             InputSystem.QueueDeltaStateEvent(mouse.delta, new Vector2(58, -16));
             await Frames();
             Check(Quaternion.Angle(orientation, view.transform.rotation) > 5, "Mouse input rotates the held item in inspection.");
-            if (item != VhsTape && item != TvRemote && item != Scissors && item != Padlock && item != DuctTape &&
+            if (item != Lamp && item != VhsTape && item != TvRemote && item != Scissors && item != Padlock && item != DuctTape &&
                 item != CoffeeTin && item != CeramicMug && !isSpring && item != TeddyBear && !facesPlayer)
                 await Capture($"{id}-search-inspection");
             await Tap(Key.Q);
@@ -2210,6 +2272,8 @@ internal static class CheckItemRoute
             Check(state.HeldItemId == null && state.Bag.TryGetPlacement(id, out var placement) &&
                 placement.Column == 0 && placement.Row == 0 && placement.Width == item.Size.x && placement.Height == item.Size.y,
                 $"The item occupies {item.Size.x} by {item.Size.y} cells in the {(item.NeedsBackpack ? "backpack" : "waist bag")}.");
+            if (item == Lamp)
+                CheckLamp(view, false, "packed");
             if (item == RolyPolyDoll)
                 player = await PlaceAndPickUpDoll(search, view, player, state, pointer);
 
@@ -2252,11 +2316,11 @@ internal static class CheckItemRoute
                 }
                 var stored = state.Home.Single();
                 var saved = Read(slot);
-                Check(stored.key == id && stored.expedition == 3 && string.IsNullOrEmpty((string)Field(stored, "brandId")) &&
+                Check(stored.key == id && stored.expedition == 3 && ((string)Field(stored, "brandId") ?? "") == (item.BrandId ?? "") &&
                     !Flag(stored, "IsDirty") && !Flag(stored, "IsRepaired") && state.Quote(stored).Price == salePrice,
-                    "The ordinary unbranded find reaches home stock at its catalog value.");
+                    "The find reaches home stock with its catalog brand and value.");
                 Check((int)saved["story"] == (int)snapshot["story"] && (string)saved["home"].Single()["key"] == id,
-                "Putting the unbranded find in stock writes the ordinary item and leaves story facts unchanged.");
+                "Putting the find in stock writes the ordinary item and leaves story facts unchanged.");
                 await Tap(Key.B);
                 View(Bench(session), false, false, false);
                 await Capture($"{id}-bench-detail");
@@ -2285,7 +2349,7 @@ internal static class CheckItemRoute
                 await Tap(Key.Enter);
                 View(Counter(session), false, false, false);
                 await Capture($"{id}-counter");
-                TextIncludes(item.Brand ?? "VHS-кассета", item.Damage ?? string.Empty, $"{salePrice} ₽");
+                TextIncludes(item == Lamp ? "Настольная лампа" : item.Brand ?? "VHS-кассета", item.Damage ?? string.Empty, $"{salePrice} ₽");
                 await Tap(Key.Escape);
                 return Report();
             }
@@ -2353,8 +2417,31 @@ internal static class CheckItemRoute
             checks.Add(message);
         }
 
+        void CheckLamp(SearchItem lamp, bool on, string stage)
+        {
+            var beam = lamp.GetComponentInChildren<Light>(true);
+            var bulb = lamp.transform.Find("Bulb").GetComponent<Renderer>();
+            var reflector = lamp.transform.Find("Reflector").GetComponent<Renderer>();
+            var lever = lamp.transform.Find("Switch");
+            Check(beam.enabled == on && beam.isActiveAndEnabled == on && beam.type == LightType.Spot &&
+                bulb.sharedMaterial.IsKeywordEnabled("_EMISSION") == on &&
+                reflector.sharedMaterial.IsKeywordEnabled("_EMISSION") == on &&
+                Quaternion.Angle(lever.localRotation, Quaternion.Euler(on ? 28 : -28, 0, 0)) < .1f &&
+                (bool)Read(slot)["world"].Single(row => (string)row["key"] == id)["lampOn"] == on,
+                $"Lamp {stage}: beam, bulb, reflector, lever and slot agree ({on})");
+        }
+
         void View(GameObject model, bool light, bool heavy, bool repaired)
         {
+            if (item == Lamp)
+            {
+                var mark = model.transform.Find("Nameplate/Brand mount/Brand_lampochkin");
+                Check(mark && mark.gameObject.activeInHierarchy && model.GetComponent<DeskLamp>() &&
+                    !model.GetComponentInChildren<Light>(true).enabled &&
+                    model.transform.Find("Enamel").GetComponent<Renderer>().sharedMaterial.mainTexture.width == 128,
+                    $"{model.scene.name}: mustard enamel, Lampochkin plate and unlit bulb");
+                return;
+            }
             if (oversized)
             {
                 var mount = item == Fridge ? "Housing/FreezerDoor/" : "Housing/";

@@ -292,6 +292,11 @@ namespace TrashHunter
                 if (inspectedEvidence?.Back != null && keyboard?.rKey.wasPressedThisFrame == true)
                     inspectRotation = Vector3.Dot(inspectRotation * Vector3.forward, Vector3.forward) >= 0
                         ? Quaternion.Euler(0f, 180f, 0f) : Quaternion.identity;
+                if (held.TryGetComponent<DeskLamp>(out var inspectedLamp) && keyboard?.rKey.wasPressedThisFrame == true)
+                {
+                    ToggleLamp(inspectedLamp);
+                    ShowInspectionControls();
+                }
                 inspectedSqueeze?.Hold(keyboard?.rKey.isPressed == true);
                 InspectEvidence();
                 return;
@@ -424,6 +429,11 @@ namespace TrashHunter
             var action = aimedItem != null ? AimLabel(aimedItem, emptyPackage) : string.Empty;
             if (aimedItem != null && doors != null)
                 action += "  ·  " + strings.Get(doors.Interact(hit.point, keyboard?.rKey.wasPressedThisFrame == true));
+            var lamp = (held != null ? held : aimedItem)?.GetComponent<DeskLamp>();
+            if (lamp != null && keyboard?.rKey.wasPressedThisFrame == true)
+                ToggleLamp(lamp);
+            if (lamp != null && held == null)
+                action += "  ·  " + strings.Get(lamp.Hint);
             if (fuseBox != null)
                 action = strings.Get(fuseBox.IsOpen ? "search.closeFuseBox" : "search.openFuseBox");
             if (Time.unscaledTime < blockedUntil)
@@ -444,6 +454,8 @@ namespace TrashHunter
             var controls = strings.Get(controlsKey);
             if ((canPaint || canFoam || canUseFuel) && held != null)
                 controls += "\n" + strings.Get(canUseFuel ? fuelModel + ".equip" : canFoam ? "foam.equip" : "paint.equip");
+            if (lamp != null && held != null)
+                controls += "\n" + strings.Get(lamp.Hint);
             hud.Show(action, controls, true, aimedItem, nearby);
             UpdateError();
         }
@@ -499,6 +511,15 @@ namespace TrashHunter
             hud.Show(string.Empty, SprayControls, true);
         }
 
+        private void ToggleLamp(DeskLamp lamp)
+        {
+            CaptureWorld();
+            var on = !lamp.IsOn;
+            if (state.SetDeskLamp(on))
+                lamp.SetLight(on);
+            UpdateError();
+        }
+
         private void BeginInspection()
         {
             if (state.Quests.HasInspectionStep(state.HeldItemId))
@@ -520,13 +541,20 @@ namespace TrashHunter
                 inspectRotation = Quaternion.identity;
             }
             ShowInspection(null);
+            ShowInspectionControls();
+            InspectEvidence();
+        }
+
+        private void ShowInspectionControls()
+        {
             var controls = radioInspection?.CanTune == true ? "search.radioControls" :
                 inspectedEvidence?.Back != null ? "story.tagControls" : "search.inspectControls";
             var hints = strings.Get(controls);
             if (inspectedSqueeze != null)
                 hints += "\n" + strings.Get(inspectedSqueeze.ControlsKey);
+            if (held.TryGetComponent<DeskLamp>(out var lamp))
+                hints += "\n" + strings.Get(lamp.Hint);
             hud.Show(string.Empty, hints, false);
-            InspectEvidence();
         }
 
         private void InspectEvidence()
@@ -944,6 +972,8 @@ namespace TrashHunter
             CaptureWorld();
             if (!state.Pack(placement))
                 return false;
+            if (held.TryGetComponent<DeskLamp>(out var lamp))
+                lamp.SetLight(false);
             held.Store();
             ClearHand();
             return true;

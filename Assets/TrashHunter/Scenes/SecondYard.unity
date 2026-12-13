@@ -25329,6 +25329,163 @@ Transform:
   m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: 5191623728d4c234da6c4fdc4ae1ff2f, type: 3}
   m_PrefabInstance: {fileID: 843213293}
   m_PrefabAsset: {fileID: 0}
+--- !u!1001 &846031072
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 1081578370}
+    m_Modifications:
+    - target: {fileID: 1508810669118676469, guid: 3ebe6c4f8fcb2ef48818c5cd6e90f6d2, type: 3}
+      propertyPath: m_Name
+      value: DeskLamp
+      objectReference: {fileID: 0}
+    - target: {fileID: 1508810669118676469, guid: 3ebe6c4f8fcb2ef48818c5cd6e90f6d2, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8346079201993827898, guid: 3ebe6c4f8fcb2ef48818c5cd6e90f6d2, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 1.26
+      objectReference: {fileID: 0}
+    - target: {fileID: 8346079201993827898, guid: 3ebe6c4f8fcb2ef48818c5cd6e90f6d2, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0.775
+      objectReference: {fileID: 0}
+    - target: {fileID: 8346079201993827898, guid: 3ebe6c4f8fcb2ef48818c5cd6e90f6d2, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 3.74
+      objectReference: {fileID: 0}
+    - target: {fileID: 8346079201993827898, guid: 3ebe6c4f8fcb2ef48818c5cd6e90f6d2, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 8346079201993827898, guid: 3ebe6c4f8fcb2ef48818c5cd6e90f6d2, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8346079201993827898, guid: 3ebe6c4f8fcb2ef48818c5cd6e90f6d2, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8346079201993827898, guid: 3ebe6c4f8fcb2ef48818c5cd6e90f6d2, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8346079201993827898, guid: 3ebe6c4f8fcb2ef48818c5cd6e90f6d2, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8346079201993827898, guid: 3ebe6c4f8fcb2ef48818c5cd6e90f6d2, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8346079201993827898, guid: 3ebe6c4f8fcb2ef48818c5cd6e90f6d2, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 1508810669118676469, guid: 3ebe6c4f8fcb2ef48818c5cd6e90f6d2, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 846031077}
+    - targetCorrespondingSourceObject: {fileID: 1508810669118676469, guid: 3ebe6c4f8fcb2ef48818c5cd6e90f6d2, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 846031076}
+    - targetCorrespondingSourceObject: {fileID: 1508810669118676469, guid: 3ebe6c4f8fcb2ef48818c5cd6e90f6d2, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 846031075}
+  m_SourcePrefab: {fileID: 100100000, guid: 3ebe6c4f8fcb2ef48818c5cd6e90f6d2, type: 3}
+--- !u!1 &846031073 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 1508810669118676469, guid: 3ebe6c4f8fcb2ef48818c5cd6e90f6d2, type: 3}
+  m_PrefabInstance: {fileID: 846031072}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &846031074 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 8346079201993827898, guid: 3ebe6c4f8fcb2ef48818c5cd6e90f6d2, type: 3}
+  m_PrefabInstance: {fileID: 846031072}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &846031075
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 846031073}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 89e92046210c3a2429e9d4f8ce513ec6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TrashHunter.SearchItem
+  itemId: desk-lamp-a
+  bagLabel: "\u041D\u0430\u0441\u0442\u043E\u043B\u044C\u043D\u0430\u044F \u043B\u0430\u043C\u043F\u0430"
+  packageClosure: {fileID: 0}
+  packageInterior: {fileID: 0}
+  alternatePose: {fileID: 0}
+  thirdPose: {fileID: 0}
+  lampShell: []
+  secondLayoutFinish: {fileID: 0}
+  physicsShape: {fileID: 0}
+  displayName: 
+  bagSize: {x: 0, y: 0}
+  baseValue: 0
+  conditionDiscount: 0
+  tier: 0
+  packageContents: []
+  saleCondition: 
+  legacyLayoutOnly: 0
+--- !u!65 &846031076
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 846031073}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 0.262, y: 0.44800836, z: 0.42161298}
+  m_Center: {x: 0, y: 0, z: 0}
+--- !u!54 &846031077
+Rigidbody:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 846031073}
+  serializedVersion: 5
+  m_Mass: 1.2
+  m_LinearDamping: 0
+  m_AngularDamping: 0.05
+  m_CenterOfMass: {x: 0, y: 0, z: 0}
+  m_InertiaTensor: {x: 1, y: 1, z: 1}
+  m_InertiaRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ImplicitCom: 1
+  m_ImplicitTensor: 1
+  m_UseGravity: 1
+  m_IsKinematic: 0
+  m_Interpolate: 0
+  m_Constraints: 0
+  m_CollisionDetection: 2
 --- !u!1 &847519959
 GameObject:
   m_ObjectHideFlags: 0
@@ -34123,6 +34280,7 @@ Transform:
   - {fileID: 721047618}
   - {fileID: 221857012}
   - {fileID: 777958176}
+  - {fileID: 846031074}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1090870661
@@ -59398,6 +59556,7 @@ MonoBehaviour:
   - {fileID: 721047617}
   - {fileID: 221857011}
   - {fileID: 777958175}
+  - {fileID: 846031075}
   starterBag: {fileID: 978394220}
   radioInspectionPrefab: {fileID: 4261918748164366935, guid: 68addb77976b195448662de036cdcf3e, type: 3}
   rimReach: 1.15

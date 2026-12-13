@@ -230,6 +230,8 @@ internal static class CheckPileRoute
                 }
                 Check(true, "All items supported and reachable from the aisle");
                 if (Cursor.lockState != CursorLockMode.Locked) await Click(1);
+                if (phase == "route") Directory.CreateDirectory(Path.Combine(folder, "views"));
+                await VerifyDeskLamp();
                 await VerifyFridge();
                 await VerifyGlassDoor("oven-a");
                 await VerifyGlassDoor("washer-a");
@@ -438,6 +440,35 @@ internal static class CheckPileRoute
                 Check(ok, "Aim "+id+(ok?"":DescribeAimFailure(player,shape)+$" delta={mouse.delta.ReadValue()}"));
             }
 
+            async Task VerifyDeskLamp()
+            {
+                const string id = "desk-lamp-a";
+                var lamp = items[id];
+                var beam = lamp.GetComponentInChildren<Light>(true);
+                var shape = lamp.GetComponent<BoxCollider>();
+                var marker = new GameObject("Desk lamp test position");
+                marker.transform.position = new Vector3(shape.bounds.center.x + .43f, .035f, shape.bounds.center.z + 1.15f);
+                player.Place(marker.transform);
+                Object.Destroy(marker);
+                await Frames();
+                await Aim(id);
+                Check(!beam.enabled && VisibleText("Включить лампу") &&
+                    items["lamp-intact"].GetComponent<DeskLamp>() == null, "Only the new desk lamp has a switch");
+                await Tap(Key.R);
+                Check(beam.isActiveAndEnabled && VisibleText("Выключить лампу") &&
+                    Physics.Raycast(beam.transform.position, beam.transform.forward, out var hit, beam.range) &&
+                    hit.collider.name == "Worktop", "Lamp illuminates the worktop");
+                if (phase == "route")
+                {
+                    ScreenCapture.CaptureScreenshot(Path.Combine(folder, "views", "desk-lamp.png"));
+                    await Frames();
+                }
+                await Tap(Key.R);
+                Check(!beam.enabled && state.HeldItemId == null, "Second R turns off the lamp without picking it up");
+                player.Place((Transform)Field(session, "yardEntry"));
+                await Frames();
+            }
+
             async Task VerifyGlassDoor(string id)
             {
                 var washer = id == "washer-a";
@@ -522,7 +553,6 @@ internal static class CheckPileRoute
                 if (phase == "route")
                 {
                     await AimAt(player, shape.bounds.center + Vector3.right * .15f);
-                    Directory.CreateDirectory(Path.Combine(folder, "views"));
                     ScreenCapture.CaptureScreenshot(Path.Combine(folder, "views", "fridge-open.png"));
                     await Frames();
                 }

@@ -76,6 +76,7 @@ namespace TrashHunter
         public string originalPackage;
         public bool opened;
         public bool crushed;
+        public bool lampOn;
         public bool packed;
         public int column;
         public int row;

@@ -4135,6 +4135,77 @@ Transform:
   - {fileID: 912878624}
   m_Father: {fileID: 1271791891}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1001 &846031072
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 1271791891}
+    m_Modifications:
+    - target: {fileID: 1508810669118676469, guid: 3ebe6c4f8fcb2ef48818c5cd6e90f6d2, type: 3}
+      propertyPath: m_Name
+      value: desk-lamp-a
+      objectReference: {fileID: 0}
+    - target: {fileID: 1508810669118676469, guid: 3ebe6c4f8fcb2ef48818c5cd6e90f6d2, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8346079201993827898, guid: 3ebe6c4f8fcb2ef48818c5cd6e90f6d2, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8346079201993827898, guid: 3ebe6c4f8fcb2ef48818c5cd6e90f6d2, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0.22400418
+      objectReference: {fileID: 0}
+    - target: {fileID: 8346079201993827898, guid: 3ebe6c4f8fcb2ef48818c5cd6e90f6d2, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8346079201993827898, guid: 3ebe6c4f8fcb2ef48818c5cd6e90f6d2, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 0.13052626
+      objectReference: {fileID: 0}
+    - target: {fileID: 8346079201993827898, guid: 3ebe6c4f8fcb2ef48818c5cd6e90f6d2, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8346079201993827898, guid: 3ebe6c4f8fcb2ef48818c5cd6e90f6d2, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0.9914449
+      objectReference: {fileID: 0}
+    - target: {fileID: 8346079201993827898, guid: 3ebe6c4f8fcb2ef48818c5cd6e90f6d2, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8346079201993827898, guid: 3ebe6c4f8fcb2ef48818c5cd6e90f6d2, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8346079201993827898, guid: 3ebe6c4f8fcb2ef48818c5cd6e90f6d2, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8346079201993827898, guid: 3ebe6c4f8fcb2ef48818c5cd6e90f6d2, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: 3ebe6c4f8fcb2ef48818c5cd6e90f6d2, type: 3}
+--- !u!4 &846031073 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 8346079201993827898, guid: 3ebe6c4f8fcb2ef48818c5cd6e90f6d2, type: 3}
+  m_PrefabInstance: {fileID: 846031072}
+  m_PrefabAsset: {fileID: 0}
+--- !u!1 &846031074 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 1508810669118676469, guid: 3ebe6c4f8fcb2ef48818c5cd6e90f6d2, type: 3}
+  m_PrefabInstance: {fileID: 846031072}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1 &856946454
 GameObject:
   m_ObjectHideFlags: 0
@@ -6774,6 +6845,7 @@ Transform:
   - {fileID: 1002043146}
   - {fileID: 1442731186}
   - {fileID: 1051930239}
+  - {fileID: 846031073}
   m_Father: {fileID: 1476356029}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &1271791892
@@ -6927,6 +6999,8 @@ MonoBehaviour:
     view: {fileID: 1442731187}
   - key: lighter-a
     view: {fileID: 1051930240}
+  - key: desk-lamp-a
+    view: {fileID: 846031074}
   repairRail: {fileID: 1199858035}
   intactShell:
   - {fileID: 1336276181}

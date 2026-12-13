@@ -32,13 +32,20 @@ public static class AuthorLavaLamp
             throw new InvalidOperationException("Run in Edit Mode with saved scenes.");
 
         AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
-        var prefab = BuildModel();
+        return InstallLamp(BuildModel(), Id, Size, "Лавовая лампа", .86f, false);
+    }
+
+    internal static object InstallLamp(GameObject prefab, string id, Vector3 size, string label, float mass, bool bothYards)
+    {
         var original = SceneManager.GetActiveScene();
         try
         {
-            EditScene<SearchSession>("ContainerSearch", session => AddFind(session, prefab));
-            EditScene<Workbench>("Home", station => AddDisplay(station, "stockModels", prefab));
-            EditScene<CounterDisplay>("Trader", station => AddDisplay(station, "models", prefab));
+            void Place(SearchSession session) => AddFind(session, prefab, id, label, mass, size);
+            EditScene<SearchSession>("ContainerSearch", Place);
+            if (bothYards)
+                EditScene<SearchSession>("SecondYard", Place);
+            EditScene<Workbench>("Home", station => AddDisplay(station, "stockModels", prefab, id, size));
+            EditScene<CounterDisplay>("Trader", station => AddDisplay(station, "models", prefab, id, size));
         }
         finally
         {
@@ -46,14 +53,14 @@ public static class AuthorLavaLamp
                 SceneManager.SetActiveScene(original);
         }
 
-        var icon = (TextureImporter)AssetImporter.GetAtPath(Root + "/Resources/LootIcons/" + Id + ".png");
+        var icon = (TextureImporter)AssetImporter.GetAtPath(Root + "/Resources/LootIcons/" + id + ".png");
         icon.textureType = TextureImporterType.Sprite;
         icon.spriteImportMode = SpriteImportMode.Single;
         icon.alphaIsTransparency = true;
         icon.mipmapEnabled = false;
         icon.textureCompression = TextureImporterCompression.Uncompressed;
         icon.SaveAndReimport();
-        return new { prefab = PrefabPath, colliderMeters = Size.ToString("F4") };
+        return new { prefab = AssetDatabase.GetAssetPath(prefab), colliderMeters = size.ToString("F4") };
     }
 
     private static GameObject BuildModel()
@@ -214,12 +221,12 @@ public static class AuthorLavaLamp
         return material;
     }
 
-    private static void AddFind(SearchSession session, GameObject prefab)
+    private static void AddFind(SearchSession session, GameObject prefab, string id, string name, float mass, Vector3 size)
     {
         var data = new SerializedObject(session);
         var list = data.FindProperty("items");
         var items = Entries(list).Select(item => (SearchItem)item.objectReferenceValue).ToArray();
-        var find = items.SingleOrDefault(item => item.Id == Id);
+        var find = items.SingleOrDefault(item => item.Id == id);
         if (find == null)
         {
             var reference = items[0];
@@ -230,34 +237,35 @@ public static class AuthorLavaLamp
             find = instance.AddComponent<SearchItem>();
 
             var item = new SerializedObject(find);
-            item.FindProperty("itemId").stringValue = Id;
+            item.FindProperty("itemId").stringValue = id;
             item.ApplyModifiedPropertiesWithoutUndo();
             list.GetArrayElementAtIndex(list.arraySize++).objectReferenceValue = find;
             data.ApplyModifiedPropertiesWithoutUndo();
         }
         var label = new SerializedObject(find);
-        label.FindProperty("bagLabel").stringValue = "Лавовая лампа";
+        label.FindProperty("bagLabel").stringValue = name;
+        find.gameObject.SetActive(false);
         label.ApplyModifiedPropertiesWithoutUndo();
         var body = find.GetComponent<Rigidbody>();
-        body.mass = .86f;
+        body.mass = mass;
         body.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
-        find.GetComponent<BoxCollider>().size = Size;
+        find.GetComponent<BoxCollider>().size = size;
     }
 
-    private static void AddDisplay(Component station, string field, GameObject prefab)
+    private static void AddDisplay(Component station, string field, GameObject prefab, string id, Vector3 size)
     {
         var data = new SerializedObject(station);
         var list = data.FindProperty(field);
-        var entry = Entries(list).SingleOrDefault(item => item.FindPropertyRelative("key").stringValue == Id);
+        var entry = Entries(list).SingleOrDefault(item => item.FindPropertyRelative("key").stringValue == id);
         GameObject instance;
         if (entry == null)
         {
             instance = (GameObject)PrefabUtility.InstantiatePrefab(prefab, station.gameObject.scene);
-            instance.name = Id;
+            instance.name = id;
             instance.transform.SetParent(station.transform, false);
             instance.SetActive(false);
             entry = list.GetArrayElementAtIndex(list.arraySize++);
-            entry.FindPropertyRelative("key").stringValue = Id;
+            entry.FindPropertyRelative("key").stringValue = id;
             entry.FindPropertyRelative("view").objectReferenceValue = instance;
             var shell = entry.FindPropertyRelative("lampShell");
             if (shell != null)
@@ -268,7 +276,7 @@ public static class AuthorLavaLamp
             instance = (GameObject)entry.FindPropertyRelative("view").objectReferenceValue;
 
         instance.transform.localRotation = Quaternion.Euler(0, 165, 0);
-        instance.transform.localPosition = Vector3.up * (Size.y * .5f);
+        instance.transform.localPosition = Vector3.up * (size.y * .5f);
     }
 
     private static System.Collections.Generic.IEnumerable<SerializedProperty> Entries(SerializedProperty list) =>
@@ -294,5 +302,128 @@ public static class AuthorLavaLamp
             if (opened)
                 EditorSceneManager.CloseScene(scene, true);
         }
+    }
+}
+
+public static class AuthorDeskLamp
+{
+    private const string Items = "Assets/TrashHunter/Content/Models/Items/";
+    private const string Folder = Items + "DeskLamp/";
+
+    public static object Install()
+    {
+        if (EditorApplication.isPlayingOrWillChangePlaymode ||
+            Enumerable.Range(0, SceneManager.sceneCount).Select(SceneManager.GetSceneAt)
+                .Any(scene => scene.isDirty || string.IsNullOrEmpty(scene.path)))
+            throw new InvalidOperationException("Run in Edit Mode with saved scenes.");
+
+        AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
+        foreach (var name in new[] { "UnityMaterials", "Prefabs" })
+            if (!AssetDatabase.IsValidFolder(Folder + name))
+                AssetDatabase.CreateFolder(Folder.TrimEnd('/'), name);
+
+        const string modelPath = Folder + "Export/DeskLamp.fbx";
+        var importer = (ModelImporter)AssetImporter.GetAtPath(modelPath);
+        importer.importAnimation = false;
+        importer.materialImportMode = ModelImporterMaterialImportMode.None;
+        importer.SaveAndReimport();
+        const string path = Folder + "Textures/DeskLamp.png";
+        var atlas = (TextureImporter)AssetImporter.GetAtPath(path);
+        atlas.filterMode = FilterMode.Point;
+        atlas.textureCompression = TextureImporterCompression.Uncompressed;
+        atlas.SaveAndReimport();
+        var texture = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+        var enamel = Finish("Mustard enamel", texture, Color.black);
+        var glow = Finish("Warm bulb", null, new Color(3f, 1.65f, .52f));
+        var bounce = Finish("Warm reflector", texture, new Color(.78f, .39f, .10f));
+        var scene = EditorSceneManager.NewPreviewScene();
+        GameObject prefab;
+        Vector3 size;
+        try
+        {
+            var model = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(modelPath), scene);
+            PrefabUtility.UnpackPrefabInstance(model, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
+            var parts = model.GetComponentsInChildren<MeshRenderer>().ToDictionary(r => r.name);
+            var bounds = parts["Enamel"].bounds;
+            foreach (var part in parts.Values)
+            {
+                part.sharedMaterial = enamel;
+                bounds.Encapsulate(part.bounds);
+            }
+            size = bounds.size;
+            if (bounds.center.magnitude > .001f || Vector3.Distance(size, new Vector3(.262f, .448f, .4216f)) > .001f)
+                throw new InvalidOperationException("Unexpected lamp bounds " + bounds);
+
+            var plate = parts["Nameplate"];
+            plate.sharedMaterial = AssetDatabase.LoadAssetAtPath<Material>(Items + "LavaLamp/UnityMaterials/Tarnished brass.mat");
+            var mount = new GameObject("Brand mount");
+            SceneManager.MoveGameObjectToScene(mount, scene);
+            mount.transform.SetParent(plate.transform, false);
+            mount.transform.localRotation = Quaternion.Euler(-90, 0, 0);
+            var library = AssetDatabase.LoadAssetAtPath<GameObject>(Items + "Flashlight/Export/Lampochkin.fbx").transform;
+            var sample = UnityEngine.Object.Instantiate(library.Find("Brand_lampochkin"), mount.transform, false);
+            var ink = sample.GetComponentsInChildren<MeshRenderer>().Single(r => r.name.EndsWith("_Ink", StringComparison.Ordinal));
+            mount.transform.localScale = Vector3.one * (.049f / ink.bounds.size.x);
+            mount.transform.position += plate.bounds.center - ink.bounds.center + plate.transform.up * .0014f;
+            UnityEngine.Object.DestroyImmediate(sample.gameObject);
+            var brand = new SerializedObject(mount.AddComponent<ItemBrandMount>());
+            brand.FindProperty("library").objectReferenceValue = library;
+            brand.ApplyModifiedPropertiesWithoutUndo();
+
+            var spot = new GameObject("Desk light");
+            SceneManager.MoveGameObjectToScene(spot, scene);
+            spot.transform.SetParent(model.transform, false);
+            spot.transform.localPosition = parts["Bulb"].bounds.center;
+            spot.transform.localRotation = Quaternion.LookRotation(new Vector3(0, -.883f, .469f));
+            var beam = spot.AddComponent<Light>();
+            beam.type = LightType.Spot;
+            beam.lightmapBakeType = LightmapBakeType.Realtime;
+            beam.spotAngle = 108f;
+            beam.innerSpotAngle = 46f;
+            beam.color = new Color(1f, .79f, .51f);
+            beam.intensity = .55f;
+            beam.range = 2.2f;
+            beam.shadows = LightShadows.None;
+            beam.enabled = false;
+            var lever = parts["Switch"].transform;
+            lever.localRotation = Quaternion.Euler(-28, 0, 0);
+            var lamp = new SerializedObject(model.AddComponent<DeskLamp>());
+            void Link(string key, UnityEngine.Object value) => lamp.FindProperty(key).objectReferenceValue = value;
+            Link("beam", beam);
+            Link("lever", lever);
+            Link("bulb", parts["Bulb"]);
+            Link("reflector", parts["Reflector"]);
+            Link("enamel", enamel);
+            Link("litBulb", glow);
+            Link("litReflector", bounce);
+            lamp.ApplyModifiedPropertiesWithoutUndo();
+            prefab = PrefabUtility.SaveAsPrefabAsset(model, Folder + "Prefabs/DeskLamp.prefab") ??
+                throw new InvalidOperationException("Could not save DeskLamp.");
+        }
+        finally { EditorSceneManager.ClosePreviewScene(scene); }
+        return AuthorLavaLamp.InstallLamp(prefab, "desk-lamp-a", size, "Настольная лампа", 1.2f, true);
+    }
+
+    private static Material Finish(string name, Texture texture, Color emission)
+    {
+        var path = Folder + "UnityMaterials/" + name + ".mat";
+        var material = AssetDatabase.LoadAssetAtPath<Material>(path);
+        if (!material)
+        {
+            material = new Material(Shader.Find("Universal Render Pipeline/Lit"));
+            AssetDatabase.CreateAsset(material, path);
+        }
+        material.SetTexture("_BaseMap", texture);
+        material.SetTexture("_MainTex", texture);
+        material.SetFloat("_Smoothness", .26f);
+        if (emission != Color.black)
+        {
+            material.SetColor("_EmissionColor", emission);
+            material.EnableKeyword("_EMISSION");
+            material.globalIlluminationFlags = MaterialGlobalIlluminationFlags.BakedEmissive;
+        }
+        EditorUtility.SetDirty(material);
+        AssetDatabase.SaveAssetIfDirty(material);
+        return material;
     }
 }
