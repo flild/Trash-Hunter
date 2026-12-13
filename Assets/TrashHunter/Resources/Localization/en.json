@@ -377,6 +377,7 @@
     {"key": "oven.open", "value": "R  Open oven"},
     {"key": "oven.close", "value": "R  Close oven"},
     {"key": "item.washer-a", "value": "Washing machine"},
+    {"key": "item.generator-a", "value": "Portable generator"},
     {"key": "washer.hatchOpen", "value": "R  Open hatch"},
     {"key": "washer.hatchClose", "value": "R  Close hatch"},
     {"key": "item.fridge-a", "value": "Refrigerator"},

@@ -1,0 +1,16 @@
+{
+  "asset_id": "Generator",
+  "format": 1,
+  "source_blend": "Assets/TrashHunter/Content/Models/Items/Generator/Source~/Generator.blend",
+  "fbx": "Assets/TrashHunter/Content/Models/Items/Generator/Export/Generator.fbx",
+  "materials": [
+    "GeneratorEnamel"
+  ],
+  "textures": [
+    {
+      "source_name": "Generator.png",
+      "project_path": "Assets/TrashHunter/Content/Models/Items/Generator/Textures/Generator.png"
+    }
+  ],
+  "unity_note": "Unity .mat assets are created/configured during U-* integration; FBX material slots remain intact."
+}

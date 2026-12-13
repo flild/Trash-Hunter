@@ -218,9 +218,10 @@ internal static class CheckPileRoute
                 {
                     var shape = (Collider)typeof(SearchItem).GetProperty("Shape", Members).GetValue(item);
                     var origin = new Vector3(shape.bounds.center.x, 1.55f, shape.bounds.center.z - 1.35f);
-                    if (item.Id is "fridge-a" or "oven-a" or "washer-a")
+                    if (item.Id is "fridge-a" or "oven-a" or "washer-a" or "generator-a")
                     {
-                        Check(Mathf.Abs(shape.bounds.min.y) < .015f && shape.bounds.min.x > 6.25f &&
+                        Check(Mathf.Abs(shape.bounds.min.y) < .015f &&
+                            (item.Id == "generator-a" ? shape.bounds.max.x < -6.25f : shape.bounds.min.x > 6.25f) &&
                             FindAim(origin, shape).HasValue, $"Upright {item.Id} on asphalt clear of first table");
                         continue;
                     }
@@ -551,8 +552,12 @@ internal static class CheckPileRoute
                     await Wait.Until(() => Time.time >= until || !fridge.GetComponent<FridgeDoors>().enabled);
                     var a = Quaternion.Angle(closedTop, top.localRotation);
                     var b = Quaternion.Angle(closedBottom, bottom.localRotation);
-                    Check(Mathf.Abs(a - (upper ? 110 : 0)) < .1f && Mathf.Abs(b - (lower ? 110 : 0)) < .1f,
-                        $"Independent doors at {a:F1}, {b:F1}");
+                    // Match ApplianceDoors.Move's quaternion comparison at the end of the swing.
+                    var swing = Quaternion.AngleAxis(-110f, Vector3.up);
+                    Check(!fridge.GetComponent<FridgeDoors>().enabled &&
+                        top.localRotation == (upper ? swing * closedTop : closedTop) &&
+                        bottom.localRotation == (lower ? swing * closedBottom : closedBottom),
+                        $"Independent doors at {a:F2}, {b:F2}");
                 }
             }
 

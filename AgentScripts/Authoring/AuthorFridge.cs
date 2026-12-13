@@ -21,6 +21,11 @@ public static class AuthorWasher
     public static object Install() => new ApplianceBuilder("Washer", "washer-a").Install();
 }
 
+public static class AuthorGenerator
+{
+    public static object Install() => new ApplianceBuilder("Generator", "generator-a").Install();
+}
+
 internal sealed class ApplianceBuilder
 {
     private const string Root = "Assets/TrashHunter/";
@@ -28,6 +33,7 @@ internal sealed class ApplianceBuilder
     private readonly string modelName;
     private readonly string folder;
     private readonly string id;
+    private bool IsGenerator => id == "generator-a";
     private bool IsOven => id == "oven-a";
     private bool IsWasher => id == "washer-a";
     private bool IsFridge => id == "fridge-a";
@@ -93,7 +99,7 @@ internal sealed class ApplianceBuilder
             model.name = "Housing";
             model.transform.SetParent(root.transform, false);
             var door = model.transform.Find(IsFridge ? "FreezerDoor" : "Door");
-            var bounds = door.GetComponent<Renderer>().bounds;
+            var bounds = model.GetComponentInChildren<MeshRenderer>().bounds;
             foreach (var part in model.GetComponentsInChildren<MeshRenderer>())
             {
                 if (!IsFridge && part.transform == door)
@@ -105,18 +111,19 @@ internal sealed class ApplianceBuilder
                 else part.sharedMaterial = enamel;
                 bounds.Encapsulate(part.bounds);
             }
-            var size = IsWasher ? new Vector3(.68976f, .86879f, .72618f) :
+            var size = IsGenerator ? new Vector3(.808f, .5555f, .44f) :
+                IsWasher ? new Vector3(.68976f, .86879f, .72618f) :
                 IsOven ? new Vector3(.8028f, .7945f, .6142f) : new Vector3(.7083f, 1.63f, .6726f);
             if (Vector3.Distance(bounds.size, size) > .001f)
                 throw new InvalidOperationException(modelName + " scale: " + bounds);
-            if (!IsFridge)
+            if (IsOven || IsWasher)
             {
                 var hinge = new SerializedObject(IsWasher ? (GlassApplianceDoor)root.AddComponent<WasherDoor>() :
                     root.AddComponent<OvenDoor>());
                 hinge.FindProperty("door").objectReferenceValue = door;
                 hinge.ApplyModifiedPropertiesWithoutUndo();
             }
-            else
+            else if (IsFridge)
             {
                 var doors = new SerializedObject(root.AddComponent<FridgeDoors>());
                 var cooler = model.transform.Find("CoolerDoor");
@@ -129,10 +136,12 @@ internal sealed class ApplianceBuilder
             }
             var mount = new GameObject("Brand mount");
             SceneManager.MoveGameObjectToScene(mount, scene);
-            mount.transform.SetPositionAndRotation(IsWasher ? new Vector3(.229f, .788f, .3395f) :
+            mount.transform.SetPositionAndRotation(IsGenerator ? new Vector3(.021f, .406f, .207f) :
+                IsWasher ? new Vector3(.229f, .788f, .3395f) :
                 IsOven ? new Vector3(-.19f, .043f, .009f) :
                 new Vector3(-.164f, 1.55f, .094f), Quaternion.identity);
-            mount.transform.localScale = IsWasher ? new Vector3(3.1f, 2.4f, 1f) : new Vector3(3.9f, 2.9f, 1f);
+            mount.transform.localScale = IsGenerator ? new Vector3(2.5f, 2.2f, 1f) :
+                IsWasher ? new Vector3(3.1f, 2.4f, 1f) : new Vector3(3.9f, 2.9f, 1f);
             mount.transform.SetParent(IsFridge ? door : model.transform, true);
             var brand = new SerializedObject(mount.AddComponent<ItemBrandMount>());
             brand.FindProperty("library").objectReferenceValue =
@@ -141,11 +150,12 @@ internal sealed class ApplianceBuilder
             model.transform.localPosition -= bounds.center;
             root.AddComponent<BoxCollider>().size = bounds.size;
             var body = root.AddComponent<Rigidbody>();
-            body.mass = IsWasher ? 55f : IsOven ? 32f : 38f;
+            body.mass = IsGenerator ? 32f : IsWasher ? 55f : IsOven ? 32f : 38f;
             body.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
             var item = new SerializedObject(root.AddComponent<SearchItem>());
             item.FindProperty("itemId").stringValue = id;
-            item.FindProperty("bagLabel").stringValue = IsWasher ? "Стиральная машина" : IsOven ? "Духовка" : "Холодильник";
+            item.FindProperty("bagLabel").stringValue = IsGenerator ? "Переносной генератор" :
+                IsWasher ? "Стиральная машина" : IsOven ? "Духовка" : "Холодильник";
             item.FindProperty("lampShell").arraySize = 0;
             item.ApplyModifiedPropertiesWithoutUndo();
             return PrefabUtility.SaveAsPrefabAsset(root, folder + "Prefabs/" + modelName + ".prefab") ??

@@ -18,6 +18,12 @@
 | `Logs/ItemRoutes/CheckItemTest-d2971e36e6d74bbd8f36f7df3237d8f5/` | Два запуска ItemTest с 77 вещами. |
 | `Logs/ItemRoutes/GP010-d912d5d5120c4c1c9e7702f7196be06d/` | Слот и кадры открытых дверец в ItemTest. |
 | `Logs/ItemRoutes/CheckITM460-ad620c812b9241528038a572af6d9e6f/` | Маршрут холодильника с новым seed после ITM-480. |
+| `Logs/ItemRoutes/CheckITM490-5ad2868a9a45453e97dd031fe5c76ecc/` | Маршрут и продолжение генератора. |
+| `Logs/ItemRoutes/CheckItemTest-f0260a4acef44d4abee0f3750cf27647/` | Итоговая проверка 78 предметов в ItemTest. |
+| `Logs/ItemRoutes/GP010-92cbd8387e9e4f9c97cfd333b2882ec9/` | Слот и кадры итогового ItemTest после ITM-490. |
+| `Logs/ItemRoutes/CheckItemTest-013b51a4edd24acb8982e84e797475fd/` | Первый прогон ItemTest и расхождение угла дверцы холодильника. |
+| `Logs/ItemRoutes/GP010-7020306674d04219a8c6ad1260d5221f/` | Изолированный слот и кадры ItemTest для ITM-490. |
+| `Logs/ITM-490/` | Исходники Lewie, осмотр, результаты и кадр проверки генератора. |
 | `Logs/ITM-480/` | Извлечённая модель, проверка геометрии, кадры и результаты ITM-480. |
 | `Logs/ItemRoutes/CheckItemTest-2d106dba11b4421087081216ba4d3f2e/` | Проверка префаба ITM-480 в памяти. |
 | `Logs/ItemRoutes/GP010-70018914a252443da4d991d06caf97b8/` | Слот и кадр открытого люка. |

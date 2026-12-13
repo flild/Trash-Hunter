@@ -64,6 +64,7 @@
     {"id": "wooden-hammer", "baseValue": 16},
     {"id": "oven", "baseValue": 98, "referenceBrandId": "samsunduk"},
     {"id": "washer", "baseValue": 98, "referenceBrandId": "samsunduk"},
+    {"id": "generator", "baseValue": 98, "referenceBrandId": "samsunduk"},
     {"id": "fridge", "baseValue": 98, "referenceBrandId": "samsunduk"},
     {"id": "gas-can", "baseValue": 16},
     {"id": "lighter", "baseValue": 8},
@@ -577,6 +578,18 @@
       "condition": "",
       "inspectionEuler": { "x": 3, "y": 167, "z": 0 },
       "size": { "x": 3, "y": 4 }
+    },
+    {
+      "id": "generator-a",
+      "modelId": "generator",
+      "introducedInPile": 41,
+      "introducedInStoryPile": 41,
+      "name": "Переносной генератор",
+      "tier": 3,
+      "conditionDiscount": 0,
+      "condition": "",
+      "inspectionEuler": { "x": 3, "y": 167, "z": 0 },
+      "size": { "x": 4, "y": 3 }
     },
     {
       "id": "gas-can-a",

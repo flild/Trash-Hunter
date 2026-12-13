@@ -889,3 +889,19 @@ Lewie, itch.io upload 16841027. [CC0 1.0](https://creativecommons.org/publicdoma
 
 - SHA-256 архива `7521f8c62924d2b2e8cb6f2ddfcb97258916dd0a941f395c65df09341dacbdcb`.
 - SHA-256 GLB `ce2facf7f7929057f9ca48bae97b703c64ae4987d1a8f0f8e20637b6b4395170`.
+
+## Переносной генератор Lewie
+
+[PSX Retro Props Pack](https://lewie-kowalski.itch.io/psx-retro-props-pack),
+Lewie, itch.io upload 16841027. В ITM-490 использованы меши `Generator`
+и `GeneratorDoor` и их цветовая карта. На странице автора и в
+`retro_props/retro_props_lists.txt` указана лицензия
+[CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
+Коммерческая адаптация разрешена, указание автора добровольно.
+Изменены масштаб и положение дверцы, добавлены ручки и табличка.
+
+| Файл | SHA-256 |
+|---|---|
+| `retro_props.zip` | `0adc4fc66c2840ded23006929580be7402b6aad98f6358e0384f34277f7350a3` |
+| `retro_props/Models/retro_props.fbx` | `53d75aa82710b077da5372961fba6454daa8de5ed02be137f00d32d2f2e162dd` |
+| `retro_props/Textures/retro_props_texture/Generator_Texture.png` | `c077303effb9d14297d4536d663c6efdfa68f65e6387334cab7591d947a5421b` |

@@ -329,6 +329,14 @@ public static class CheckITM480
     public static void Restore() => CheckItemRoute.Restore();
 }
 
+public static class CheckITM490
+{
+    public static object PrepareRoute() => CheckItemRoute.Prepare(CheckItemRoute.Generator, "route");
+    public static Task<object> RunRoute() => CheckItemRoute.Run(CheckItemRoute.Generator, "route");
+    public static Task<object> RunResume() => CheckItemRoute.Run(CheckItemRoute.Generator, "resume");
+    public static void Restore() => CheckItemRoute.Restore();
+}
+
 public static class CheckITM450Lighter
 {
     public static object PrepareRoute() => CheckItemRoute.Prepare(CheckItemRoute.Lighter, "route");
@@ -1319,6 +1327,17 @@ internal static class CheckItemRoute
         NeedsBackpack = true
     };
 
+    internal static readonly RouteItem Generator = new()
+    {
+        Step = "ITM-490",
+        Id = "generator-a",
+        RunId = "0000000c000000000000000000000007", // Expedition 3, seed 3039.
+        BrandId = "samsunduk",
+        Brand = "Самсундук",
+        Size = new(4, 3),
+        NeedsBackpack = true
+    };
+
     internal static readonly RouteItem GasCan = new()
     {
         Step = "ITM-450",
@@ -1481,7 +1500,7 @@ internal static class CheckItemRoute
             var data = Read(Exposure);
             data["format"] = 8;
             data["learnedSkills"] = new JArray();
-            if (item == Extinguisher || item == GasCan || item == Lighter || item == Fridge || item == Oven || item == Washer)
+            if (item == Extinguisher || item == GasCan || item == Lighter || item == Fridge || item == Oven || item == Washer || item == Generator)
                 data["story"] = 7;
             data["runId"] = item.RunId;
             data["expedition"] = phase == "light" ? 1 : 2;
@@ -1530,7 +1549,7 @@ internal static class CheckItemRoute
         var canRepair = item.RepairFee > 0;
         var canPaint = item == SprayPaint;
         var canFoam = item == Extinguisher;
-        var oversized = item == Fridge || item == Oven || item == Washer;
+        var oversized = item == Fridge || item == Oven || item == Washer || item == Generator;
         var workshop = canFoam || item == GasCan || item == Lighter || oversized;
         var salePrice = canRepair ? item.RepairedPrice : item.DirtyPrice;
         var repairedCash = StartingCash - item.RepairFee;
@@ -1752,7 +1771,8 @@ internal static class CheckItemRoute
             var heavy = phase is "route" or "waist";
             if (workshop)
             {
-                var dimensions = item == Washer ? new Vector3(.68976f, .86879f, .72618f) :
+                var dimensions = item == Generator ? new Vector3(.808f, .5555f, .44f) :
+                    item == Washer ? new Vector3(.68976f, .86879f, .72618f) :
                     item == Oven ? new Vector3(.80279f, .79449f, .61418f) :
                     item == Fridge ? new Vector3(.70827f, 1.62995f, .67258f) :
                     item == GasCan ? new Vector3(.302f, .48f, .182f) :
@@ -1994,6 +2014,12 @@ internal static class CheckItemRoute
             }
             Check((SearchItem)Field(search, "aimedItem") == view,
                 $"The search ray identifies the find from {player.ViewCamera.transform.position:F3} looking {player.ViewCamera.transform.forward:F3} towards {shape.bounds.center:F3}.");
+            if (item == Generator)
+            {
+                await Tap(Key.R);
+                Check((SearchItem)Field(search, "aimedItem") == view && state.HeldItemId == null &&
+                    Field(search, "mode").ToString() == "Search", "R leaves the loose generator in search mode");
+            }
             var door = item == Oven || item == Washer ? view.transform.Find("Housing/Door") : null;
             var closed = door ? door.localRotation : default;
             if (door)
@@ -2093,6 +2119,12 @@ internal static class CheckItemRoute
                 item != CoffeeTin && item != CeramicMug && !isSpring && item != TeddyBear && !facesPlayer)
                 await Capture($"{id}-search-inspection");
             await Tap(Key.Q);
+            if (item == Generator)
+            {
+                await Tap(Key.R);
+                Check(state.HeldItemId == id && Field(search, "mode").ToString() == "Search",
+                    "R does not equip or start the held generator");
+            }
             if (canFoam)
             {
                 await Tap(Key.R);
@@ -2327,7 +2359,8 @@ internal static class CheckItemRoute
             {
                 var mount = item == Fridge ? "Housing/FreezerDoor/" : "Housing/";
                 var ink = model.transform.Find(mount + "Brand mount/Brand_samsunduk");
-                Check(ink && ink.gameObject.activeInHierarchy && model.GetComponent<ApplianceDoors>() &&
+                Check(ink && ink.gameObject.activeInHierarchy &&
+                    (model.GetComponent<ApplianceDoors>() != null) == (item != Generator) &&
                     model.GetComponentsInChildren<MeshRenderer>().All(r => r.sharedMaterials.All(m =>
                         m && m.shader.name == "Universal Render Pipeline/Lit")),
                     "Appliance has URP materials and a Samsunduk mark");
