@@ -305,6 +305,14 @@ public static class CheckITM450
     public static void Restore() => CheckItemRoute.Restore();
 }
 
+public static class CheckITM460
+{
+    public static object PrepareRoute() => CheckItemRoute.Prepare(CheckItemRoute.Fridge, "route");
+    public static Task<object> RunRoute() => CheckItemRoute.Run(CheckItemRoute.Fridge, "route");
+    public static Task<object> RunResume() => CheckItemRoute.Run(CheckItemRoute.Fridge, "resume");
+    public static void Restore() => CheckItemRoute.Restore();
+}
+
 public static class CheckITM450Lighter
 {
     public static object PrepareRoute() => CheckItemRoute.Prepare(CheckItemRoute.Lighter, "route");
@@ -1262,6 +1270,17 @@ internal static class CheckItemRoute
         EnglishDamage = "The edge of the roll is scuffed.",
     };
 
+    internal static readonly RouteItem Fridge = new()
+    {
+        Step = "ITM-460",
+        Id = "fridge-a",
+        RunId = "0000000c000000000000000000000007", // Expedition 3, seed 3039.
+        BrandId = "samsunduk",
+        Brand = "Самсундук",
+        Size = new(2, 4),
+        NeedsBackpack = true
+    };
+
     internal static readonly RouteItem GasCan = new()
     {
         Step = "ITM-450",
@@ -1424,7 +1443,7 @@ internal static class CheckItemRoute
             var data = Read(Exposure);
             data["format"] = 8;
             data["learnedSkills"] = new JArray();
-            if (item == Extinguisher || item == GasCan || item == Lighter)
+            if (item == Extinguisher || item == GasCan || item == Lighter || item == Fridge)
                 data["story"] = 7;
             data["runId"] = item.RunId;
             data["expedition"] = phase == "light" ? 1 : 2;
@@ -1473,7 +1492,7 @@ internal static class CheckItemRoute
         var canRepair = item.RepairFee > 0;
         var canPaint = item == SprayPaint;
         var canFoam = item == Extinguisher;
-        var workshop = canFoam || item == GasCan || item == Lighter;
+        var workshop = canFoam || item == GasCan || item == Lighter || item == Fridge;
         var salePrice = canRepair ? item.RepairedPrice : item.DirtyPrice;
         var repairedCash = StartingCash - item.RepairFee;
         var soldCash = repairedCash + salePrice;
@@ -1508,6 +1527,25 @@ internal static class CheckItemRoute
             started = Time.frameCount;
             Check(isolatedDevices.All(device => !device.enabled) && keyboard.enabled && mouse.enabled,
                 $"Virtual input is enabled and {isolatedDevices.Length} existing keyboard/mouse devices are muted in Input System.");
+
+            if (item == Fridge && phase == "resume")
+            {
+                var yard = await SearchReady();
+                var loaded = State(yard);
+                var fridge = FindItem(yard, id);
+                var saved = Read(slot)["world"].Single(row => (string)row["key"] == id);
+                Check(loaded.Error == null && loaded.RecoveryNotice == null && loaded.HasBackpack &&
+                    loaded.HeldItemId == null && !loaded.Bag.TryGetPlacement(id, out _) && !(bool)saved["packed"],
+                    "The same unpacked fridge remains in the expedition");
+                Check(fridge.gameObject.activeInHierarchy && (string)saved["brandId"] == item.BrandId &&
+                    Vector3.Distance(fridge.transform.position, saved["position"].ToObject<Vector3>()) < .02f &&
+                    Quaternion.Angle(fridge.transform.rotation, saved["rotation"].ToObject<Quaternion>()) < .2f,
+                    "Restored the saved fridge pose and brand");
+                await Tap(Key.Enter);
+                Check(!Object.FindAnyObjectByType<SearchHud>().Expedition.gameObject.activeSelf &&
+                    fridge.GetComponent<BoxCollider>().enabled, "Continued search with physical fridge");
+                return Report();
+            }
 
             if (phase is "legacy" or "previous")
             {
@@ -1667,7 +1705,8 @@ internal static class CheckItemRoute
             var heavy = phase is "route" or "waist";
             if (workshop)
             {
-                var dimensions = item == GasCan ? new Vector3(.302f, .48f, .182f) :
+                var dimensions = item == Fridge ? new Vector3(.70827f, 1.62995f, .67258f) :
+                    item == GasCan ? new Vector3(.302f, .48f, .182f) :
                     item == Lighter ? Vector3.one * .08f : new Vector3(.20106f, .45262f, .11804f);
                 Check((bool)snapshot["secondYard"] && (int)snapshot["pileGeneratorVersion"] == 41 &&
                     (int)snapshot["goodsCount"] == 12 && string.IsNullOrEmpty((string)find["package"]) &&
@@ -1906,6 +1945,21 @@ internal static class CheckItemRoute
             }
             Check((SearchItem)Field(search, "aimedItem") == view,
                 $"The search ray identifies the find from {player.ViewCamera.transform.position:F3} looking {player.ViewCamera.transform.forward:F3} towards {shape.bounds.center:F3}.");
+            Quaternion freezerClosed = default, coolerClosed = default;
+            Transform freezer = null, cooler = null;
+            if (item == Fridge)
+            {
+                freezer = view.transform.Find("Housing/FreezerDoor");
+                cooler = view.transform.Find("Housing/CoolerDoor");
+                freezerClosed = freezer.localRotation;
+                coolerClosed = cooler.localRotation;
+                await Tap(Key.R);
+                var until = Time.time + .7f;
+                await Wait.Until(() => !view.GetComponent<FridgeDoors>().enabled || Time.time >= until);
+                Check(Mathf.Abs(Quaternion.Angle(freezerClosed, freezer.localRotation) +
+                    Quaternion.Angle(coolerClosed, cooler.localRotation) - 110f) < .1f,
+                    "R opens one compartment on the generated fridge");
+            }
             if (isSpring)
             {
                 await Frames();
@@ -1915,6 +1969,9 @@ internal static class CheckItemRoute
             InputSystem.QueueStateEvent(mouse, new MouseState { buttons = 1 });
             await Frames();
             Check(state.HeldItemId == id && view.IsHeld, "LMB picks up the physical find.");
+            if (item == Fridge)
+                Check(freezer.localRotation == freezerClosed && cooler.localRotation == coolerClosed,
+                    "Both doors close on pickup");
             if (item == DuctTape)
             {
                 var camera = player.ViewCamera.transform;
@@ -1943,7 +2000,7 @@ internal static class CheckItemRoute
                     "The first inspection pose faces the label towards the player in reading orientation.");
                 await Capture($"{id}-search-inspection");
             }
-            var facesPlayer = item == Vcr || item == CrtMonitor || item == DesktopComputer || item == Boombox ||
+            var facesPlayer = item == Fridge || item == Vcr || item == CrtMonitor || item == DesktopComputer || item == Boombox ||
                 item == Typewriter || item == Speaker || item == AlarmClock || item == WallClock ||
                 item == DeskFan || item == ElectricKettle || item == Toaster || item == TableBlender || item == EspressoMachine || item == LavaLamp;
             if (facesPlayer)
@@ -2026,6 +2083,28 @@ internal static class CheckItemRoute
             var pointer = RectTransformUtility.WorldToScreenPoint(null,
                 grid.TransformPoint(new Vector3(BagView.CellSize * .5f, -BagView.CellSize * .5f)));
             await Click(1, pointer);
+            if (item == Fridge)
+            {
+                Check(state.HasBackpack && state.HeldItemId == id && !state.Bag.TryGetPlacement(id, out _) &&
+                    view.Placement(0, 0, false).Width == item.Size.x && view.Placement(0, 0, false).Height == item.Size.y,
+                    "The backpack rejects the upright fridge");
+                await Tap(Key.R);
+                await Click(1, pointer);
+                Check(state.HeldItemId == id && !state.Bag.TryGetPlacement(id, out _) &&
+                    new BagInventory().Check(view.Placement(0, 0, false)) == BagFit.Outside &&
+                    new BagInventory().Check(view.Placement(0, 0, true)) == BagFit.Outside &&
+                    state.Bag.Check(view.Placement(0, 0, true)) == BagFit.Outside,
+                    "Neither 2x4 nor 4x2 fits the waist bag or backpack");
+                await Tap(Key.Tab);
+                await Frames(25);
+                Check(state.HeldItemId == null, "Release returns the fridge to the yard");
+                await Tap(Key.F5);
+                await Wait.Until(() => search == null, because: "the yard reloads after F5");
+                await SearchReady();
+                Check(!(bool)Read(slot)["world"].Single(row => (string)row["key"] == id)["packed"],
+                    "F5 saved the loose fridge");
+                return Report();
+            }
             if (phase == "waist")
             {
                 Check(!state.HasBackpack && state.HeldItemId == id &&
@@ -2182,6 +2261,15 @@ internal static class CheckItemRoute
 
         void View(GameObject model, bool light, bool heavy, bool repaired)
         {
+            if (item == Fridge)
+            {
+                var ink = model.transform.Find("Housing/FreezerDoor/Brand mount/Brand_samsunduk");
+                Check(ink && ink.gameObject.activeInHierarchy && model.GetComponent<FridgeDoors>() &&
+                    model.GetComponentsInChildren<MeshRenderer>().All(r => r.sharedMaterials.All(m =>
+                        m && m.shader.name == "Universal Render Pipeline/Lit")),
+                    "Fridge has URP materials and a freezer-mounted Samsunduk mark");
+                return;
+            }
             if (item == SpringToyIntact || item == SpringToyCrushed)
             {
                 var renderer = model.GetComponentsInChildren<Renderer>().Single();

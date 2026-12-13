@@ -14,6 +14,13 @@
 | `docs/relay/item-models/CONTEXT.md` | Решения и порядок подключения. |
 | `docs/relay/item-models/HANDOFF.md` | Текущая передача этапа. |
 | `docs/relay/item-models/FILES.md` | Этот учёт и режим уборки. |
+| `Logs/ItemRoutes/CheckItemTest-aca013b764214dd9a69a73edbb9d5ce2/` | Первая проверка ITM-460, кадры рядом со слотом. |
+| `Logs/ItemRoutes/GP010-101ee829d2d4470d8ce1f2be7f904338/` | Первый слот и кадры ITM-460. |
+| `Logs/ItemRoutes/CheckITM460-f5e2c88d31d04e068f088cbfef26cb7b/` | Первый маршрут и продолжение ITM-460. |
+| `Logs/ItemRoutes/CheckItemTest-a86e579024124787aef9b84bfc53e9ad/` | Итоговая проверка ItemTest с холодильником. |
+| `Logs/ItemRoutes/GP010-02bd95faf08b4001b1e0daec91794c66/` | Контрольный слот и кадры дверец в views/. |
+| `Logs/ItemRoutes/CheckITM460-52e718933808454fa7871a79bb456789/` | Итоговые журнал, маршрут и продолжение ITM-460. |
+| `Logs/ITM-460/` | Осмотр FBX, подготовка адаптации, проверка в Blender и Editor, кадры и слот холодильника. |
 | `Logs/ItemRoutes/CheckGP010Yard-51f4c436126746a1b889226a88f083e8/` | Проверка стартового двора до правки активности моделей, ITM-450. |
 | `Logs/ItemRoutes/GP010-04ee55ee2553409cac689a4e071ed25a/` | Изолированный слот стартового двора ITM-450. |
 | `Logs/ItemRoutes/CheckITM450-c1ccf137b0d74a5d9e9acf54d8f6d294/` | Итоговая проверка канистры после добавления ItemTest. |

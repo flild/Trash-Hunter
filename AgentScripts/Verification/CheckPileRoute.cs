@@ -218,11 +218,18 @@ internal static class CheckPileRoute
                 {
                     var shape = (Collider)typeof(SearchItem).GetProperty("Shape", Members).GetValue(item);
                     var origin = new Vector3(shape.bounds.center.x, 1.55f, shape.bounds.center.z - 1.35f);
+                    if (item.Id == "fridge-a")
+                    {
+                        Check(Mathf.Abs(shape.bounds.min.y) < .015f && shape.bounds.min.x > 6.25f &&
+                            FindAim(origin, shape).HasValue, "Upright fridge on asphalt clear of first table");
+                        continue;
+                    }
                     if (shape.bounds.min.y < .76f || !FindAim(origin, shape).HasValue)
                         throw new InvalidOperationException(item.Id + DescribeAimFailure(player, shape));
                 }
                 Check(true, "All items supported and reachable from the aisle");
                 if (Cursor.lockState != CursorLockMode.Locked) await Click(1);
+                await VerifyFridge();
                 await Aim("lighter-a");
                 InputSystem.QueueStateEvent(mouse, new MouseState { buttons = 1 });
                 await Frames();
@@ -426,6 +433,59 @@ internal static class CheckPileRoute
                 var ok=aim.HasValue && Physics.Raycast(view.position,view.forward,out var hit,3f,Physics.DefaultRaycastLayers,
                     QueryTriggerInteraction.Ignore) && hit.collider==shape;
                 Check(ok, "Aim "+id+(ok?"":DescribeAimFailure(player,shape)+$" delta={mouse.delta.ReadValue()}"));
+            }
+
+            async Task VerifyFridge()
+            {
+                var fridge = items["fridge-a"];
+                var shape = fridge.GetComponent<BoxCollider>();
+                var top = fridge.transform.Find("Housing/FreezerDoor");
+                var bottom = fridge.transform.Find("Housing/CoolerDoor");
+                var closedTop = top.localRotation;
+                var closedBottom = bottom.localRotation;
+                var marker = new GameObject("Fridge test position");
+                marker.transform.position = new Vector3(shape.bounds.center.x - .4f, .035f, -2.05f);
+                player.Place(marker.transform);
+                Object.Destroy(marker);
+                await Frames();
+                await Toggle(top, "Открыть морозилку", true, false);
+                await Toggle(bottom, "Открыть нижнюю дверцу", true, true);
+                if (phase == "route")
+                {
+                    await AimAt(player, shape.bounds.center + Vector3.right * .15f);
+                    Directory.CreateDirectory(Path.Combine(folder, "views"));
+                    ScreenCapture.CaptureScreenshot(Path.Combine(folder, "views", "fridge-open.png"));
+                    await Frames();
+                }
+                await Toggle(top, "Закрыть морозилку", false, true);
+                await Toggle(bottom, "Закрыть нижнюю дверцу", false, false);
+                if (phase == "route")
+                {
+                    await AimAt(player, shape.bounds.center);
+                    ScreenCapture.CaptureScreenshot(Path.Combine(folder, "views", "fridge-closed.png"));
+                    await Frames();
+                }
+                Check(state.HeldItemId == null && state.Bag.Count == 0, "Doors do not grant cargo");
+                player.Place((Transform)Field(session, "yardEntry"));
+                await Frames();
+
+                async Task Toggle(Transform door, string hint, bool upper, bool lower)
+                {
+                    await AimAt(player, fridge.transform.position + fridge.transform.up * (door == top ? .58f : -.15f)
+                        + fridge.transform.forward * .33f);
+                    var view = player.ViewCamera.transform;
+                    var first = Physics.Raycast(view.position, view.forward, out var hit, 3f);
+                    var matches = first && hit.collider == shape && VisibleText(hint);
+                    Check(matches, hint + (matches ? "" : DescribeAimFailure(player, shape) +
+                            $" delta={mouse.delta.ReadValue()} hit={hit.collider}"));
+                    await Tap(Key.R);
+                    var until = Time.time + .65f;
+                    await Wait.Until(() => Time.time >= until || !fridge.GetComponent<FridgeDoors>().enabled);
+                    var a = Quaternion.Angle(closedTop, top.localRotation);
+                    var b = Quaternion.Angle(closedBottom, bottom.localRotation);
+                    Check(Mathf.Abs(a - (upper ? 110 : 0)) < .1f && Mathf.Abs(b - (lower ? 110 : 0)) < .1f,
+                        $"Independent doors at {a:F1}, {b:F1}");
+                }
             }
 
             async Task VerifyWorkshopCamera()

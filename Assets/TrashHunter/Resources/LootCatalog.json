@@ -62,6 +62,7 @@
     {"id": "wrench", "baseValue": 18, "referenceBrandId": "shurup"},
     {"id": "tire-wrench", "baseValue": 14},
     {"id": "wooden-hammer", "baseValue": 16},
+    {"id": "fridge", "baseValue": 98, "referenceBrandId": "samsunduk"},
     {"id": "gas-can", "baseValue": 16},
     {"id": "lighter", "baseValue": 8},
     {"id": "fire-extinguisher", "baseValue": 16},
@@ -538,6 +539,18 @@
       "conditionDiscount": 0,
       "condition": "",
       "size": { "x": 1, "y": 2 }
+    },
+    {
+      "id": "fridge-a",
+      "modelId": "fridge",
+      "introducedInPile": 41,
+      "introducedInStoryPile": 41,
+      "name": "Холодильник",
+      "tier": 3,
+      "conditionDiscount": 0,
+      "condition": "",
+      "inspectionEuler": { "x": 3, "y": 167, "z": 0 },
+      "size": { "x": 2, "y": 4 }
     },
     {
       "id": "gas-can-a",

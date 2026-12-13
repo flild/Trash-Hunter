@@ -90,6 +90,17 @@ namespace TrashHunter
                     placed.Add(item.key, nested);
                     continue;
                 }
+                // The full-size fridge needs the entire width of the narrow side stack.
+                // Keep it upright with both doors facing the central aisle.
+                if (item.key == "fridge-a")
+                {
+                    var fridge = item;
+                    fridge.rotation = Quaternion.Euler(0, -90, 0);
+                    fridge.position = new Vector3(side.center.x, floorHeight + sideHeight + Size(item.key).y * .5f + Gap,
+                        side.yMin + Size(item.key).x * .5f + Gap);
+                    if (!Add(fridge)) return false;
+                    continue;
+                }
                 if (PlaceOn(item, side, sideHeight) || PlaceOn(item, front, PileSupport.FrontHeight) ||
                     PlaceOn(item, top, crateTop)) continue;
                 return false;

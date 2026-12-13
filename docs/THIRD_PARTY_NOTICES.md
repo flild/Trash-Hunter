@@ -95,6 +95,19 @@ SHA-256 архива `fef21d1a4666a0f385993fce9baa9ef1682ddd21a6d119934d88cf3f8c
 репозитория. При передаче игры приложить это уведомление.
 [Retro Kitchen Props — GodNacha](https://godnacha0.itch.io/retro-kitchen-props).
 
+## Холодильник из Retro Kitchen Props
+
+Автор — [GodNacha](https://godnacha0.itch.io/retro-kitchen-props).
+Архив, версия и условия те же, что у [микроволновки](#микроволновка-из-retro-kitchen-props).
+Для адаптации выбраны `Fridge`, `Refrigerator Door` и `Refrigerator Door.001`
+из `FREE_KitchenProps.fbx` (SHA-256
+`406613dc69365ff286d29e7fd4df821ed1c63ce47d74cfe575f000ec6de7af04`)
+и фрагмент `Kitchen Texture Atlas.png` (SHA-256 исходника
+`ed3746859db4f0781f6abd19d9cb9f34e20560594f4b17c8d75f9ca7f497de53`).
+Автор указывает, что для текстуры холодильника использовал ИИ.
+Включать это уведомление в поставку игры. Исходные материалы набора
+не распространять.
+
 ## Электродрель из PSX Retro Props Pack
 
 Автор — Lewie. Архив itch.io `retro_props.zip` (upload 16841027) получен

@@ -1,0 +1,16 @@
+{
+  "asset_id": "Fridge",
+  "format": 1,
+  "source_blend": "Assets/TrashHunter/Content/Models/Items/Fridge/Source~/Fridge.blend",
+  "fbx": "Assets/TrashHunter/Content/Models/Items/Fridge/Export/Fridge.fbx",
+  "materials": [
+    "FridgeEnamel"
+  ],
+  "textures": [
+    {
+      "source_name": "Kitchen Texture Atlas.png",
+      "project_path": "Assets/TrashHunter/Content/Models/Items/Fridge/Textures/Fridge.png"
+    }
+  ],
+  "unity_note": "Unity .mat assets are created/configured during U-* integration; FBX material slots remain intact."
+}
