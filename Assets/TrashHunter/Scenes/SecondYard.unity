@@ -21011,6 +21011,83 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 717710224}
   m_Mesh: {fileID: -1251203107770460578, guid: a083cdd9d23939243921490109aaf1f3, type: 3}
+--- !u!1001 &721047616
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 1081578370}
+    m_Modifications:
+    - target: {fileID: 1383416065757725587, guid: e909745c58d5a3044a19e0ecf29a9b23, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1383416065757725587, guid: e909745c58d5a3044a19e0ecf29a9b23, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1383416065757725587, guid: e909745c58d5a3044a19e0ecf29a9b23, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1383416065757725587, guid: e909745c58d5a3044a19e0ecf29a9b23, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 1383416065757725587, guid: e909745c58d5a3044a19e0ecf29a9b23, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1383416065757725587, guid: e909745c58d5a3044a19e0ecf29a9b23, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1383416065757725587, guid: e909745c58d5a3044a19e0ecf29a9b23, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1383416065757725587, guid: e909745c58d5a3044a19e0ecf29a9b23, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1383416065757725587, guid: e909745c58d5a3044a19e0ecf29a9b23, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1383416065757725587, guid: e909745c58d5a3044a19e0ecf29a9b23, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2132996673007374665, guid: e909745c58d5a3044a19e0ecf29a9b23, type: 3}
+      propertyPath: m_Name
+      value: Oven
+      objectReference: {fileID: 0}
+    - target: {fileID: 2132996673007374665, guid: e909745c58d5a3044a19e0ecf29a9b23, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: e909745c58d5a3044a19e0ecf29a9b23, type: 3}
+--- !u!114 &721047617 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 1126613270194802205, guid: e909745c58d5a3044a19e0ecf29a9b23, type: 3}
+  m_PrefabInstance: {fileID: 721047616}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 89e92046210c3a2429e9d4f8ce513ec6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TrashHunter.SearchItem
+--- !u!4 &721047618 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 1383416065757725587, guid: e909745c58d5a3044a19e0ecf29a9b23, type: 3}
+  m_PrefabInstance: {fileID: 721047616}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1001 &726860710
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -33889,6 +33966,7 @@ Transform:
   - {fileID: 1613328099}
   - {fileID: 1442731187}
   - {fileID: 150791718}
+  - {fileID: 721047618}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1090870661
@@ -59161,6 +59239,7 @@ MonoBehaviour:
   - {fileID: 1613328098}
   - {fileID: 1442731186}
   - {fileID: 150791717}
+  - {fileID: 721047617}
   starterBag: {fileID: 978394220}
   radioInspectionPrefab: {fileID: 4261918748164366935, guid: 68addb77976b195448662de036cdcf3e, type: 3}
   rimReach: 1.15

@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace TrashHunter
 {
-    public sealed class FridgeDoors : MonoBehaviour
+    public sealed class FridgeDoors : ApplianceDoors
     {
         [SerializeField] private Transform freezer;
         [SerializeField] private Transform cooler;
@@ -21,7 +21,7 @@ namespace TrashHunter
         }
 
         // Aim at the compartment even after its door has swung out of the way.
-        internal string Interact(Vector3 point, bool toggle)
+        internal override string Interact(Vector3 point, bool toggle)
         {
             var upper = transform.InverseTransformPoint(point).y >= dividerHeight;
             if (toggle)
@@ -35,7 +35,7 @@ namespace TrashHunter
             return coolerOpen ? "fridge.closeCooler" : "fridge.openCooler";
         }
 
-        internal void CloseForPickup()
+        internal override void CloseForPickup()
         {
             freezerOpen = coolerOpen = false;
             freezer.localRotation = freezerClosed;
@@ -45,16 +45,10 @@ namespace TrashHunter
 
         private void Update()
         {
-            var top = Move(freezer, freezerClosed, freezerOpen);
-            var bottom = Move(cooler, coolerClosed, coolerOpen);
+            var swing = Quaternion.AngleAxis(-110f, Vector3.up);
+            var top = Move(freezer, freezerOpen ? swing * freezerClosed : freezerClosed);
+            var bottom = Move(cooler, coolerOpen ? swing * coolerClosed : coolerClosed);
             enabled = !top || !bottom;
-        }
-
-        private static bool Move(Transform door, Quaternion closed, bool open)
-        {
-            var target = open ? Quaternion.AngleAxis(-110f, Vector3.up) * closed : closed;
-            door.localRotation = Quaternion.RotateTowards(door.localRotation, target, 240f * Time.deltaTime);
-            return door.localRotation == target;
         }
     }
 }

@@ -34,6 +34,7 @@ public static class AuthorItemTest
             if (!sources.Keys.ToHashSet().SetEquals(keys))
                 throw new InvalidOperationException("Missing model: " + string.Join(", ", keys.Except(sources.Keys)));
             keys.Remove("fridge-a");
+            keys.Remove("oven-a");
             var tools = new[] { "gas-can-a", "lighter-a", "fire-extinguisher-a" };
             keys.RemoveAll(tools.Contains);
             keys.InsertRange(3, tools);
@@ -68,7 +69,7 @@ public static class AuthorItemTest
             }
 
             var items = session.FindProperty("items");
-            items.arraySize = keys.Count + 1;
+            items.arraySize = keys.Count;
             Transform row = null;
             for (int i = 0; i < keys.Count; i++)
             {
@@ -109,7 +110,8 @@ public static class AuthorItemTest
                 }
                 items.GetArrayElementAtIndex(i).objectReferenceValue = item;
             }
-            PlaceFridge(test, items);
+            PlaceAppliance(test, items, "Fridge", "fridge-a", 6.8f);
+            PlaceAppliance(test, items, "Oven", "oven-a", 8.1f);
             session.ApplyModifiedPropertiesWithoutUndo();
             EditorSceneManager.CloseScene(workshop, true);
             EditorSceneManager.CloseScene(yard, true);
@@ -122,17 +124,17 @@ public static class AuthorItemTest
         finally { EditorSceneManager.RestoreSceneManagerSetup(setup); }
     }
 
-    private static void PlaceFridge(Scene test, SerializedProperty items)
+    private static void PlaceAppliance(Scene test, SerializedProperty items, string model, string id, float x)
     {
         var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(
-            "Assets/TrashHunter/Content/Models/Items/Fridge/Prefabs/Fridge.prefab");
-        var fridge = (GameObject)PrefabUtility.InstantiatePrefab(prefab, test);
-        fridge.name = "fridge-a";
-        var height = fridge.GetComponent<BoxCollider>().size.y;
-        fridge.transform.SetPositionAndRotation(new Vector3(6.8f, height * .5f + .006f, 0), Quaternion.Euler(0, 180, 0));
-        PrefabUtility.RecordPrefabInstancePropertyModifications(fridge);
-        PrefabUtility.RecordPrefabInstancePropertyModifications(fridge.transform);
-        items.GetArrayElementAtIndex(items.arraySize - 1).objectReferenceValue = fridge.GetComponent<SearchItem>();
+            $"Assets/TrashHunter/Content/Models/Items/{model}/Prefabs/{model}.prefab");
+        var appliance = (GameObject)PrefabUtility.InstantiatePrefab(prefab, test);
+        appliance.name = id;
+        var height = appliance.GetComponent<BoxCollider>().size.y;
+        appliance.transform.SetPositionAndRotation(new Vector3(x, height * .5f + .006f, 0), Quaternion.Euler(0, 180, 0));
+        PrefabUtility.RecordPrefabInstancePropertyModifications(appliance);
+        PrefabUtility.RecordPrefabInstancePropertyModifications(appliance.transform);
+        items.GetArrayElementAtIndex(items.arraySize++).objectReferenceValue = appliance.GetComponent<SearchItem>();
     }
 
     private static GameObject Root(Scene scene, string name) => scene.GetRootGameObjects().Single(root => root.name == name);

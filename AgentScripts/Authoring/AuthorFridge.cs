@@ -8,19 +8,38 @@ using UnityEngine.SceneManagement;
 
 public static class AuthorFridge
 {
+    public static object Install() => new ApplianceBuilder("Fridge", "fridge-a").Install();
+}
+
+public static class AuthorOven
+{
+    public static object Install() => new ApplianceBuilder("Oven", "oven-a").Install();
+}
+
+internal sealed class ApplianceBuilder
+{
     private const string Root = "Assets/TrashHunter/";
     private const string Items = Root + "Content/Models/Items/";
-    private const string Folder = Items + "Fridge/";
-    private const string Id = "fridge-a";
+    private readonly string modelName;
+    private readonly string folder;
+    private readonly string id;
+    private bool IsOven => id == "oven-a";
 
-    public static object Install()
+    internal ApplianceBuilder(string modelName, string id)
+    {
+        this.modelName = modelName;
+        this.id = id;
+        folder = Items + modelName + "/";
+    }
+
+    internal object Install()
     {
         var setup = EditorSceneManager.GetSceneManagerSetup();
         if (EditorApplication.isPlayingOrWillChangePlaymode || setup.Any(s => string.IsNullOrEmpty(s.path)) ||
             Enumerable.Range(0, SceneManager.sceneCount).Select(SceneManager.GetSceneAt).Any(s => s.isDirty))
             throw new InvalidOperationException("Save all scenes and exit Play Mode first.");
         AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
-        var icon = (TextureImporter)AssetImporter.GetAtPath(Root + "Resources/LootIcons/" + Id + ".png");
+        var icon = (TextureImporter)AssetImporter.GetAtPath(Root + "Resources/LootIcons/" + id + ".png");
         icon.textureType = TextureImporterType.Sprite;
         icon.spriteImportMode = SpriteImportMode.Single;
         icon.alphaIsTransparency = true;
@@ -38,7 +57,7 @@ public static class AuthorFridge
                 var items = data.FindProperty("items");
                 var existing = Enumerable.Range(0, items.arraySize)
                     .Select(i => (SearchItem)items.GetArrayElementAtIndex(i).objectReferenceValue).ToArray();
-                if (existing.Any(item => item.Id == Id)) continue;
+                if (existing.Any(item => item.Id == id)) continue;
                 var view = (GameObject)PrefabUtility.InstantiatePrefab(prefab, scene);
                 view.transform.SetParent(existing[0].transform.parent, false);
                 view.layer = existing[0].gameObject.layer;
@@ -53,41 +72,58 @@ public static class AuthorFridge
         finally { EditorSceneManager.RestoreSceneManagerSetup(setup); }
     }
 
-    private static GameObject Build()
+    private GameObject Build()
     {
         var enamel = Finish();
         var scene = EditorSceneManager.NewPreviewScene();
         try
         {
-            var root = new GameObject("Fridge");
+            var root = new GameObject(modelName);
             SceneManager.MoveGameObjectToScene(root, scene);
-            var source = AssetDatabase.LoadAssetAtPath<GameObject>(Folder + "Export/Fridge.fbx");
+            var source = AssetDatabase.LoadAssetAtPath<GameObject>(folder + "Export/" + modelName + ".fbx");
             var model = (GameObject)PrefabUtility.InstantiatePrefab(source, scene);
             PrefabUtility.UnpackPrefabInstance(model, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
             model.name = "Housing";
             model.transform.SetParent(root.transform, false);
-            var doors = new SerializedObject(root.AddComponent<FridgeDoors>());
-            var freezer = model.transform.Find("FreezerDoor");
-            var cooler = model.transform.Find("CoolerDoor");
-            var upper = freezer.GetComponent<Renderer>().bounds;
-            var lower = cooler.GetComponent<Renderer>().bounds;
-            var bounds = upper;
+            var door = model.transform.Find(IsOven ? "Door" : "FreezerDoor");
+            var bounds = door.GetComponent<Renderer>().bounds;
             foreach (var part in model.GetComponentsInChildren<MeshRenderer>())
             {
-                part.sharedMaterial = enamel;
+                if (IsOven && part.transform == door)
+                {
+                    var glass = AssetDatabase.LoadAssetAtPath<Material>(Items + "Microwave/UnityMaterials/Door Glass.mat");
+                    if (!glass) throw new InvalidOperationException("Missing door glass.");
+                    part.sharedMaterials = new[] { enamel, glass };
+                }
+                else part.sharedMaterial = enamel;
                 bounds.Encapsulate(part.bounds);
             }
-            if (Vector3.Distance(bounds.size, new Vector3(.7083f, 1.63f, .6726f)) > .001f)
-                throw new InvalidOperationException("Fridge scale: " + bounds);
-            doors.FindProperty("freezer").objectReferenceValue = freezer;
-            doors.FindProperty("cooler").objectReferenceValue = cooler;
-            doors.FindProperty("dividerHeight").floatValue = (upper.min.y + lower.max.y) * .5f - bounds.center.y;
-            doors.ApplyModifiedPropertiesWithoutUndo();
+            var size = IsOven ? new Vector3(.8028f, .7945f, .6142f) : new Vector3(.7083f, 1.63f, .6726f);
+            if (Vector3.Distance(bounds.size, size) > .001f)
+                throw new InvalidOperationException(modelName + " scale: " + bounds);
+            if (IsOven)
+            {
+                var oven = new SerializedObject(root.AddComponent<OvenDoor>());
+                oven.FindProperty("door").objectReferenceValue = door;
+                oven.ApplyModifiedPropertiesWithoutUndo();
+            }
+            else
+            {
+                var doors = new SerializedObject(root.AddComponent<FridgeDoors>());
+                var cooler = model.transform.Find("CoolerDoor");
+                var upper = door.GetComponent<Renderer>().bounds;
+                var lower = cooler.GetComponent<Renderer>().bounds;
+                doors.FindProperty("freezer").objectReferenceValue = door;
+                doors.FindProperty("cooler").objectReferenceValue = cooler;
+                doors.FindProperty("dividerHeight").floatValue = (upper.min.y + lower.max.y) * .5f - bounds.center.y;
+                doors.ApplyModifiedPropertiesWithoutUndo();
+            }
             var mount = new GameObject("Brand mount");
             SceneManager.MoveGameObjectToScene(mount, scene);
-            mount.transform.SetPositionAndRotation(new Vector3(-.164f, 1.55f, .094f), Quaternion.identity);
+            mount.transform.SetPositionAndRotation(IsOven ? new Vector3(-.19f, .043f, .009f) :
+                new Vector3(-.164f, 1.55f, .094f), Quaternion.identity);
             mount.transform.localScale = new Vector3(3.9f, 2.9f, 1f);
-            mount.transform.SetParent(freezer, true);
+            mount.transform.SetParent(IsOven ? model.transform : door, true);
             var brand = new SerializedObject(mount.AddComponent<ItemBrandMount>());
             brand.FindProperty("library").objectReferenceValue =
                 AssetDatabase.LoadAssetAtPath<GameObject>(Items + "Microwave/Export/MicrowaveMarks.fbx").transform;
@@ -95,22 +131,22 @@ public static class AuthorFridge
             model.transform.localPosition -= bounds.center;
             root.AddComponent<BoxCollider>().size = bounds.size;
             var body = root.AddComponent<Rigidbody>();
-            body.mass = 38f;
+            body.mass = IsOven ? 32f : 38f;
             body.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
             var item = new SerializedObject(root.AddComponent<SearchItem>());
-            item.FindProperty("itemId").stringValue = Id;
-            item.FindProperty("bagLabel").stringValue = "Холодильник";
+            item.FindProperty("itemId").stringValue = id;
+            item.FindProperty("bagLabel").stringValue = IsOven ? "Духовка" : "Холодильник";
             item.FindProperty("lampShell").arraySize = 0;
             item.ApplyModifiedPropertiesWithoutUndo();
-            return PrefabUtility.SaveAsPrefabAsset(root, Folder + "Prefabs/Fridge.prefab") ??
-                throw new InvalidOperationException("Failed to save Fridge.");
+            return PrefabUtility.SaveAsPrefabAsset(root, folder + "Prefabs/" + modelName + ".prefab") ??
+                throw new InvalidOperationException("Failed to save " + modelName);
         }
         finally { EditorSceneManager.ClosePreviewScene(scene); }
     }
 
-    private static Material Finish()
+    private Material Finish()
     {
-        var path = Folder + "Materials/FridgeEnamel.mat";
+        var path = folder + "Materials/" + modelName + "Enamel.mat";
         var material = AssetDatabase.LoadAssetAtPath<Material>(path);
         if (!material)
         {
@@ -118,7 +154,7 @@ public static class AuthorFridge
             AssetDatabase.CreateAsset(material, path);
         }
         material.SetColor("_BaseColor", Color.white);
-        material.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(Folder + "Textures/Fridge.png"));
+        material.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(folder + "Textures/" + modelName + ".png"));
         material.SetFloat("_Smoothness", .24f);
         EditorUtility.SetDirty(material);
         AssetDatabase.SaveAssetIfDirty(material);

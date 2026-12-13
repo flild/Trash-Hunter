@@ -51,8 +51,9 @@ public static class CheckFuelPiles
             var cans = new List<int>();
             var cubes = new List<int>();
             var fridges = new List<int>();
-            var tools = new[] { "gas-can-a", "lighter-a", "fridge-a" };
-            for (int seed = 3027; seed < 3091; seed++)
+            var ovens = new List<int>();
+            var tools = new[] { "gas-can-a", "lighter-a", "fridge-a", "oven-a" };
+            foreach (var seed in Enumerable.Range(3027, 64).Append(636547).Append(1095849))
             {
                 var snapshot = JsonUtility.FromJson(JsonUtility.ToJson(new Seed
                     { story = second ? 7 : 0, secondYard = second, pileSeed = seed }), run);
@@ -71,6 +72,7 @@ public static class CheckFuelPiles
                     }
                     if (id == "gas-can-a") cans.Add(seed);
                     else if (id == "fridge-a") fridges.Add(seed);
+                    else if (id == "oven-a") ovens.Add(seed);
                     else cubes.Add(seed);
                     var half = models[id].GetComponent<BoxCollider>().size * .5f;
                     var position = (Vector3)type.GetField("position").GetValue(item);
@@ -80,19 +82,21 @@ public static class CheckFuelPiles
                         bounds.Encapsulate(position + rotation * new Vector3(
                             (i & 1) == 0 ? half.x : -half.x, (i & 2) == 0 ? half.y : -half.y,
                             (i & 4) == 0 ? half.z : -half.z));
-                    if (id == "fridge-a" && (bounds.min.x < .94f || bounds.max.x > (second ? 2.015f : 1.69f) ||
+                    if ((id is "fridge-a" or "oven-a") && (bounds.min.x < .94f || bounds.max.x > (second ? 2.015f : 1.69f) ||
                         bounds.min.z < 2.76f || bounds.max.z > (second ? 4.32f : 4.09f) ||
                         Vector3.Dot(rotation * Vector3.forward, Vector3.left) < .999f))
-                        throw new Exception($"Fridge outside side stack or facing away, seed {seed}");
+                        throw new Exception($"{id} outside side stack or facing away, seed {seed}");
                     if (bounds.min.x < -.571f || bounds.min.z < 2.539f)
                         throw new Exception($"Placement {id} {seed}: {bounds}");
                 }
             }
+            if (ovens.Count == 0) throw new Exception("No ovens");
             if (fridges.Count == 0 || cans.Count == 0 || cubes.Count == 0) throw new Exception($"Missing items {second}: {cans.Count}/{cubes.Count}/{fridges.Count}");
+            if (second && !ovens.Contains(3028)) throw new Exception("Missing oven for ITM-470.");
             if (second && !fridges.Contains(3039)) throw new Exception("Missing fridge for ITM-460.");
             if (second && (!cans.Contains(3048) || !cubes.Contains(3048)))
                 throw new Exception("Route seed no longer provides both loose items.");
-            return new { hidden = models.Count, samples = 64, canCount = cans.Count, cubeCount = cubes.Count, cans, cubes, fridges };
+            return new { hidden = models.Count, samples = 66, canCount = cans.Count, cubeCount = cubes.Count, cans, cubes, fridges, ovens };
         }
         finally { EditorSceneManager.CloseScene(scene, true); }
     }

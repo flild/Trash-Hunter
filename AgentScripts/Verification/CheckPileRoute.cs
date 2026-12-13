@@ -218,10 +218,10 @@ internal static class CheckPileRoute
                 {
                     var shape = (Collider)typeof(SearchItem).GetProperty("Shape", Members).GetValue(item);
                     var origin = new Vector3(shape.bounds.center.x, 1.55f, shape.bounds.center.z - 1.35f);
-                    if (item.Id == "fridge-a")
+                    if (item.Id is "fridge-a" or "oven-a")
                     {
                         Check(Mathf.Abs(shape.bounds.min.y) < .015f && shape.bounds.min.x > 6.25f &&
-                            FindAim(origin, shape).HasValue, "Upright fridge on asphalt clear of first table");
+                            FindAim(origin, shape).HasValue, $"Upright {item.Id} on asphalt clear of first table");
                         continue;
                     }
                     if (shape.bounds.min.y < .76f || !FindAim(origin, shape).HasValue)
@@ -230,6 +230,7 @@ internal static class CheckPileRoute
                 Check(true, "All items supported and reachable from the aisle");
                 if (Cursor.lockState != CursorLockMode.Locked) await Click(1);
                 await VerifyFridge();
+                await VerifyOven();
                 await Aim("lighter-a");
                 InputSystem.QueueStateEvent(mouse, new MouseState { buttons = 1 });
                 await Frames();
@@ -433,6 +434,54 @@ internal static class CheckPileRoute
                 var ok=aim.HasValue && Physics.Raycast(view.position,view.forward,out var hit,3f,Physics.DefaultRaycastLayers,
                     QueryTriggerInteraction.Ignore) && hit.collider==shape;
                 Check(ok, "Aim "+id+(ok?"":DescribeAimFailure(player,shape)+$" delta={mouse.delta.ReadValue()}"));
+            }
+
+            async Task VerifyOven()
+            {
+                var oven = items["oven-a"];
+                var shape = oven.GetComponent<BoxCollider>();
+                var door = oven.transform.Find("Housing/Door");
+                var tray = oven.transform.Find("Housing/Tray");
+                var closed = door.localRotation;
+                var position = tray.localPosition;
+                var rotation = tray.localRotation;
+                var marker = new GameObject("Oven test position");
+                marker.transform.position = new Vector3(shape.bounds.center.x - .3f, .035f, -1.55f);
+                player.Place(marker.transform);
+                Object.Destroy(marker);
+                await Frames();
+                await AimAt(player, shape.bounds.center + oven.transform.forward * .26f);
+                foreach (var open in new[] { true, false })
+                {
+                    var hint = open ? "Открыть духовку" : "Закрыть духовку";
+                    var view = player.ViewCamera.transform;
+                    var matches = Physics.Raycast(view.position, view.forward, out var hit, 3f) &&
+                        hit.collider == shape && VisibleText(hint);
+                    Check(matches, hint + (matches ? "" : DescribeAimFailure(player, shape) +
+                        $" delta={mouse.delta.ReadValue()} hit={hit.collider}"));
+                    await Tap(Key.R);
+                    var until = Time.time + .7f;
+                    await Wait.Until(() => Time.time >= until || !oven.GetComponent<OvenDoor>().enabled);
+                    var target = open ? Quaternion.Euler(90, 0, 0) * closed : closed;
+                    var panel = door.GetComponent<Renderer>();
+                    var glass = new MaterialPropertyBlock();
+                    panel.GetPropertyBlock(glass, 1);
+                    Check(glass.HasColor("_BaseColor") && glass.GetColor("_BaseColor").a < .2f,
+                        "Door glass stays transparent while highlighted");
+                    var bounds = panel.bounds;
+                    Check(Quaternion.Angle(door.localRotation, target) < .1f && bounds.min.y > 0 &&
+                        (!open || bounds.min.z < shape.bounds.min.z - .4f),
+                        $"Oven open={open}, door clears asphalt at {bounds.min.y:F3} m");
+                    Check(tray.localPosition == position && tray.localRotation == rotation &&
+                        state.HeldItemId == null && state.Bag.Count == 0, "Tray stays fixed, no cargo");
+                    if (open && phase == "route")
+                    {
+                        ScreenCapture.CaptureScreenshot(Path.Combine(folder, "views", "oven-open.png"));
+                        await Frames();
+                    }
+                }
+                player.Place((Transform)Field(session, "yardEntry"));
+                await Frames();
             }
 
             async Task VerifyFridge()

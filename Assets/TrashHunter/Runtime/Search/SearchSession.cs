@@ -377,7 +377,7 @@ namespace TrashHunter
             var emptyPackage = target != null && target.IsPackage && state.IsPackageEmpty(target.Id);
             if (target != null && (!target.IsPackage || emptyPackage) && player.IsSupportedBy(hit.collider))
                 target = null;
-            var fridge = target != null ? target.GetComponent<FridgeDoors>() : null;
+            var doors = target != null ? target.GetComponent<ApplianceDoors>() : null;
             if (held != null && mouse != null)
             {
                 var scroll = mouse.scroll.ReadValue().y;
@@ -411,7 +411,7 @@ namespace TrashHunter
                         SpillPackage(target);
                     else if (TakeInHand(target))
                     {
-                        fridge?.CloseForPickup();
+                        doors?.CloseForPickup();
                         localGrip = target.transform.InverseTransformPoint(hit.point);
                         holdDistance = Mathf.Clamp(hit.distance, target.MinimumHoldDistance, itemReach);
                     }
@@ -422,8 +422,8 @@ namespace TrashHunter
 
             aimedItem = held == null ? target : null;
             var action = aimedItem != null ? AimLabel(aimedItem, emptyPackage) : string.Empty;
-            if (aimedItem != null && fridge != null)
-                action += "  ·  " + strings.Get(fridge.Interact(hit.point, keyboard?.rKey.wasPressedThisFrame == true));
+            if (aimedItem != null && doors != null)
+                action += "  ·  " + strings.Get(doors.Interact(hit.point, keyboard?.rKey.wasPressedThisFrame == true));
             if (fuseBox != null)
                 action = strings.Get(fuseBox.IsOpen ? "search.closeFuseBox" : "search.openFuseBox");
             if (Time.unscaledTime < blockedUntil)

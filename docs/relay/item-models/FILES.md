@@ -14,6 +14,13 @@
 | `docs/relay/item-models/CONTEXT.md` | Решения и порядок подключения. |
 | `docs/relay/item-models/HANDOFF.md` | Текущая передача этапа. |
 | `docs/relay/item-models/FILES.md` | Этот учёт и режим уборки. |
+| `Logs/ItemRoutes/CheckITM470-b59817fb66b74fd8ab599b09ec8b177a/` | Первый маршрут и продолжение ITM-470. |
+| `Logs/ItemRoutes/CheckItemTest-ad579650d0754fdeb72282ef427d0f3c/` | Первый контроль духовки в ItemTest. |
+| `Logs/ItemRoutes/GP010-d6b213afdb60463db454d5729c7b168f/` | Слот и кадры до исправления подсветки стекла. |
+| `Logs/ItemRoutes/CheckItemTest-abd01eb2608241f5b11b343358f2fb8c/` | Итоговый контроль ItemTest с проверкой стекла. |
+| `Logs/ItemRoutes/GP010-84129cd42bf644b5a49a2515fd9e43ff/` | Итоговые кадры и слот ItemTest с духовкой. |
+| `Logs/ItemRoutes/CheckITM470-64704bf01040484b87c8a480c02c1c3e/` | Итоговый маршрут и продолжение ITM-470. |
+| `Logs/ITM-470/` | Осмотр геометрии, кадры и проверки духовки. |
 | `Logs/ItemRoutes/CheckItemTest-aca013b764214dd9a69a73edbb9d5ce2/` | Первая проверка ITM-460, кадры рядом со слотом. |
 | `Logs/ItemRoutes/GP010-101ee829d2d4470d8ce1f2be7f904338/` | Первый слот и кадры ITM-460. |
 | `Logs/ItemRoutes/CheckITM460-f5e2c88d31d04e068f088cbfef26cb7b/` | Первый маршрут и продолжение ITM-460. |

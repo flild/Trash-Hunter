@@ -1,0 +1,17 @@
+{
+  "asset_id": "Oven",
+  "format": 1,
+  "source_blend": "Assets/TrashHunter/Content/Models/Items/Oven/Source~/Oven.blend",
+  "fbx": "Assets/TrashHunter/Content/Models/Items/Oven/Export/Oven.fbx",
+  "materials": [
+    "OvenEnamel",
+    "OvenGlass"
+  ],
+  "textures": [
+    {
+      "source_name": "Kitchen Texture Atlas.png",
+      "project_path": "Assets/TrashHunter/Content/Models/Items/Oven/Textures/Oven.png"
+    }
+  ],
+  "unity_note": "Unity .mat assets are created/configured during U-* integration; FBX material slots remain intact."
+}
