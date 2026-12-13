@@ -1,0 +1,17 @@
+{
+  "asset_id": "Washer",
+  "format": 1,
+  "source_blend": "Assets/TrashHunter/Content/Models/Items/Washer/Source~/Washer.blend",
+  "fbx": "Assets/TrashHunter/Content/Models/Items/Washer/Export/Washer.fbx",
+  "materials": [
+    "WasherEnamel",
+    "WasherGlass"
+  ],
+  "textures": [
+    {
+      "source_name": "Washer.png",
+      "project_path": "Assets/TrashHunter/Content/Models/Items/Washer/Textures/Washer.png"
+    }
+  ],
+  "unity_note": "Unity .mat assets are created/configured during U-* integration; FBX material slots remain intact."
+}

@@ -321,6 +321,14 @@ public static class CheckITM470
     public static void Restore() => CheckItemRoute.Restore();
 }
 
+public static class CheckITM480
+{
+    public static object PrepareRoute() => CheckItemRoute.Prepare(CheckItemRoute.Washer, "route");
+    public static Task<object> RunRoute() => CheckItemRoute.Run(CheckItemRoute.Washer, "route");
+    public static Task<object> RunResume() => CheckItemRoute.Run(CheckItemRoute.Washer, "resume");
+    public static void Restore() => CheckItemRoute.Restore();
+}
+
 public static class CheckITM450Lighter
 {
     public static object PrepareRoute() => CheckItemRoute.Prepare(CheckItemRoute.Lighter, "route");
@@ -1282,7 +1290,7 @@ internal static class CheckItemRoute
     {
         Step = "ITM-460",
         Id = "fridge-a",
-        RunId = "0000000c000000000000000000000007", // Expedition 3, seed 3039.
+        RunId = "00000027000000000000000000000007", // Expedition 3, seed 3066.
         BrandId = "samsunduk",
         Brand = "Самсундук",
         Size = new(2, 4),
@@ -1294,6 +1302,17 @@ internal static class CheckItemRoute
         Step = "ITM-470",
         Id = "oven-a",
         RunId = "00000001000000000000000000000007", // Expedition 3, seed 3028.
+        BrandId = "samsunduk",
+        Brand = "Самсундук",
+        Size = new(3, 4),
+        NeedsBackpack = true
+    };
+
+    internal static readonly RouteItem Washer = new()
+    {
+        Step = "ITM-480",
+        Id = "washer-a",
+        RunId = "0000000d000000000000000000000007", // Expedition 3, seed 3040.
         BrandId = "samsunduk",
         Brand = "Самсундук",
         Size = new(3, 4),
@@ -1462,7 +1481,7 @@ internal static class CheckItemRoute
             var data = Read(Exposure);
             data["format"] = 8;
             data["learnedSkills"] = new JArray();
-            if (item == Extinguisher || item == GasCan || item == Lighter || item == Fridge || item == Oven)
+            if (item == Extinguisher || item == GasCan || item == Lighter || item == Fridge || item == Oven || item == Washer)
                 data["story"] = 7;
             data["runId"] = item.RunId;
             data["expedition"] = phase == "light" ? 1 : 2;
@@ -1511,7 +1530,7 @@ internal static class CheckItemRoute
         var canRepair = item.RepairFee > 0;
         var canPaint = item == SprayPaint;
         var canFoam = item == Extinguisher;
-        var oversized = item == Fridge || item == Oven;
+        var oversized = item == Fridge || item == Oven || item == Washer;
         var workshop = canFoam || item == GasCan || item == Lighter || oversized;
         var salePrice = canRepair ? item.RepairedPrice : item.DirtyPrice;
         var repairedCash = StartingCash - item.RepairFee;
@@ -1554,6 +1573,14 @@ internal static class CheckItemRoute
                 var loaded = State(yard);
                 var appliance = FindItem(yard, id);
                 var saved = Read(slot)["world"].Single(row => (string)row["key"] == id);
+                if (item == Washer)
+                {
+                    var hatch = appliance.transform.Find("Housing/Door");
+                    var reference = AssetDatabase.LoadAssetAtPath<GameObject>(
+                        "Assets/TrashHunter/Content/Models/Items/Washer/Prefabs/Washer.prefab");
+                    Check(hatch.localRotation == reference.transform.Find("Housing/Door").localRotation,
+                        "Washer hatch is closed on resume");
+                }
                 Check(loaded.Error == null && loaded.RecoveryNotice == null && loaded.HasBackpack &&
                     loaded.HeldItemId == null && !loaded.Bag.TryGetPlacement(id, out _) && !(bool)saved["packed"],
                     "The same unpacked appliance remains in the expedition");
@@ -1725,7 +1752,8 @@ internal static class CheckItemRoute
             var heavy = phase is "route" or "waist";
             if (workshop)
             {
-                var dimensions = item == Oven ? new Vector3(.80279f, .79449f, .61418f) :
+                var dimensions = item == Washer ? new Vector3(.68976f, .86879f, .72618f) :
+                    item == Oven ? new Vector3(.80279f, .79449f, .61418f) :
                     item == Fridge ? new Vector3(.70827f, 1.62995f, .67258f) :
                     item == GasCan ? new Vector3(.302f, .48f, .182f) :
                     item == Lighter ? Vector3.one * .08f : new Vector3(.20106f, .45262f, .11804f);
@@ -1966,15 +1994,16 @@ internal static class CheckItemRoute
             }
             Check((SearchItem)Field(search, "aimedItem") == view,
                 $"The search ray identifies the find from {player.ViewCamera.transform.position:F3} looking {player.ViewCamera.transform.forward:F3} towards {shape.bounds.center:F3}.");
-            var ovenDoor = item == Oven ? view.transform.Find("Housing/Door") : null;
-            var ovenClosed = ovenDoor ? ovenDoor.localRotation : default;
-            if (item == Oven)
+            var door = item == Oven || item == Washer ? view.transform.Find("Housing/Door") : null;
+            var closed = door ? door.localRotation : default;
+            if (door)
             {
                 await Tap(Key.R);
-                var until = Time.time + .7f;
-                await Wait.Until(() => !view.GetComponent<OvenDoor>().enabled || Time.time >= until);
-                Check(Quaternion.Angle(ovenDoor.localRotation, Quaternion.Euler(90, 0, 0) * ovenClosed) < .1f,
-                    "R folds the generated oven door down towards the aisle");
+                var until = Time.time + .9f;
+                await Wait.Until(() => !view.GetComponent<GlassApplianceDoor>().enabled || Time.time >= until);
+                var swing = item == Washer ? Quaternion.Euler(0, 105, 0) : Quaternion.Euler(90, 0, 0);
+                Check(Quaternion.Angle(door.localRotation, swing * closed) < .1f,
+                    $"R opens the generated {id} towards the aisle");
             }
             Quaternion freezerClosed = default, coolerClosed = default;
             Transform freezer = null, cooler = null;
@@ -2000,8 +2029,8 @@ internal static class CheckItemRoute
             InputSystem.QueueStateEvent(mouse, new MouseState { buttons = 1 });
             await Frames();
             Check(state.HeldItemId == id && view.IsHeld, "LMB picks up the physical find.");
-            if (item == Oven)
-                Check(ovenDoor.localRotation == ovenClosed, "Oven closes on pickup");
+            if (door)
+                Check(door.localRotation == closed, $"{id} closes on pickup");
             if (item == Fridge)
                 Check(freezer.localRotation == freezerClosed && cooler.localRotation == coolerClosed,
                     "Both doors close on pickup");
@@ -2296,7 +2325,7 @@ internal static class CheckItemRoute
         {
             if (oversized)
             {
-                var mount = item == Oven ? "Housing/" : "Housing/FreezerDoor/";
+                var mount = item == Fridge ? "Housing/FreezerDoor/" : "Housing/";
                 var ink = model.transform.Find(mount + "Brand mount/Brand_samsunduk");
                 Check(ink && ink.gameObject.activeInHierarchy && model.GetComponent<ApplianceDoors>() &&
                     model.GetComponentsInChildren<MeshRenderer>().All(r => r.sharedMaterials.All(m =>

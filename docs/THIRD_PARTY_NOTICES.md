@@ -296,6 +296,23 @@ SHA-256 цветовой карты — `b3fd72484d0aa10718cc2fd5bd44b891d478ec8
 защёлка, смываемые пятна и маркировка «Шуруп» из библиотеки проекта.
 Игровые файлы в `Assets/TrashHunter/Content/Models/Items/DeskFan/`.
 
+## Стиральная машина из Low Poly Household Goods
+
+ITM-480 использует узел `Cube` из `gltf/washing_machine_01.glb` набора
+[Low Poly Household Goods](https://mastjie.itch.io/low-poly-household-goods).
+Издатель mastjie, автор по `license.txt` — samusaa. Архив `household_goods.zip`,
+itch.io upload 4811061, без номера версии. Страница и архив указывают
+[CC0 1.0 Universal](https://creativecommons.org/publicdomain/zero/1.0/).
+Разрешены изменения и коммерческое использование без обязательной атрибуции.
+
+- SHA-256 архива `a14d1d686c7609bdbef2e07676c179cc89f4dc664a7d3af60e88874f467d36ef`.
+- SHA-256 GLB `baf91b0dbbabdf8a02b665d074dcc3bcd1361f317cf68f97b0a63547b303bc70`.
+
+Сохранены фасад, органы управления, ножки, обод и стекло. Переделаны
+задняя стенка, проём, барабан и уплотнение. Люк отделён от корпуса.
+Добавлены ручка, петля, подложка для марки и собственная текстура эмали.
+Файлы находятся в `Assets/TrashHunter/Content/Models/Items/Washer/`.
+
 ## Настольный блендер из Low Poly Household Goods
 
 Для ITM-240 использован узел `Cube` из `gltf/blender_01.glb`, архив

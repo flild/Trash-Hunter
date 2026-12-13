@@ -16,6 +16,11 @@ public static class AuthorOven
     public static object Install() => new ApplianceBuilder("Oven", "oven-a").Install();
 }
 
+public static class AuthorWasher
+{
+    public static object Install() => new ApplianceBuilder("Washer", "washer-a").Install();
+}
+
 internal sealed class ApplianceBuilder
 {
     private const string Root = "Assets/TrashHunter/";
@@ -24,6 +29,8 @@ internal sealed class ApplianceBuilder
     private readonly string folder;
     private readonly string id;
     private bool IsOven => id == "oven-a";
+    private bool IsWasher => id == "washer-a";
+    private bool IsFridge => id == "fridge-a";
 
     internal ApplianceBuilder(string modelName, string id)
     {
@@ -85,11 +92,11 @@ internal sealed class ApplianceBuilder
             PrefabUtility.UnpackPrefabInstance(model, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
             model.name = "Housing";
             model.transform.SetParent(root.transform, false);
-            var door = model.transform.Find(IsOven ? "Door" : "FreezerDoor");
+            var door = model.transform.Find(IsFridge ? "FreezerDoor" : "Door");
             var bounds = door.GetComponent<Renderer>().bounds;
             foreach (var part in model.GetComponentsInChildren<MeshRenderer>())
             {
-                if (IsOven && part.transform == door)
+                if (!IsFridge && part.transform == door)
                 {
                     var glass = AssetDatabase.LoadAssetAtPath<Material>(Items + "Microwave/UnityMaterials/Door Glass.mat");
                     if (!glass) throw new InvalidOperationException("Missing door glass.");
@@ -98,14 +105,16 @@ internal sealed class ApplianceBuilder
                 else part.sharedMaterial = enamel;
                 bounds.Encapsulate(part.bounds);
             }
-            var size = IsOven ? new Vector3(.8028f, .7945f, .6142f) : new Vector3(.7083f, 1.63f, .6726f);
+            var size = IsWasher ? new Vector3(.68976f, .86879f, .72618f) :
+                IsOven ? new Vector3(.8028f, .7945f, .6142f) : new Vector3(.7083f, 1.63f, .6726f);
             if (Vector3.Distance(bounds.size, size) > .001f)
                 throw new InvalidOperationException(modelName + " scale: " + bounds);
-            if (IsOven)
+            if (!IsFridge)
             {
-                var oven = new SerializedObject(root.AddComponent<OvenDoor>());
-                oven.FindProperty("door").objectReferenceValue = door;
-                oven.ApplyModifiedPropertiesWithoutUndo();
+                var hinge = new SerializedObject(IsWasher ? (GlassApplianceDoor)root.AddComponent<WasherDoor>() :
+                    root.AddComponent<OvenDoor>());
+                hinge.FindProperty("door").objectReferenceValue = door;
+                hinge.ApplyModifiedPropertiesWithoutUndo();
             }
             else
             {
@@ -120,10 +129,11 @@ internal sealed class ApplianceBuilder
             }
             var mount = new GameObject("Brand mount");
             SceneManager.MoveGameObjectToScene(mount, scene);
-            mount.transform.SetPositionAndRotation(IsOven ? new Vector3(-.19f, .043f, .009f) :
+            mount.transform.SetPositionAndRotation(IsWasher ? new Vector3(.229f, .788f, .3395f) :
+                IsOven ? new Vector3(-.19f, .043f, .009f) :
                 new Vector3(-.164f, 1.55f, .094f), Quaternion.identity);
-            mount.transform.localScale = new Vector3(3.9f, 2.9f, 1f);
-            mount.transform.SetParent(IsOven ? model.transform : door, true);
+            mount.transform.localScale = IsWasher ? new Vector3(3.1f, 2.4f, 1f) : new Vector3(3.9f, 2.9f, 1f);
+            mount.transform.SetParent(IsFridge ? door : model.transform, true);
             var brand = new SerializedObject(mount.AddComponent<ItemBrandMount>());
             brand.FindProperty("library").objectReferenceValue =
                 AssetDatabase.LoadAssetAtPath<GameObject>(Items + "Microwave/Export/MicrowaveMarks.fbx").transform;
@@ -131,11 +141,11 @@ internal sealed class ApplianceBuilder
             model.transform.localPosition -= bounds.center;
             root.AddComponent<BoxCollider>().size = bounds.size;
             var body = root.AddComponent<Rigidbody>();
-            body.mass = IsOven ? 32f : 38f;
+            body.mass = IsWasher ? 55f : IsOven ? 32f : 38f;
             body.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
             var item = new SerializedObject(root.AddComponent<SearchItem>());
             item.FindProperty("itemId").stringValue = id;
-            item.FindProperty("bagLabel").stringValue = IsOven ? "Духовка" : "Холодильник";
+            item.FindProperty("bagLabel").stringValue = IsWasher ? "Стиральная машина" : IsOven ? "Духовка" : "Холодильник";
             item.FindProperty("lampShell").arraySize = 0;
             item.ApplyModifiedPropertiesWithoutUndo();
             return PrefabUtility.SaveAsPrefabAsset(root, folder + "Prefabs/" + modelName + ".prefab") ??
@@ -155,6 +165,7 @@ internal sealed class ApplianceBuilder
         }
         material.SetColor("_BaseColor", Color.white);
         material.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(folder + "Textures/" + modelName + ".png"));
+        material.SetTexture("_MainTex", material.GetTexture("_BaseMap"));
         material.SetFloat("_Smoothness", .24f);
         EditorUtility.SetDirty(material);
         AssetDatabase.SaveAssetIfDirty(material);

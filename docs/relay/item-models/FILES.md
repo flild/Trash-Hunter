@@ -14,6 +14,17 @@
 | `docs/relay/item-models/CONTEXT.md` | Решения и порядок подключения. |
 | `docs/relay/item-models/HANDOFF.md` | Текущая передача этапа. |
 | `docs/relay/item-models/FILES.md` | Этот учёт и режим уборки. |
+| `Logs/ItemRoutes/CheckITM480-8985c1ed4f2f452790316cbcc23071aa/` | Итоговый маршрут и продолжение со стиральной машиной. |
+| `Logs/ItemRoutes/CheckItemTest-d2971e36e6d74bbd8f36f7df3237d8f5/` | Два запуска ItemTest с 77 вещами. |
+| `Logs/ItemRoutes/GP010-d912d5d5120c4c1c9e7702f7196be06d/` | Слот и кадры открытых дверец в ItemTest. |
+| `Logs/ItemRoutes/CheckITM460-ad620c812b9241528038a572af6d9e6f/` | Маршрут холодильника с новым seed после ITM-480. |
+| `Logs/ITM-480/` | Извлечённая модель, проверка геометрии, кадры и результаты ITM-480. |
+| `Logs/ItemRoutes/CheckItemTest-2d106dba11b4421087081216ba4d3f2e/` | Проверка префаба ITM-480 в памяти. |
+| `Logs/ItemRoutes/GP010-70018914a252443da4d991d06caf97b8/` | Слот и кадр открытого люка. |
+| `Logs/ItemRoutes/CheckItemTest-587543071c434eaa92a18275fbbdc71c/` | Проверка прохода и локализации ITM-480. |
+| `Logs/ItemRoutes/GP010-fa7c9b701319499a9ca1d21b136bff67/` | Слот и кадр до правки подложки. |
+| `Logs/ItemRoutes/CheckItemTest-e9354518fe7a42f6a206db5986423fc1/` | Повторный запуск с тёмной подложкой. |
+| `Logs/ItemRoutes/GP010-a0034d98827e4d26b9fc2ee4ff98778c/` | Слот и кадр после правки подложки. |
 | `Logs/ItemRoutes/CheckITM470-b59817fb66b74fd8ab599b09ec8b177a/` | Первый маршрут и продолжение ITM-470. |
 | `Logs/ItemRoutes/CheckItemTest-ad579650d0754fdeb72282ef427d0f3c/` | Первый контроль духовки в ItemTest. |
 | `Logs/ItemRoutes/GP010-d6b213afdb60463db454d5729c7b168f/` | Слот и кадры до исправления подсветки стекла. |

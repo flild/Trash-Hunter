@@ -218,7 +218,7 @@ internal static class CheckPileRoute
                 {
                     var shape = (Collider)typeof(SearchItem).GetProperty("Shape", Members).GetValue(item);
                     var origin = new Vector3(shape.bounds.center.x, 1.55f, shape.bounds.center.z - 1.35f);
-                    if (item.Id is "fridge-a" or "oven-a")
+                    if (item.Id is "fridge-a" or "oven-a" or "washer-a")
                     {
                         Check(Mathf.Abs(shape.bounds.min.y) < .015f && shape.bounds.min.x > 6.25f &&
                             FindAim(origin, shape).HasValue, $"Upright {item.Id} on asphalt clear of first table");
@@ -230,7 +230,8 @@ internal static class CheckPileRoute
                 Check(true, "All items supported and reachable from the aisle");
                 if (Cursor.lockState != CursorLockMode.Locked) await Click(1);
                 await VerifyFridge();
-                await VerifyOven();
+                await VerifyGlassDoor("oven-a");
+                await VerifyGlassDoor("washer-a");
                 await Aim("lighter-a");
                 InputSystem.QueueStateEvent(mouse, new MouseState { buttons = 1 });
                 await Frames();
@@ -436,49 +437,67 @@ internal static class CheckPileRoute
                 Check(ok, "Aim "+id+(ok?"":DescribeAimFailure(player,shape)+$" delta={mouse.delta.ReadValue()}"));
             }
 
-            async Task VerifyOven()
+            async Task VerifyGlassDoor(string id)
             {
-                var oven = items["oven-a"];
-                var shape = oven.GetComponent<BoxCollider>();
-                var door = oven.transform.Find("Housing/Door");
-                var tray = oven.transform.Find("Housing/Tray");
+                var washer = id == "washer-a";
+                var appliance = items[id];
+                var shape = appliance.GetComponent<BoxCollider>();
+                var door = appliance.transform.Find("Housing/Door");
+                var interior = appliance.transform.Find(washer ? "Housing/Case" : "Housing/Tray");
                 var closed = door.localRotation;
-                var position = tray.localPosition;
-                var rotation = tray.localRotation;
-                var marker = new GameObject("Oven test position");
-                marker.transform.position = new Vector3(shape.bounds.center.x - .3f, .035f, -1.55f);
+                var pivot = door.localPosition;
+                var position = interior.localPosition;
+                var rotation = interior.localRotation;
+                var marker = new GameObject("Appliance test position");
+                marker.transform.position = new Vector3(shape.bounds.center.x + (washer ? .16f : -.3f), .035f, -1.55f);
                 player.Place(marker.transform);
                 Object.Destroy(marker);
                 await Frames();
-                await AimAt(player, shape.bounds.center + oven.transform.forward * .26f);
+                await AimAt(player, shape.bounds.center + appliance.transform.forward * .26f);
+                var view = player.ViewCamera.transform;
                 foreach (var open in new[] { true, false })
                 {
-                    var hint = open ? "Открыть духовку" : "Закрыть духовку";
-                    var view = player.ViewCamera.transform;
+                    var hint = (open ? "Открыть " : "Закрыть ") + (washer ? "люк" : "духовку");
                     var matches = Physics.Raycast(view.position, view.forward, out var hit, 3f) &&
                         hit.collider == shape && VisibleText(hint);
                     Check(matches, hint + (matches ? "" : DescribeAimFailure(player, shape) +
                         $" delta={mouse.delta.ReadValue()} hit={hit.collider}"));
                     await Tap(Key.R);
-                    var until = Time.time + .7f;
-                    await Wait.Until(() => Time.time >= until || !oven.GetComponent<OvenDoor>().enabled);
-                    var target = open ? Quaternion.Euler(90, 0, 0) * closed : closed;
+                    var until = Time.time + .9f;
+                    await Wait.Until(() => Time.time >= until || !appliance.GetComponent<GlassApplianceDoor>().enabled);
+                    var swing = washer ? Quaternion.Euler(0, 105, 0) : Quaternion.Euler(90, 0, 0);
+                    var target = open ? swing * closed : closed;
                     var panel = door.GetComponent<Renderer>();
                     var glass = new MaterialPropertyBlock();
                     panel.GetPropertyBlock(glass, 1);
                     Check(glass.HasColor("_BaseColor") && glass.GetColor("_BaseColor").a < .2f,
                         "Door glass stays transparent while highlighted");
                     var bounds = panel.bounds;
-                    Check(Quaternion.Angle(door.localRotation, target) < .1f && bounds.min.y > 0 &&
-                        (!open || bounds.min.z < shape.bounds.min.z - .4f),
-                        $"Oven open={open}, door clears asphalt at {bounds.min.y:F3} m");
-                    Check(tray.localPosition == position && tray.localRotation == rotation &&
-                        state.HeldItemId == null && state.Bag.Count == 0, "Tray stays fixed, no cargo");
+                    Check(Quaternion.Angle(door.localRotation, target) < .1f && door.localPosition == pivot &&
+                        bounds.min.y > 0 && (!open || bounds.min.z < shape.bounds.min.z - .4f),
+                        $"{id} open={open}, door clears asphalt at {bounds.min.y:F3} m");
+                    Check(interior.localPosition == position && interior.localRotation == rotation &&
+                        state.HeldItemId == null && state.Bag.Count == 0, "Interior stays fixed, no cargo");
                     if (open && phase == "route")
                     {
-                        ScreenCapture.CaptureScreenshot(Path.Combine(folder, "views", "oven-open.png"));
+                        ScreenCapture.CaptureScreenshot(Path.Combine(folder, "views", washer ? "washer-open.png" : "oven-open.png"));
                         await Frames();
                     }
+                }
+                if (washer)
+                {
+                    await Tap(Key.R);
+                    var stop = Time.time + .9f;
+                    await Wait.Until(() => !appliance.GetComponent<WasherDoor>().enabled || Time.time >= stop);
+                    await AimAt(player, view.position + Vector3.left);
+                    InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.W));
+                    var deadline = Time.time + 2f;
+                    await Wait.Until(() => player.transform.position.x < 8.1f || Time.time > deadline);
+                    var pressed = keyboard.wKey.isPressed;
+                    InputSystem.QueueStateEvent(keyboard, new KeyboardState());
+                    await Frames();
+                    Check(pressed && player.transform.position.x < 8.1f && Quaternion.Angle(closed, door.localRotation) > 104f,
+                        $"Walked past the open hatch at {player.transform.position:F3}, W={pressed}");
                 }
                 player.Place((Transform)Field(session, "yardEntry"));
                 await Frames();

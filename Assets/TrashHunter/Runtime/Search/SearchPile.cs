@@ -92,7 +92,7 @@ namespace TrashHunter
                 }
                 // Full-size appliances occupy the single large slot on the side stack.
                 // Keep it upright with the doors facing the central aisle.
-                if (item.key is "fridge-a" or "oven-a")
+                if (item.key is "fridge-a" or "oven-a" or "washer-a")
                 {
                     var appliance = item;
                     appliance.rotation = Quaternion.Euler(0, -90, 0);

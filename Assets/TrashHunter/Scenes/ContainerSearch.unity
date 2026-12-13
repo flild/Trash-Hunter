@@ -2150,6 +2150,83 @@ Transform:
   m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: 8d9d44d0712bb054899b287b87e52472, type: 3}
   m_PrefabInstance: {fileID: 218550329}
   m_PrefabAsset: {fileID: 0}
+--- !u!1001 &221857010
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 1081578370}
+    m_Modifications:
+    - target: {fileID: 1559434102385453343, guid: b25535ed5ee07d3428d206c0c57df53e, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1559434102385453343, guid: b25535ed5ee07d3428d206c0c57df53e, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1559434102385453343, guid: b25535ed5ee07d3428d206c0c57df53e, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1559434102385453343, guid: b25535ed5ee07d3428d206c0c57df53e, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 1559434102385453343, guid: b25535ed5ee07d3428d206c0c57df53e, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1559434102385453343, guid: b25535ed5ee07d3428d206c0c57df53e, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1559434102385453343, guid: b25535ed5ee07d3428d206c0c57df53e, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1559434102385453343, guid: b25535ed5ee07d3428d206c0c57df53e, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1559434102385453343, guid: b25535ed5ee07d3428d206c0c57df53e, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1559434102385453343, guid: b25535ed5ee07d3428d206c0c57df53e, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 9092252390324463692, guid: b25535ed5ee07d3428d206c0c57df53e, type: 3}
+      propertyPath: m_Name
+      value: Washer
+      objectReference: {fileID: 0}
+    - target: {fileID: 9092252390324463692, guid: b25535ed5ee07d3428d206c0c57df53e, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: b25535ed5ee07d3428d206c0c57df53e, type: 3}
+--- !u!114 &221857011 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 5161040018247397659, guid: b25535ed5ee07d3428d206c0c57df53e, type: 3}
+  m_PrefabInstance: {fileID: 221857010}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 89e92046210c3a2429e9d4f8ce513ec6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TrashHunter.SearchItem
+--- !u!4 &221857012 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 1559434102385453343, guid: b25535ed5ee07d3428d206c0c57df53e, type: 3}
+  m_PrefabInstance: {fileID: 221857010}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1001 &232511245
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -13226,6 +13303,7 @@ Transform:
   - {fileID: 1442731187}
   - {fileID: 1032457278}
   - {fileID: 1342262215}
+  - {fileID: 221857012}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1091594584
@@ -23218,6 +23296,7 @@ MonoBehaviour:
   - {fileID: 1442731186}
   - {fileID: 1032457277}
   - {fileID: 1342262214}
+  - {fileID: 221857011}
   starterBag: {fileID: 978394220}
   radioInspectionPrefab: {fileID: 4261918748164366935, guid: 68addb77976b195448662de036cdcf3e, type: 3}
   rimReach: 1.15
