@@ -14,6 +14,11 @@
 | `docs/relay/item-models/CONTEXT.md` | Решения и порядок подключения. |
 | `docs/relay/item-models/HANDOFF.md` | Текущая передача этапа. |
 | `docs/relay/item-models/FILES.md` | Этот учёт и режим уборки. |
+| `Logs/ITM-070/` | Изолированные слоты RU/EN и кадры осмотра и продажи телефона. |
+| `Logs/ItemRoutes/CheckITM070*/` | Маршрут, продолжение и проверка истории на EN. |
+| `Logs/ItemRoutes/CheckItemTest-1d0ed14d896340b1b3e9207e9975b6eb/` | Проверка ItemTest с 80 позициями. |
+| `Logs/ItemRoutes/GP010-3e667c6716cf451180aea7387866ac45/` | Слот и кадры этого прогона ItemTest. |
+| `Logs/InspectRetroMobile.cs`, `Logs/FindRetroMobileSeeds.cs` | Осмотр FBX и подбор seed в обоих дворах. |
 | `Logs/ItemRoutes/CheckITM500-b08a4cb6fd804b43b4c05bd6955da061/` | Итоговый маршрут лампы и продолжение. |
 | `Logs/ItemRoutes/CheckITM500-0a88fa1d58f84baebdf3e0a2ce7a3cd9/` | Первый прогон лампы до исправления проверки текста прилавка. |
 | `Logs/ItemRoutes/CheckItemTest-d364def22a0742758703c903ad2c225b/` | Итоговые прогоны 79 предметов. |

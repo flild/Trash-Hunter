@@ -77,6 +77,7 @@ namespace TrashHunter
         public bool opened;
         public bool crushed;
         public bool lampOn;
+        public bool antennaFolded;
         public bool packed;
         public int column;
         public int row;

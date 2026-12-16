@@ -79,6 +79,21 @@ public static class CheckITM060
     public static void Restore() => CheckItemRoute.Restore();
 }
 
+public static class CheckITM070
+{
+    public static object PrepareRoute() => CheckItemRoute.Prepare(CheckItemRoute.RetroMobile, "route");
+    public static Task<object> RunRoute() => CheckItemRoute.Run(CheckItemRoute.RetroMobile, "route");
+    public static Task<object> RunResume() => CheckItemRoute.Run(CheckItemRoute.RetroMobile, "resume");
+    public static void Restore() => CheckItemRoute.Restore();
+}
+
+public static class CheckITM070English
+{
+    public static object PrepareRoute() => CheckItemRoute.Prepare(CheckItemRoute.RetroMobile, "en");
+    public static Task<object> RunRoute() => CheckItemRoute.Run(CheckItemRoute.RetroMobile, "en");
+    public static void Restore() => CheckItemRoute.Restore();
+}
+
 public static class CheckITM080
 {
     public static object Prepare(string phase) => CheckItemRoute.Prepare(CheckItemRoute.RotaryPhone, phase);
@@ -538,6 +553,18 @@ internal static class CheckItemRoute
         EnglishName = "Handheld radio",
         EnglishDamage = "The antenna is broken.",
         EnglishRepairDetail = "The repairer will replace the broken antenna.",
+    };
+
+    internal static readonly RouteItem RetroMobile = new()
+    {
+        Step = "ITM-070",
+        Id = "retro-mobile-a",
+        BrandId = "nasvyasi",
+        RunId = "00000001000000000000000000000001",
+        Brand = "На связи",
+        Damage = "Телефон обесточен.",
+        Size = new(1, 2),
+        DirtyPrice = 36,
     };
 
     internal static readonly RouteItem Camcorder = new()
@@ -1523,7 +1550,7 @@ internal static class CheckItemRoute
                 data["story"] = 7;
             data["runId"] = item.RunId;
             data["expedition"] = phase == "light" ? 1 : 2;
-            data["location"] = (int)(phase == "en" ? RunLocation.Trader : RunLocation.Home);
+            data["location"] = (int)(phase == "en" && item != RetroMobile ? RunLocation.Trader : RunLocation.Home);
             data["cash"] = StartingCash + (item.NeedsBackpack && phase == "route" ? BackpackCost : 0);
             data["hasBackpack"] = false;
             data["hasSold"] = true;
@@ -1565,6 +1592,7 @@ internal static class CheckItemRoute
     public static async Task<object> Run(RouteItem item, string phase)
     {
         var id = item.Id;
+        var isMobile = item == RetroMobile;
         var canRepair = item.RepairFee > 0;
         var canPaint = item == SprayPaint;
         var canFoam = item == Extinguisher;
@@ -1651,7 +1679,7 @@ internal static class CheckItemRoute
                 return Report();
             }
 
-            var sceneName = phase is "resume" or "en" ? "Trader" : "Home";
+            var sceneName = phase == "resume" || phase == "en" && !isMobile ? "Trader" : "Home";
             var session = await SettlementReady(sceneName);
             var state = (GameState)Field(session, "state");
             if (workshop)
@@ -1664,6 +1692,14 @@ internal static class CheckItemRoute
 
             if (phase == "en")
             {
+                if (isMobile)
+                {
+                    await Tap(Key.B);
+                    await Tap(Key.Q);
+                    TextIncludes("Old mobile phone", "The phone has no power.",
+                        "Residents passed this phone from one entrance to the next for their duty shifts.");
+                    return Report("route");
+                }
                 await Tap(Key.Enter);
                 TextIncludes(item.EnglishName, item.EnglishDamage);
                 if (canRepair)
@@ -1694,7 +1730,7 @@ internal static class CheckItemRoute
                 }
                 if (!canRepair)
                 {
-                    TextIncludes(item == Lamp ? "Настольная лампа" : item.Brand ?? "VHS-кассета", item.Damage ?? string.Empty, $"{salePrice} ₽");
+                    TextIncludes(SaleName(), item.Damage ?? string.Empty, $"{salePrice} ₽");
                     if (item == VhsTape || item == TireWrench || item == WoodenHammer || item == BowSaw)
                         await Capture($"{id}-counter");
                 }
@@ -1804,6 +1840,13 @@ internal static class CheckItemRoute
                 player.Place((Transform)Field(search, "outside"));
                 await Frames();
                 if (Cursor.lockState != CursorLockMode.Locked) await Click(1);
+            }
+            else if (isMobile)
+            {
+                Check((int)snapshot["pileGeneratorVersion"] == 41 && !(bool)snapshot["secondYard"] &&
+                    (int)snapshot["goodsCount"] == 10 && string.IsNullOrEmpty((string)find["package"]) &&
+                    Vector3.Distance(((BoxCollider)shape).size, new Vector3(.048f, .198f, .054f)) < .001f,
+                    "The first-yard draw yields a loose phone with a body-only collider.");
             }
             else
                 Check((int)snapshot["pileGeneratorVersion"] == YardVersion && world.Count() == StandardFinds + 1 &&
@@ -1985,7 +2028,7 @@ internal static class CheckItemRoute
                 return Report();
             if ((item == TvRemote || item == AlarmClock || item == WallClock || item == DeskFan || item == ElectricKettle || item == Toaster || item == TableBlender || item == EspressoMachine || item == LavaLamp) && inside.x - player.transform.position.x < .42f)
                 await MoveKeys(Key.A, 8);
-            if (phase == "route" && !workshop)
+            if (phase == "route" && !workshop && !isMobile)
                 CheckSeeds(search);
             var aim = FindAim(player.ViewCamera.transform.position, shape);
             // Movement is camera-relative: face the target before approaching it.
@@ -2006,7 +2049,7 @@ internal static class CheckItemRoute
             }
             // Nearby loot can hide small finds from the left aisle.
             // Test visibility while sidestepping through the container.
-            if (item == DuctTape || item == CeramicMug || item == RolyPolyDoll || item == TeddyBear || isSpring || canPaint || item == Lighter)
+            if (item == DuctTape || item == CeramicMug || item == RolyPolyDoll || item == TeddyBear || isSpring || canPaint || item == Lighter || isMobile)
             {
                 for (var direction = 0; !aim.HasValue && direction < 2; direction++)
                 {
@@ -2121,6 +2164,31 @@ internal static class CheckItemRoute
             }
             await Tap(Key.Q);
             TextIncludes(item.Brand ?? "VHS-кассета", item.Damage ?? string.Empty);
+            if (isMobile)
+            {
+                TextIncludes("Сложить / выдвинуть антенну", "Подъезды передавали этот телефон друг другу на время дежурства.");
+                var antenna = (Transform)Field(view.GetComponent<RetroMobileAntenna>(), "antenna");
+                var extended = antenna.localScale;
+                var mount = antenna.localPosition;
+                Check(Mathf.Approximately(extended.z, 100f), "A new phone has an extended antenna.");
+                await Capture("retro-mobile-front");
+                await Tap(Key.R);
+                await Wait.Until(() => Mathf.Abs(antenna.localScale.z - .12f * extended.z) < .01f);
+                Check(antenna.localPosition == mount && antenna.localScale.x == extended.x && antenna.localScale.y == extended.y &&
+                    (bool)Read(slot)["world"].Single(row => (string)row["key"] == id)["antennaFolded"],
+                    "R telescopes the antenna at its mount and saves the folded state.");
+                await Tap(Key.R);
+                await Wait.Until(() => antenna.localScale == extended);
+                Check(!(bool)Read(slot)["world"].Single(row => (string)row["key"] == id)["antennaFolded"],
+                    "R extends the antenna and saves the new state.");
+                var front = view.transform.rotation;
+                InputSystem.QueueDeltaStateEvent(mouse.delta, new Vector2(327, 0));
+                await Frames(8);
+                Check(Quaternion.Angle(front, view.transform.rotation) > 150f, "Mouse exposes the back of the phone.");
+                await Capture("retro-mobile-label");
+                await Tap(Key.R);
+                await Wait.Until(() => Mathf.Abs(antenna.localScale.z - .12f * extended.z) < .01f);
+            }
             if (item == Lamp)
             {
                 await Capture("lamp-on");
@@ -2178,9 +2246,22 @@ internal static class CheckItemRoute
             await Frames();
             Check(Quaternion.Angle(orientation, view.transform.rotation) > 5, "Mouse input rotates the held item in inspection.");
             if (item != Lamp && item != VhsTape && item != TvRemote && item != Scissors && item != Padlock && item != DuctTape &&
-                item != CoffeeTin && item != CeramicMug && !isSpring && item != TeddyBear && !facesPlayer)
+                item != CoffeeTin && item != CeramicMug && !isSpring && item != TeddyBear && !facesPlayer && !isMobile)
                 await Capture($"{id}-search-inspection");
             await Tap(Key.Q);
+            if (isMobile)
+            {
+                await Tap(Key.F5);
+                await Wait.Until(() => search == null, because: "F5 reloads the yard");
+                search = await SearchReady();
+                state = State(search);
+                player = (SearchPlayer)Field(search, "player");
+                hud = Object.FindAnyObjectByType<SearchHud>();
+                view = FindItem(search, id);
+                var antenna = (Transform)Field(view.GetComponent<RetroMobileAntenna>(), "antenna");
+                Check(state.HeldItemId == id && view.IsHeld && Mathf.Abs(antenna.localScale.z - 12f) < .01f,
+                    "F5 restores the phone in hand with its antenna folded.");
+            }
             if (item == Generator)
             {
                 await Tap(Key.R);
@@ -2349,7 +2430,7 @@ internal static class CheckItemRoute
                 await Tap(Key.Enter);
                 View(Counter(session), false, false, false);
                 await Capture($"{id}-counter");
-                TextIncludes(item == Lamp ? "Настольная лампа" : item.Brand ?? "VHS-кассета", item.Damage ?? string.Empty, $"{salePrice} ₽");
+                TextIncludes(SaleName(), item.Damage ?? string.Empty, $"{salePrice} ₽");
                 await Tap(Key.Escape);
                 return Report();
             }
@@ -2408,7 +2489,13 @@ internal static class CheckItemRoute
             settings.editorInputBehaviorInPlayMode = input;
         }
 
-        object Report() => new { phase, folder, frames = Time.frameCount - started, passed = checks.Count, checks };
+        object Report(string reportPhase = null) => new
+        {
+            phase = reportPhase ?? phase, folder, frames = Time.frameCount - started, passed = checks.Count, checks
+        };
+
+        string SaleName() => isMobile ? "Старый мобильный телефон" :
+            item == Lamp ? "Настольная лампа" : item.Brand ?? "VHS-кассета";
 
         void Check(bool success, string message)
         {
@@ -2433,6 +2520,16 @@ internal static class CheckItemRoute
 
         void View(GameObject model, bool light, bool heavy, bool repaired)
         {
+            if (isMobile)
+            {
+                var mark = model.transform.Find("Housing/Brand mount/Brand_nasvyasi");
+                var materials = model.GetComponentsInChildren<MeshRenderer>().SelectMany(r => r.sharedMaterials).ToArray();
+                var lcd = materials.Single(m => m.name == "LCD Off");
+                Check(mark && mark.gameObject.activeInHierarchy && !lcd.IsKeywordEnabled("_EMISSION") &&
+                    materials.Any(m => m.mainTexture && m.mainTexture.name == "RetroMobile_RepairLabel"),
+                    $"{model.scene.name}: the model displays its brand, unlit LCD and repair label.");
+                return;
+            }
             if (item == Lamp)
             {
                 var mark = model.transform.Find("Nameplate/Brand mount/Brand_lampochkin");

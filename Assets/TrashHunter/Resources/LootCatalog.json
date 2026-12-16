@@ -46,6 +46,7 @@
     {"id": "pack", "baseValue": 33, "referenceBrandId": "amperia"},
     {"id": "flashlight", "baseValue": 28, "referenceBrandId": "lampochkin"},
     {"id": "handheld-radio", "baseValue": 36, "referenceBrandId": "nasvyasi"},
+    {"id": "retro-mobile", "baseValue": 36, "referenceBrandId": "nasvyasi"},
     {"id": "vhs-camcorder", "baseValue": 68, "referenceBrandId": "jivisi"},
     {"id": "sv17", "code": "SV-17", "baseValue": 26, "referenceBrandId": "radioolly", "alternateBrandIds": ["nasvyasi", "grundel"]},
     {"id": "microwave", "baseValue": 98, "referenceBrandId": "samsunduk"},
@@ -591,6 +592,17 @@
       "condition": "",
       "inspectionEuler": { "x": 8, "y": 145, "z": 0 },
       "size": { "x": 2, "y": 2 }
+    },
+    {
+      "id": "retro-mobile-a",
+      "modelId": "retro-mobile",
+      "introducedInPile": 41,
+      "introducedInStoryPile": 41,
+      "name": "Старый мобильный телефон",
+      "tier": 2,
+      "condition": "Телефон обесточен.",
+      "inspectionEuler": { "x": 5, "y": 167, "z": 0 },
+      "size": { "x": 1, "y": 2 }
     },
     {
       "id": "generator-a",

@@ -36,6 +36,7 @@ namespace TrashHunter
         private string SprayControls => strings.Get(fuel?.Tool != null ? fuel.Tool + ".controls" :
             foamOutlet != null ? "foam.controls" : "paint.searchControls");
         private SqueezableLoot inspectedSqueeze;
+        private RetroMobileAntenna inspectedAntenna;
         private SearchItem aimedItem;
         private SearchItem highlightedItem;
         private SearchFeedback feedback;
@@ -297,6 +298,14 @@ namespace TrashHunter
                     ToggleLamp(inspectedLamp);
                     ShowInspectionControls();
                 }
+                if (inspectedAntenna != null && keyboard?.rKey.wasPressedThisFrame == true)
+                {
+                    CaptureWorld();
+                    var folded = !inspectedAntenna.IsFolded;
+                    if (state.SetHeldAntenna(folded))
+                        inspectedAntenna.SetFolded(folded);
+                    UpdateError();
+                }
                 inspectedSqueeze?.Hold(keyboard?.rKey.isPressed == true);
                 InspectEvidence();
                 return;
@@ -535,6 +544,7 @@ namespace TrashHunter
             inspectRotation = inspectedEvidence != null ? Quaternion.identity : held.InspectionStartRotation();
             held.BeginInspection();
             inspectedSqueeze = held.GetComponent<SqueezableLoot>();
+            inspectedAntenna = held.GetComponent<RetroMobileAntenna>();
             if (radioInspectionPrefab != null && RadioInspection.AppliesTo(held.Id))
             {
                 radioInspection = new RadioInspection(radioInspectionPrefab, held);
@@ -552,6 +562,8 @@ namespace TrashHunter
             var hints = strings.Get(controls);
             if (inspectedSqueeze != null)
                 hints += "\n" + strings.Get(inspectedSqueeze.ControlsKey);
+            if (inspectedAntenna != null)
+                hints += "\n" + strings.Get("search.retroMobileAntenna");
             if (held.TryGetComponent<DeskLamp>(out var lamp))
                 hints += "\n" + strings.Get(lamp.Hint);
             hud.Show(string.Empty, hints, false);
@@ -601,6 +613,7 @@ namespace TrashHunter
             CloseRadioInspection();
             inspectedSqueeze?.ResetCompression();
             inspectedSqueeze = null;
+            inspectedAntenna = null;
             held.EndInspection();
             hud.Inspection.Hide();
         }
@@ -1153,6 +1166,8 @@ namespace TrashHunter
             var inspectionDepth = inspectedSqueeze != null || held.Id is "duct-tape-a" or "spring-toy-crushed"
                 ? Mathf.Max(0.46f, 2f * held.HalfSize.magnitude)
                 : Mathf.Max(0.88f, 2f * held.HalfSize.magnitude);
+            if (inspectedAntenna != null)
+                inspectionDepth = .32f;
             var offset = inspecting ? new Vector3(0f, -0.035f, inspectionDepth) :
                 new Vector3(0.37f, -0.27f, 0.82f);
             if (radioInspection != null)

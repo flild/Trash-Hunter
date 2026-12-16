@@ -162,6 +162,8 @@ namespace TrashHunter
 
             if (TryGetComponent<DeskLamp>(out var lamp))
                 lamp.SetLight(item.lampOn);
+            if (TryGetComponent<RetroMobileAntenna>(out var antenna))
+                antenna.SetFolded(item.antennaFolded, immediately: true);
             brandId = item.brandId;
             dirt = item.dirt;
             LootVisualState.Show(gameObject, dirt, false);

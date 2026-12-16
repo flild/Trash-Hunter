@@ -219,6 +219,16 @@ namespace TrashHunter
             return Publish(next);
         }
 
+        internal bool SetHeldAntenna(bool folded)
+        {
+            if (HeldItemId != RetroMobileAntenna.ItemId)
+                return false;
+
+            var next = current.Copy();
+            next.world[FindWorldItem(HeldItemId)].antennaFolded = folded;
+            return Publish(next);
+        }
+
         internal bool CrushCarton(string id)
         {
             var index = FindWorldItem(id);
@@ -787,6 +797,7 @@ namespace TrashHunter
                     heldPackage && (!item.opened || !data.heldInWorld || data.heldRotated ||
                                     HasPackageContents(data.world, item.key)) ||
                     item.lampOn && (item.key != DeskLamp.Id || item.packed || nested || !data.hasBag) ||
+                    item.antennaFolded && (item.key != RetroMobileAntenna.ItemId || nested || !data.hasBag) ||
                     item.crushed && (item.key != "parcel-a" || !item.opened || HasPackageContents(data.world, item.key)) ||
                     item.opened && (!isPackage || !data.hasBag))
                     return false;

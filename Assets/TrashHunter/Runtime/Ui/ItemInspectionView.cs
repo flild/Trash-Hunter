@@ -20,6 +20,9 @@ namespace TrashHunter
                     : BrandLabel(strings, brand, state.HasAutoWasher);
                 description = string.IsNullOrEmpty(description) ? marking : $"{marking}\n{description}";
             }
+            var history = strings.Get($"item.{entry.id}.inspectionHistory", string.Empty);
+            if (!string.IsNullOrEmpty(history))
+                description = string.IsNullOrEmpty(description) ? history : $"{description}\n{history}";
             Show(name, description);
         }
 
