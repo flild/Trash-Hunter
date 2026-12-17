@@ -1,5 +1,22 @@
 # Уведомления о сторонних компонентах
 
+## Фрагмент мультфильма Big Buck Bunny
+
+Big Buck Bunny, © copyright 2008, Blender Foundation / www.bigbuckbunny.org.
+В телевизоре `VintageCRT` используется зацикленный фрагмент файла
+`BigBuckBunny_320x180.mp4` из архива
+[BigBuckBunny_320x180.mp4.zip](https://download.blender.org/peach/bigbuckbunny_movies/BigBuckBunny_320x180.mp4.zip),
+опубликованного в [официальном каталоге Blender](http://download.blender.org/peach/bigbuckbunny_movies/).
+SHA-256 использованного MP4: `82BB3714E2B10B9382CE5B309C2162044F6FB24FD60F199DF086E8FBC4C70998`.
+
+Фильм проекта Peach лицензирован по
+[Creative Commons Attribution 3.0](https://creativecommons.org/licenses/by/3.0/).
+Повторное использование, включая коммерческое, разрешено с атрибуцией.
+Для показа фрагмента фильма указание правообладателя:
+«(c) copyright 2008, Blender Foundation / www.bigbuckbunny.org».
+Сверено с [лицензионной страницей проекта](https://peach.blender.org/about/)
+и [страницей загрузок](https://peach.blender.org/download/).
+
 ## Vintage TV, Retro Phone и FlashLight из Retro Office Pack
 
 Автор — RetroBlockStudio. Использованы `TV_Retro.obj`, `TV_Retro.mtl` и

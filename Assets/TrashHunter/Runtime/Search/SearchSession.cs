@@ -436,6 +436,11 @@ namespace TrashHunter
 
             aimedItem = held == null ? target : null;
             var action = aimedItem != null ? AimLabel(aimedItem, emptyPackage) : string.Empty;
+            var television = aimedItem?.GetComponent<VintageCRTDisplay>();
+            if (television != null && keyboard?.rKey.wasPressedThisFrame == true)
+                television.Toggle();
+            if (television != null)
+                action += "  ·  " + strings.Get(television.IsPlaying ? "search.stopFilm" : "search.playFilm");
             if (aimedItem != null && doors != null)
                 action += "  ·  " + strings.Get(doors.Interact(hit.point, keyboard?.rKey.wasPressedThisFrame == true));
             var lamp = (held != null ? held : aimedItem)?.GetComponent<DeskLamp>();

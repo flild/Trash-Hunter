@@ -10,7 +10,7 @@ namespace TrashHunter
     internal sealed class SearchPile
     {
         public const int ProfileVersion = 41;
-        public const int GeneratorVersion = ProfileVersion;
+        public const int GeneratorVersion = 42;
         private const float Gap = .012f;
         private readonly Dictionary<string, SearchItem> views;
         private readonly Dictionary<string, Vector3> sizes;
@@ -41,7 +41,8 @@ namespace TrashHunter
             run.pileStage = stage.id;
             run.hasParcel = stage.settings.parcel;
             run.pileClass = forcedClass < 0 ? grade : forcedClass;
-            var goods = PileSelection.Draw(rules, stage, run.pileClass, views.Values, random);
+            var goods = PileSelection.Draw(rules, stage, run.pileClass, views.Values, random,
+                run.pileGeneratorVersion);
             run.goodsCount = goods.Count;
 
             for (Attempts = 1; Attempts <= 4; Attempts++)
@@ -92,7 +93,7 @@ namespace TrashHunter
                 }
                 // Full-size appliances occupy the single large slot on the side stack.
                 // Keep it upright with the front facing the central aisle.
-                if (item.key is "fridge-a" or "oven-a" or "washer-a" or "generator-a")
+                if (item.key is "fridge-a" or "oven-a" or "washer-a" or "generator-a" or "vintage-crt-a")
                 {
                     var appliance = item;
                     appliance.rotation = Quaternion.Euler(0, -90, 0);

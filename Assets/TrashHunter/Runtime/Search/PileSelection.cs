@@ -19,7 +19,7 @@ namespace TrashHunter
 
         // Two saleable singles at the front, then the contents of the shells, then loose stock.
         internal static List<WorldItem> Draw(PileRules rules, PileRules.Stage stage, int grade,
-            IEnumerable<SearchItem> items, Random random)
+            IEnumerable<SearchItem> items, Random random, int pileVersion = int.MaxValue)
         {
             var profile = stage.settings;
             var batch = profile.batches[grade];
@@ -31,7 +31,8 @@ namespace TrashHunter
             foreach (var item in items.OrderBy(view => view.Id, StringComparer.Ordinal))
             {
                 var entry = item.Entry;
-                if (item.OptionalLayout || item.LegacyLayoutOnly || item.IsPackage || entry.Definition.Price <= 0) continue;
+                if (item.OptionalLayout || item.LegacyLayoutOnly || item.IsPackage ||
+                    entry.introducedInPile > pileVersion || entry.Definition.Price <= 0) continue;
                 var group = rules.Category(entry.modelId);
                 if (group < 0 || profile.categories[group] == 0) continue;
                 var weight = weights.TryGetValue(entry.modelId, out var custom) ? custom : 1;

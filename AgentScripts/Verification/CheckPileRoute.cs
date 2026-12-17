@@ -217,11 +217,13 @@ internal static class CheckPileRoute
                 foreach (var item in items.Values)
                 {
                     var shape = (Collider)typeof(SearchItem).GetProperty("Shape", Members).GetValue(item);
-                    var origin = new Vector3(shape.bounds.center.x, 1.55f, shape.bounds.center.z - 1.35f);
-                    if (item.Id is "fridge-a" or "oven-a" or "washer-a" or "generator-a")
+                    var origin = new Vector3(shape.bounds.center.x, 1.55f,
+                        shape.bounds.center.z - (item.Id == "vintage-crt-a" ? .1f : 1.35f));
+                    if (item.Id is "fridge-a" or "oven-a" or "washer-a" or "generator-a" or "vintage-crt-a")
                     {
                         Check(Mathf.Abs(shape.bounds.min.y) < .015f &&
-                            (item.Id == "generator-a" ? shape.bounds.max.x < -6.25f : shape.bounds.min.x > 6.25f) &&
+                            (item.Id == "generator-a" ? shape.bounds.max.x < -6.25f :
+                                item.Id == "vintage-crt-a" ? shape.bounds.max.x < -7.5f : shape.bounds.min.x > 6.25f) &&
                             FindAim(origin, shape).HasValue, $"Upright {item.Id} on asphalt clear of first table");
                         continue;
                     }
@@ -235,6 +237,7 @@ internal static class CheckPileRoute
                 await VerifyFridge();
                 await VerifyGlassDoor("oven-a");
                 await VerifyGlassDoor("washer-a");
+                await VerifyVintageCRT();
                 await Aim("lighter-a");
                 InputSystem.QueueStateEvent(mouse, new MouseState { buttons = 1 });
                 await Frames();
@@ -326,7 +329,7 @@ internal static class CheckPileRoute
             player = (SearchPlayer)Field(session,"player");
             items = ((SearchItem[])Field(session,"items")).ToDictionary(i=>i.Id);
             saved = Read(slot);
-            Check((int)saved["pileGeneratorVersion"]==41 && (bool)saved["secondYard"]==second &&
+            Check((int)saved["pileGeneratorVersion"]==42 && (bool)saved["secondYard"]==second &&
                 (int)saved["goodsCount"]==(second?12:10), $"New {saved["pileStage"]} pile, seed {saved["pileSeed"]}");
             player.Place((Transform)Field(session,"outside"));
             await Frames();
@@ -465,6 +468,27 @@ internal static class CheckPileRoute
                 }
                 await Tap(Key.R);
                 Check(!beam.enabled && state.HeldItemId == null, "Second R turns off the lamp without picking it up");
+                player.Place((Transform)Field(session, "yardEntry"));
+                await Frames();
+            }
+
+            async Task VerifyVintageCRT()
+            {
+                const string id = "vintage-crt-a";
+                var television = items[id].GetComponent<VintageCRTDisplay>();
+                Check(television != null && !television.IsPlaying,
+                    "The test television starts with its film stopped");
+                var marker = new GameObject("Vintage CRT test position");
+                marker.transform.position = new Vector3(items[id].transform.position.x, .035f,
+                    items[id].transform.position.z - 1.35f);
+                player.Place(marker.transform);
+                Object.Destroy(marker);
+                await Frames();
+                await Aim(id);
+                await Tap(Key.R);
+                Check(television.IsPlaying, "R starts the film while aiming at the test television");
+                await Tap(Key.R);
+                Check(!television.IsPlaying, "A second R stops the film while aiming at the test television");
                 player.Place((Transform)Field(session, "yardEntry"));
                 await Frames();
             }

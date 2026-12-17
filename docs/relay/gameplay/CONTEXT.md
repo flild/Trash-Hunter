@@ -20,7 +20,9 @@ GP охватывает вылазки, выживание и убежище. [�
 | Дом и работа | [Интерактивные предметы и полка](../../design/ART_DIRECTION.md), [прогрессия](../../design/PROGRESSION_AND_ECONOMY.md), [верстак](../../../Assets/TrashHunter/Runtime/World/Workbench.cs) |
 | Сцены и технические проверки | [Сцены](../../../Assets/TrashHunter/Scenes), [разработка](../../DEVELOPMENT.md), [сторонние материалы](../../THIRD_PARTY_NOTICES.md) |
 
-С GP-010 оба двора используют версию 41 и формат автослота 8. В [конфиге](../../../Assets/TrashHunter/Resources/PileGeneration.json)
+С GP-010 оба двора используют профиль совместимости 41 и формат автослота 8.
+После ITM-110 текущий генератор — 42; новые модели фильтруются по
+`introducedInPile`, сохранённые партии не разыгрываются повторно. В [конфиге](../../../Assets/TrashHunter/Resources/PileGeneration.json)
 последний доступный этап выбирает профиль и веса. [Правила редактирования](../../design/LOOT_GENERATION.md#настройка-партий-gp-010).
 Упаковки проверять по `WorldItem.package` и `originalPackage`, прежние
 `InitialPackages` и `firstYardOnly` нужны при загрузке старых слотов.

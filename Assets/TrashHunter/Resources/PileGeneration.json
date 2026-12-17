@@ -26,7 +26,7 @@
   "groups": [
     {"models":["plug","fuse","bell","strip","dial","motor","adapter","pack","power-drill","toolbox","wrench","tire-wrench","wooden-hammer","fire-extinguisher","gas-can","lighter","bow-saw","scissors","padlock","duct-tape"]},
     {"models":["sv17","sv04","portable-cassette-player","vhs-tape","vcr","boombox","speaker","tv-remote","electric-kettle","toaster","table-blender","espresso-machine","desk-fan","microwave","fridge","oven","washer","generator","desk-lamp","lava-lamp","rotary-phone","alarm-clock","wall-clock"]},
-    {"models":["flashlight","handheld-radio","vhs-camcorder","desktop-computer","crt-monitor","typewriter","retro-mobile"]},
+    {"models":["flashlight","handheld-radio","vhs-camcorder","desktop-computer","crt-monitor","typewriter","retro-mobile","vintage-crt"]},
     {"models":["tin","coffee-tin","ceramic-mug","teddy-bear","spring-toy","roly-poly-doll","spray-paint"]}
   ],
   "damaged": ["lamp-cracked","radio-b","padlock-a","motor-b","adapter-b","pack-b","handheld-radio-a","power-drill-a","rotary-phone-a","wrench-a","vhs-camcorder-a","table-blender-a","toaster-a","typewriter-a","vcr-a","espresso-machine-a","portable-cassette-player-a"],

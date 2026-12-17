@@ -16,6 +16,7 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.LowLevel;
 using UnityEngine.UI;
+using UnityEngine.Video;
 using Object = UnityEngine.Object;
 
 public static class CheckITM010
@@ -349,6 +350,14 @@ public static class CheckITM490
     public static object PrepareRoute() => CheckItemRoute.Prepare(CheckItemRoute.Generator, "route");
     public static Task<object> RunRoute() => CheckItemRoute.Run(CheckItemRoute.Generator, "route");
     public static Task<object> RunResume() => CheckItemRoute.Run(CheckItemRoute.Generator, "resume");
+    public static void Restore() => CheckItemRoute.Restore();
+}
+
+public static class CheckITM110
+{
+    public static object PrepareRoute() => CheckItemRoute.Prepare(CheckItemRoute.VintageCRT, "route");
+    public static Task<object> RunRoute() => CheckItemRoute.Run(CheckItemRoute.VintageCRT, "route");
+    public static Task<object> RunResume() => CheckItemRoute.Run(CheckItemRoute.VintageCRT, "resume");
     public static void Restore() => CheckItemRoute.Restore();
 }
 
@@ -1384,6 +1393,17 @@ internal static class CheckItemRoute
         NeedsBackpack = true
     };
 
+    internal static readonly RouteItem VintageCRT = new()
+    {
+        Step = "ITM-110",
+        Id = "vintage-crt-a",
+        RunId = "00000040000000000000000000000007", // Expedition 3, seed 3091.
+        BrandId = "nasvyasi",
+        Brand = "На связи",
+        Size = new(4, 3),
+        NeedsBackpack = true
+    };
+
     internal static readonly RouteItem GasCan = new()
     {
         Step = "ITM-450",
@@ -1512,8 +1532,8 @@ internal static class CheckItemRoute
         EnglishDamage = "A seam on the back and dirt on the paws.",
     };
 
-    private const int YardVersion = 40;
-    private const int StandardFinds = 67;
+    private const int YardVersion = 42;
+    private const int StandardFinds = 68;
     private const int BackpackCost = 45;
     private const int StartingCash = 20;
     private const string SaveDir = "TRASH_HUNTER_EDITOR_SAVE_DIR";
@@ -1546,7 +1566,7 @@ internal static class CheckItemRoute
             var data = Read(Exposure);
             data["format"] = 8;
             data["learnedSkills"] = new JArray();
-            if (item == Lamp || item == Extinguisher || item == GasCan || item == Lighter || item == Fridge || item == Oven || item == Washer || item == Generator)
+            if (item == Lamp || item == Extinguisher || item == GasCan || item == Lighter || item == Fridge || item == Oven || item == Washer || item == Generator || item == VintageCRT)
                 data["story"] = 7;
             data["runId"] = item.RunId;
             data["expedition"] = phase == "light" ? 1 : 2;
@@ -1596,7 +1616,7 @@ internal static class CheckItemRoute
         var canRepair = item.RepairFee > 0;
         var canPaint = item == SprayPaint;
         var canFoam = item == Extinguisher;
-        var oversized = item == Fridge || item == Oven || item == Washer || item == Generator;
+        var oversized = item == Fridge || item == Oven || item == Washer || item == Generator || item == VintageCRT;
         var workshop = item == Lamp || canFoam || item == GasCan || item == Lighter || oversized;
         var salePrice = canRepair ? item.RepairedPrice : item.DirtyPrice;
         var repairedCash = StartingCash - item.RepairFee;
@@ -1828,22 +1848,23 @@ internal static class CheckItemRoute
             {
                 var dimensions = item == Lamp ? new Vector3(.262f, .448f, .4216f) :
                     item == Generator ? new Vector3(.808f, .5555f, .44f) :
+                    item == VintageCRT ? new Vector3(.476f, .641f, .331f) :
                     item == Washer ? new Vector3(.68976f, .86879f, .72618f) :
                     item == Oven ? new Vector3(.80279f, .79449f, .61418f) :
                     item == Fridge ? new Vector3(.70827f, 1.62995f, .67258f) :
                     item == GasCan ? new Vector3(.302f, .48f, .182f) :
                     item == Lighter ? Vector3.one * .08f : new Vector3(.20106f, .45262f, .11804f);
-                Check((bool)snapshot["secondYard"] && (int)snapshot["pileGeneratorVersion"] == 41 &&
+                Check((bool)snapshot["secondYard"] && (int)snapshot["pileGeneratorVersion"] == (item == VintageCRT ? 42 : 41) &&
                     (int)snapshot["goodsCount"] == 12 && string.IsNullOrEmpty((string)find["package"]) &&
                     Vector3.Distance(((BoxCollider)shape).size, dimensions) < .001f,
-                    $"Workshop profile 41 yields loose {id} with the expected dimensions.");
+                    $"Workshop profile {(item == VintageCRT ? 42 : 41)} yields loose {id} with the expected dimensions.");
                 player.Place((Transform)Field(search, "outside"));
                 await Frames();
                 if (Cursor.lockState != CursorLockMode.Locked) await Click(1);
             }
             else if (isMobile)
             {
-                Check((int)snapshot["pileGeneratorVersion"] == 41 && !(bool)snapshot["secondYard"] &&
+                Check((int)snapshot["pileGeneratorVersion"] == 42 && !(bool)snapshot["secondYard"] &&
                     (int)snapshot["goodsCount"] == 10 && string.IsNullOrEmpty((string)find["package"]) &&
                     Vector3.Distance(((BoxCollider)shape).size, new Vector3(.048f, .198f, .054f)) < .001f,
                     "The first-yard draw yields a loose phone with a body-only collider.");
@@ -2077,6 +2098,18 @@ internal static class CheckItemRoute
             }
             Check((SearchItem)Field(search, "aimedItem") == view,
                 $"The search ray identifies the find from {player.ViewCamera.transform.position:F3} looking {player.ViewCamera.transform.forward:F3} towards {shape.bounds.center:F3}.");
+            if (item == VintageCRT)
+            {
+                await Tap(Key.R);
+                Check(view.GetComponent<VintageCRTDisplay>().IsPlaying &&
+                    view.GetComponentInChildren<VideoPlayer>(true) != null,
+                    "R starts the looping cartoon while the television is aimed at");
+                await Tap(Key.R);
+                Check(!view.GetComponent<VintageCRTDisplay>().IsPlaying &&
+                    view.GetComponentInChildren<VideoPlayer>(true).targetTexture == null &&
+                    view.GetComponentInChildren<VideoPlayer>(true).clip == null,
+                    "R stops the cartoon while the television is aimed at");
+            }
             if (item == Lamp)
             {
                 await Tap(Key.R);
@@ -2541,6 +2574,16 @@ internal static class CheckItemRoute
             }
             if (oversized)
             {
+                if (item == VintageCRT)
+                {
+                    var display = model.GetComponent<VintageCRTDisplay>();
+                    var mark = model.transform.Find("Housing/Brand mount/Brand_nasvyasi");
+                    Check(display && mark && mark.gameObject.activeInHierarchy &&
+                        model.GetComponentsInChildren<MeshRenderer>().Where(r => r.GetComponent<TextMesh>() == null).All(r => r.sharedMaterial &&
+                            r.sharedMaterial.shader.name == "Universal Render Pipeline/Lit"),
+                        "VintageCRT has an enabled screen controller, Nasvyasi mark and URP materials");
+                    return;
+                }
                 var mount = item == Fridge ? "Housing/FreezerDoor/" : "Housing/";
                 var ink = model.transform.Find(mount + "Brand mount/Brand_samsunduk");
                 Check(ink && ink.gameObject.activeInHierarchy &&

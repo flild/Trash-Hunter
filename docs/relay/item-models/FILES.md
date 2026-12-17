@@ -10,6 +10,13 @@
 
 | Путь | Назначение |
 |---|---|
+| `Logs/ItemRoutes/CheckITM110-b773b1a50f78427ba6981635e44abb62/` | Итоговые JSON route/resume телевизора, версия партии 42. |
+| `Logs/ItemRoutes/CheckItemTest-e64adc031fd947ad88205e7b02441a3e/` | Свежая проверка всех 81 предметов, включая запуск и остановку фильма на телевизоре. |
+| `Logs/ItemRoutes/CheckGP010Yard-69db986af36d43b4a9139557e711cd65/` | Итоговые route/resume стартового двора с генератором 42. |
+| `Logs/ItemRoutes/CheckGP010Workshop-0862f7add8c94b90bc5fb128a70e7c49/` | Итоговые route/resume двора мастерских с генератором 42. |
+
+| Путь | Назначение |
+|---|---|
 | `docs/relay/item-models/PLAN.md` | Очередь моделей, проверки и статусы. |
 | `docs/relay/item-models/CONTEXT.md` | Решения и порядок подключения. |
 | `docs/relay/item-models/HANDOFF.md` | Текущая передача этапа. |

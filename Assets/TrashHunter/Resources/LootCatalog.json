@@ -47,6 +47,7 @@
     {"id": "flashlight", "baseValue": 28, "referenceBrandId": "lampochkin"},
     {"id": "handheld-radio", "baseValue": 36, "referenceBrandId": "nasvyasi"},
     {"id": "retro-mobile", "baseValue": 36, "referenceBrandId": "nasvyasi"},
+    {"id": "vintage-crt", "baseValue": 132, "referenceBrandId": "nasvyasi"},
     {"id": "vhs-camcorder", "baseValue": 68, "referenceBrandId": "jivisi"},
     {"id": "sv17", "code": "SV-17", "baseValue": 26, "referenceBrandId": "radioolly", "alternateBrandIds": ["nasvyasi", "grundel"]},
     {"id": "microwave", "baseValue": 98, "referenceBrandId": "samsunduk"},
@@ -580,6 +581,20 @@
       "condition": "",
       "inspectionEuler": { "x": 3, "y": 167, "z": 0 },
       "size": { "x": 3, "y": 4 }
+    },
+    {
+      "id": "vintage-crt-a",
+      "modelId": "vintage-crt",
+      "introducedInPile": 42,
+      "introducedInStoryPile": 42,
+      "name": "ЭЛТ-телевизор",
+      "tier": 3,
+      "conditionDiscount": 0,
+      "condition": "",
+      "brandId": "nasvyasi",
+      "fixedBrand": true,
+      "inspectionEuler": { "x": 5, "y": 167, "z": 0 },
+      "size": { "x": 4, "y": 3 }
     },
     {
       "id": "desk-lamp-a",

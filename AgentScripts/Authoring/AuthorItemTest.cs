@@ -37,6 +37,7 @@ public static class AuthorItemTest
             keys.Remove("oven-a");
             keys.Remove("washer-a");
             keys.Remove("generator-a");
+            keys.Remove("vintage-crt-a");
             var tools = new[] { "gas-can-a", "lighter-a", "fire-extinguisher-a" };
             keys.RemoveAll(tools.Contains);
             keys.InsertRange(3, tools);
@@ -116,6 +117,7 @@ public static class AuthorItemTest
             PlaceAppliance(test, items, "Oven", "oven-a", 8.1f);
             PlaceAppliance(test, items, "Washer", "washer-a", 9.2f);
             PlaceAppliance(test, items, "Generator", "generator-a", -6.8f);
+            PlaceAppliance(test, items, "VintageCRT", "vintage-crt-a", -8.1f);
             session.ApplyModifiedPropertiesWithoutUndo();
             EditorSceneManager.CloseScene(workshop, true);
             EditorSceneManager.CloseScene(yard, true);
