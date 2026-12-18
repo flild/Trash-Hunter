@@ -13,7 +13,7 @@
 Эстафета **готовых моделей** ожидает ITM-140.
 [План ITM](relay/item-models/PLAN.md) · [Передача](relay/item-models/HANDOFF.md).
 
-Эстафета **«Поиск, выживание и убежище»** ожидает GP-050.
+Эстафета **«Поиск, выживание и убежище»** ожидает GP-060.
 [План GP](relay/gameplay/PLAN.md) ·
 [Контекст](relay/gameplay/CONTEXT.md) · [Передача](relay/gameplay/HANDOFF.md) ·
 [Учёт файлов](relay/gameplay/FILES.md) · [Отчёт о подготовке](sessions/2026-12-12-gameplay-relay.md).
@@ -33,6 +33,10 @@
 [GP-040](sessions/2026-12-18-gp040-expedition-events.md) — переезд,
 закрытие мастерской, разобранная куча и редкие наводки старьёвщика.
 [Правила событий](design/LOOT_GENERATION.md#события-на-вылазках-gp-040).
+
+[GP-050](sessions/2026-12-19-gp050-cart.md) — покупка тачки 10×8 за 100 ₽,
+выбор переноски, перемещение за ручку, вывоз шкафа и крупной техники.
+[Правила](design/LOOT_AND_INVENTORY.md#тачка-gp-050).
 
 [Материалы будущих эстафет](design/FUTURE_RELAYS.md) сохраняют части IV–VI и дополнительные идеи.
 

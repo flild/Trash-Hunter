@@ -55,7 +55,7 @@ namespace TrashHunter
             viewCamera.transform.localRotation = Quaternion.Euler(pitch, 0f, 0f);
         }
 
-        public void Move(Keyboard keys, Vector2 mouseDelta)
+        public void Move(Keyboard keys, Vector2 mouseDelta, bool pushingCart = false)
         {
             transform.Rotate(Vector3.up, mouseDelta.x * mouseSensitivity);
             pitch = Mathf.Clamp(pitch - mouseDelta.y * mouseSensitivity, -82f, 82f);
@@ -70,13 +70,15 @@ namespace TrashHunter
             input = Vector2.ClampMagnitude(input, 1f);
             var grounded = controller.isGrounded && verticalSpeed <= 0f;
             var gravity = Physics.gravity.y * GravityMultiplier;
-            if (grounded && stableSupport && keys?.spaceKey.wasPressedThisFrame == true)
+            if (!pushingCart && grounded && stableSupport && keys?.spaceKey.wasPressedThisFrame == true)
                 verticalSpeed = Mathf.Sqrt(-2f * gravity * JumpHeight);
             else
                 verticalSpeed = grounded ? GroundSpeed : verticalSpeed + gravity * Time.deltaTime;
 
             var velocity = (transform.right * input.x + transform.forward * input.y) * moveSpeed;
-            if (keys?.leftShiftKey.isPressed == true || keys?.rightShiftKey.isPressed == true)
+            if (pushingCart)
+                velocity *= 0.55f;
+            else if (keys?.leftShiftKey.isPressed == true || keys?.rightShiftKey.isPressed == true)
                 velocity *= SprintMultiplier;
             velocity.y = verticalSpeed;
             supports.Clear();

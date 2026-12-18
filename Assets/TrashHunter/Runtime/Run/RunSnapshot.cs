@@ -26,6 +26,9 @@ namespace TrashHunter
         public RunLocation location;
         public bool hasBag;
         public bool hasBackpack;
+        public bool hasCart;
+        public Carrier carrier;
+        public CartPose cart;
         public bool hasAutoWasher;
         public WorldItem[] world;
         public string held;
@@ -74,6 +77,15 @@ namespace TrashHunter
     }
 
     internal enum ExpeditionEvent { None, Move, WorkshopClosed, PickedOver }
+    internal enum Carrier { Legacy, WaistBag, Backpack, Cart }
+
+    [Serializable]
+    internal struct CartPose
+    {
+        public Vector3 position;
+        public float yaw;
+        public bool placed;
+    }
 
     [Serializable]
     internal struct WorldItem

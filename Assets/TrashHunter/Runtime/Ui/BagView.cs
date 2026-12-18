@@ -80,7 +80,8 @@ namespace TrashHunter
             selection.rectTransform.anchoredPosition -= Vector2.up * delta.y;
             feedback.rectTransform.anchoredPosition -= Vector2.up * delta.y;
             controls.rectTransform.anchoredPosition -= Vector2.up * delta.y;
-            title.text = strings.Get(rows == BagInventory.BackpackRows ? "bag.backpack" : "bag.title");
+            title.text = strings.Get(columns == BagInventory.CartColumns ? "bag.cart" :
+                rows == BagInventory.BackpackRows ? "bag.backpack" : "bag.title");
             BuildCells();
             OnRectTransformDimensionsChange();
         }

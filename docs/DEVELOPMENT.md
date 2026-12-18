@@ -94,6 +94,27 @@ python AgentScripts/Verification/ComparePackingEconomy.py
 и `VerifyInventoryInspection` заменены для C-156 этим прогоном.
 [Отчёт этапа 2](sessions/2026-12-18-shaped-inventory-2.md) · [Отчёт этапа 3](sessions/2026-12-18-shaped-inventory-3.md).
 
+## Проверка тачки GP-050
+
+Сетка 10×8, покупка за 100 ₽ и выбор переноски по C-159.
+[Правила](design/LOOT_AND_INVENTORY.md#тачка-gp-050).
+Основной маршрут проверяет покупку, отказ записи, переноску груза, положение
+тачки после холодного продолжения, полный шкаф, несовместимую ориентацию,
+выкладку, возврат, выбор прежних переносок. Дополнительный маршрут проверяет
+подход и перемещение в двух других дворах. `CheckGP050Cargo` проверяет
+транзакции крупной техники на сгенерированных партиях и игровые экраны Home/Trader.
+
+```powershell
+& .\AgentScripts\Verification\RunItemRoute.ps1 -Check CheckGP050Cart -RunTimeoutSeconds 120
+& .\AgentScripts\Verification\RunItemRoute.ps1 -Check CheckGP050Yards -Phases route -RunTimeoutSeconds 100
+& .\AgentScripts\Verification\RunItemRoute.ps1 -Check CheckGP050Cargo -Phases route -RunTimeoutSeconds 100
+```
+
+Пять существующих префабов крупной техники подключаются к представлениям
+верстака и прилавка через `AuthorGP050Cargo.Install`. Применять авторинг
+повторно только при необходимости восстановления связей сцены. Результаты
+и целевой кадр груза хранятся в `Logs/ItemRoutes/`.
+
 ## Проверка предметов в ItemTest
 
 [ItemTest.unity](../Assets/TrashHunter/Scenes/ItemTest.unity) — площадка

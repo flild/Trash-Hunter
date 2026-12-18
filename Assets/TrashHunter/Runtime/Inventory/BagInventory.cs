@@ -131,11 +131,16 @@ namespace TrashHunter
         public const int Columns = 6;
         public const int Rows = 4;
         public const int BackpackRows = 6;
+        public const int CartColumns = 10;
+        public const int CartRows = 8;
         public const int CellSubdivision = 2;
 
         private readonly Dictionary<string, BagPlacement> items = new();
 
         public BagInventory(bool backpack = false) : this(Columns, backpack ? BackpackRows : Rows) { }
+
+        internal BagInventory(Carrier carrier) : this(carrier == Carrier.Cart ? CartColumns : Columns,
+            carrier == Carrier.Cart ? CartRows : carrier == Carrier.Backpack ? BackpackRows : Rows) { }
 
         public BagInventory(int width, int height)
         {

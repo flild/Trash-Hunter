@@ -10,7 +10,7 @@ namespace TrashHunter
         private const int VisibleRows = 5;
         private const string QuestId = QuestCatalog.TraderTurntable;
         private const string TurntableOffer = "trader-turntable-offer";
-        private enum Mode { Home, Trader, Sale, SaleTable, Pause, Continue, Journal, Bench, BenchInspect, BenchParts, Repair, Backpack, Evidence, Dialogue, Washer, Paint, ResidentialAccess }
+        private enum Mode { Home, Trader, Sale, SaleTable, Pause, Continue, Journal, Bench, BenchInspect, BenchParts, Repair, Backpack, Evidence, Dialogue, Washer, Paint, ResidentialAccess, Cart }
 
         [SerializeField] private Workbench workbench;
         [SerializeField] private CounterDisplay counter;
@@ -236,6 +236,20 @@ namespace TrashHunter
                             ShowResidentialAccess(state.Error != null);
                     }
                     break;
+                case Mode.Cart:
+                    if (cancel)
+                        ShowStock();
+                    else if (confirm && state.Balance >= TradeCounter.CartPrice)
+                    {
+                        if (state.BuyCart())
+                        {
+                            receipt = strings.Get("cart.bought");
+                            ShowStock();
+                        }
+                        else
+                            ShowCart(state.Error != null);
+                    }
+                    break;
                 case Mode.SaleTable:
                     if (cancel)
                         CancelTableSale();
@@ -243,7 +257,7 @@ namespace TrashHunter
                 case Mode.Sale:
                     if (cancel)
                         ShowStock();
-                    else if (confirm && state.Trade.SaleBlock(offer.Item) == null)
+                    else if (confirm && offer.Price > 0 && state.Trade.SaleBlock(offer.Item) == null)
                     {
                         if (state.Trade.Sell(offer))
                         {
@@ -292,6 +306,10 @@ namespace TrashHunter
                 ShowJournal();
             else if (AtTrader && !state.HasBackpack && keyboard.kKey.wasPressedThisFrame)
                 ShowBackpack();
+            else if (AtTrader && !state.HasCart && keyboard.cKey.wasPressedThisFrame)
+                ShowCart();
+            else if (!AtTrader && keyboard.cKey.wasPressedThisFrame && (state.HasBackpack || state.HasCart))
+                CycleCarrier();
             else if (AtTrader && keyboard.eKey.wasPressedThisFrame)
                 Travel(RunLocation.Home);
             else if (!AtTrader && keyboard.tKey.wasPressedThisFrame)
@@ -1114,6 +1132,8 @@ namespace TrashHunter
             var keys = strings.Get(AtTrader ? "trader.actions" : "home.actions");
             if (AtTrader && !state.HasBackpack)
                 keys = $"{strings.Get("backpack.open")}     {keys}";
+            if (AtTrader && !state.HasCart)
+                keys = $"{strings.Get("cart.buy")}     {keys}";
             keys = $"{strings.Get("journal.open")}     {keys}";
             if (state.AtHome)
             {
@@ -1123,6 +1143,8 @@ namespace TrashHunter
                 directions.Add(state.HasResidentialAccess ? strings.Get("yard.residentialKey") :
                     string.Format(strings.Get("yard.accessKey"), GameState.ResidentialAccessPrice));
                 keys = $"{string.Join("     ", directions)}\n{keys}";
+                if (state.HasBackpack || state.HasCart)
+                    keys = $"{string.Format(strings.Get("cart.select"), strings.Get(CarrierName(state.SelectedCarrier)))}\n{keys}";
             }
             if (AtTrader && count > 0)
             {
@@ -1334,7 +1356,7 @@ namespace TrashHunter
             counter?.Show(offer.Item, catalog[offer.Item.key].brandMarkingUnreadable);
             var condition = Describe(offer.Item, catalog[offer.Item.key], offer.Condition, false);
             var saleBlock = state.Trade.SaleBlock(offer.Item);
-            var keys = strings.Get(saleBlock == null ? "sale.actions" : "trade.cancel");
+            var keys = strings.Get(saleBlock == null && offer.Price > 0 ? "sale.actions" : "trade.cancel");
             if (state.Story.Evidence(offer.Item.key) != null)
                 keys = $"{strings.Get("story.inspectKey")}     {keys}";
             if (state.Trade.RepairPrice(offer.Item) > 0)
@@ -1342,6 +1364,8 @@ namespace TrashHunter
             var price = saleBlock == null ? $"{offer.Price} ₽" : string.Empty;
             if (saleBlock != null)
                 condition = offer.Item.IsRepaired ? $"{condition}\n{strings.Get(saleBlock)}" : strings.Get(saleBlock);
+            else if (offer.Price <= 0)
+                condition = strings.Get("sale.table.unsellable");
             view.Show(strings.Get("sale.title"), price, $"{ItemLabel(offer.Item)}\n{condition}",
                 keys, state.Error ?? message, state.Error != null, homeStock: counter != null);
         }
@@ -1374,6 +1398,36 @@ namespace TrashHunter
                 enough ? null : strings.Get("trade.insufficient");
             view.Show(strings.Get("bag.backpack"), $"{TradeCounter.BackpackPrice} ₽  ·  {BalanceLabel()}",
                 strings.Get("backpack.detail"), strings.Get(enough ? "backpack.actions" : "trade.cancel"),
+                message, message != null, homeStock: counter != null);
+        }
+
+        private static string CarrierName(Carrier carrier) => carrier switch
+        {
+            Carrier.Cart => "bag.cart",
+            Carrier.Backpack => "bag.backpack",
+            _ => "bag.title"
+        };
+
+        private void CycleCarrier()
+        {
+            var next = state.SelectedCarrier switch
+            {
+                Carrier.WaistBag when state.HasBackpack => Carrier.Backpack,
+                Carrier.WaistBag or Carrier.Backpack when state.HasCart => Carrier.Cart,
+                _ => Carrier.WaistBag
+            };
+            state.SelectCarrier(next);
+            ShowStock();
+        }
+
+        private void ShowCart(bool saveFailed = false)
+        {
+            mode = Mode.Cart;
+            var enough = state.Balance >= TradeCounter.CartPrice;
+            var message = saveFailed ? strings.Get("trade.saveFailed") :
+                enough ? null : strings.Get("trade.insufficient");
+            view.Show(strings.Get("bag.cart"), $"{TradeCounter.CartPrice} ₽  ·  {BalanceLabel()}",
+                strings.Get("cart.detail"), strings.Get(enough ? "backpack.actions" : "trade.cancel"),
                 message, message != null, homeStock: counter != null);
         }
 

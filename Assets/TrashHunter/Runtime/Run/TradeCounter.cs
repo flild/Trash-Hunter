@@ -5,6 +5,7 @@ namespace TrashHunter
     public sealed class TradeCounter
     {
         internal const int BackpackPrice = 45;
+        internal const int CartPrice = 100;
         internal const int AutoWasherPrice = 1000;
         private const string RepairerContact = "repairer";
         private readonly GameState state;

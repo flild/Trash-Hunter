@@ -35,6 +35,11 @@ namespace TrashHunter
         public BagInventory Bag => bag;
         public bool HasBag => current.hasBag;
         public bool HasBackpack => current.hasBackpack;
+        internal bool HasCart => current.hasCart;
+        internal Carrier SelectedCarrier => ResolveCarrier(current);
+        internal bool UsingCart => SelectedCarrier == Carrier.Cart;
+        internal static Carrier ResolveCarrier(RunSnapshot data) => data.carrier == Carrier.Legacy
+            ? (data.hasBackpack ? Carrier.Backpack : Carrier.WaistBag) : data.carrier;
         internal bool HasAutoWasher => current?.hasAutoWasher == true;
         internal IReadOnlyList<HomeItem> WasherLoad => current.washerLoad;
         internal bool WasherReady => WasherLoad.Count > 0 && current.washerReadyUtcTicks <= DateTime.UtcNow.Ticks;
@@ -175,6 +180,7 @@ namespace TrashHunter
         }
 
         internal void RecordPlayer(PlayerPose pose) => current.player = pose;
+        internal void RecordCart(CartPose pose) => current.cart = pose;
         internal void RecordHeldInWorld(bool inWorld) => current.heldInWorld = inWorld;
 
         internal bool EquipBag()
@@ -291,7 +297,7 @@ namespace TrashHunter
         internal bool Pack(BagPlacement placement)
         {
             var index = FindWorldItem(HeldItemId);
-            if (index < 0 || catalog.PackageKeys.Contains(HeldItemId) || placement.Width <= 0 || placement.Height <= 0 ||
+            if (index < 0 || catalog.PackageKeys.Contains(HeldItemId) || !CanStore(HeldItemId) || placement.Width <= 0 || placement.Height <= 0 ||
                 bag.Check(catalog[HeldItemId].Definition.Placement(placement.Column, placement.Row, placement.QuarterTurns)) != BagFit.Fits)
                 return false;
 
@@ -392,6 +398,7 @@ namespace TrashHunter
             next.residentialYard = false;
             next.pileEvent = ExpeditionEvent.None;
             next.player = default;
+            next.cart = default;
             return Publish(next);
         }
 
@@ -514,8 +521,43 @@ namespace TrashHunter
             var next = current.Copy();
             next.cash -= price;
             next.hasBackpack = true;
+            if (SelectedCarrier == Carrier.WaistBag)
+                next.carrier = Carrier.Backpack;
             return Publish(next);
         }
+
+        internal bool BuyCart()
+        {
+            if (Location != RunLocation.Trader || HasCart || Balance < TradeCounter.CartPrice)
+                return false;
+
+            var next = current.Copy();
+            next.cash -= TradeCounter.CartPrice;
+            next.hasCart = true;
+            return Publish(next);
+        }
+
+        internal bool SelectCarrier(Carrier carrier)
+        {
+            if (!AtHome || carrier == Carrier.Legacy || !CarrierAvailable(current, carrier))
+                return false;
+            if (SelectedCarrier == carrier)
+                return true;
+
+            var next = current.Copy();
+            next.carrier = carrier;
+            return Publish(next);
+        }
+
+        private static bool CarrierAvailable(RunSnapshot data, Carrier carrier) => carrier switch
+        {
+            Carrier.Legacy or Carrier.WaistBag => true,
+            Carrier.Backpack => data.hasBackpack,
+            Carrier.Cart => data.hasCart,
+            _ => false
+        };
+
+        private bool CanStore(string id) => id == CabinetId || catalog[id].Definition.Price > 0;
 
         internal bool CompleteAutoWasherPurchase(int price)
         {
@@ -732,6 +774,11 @@ namespace TrashHunter
             if (!TryGeneratePile(next, pile))
                 return null;
             next.player = spawn;
+            next.cart = ResolveCarrier(next) == Carrier.Cart ? new CartPose
+            {
+                position = spawn.position + Quaternion.Euler(0, spawn.yaw, 0) * Vector3.forward * 1.8f,
+                yaw = spawn.yaw
+            } : default;
             return next;
         }
 
@@ -784,7 +831,7 @@ namespace TrashHunter
 
         private void RestoreBag()
         {
-            bag = new BagInventory(current.hasBackpack);
+            bag = new BagInventory(SelectedCarrier);
             foreach (var item in current.world)
             {
                 if (item.packed)
@@ -801,6 +848,9 @@ namespace TrashHunter
                 data.revision <= 0 || data.utcTicks <= 0 || data.utcTicks > DateTime.MaxValue.Ticks ||
                 data.location is not (RunLocation.Search or RunLocation.Home or RunLocation.Trader) ||
                 data.heldQuarterTurns is < 0 or > 3 || data.expedition < 1 || data.cash < 0 || data.home == null || data.world == null ||
+                !CarrierAvailable(data, data.carrier) || !Finite(data.cart.position) || !float.IsFinite(data.cart.yaw) ||
+                (data.location != RunLocation.Search || ResolveCarrier(data) != Carrier.Cart) &&
+                    (data.cart.position != Vector3.zero || data.cart.yaw != 0f || data.cart.placed) ||
                 data.pileGeneratorVersion is < 0 or > SearchPile.GeneratorVersion ||
                 data.residentialYard && (data.secondYard || !data.hasResidentialAccess ||
                     data.location != RunLocation.Search || data.pileGeneratorVersion < SearchPile.ProfileVersion) ||
@@ -833,14 +883,14 @@ namespace TrashHunter
 
             bool ValidStoredItem(HomeItem item) =>
                 !string.IsNullOrEmpty(item.key) && catalog.TryGetDefinition(item.key, out var definition) &&
-                definition.Price > 0 && item.expedition > 0 && item.expedition <= data.expedition &&
+                CanStore(item.key) && item.expedition > 0 && item.expedition <= data.expedition &&
                 (data.location != RunLocation.Search || item.expedition != data.expedition) && stored.Add(item) &&
                 catalog[item.key].AcceptsBrand(item.brandId) && ValidHomeWork(item, catalog[item.key]);
 
             var hasHand = !string.IsNullOrEmpty(data.held);
             if (data.location != RunLocation.Search)
                 return data.hasBag && data.world.Length == 0 && !hasHand && data.heldQuarterTurns == 0 && !data.heldInWorld;
-            if ((!data.hasBag && (hasHand || data.player.inside || data.hasBackpack)) ||
+            if ((!data.hasBag && (hasHand || data.player.inside || data.hasBackpack || data.hasCart)) ||
                 (!hasHand && (data.heldQuarterTurns != 0 || data.heldInWorld)))
                 return false;
 
@@ -848,7 +898,7 @@ namespace TrashHunter
             var keys = new HashSet<string>();
             var opened = new HashSet<string>();
             var extracted = new HashSet<string>();
-            var packed = new BagInventory(data.hasBackpack);
+            var packed = new BagInventory(ResolveCarrier(data));
             foreach (var item in data.world)
             {
                 var r = item.rotation;
@@ -882,7 +932,7 @@ namespace TrashHunter
                 if (hasPackages && data.pileGeneratorVersion < SearchPile.ProfileVersion &&
                     !nested && catalog.InitialPackages.TryGetValue(item.key, out var originalPackage))
                     extracted.Add(originalPackage);
-                if (item.packed && (!data.hasBag || item.key == data.held || definition.Price <= 0 ||
+                if (item.packed && (!data.hasBag || item.key == data.held || !CanStore(item.key) ||
                     !packed.TryPack(item.key, definition.Placement(item))))
                     return false;
             }

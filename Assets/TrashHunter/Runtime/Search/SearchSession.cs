@@ -27,6 +27,7 @@ namespace TrashHunter
         private LootCatalog catalog;
         private SearchPile pile;
         private SearchPlayer player;
+        private SearchCart cart;
         private SearchHud hud;
         private SearchItem held;
         private SprayPaintSurface paintSurface;
@@ -65,6 +66,7 @@ namespace TrashHunter
         private bool quitting;
         private float blockedUntil;
         private float exitBlockedUntil;
+        private float cartHintUntil;
         private float holdDistance;
         private Vector3? localGrip;
         private int returnExpedition;
@@ -185,6 +187,11 @@ namespace TrashHunter
             }
             awaitingGrip = held != null;
             player.Restore(state.Player);
+            if (state.UsingCart)
+            {
+                cart = SearchCart.Create(transform, state.Snapshot.cart, player);
+                cart.ShowCargo(state.Bag, items);
+            }
             if (held != null)
             {
                 var view = player.ViewCamera.transform;
@@ -269,8 +276,12 @@ namespace TrashHunter
                 return;
             }
 
-            if (toggleBag && state.HasBag && held?.IsPackage != true)
+            var canAccessCart = cart == null || !IsInContainer() && cart.WithinReach(player.transform.position);
+            if (toggleBag && !canAccessCart)
+                cartHintUntil = Time.unscaledTime + 2f;
+            if (toggleBag && canAccessCart && state.HasBag && held?.IsPackage != true)
             {
+                cart?.Release();
                 EndInspection();
                 bagOpen = true;
                 held?.FreezeWorld(true);
@@ -345,7 +356,19 @@ namespace TrashHunter
                 return;
             }
 
-            player.Move(keyboard, delta);
+            if (cart != null && keyboard?.fKey.wasPressedThisFrame == true)
+            {
+                if (cart.Pushing)
+                    cart.Release();
+                else if (held == null && !IsInContainer() && cart.CanGrip(player.transform.position))
+                    cart.Grip(player);
+            }
+
+            var pushing = cart?.Pushing == true;
+            var beforeMove = pushing ? player.Capture(false) : default;
+            player.Move(keyboard, delta, pushing);
+            if (pushing && !cart.FollowGrip(player))
+                player.Restore(beforeMove);
             var actionPressed = keyboard?.eKey.wasPressedThisFrame == true;
             if (!state.HasBag)
             {
@@ -370,12 +393,14 @@ namespace TrashHunter
 
             var inContainer = IsInContainer();
             var atExit = !inContainer && Near(exit, 1.1f);
+            var cartAtExit = cart == null || cart.WithinReach(exit.position);
             if (!atExit || held == null)
                 exitBlockedUntil = 0f;
             if (atExit && actionPressed)
             {
-                if (held == null)
+                if (held == null && cartAtExit)
                 {
+                    cart?.Release();
                     returnExpedition = state.Expedition;
                     mode = Mode.Return;
                     ShowReturn();
@@ -385,15 +410,15 @@ namespace TrashHunter
             }
 
             var atRim = Near(inContainer ? inside : outside, rimReach);
-            if (atRim && actionPressed)
+            if (atRim && actionPressed && !pushing)
             {
                 inContainer = !inContainer;
                 player.Place(inContainer ? inside : outside);
             }
 
             var hit = AimHit();
-            var target = held == null && hit.collider != null ? hit.collider.GetComponent<SearchItem>() : null;
-            var fuseBox = held == null && target == null && hit.collider != null
+            var target = !pushing && held == null && hit.collider != null ? hit.collider.GetComponent<SearchItem>() : null;
+            var fuseBox = !pushing && held == null && target == null && hit.collider != null
                 ? hit.collider.GetComponentInParent<WorkshopFuseBox>() : null;
             var emptyPackage = target != null && target.IsPackage && state.IsPackageEmpty(target.Id);
             if (target != null && (!target.IsPackage || emptyPackage) && player.IsSupportedBy(hit.collider))
@@ -460,8 +485,17 @@ namespace TrashHunter
             if (Time.unscaledTime < blockedUntil)
                 action = strings.Get("search.blockedPlacement");
             var nearby = atExit
-                ? strings.Get(Time.unscaledTime < exitBlockedUntil ? "search.exitHandsBusy" : "search.goHome")
+                ? strings.Get(!cartAtExit ? "cart.bringToExit" : Time.unscaledTime < exitBlockedUntil ? "search.exitHandsBusy" : "search.goHome")
                 : atRim ? strings.Get(inContainer ? "search.climbOut" : "search.climbIn") : string.Empty;
+            if (cart != null)
+            {
+                if (Time.unscaledTime < cartHintUntil)
+                    action = strings.Get("cart.approach");
+                else if (pushing)
+                    action = strings.Get("cart.release");
+                else if (held == null && !inContainer && cart.CanGrip(player.transform.position))
+                    action = strings.Get("cart.grip");
+            }
             if (action.Length == 0)
             {
                 action = nearby;
@@ -473,6 +507,9 @@ namespace TrashHunter
                 controlsKey = held.IsPackage
                     ? (awaitingGrip ? "package.resumeGrip" : "package.holdControls")
                     : (awaitingGrip ? "search.storedHandControls" : "search.holdControls");
+            if (cart != null && held?.IsPackage != true)
+                controlsKey = pushing ? "cart.pushControls" : held == null ? "cart.searchControls" :
+                    awaitingGrip ? "cart.storedHandControls" : "cart.holdControls";
             var controls = strings.Get(controlsKey);
             if ((canPaint || canFoam || canUseFuel) && held != null)
                 controls += "\n" + strings.Get(canUseFuel ? fuelModel + ".equip" : canFoam ? "foam.equip" : "paint.equip");
@@ -749,8 +786,8 @@ namespace TrashHunter
         private void ShowReturn()
         {
             var warning = strings.Get("return.warning");
-            var summary = string.Format(strings.Get("return.bag"), state.Bag.Count);
-            var details = $"{strings.Get("return.details")}\n<color=#FFAA95>{warning}</color>";
+            var summary = string.Format(strings.Get(cart != null ? "cart.return" : "return.bag"), state.Bag.Count);
+            var details = $"{strings.Get(cart != null ? "cart.returnDetails" : "return.details")}\n<color=#FFAA95>{warning}</color>";
             ShowOverlay(strings.Get("return.title"), summary, details, strings.Get("return.actions"), state.Error, true);
         }
 
@@ -1078,6 +1115,8 @@ namespace TrashHunter
         private void CaptureWorld()
         {
             state.RecordPlayer(player.Capture(IsInContainer()));
+            if (cart != null)
+                state.RecordCart(cart.Pose);
             state.RecordHeldInWorld(held != null && held.HeldInWorld);
             foreach (var item in items)
                 item.Record(state);
@@ -1126,6 +1165,8 @@ namespace TrashHunter
 
         private void LateUpdate()
         {
+            if (cart != null)
+                cart.ShowCargo(state.Bag, items);
             if (hud != null)
                 hud.UpdateGoals(state, strings, mode == Mode.Search && scenes.HasControl);
 
