@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true)]
-    [ValidatePattern('^Check(?:ShapedWaist|ShapedBackpack|ItemTest|ITM\d{3,}(?:[A-Z][A-Za-z]*)?|GP010(?:Yard|Workshop|Training)|GP020(?:Workshop|English))$')]
+    [ValidatePattern('^Check(?:ShapedWaist|ShapedBackpack|ShapedCatalog|ItemTest|ITM\d{3,}(?:[A-Z][A-Za-z]*)?|GP010(?:Yard|Workshop|Training)|GP020(?:Workshop|English))$')]
     [string] $Check,
 
     [ValidateSet('route', 'resume')]

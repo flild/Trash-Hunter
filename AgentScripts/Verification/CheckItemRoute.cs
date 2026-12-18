@@ -2387,7 +2387,8 @@ internal static class CheckItemRoute
                     "The waist-bag grid refuses the pickup, leaving the same item in hand.");
                 return Report();
             }
-            Check(state.HeldItemId == null && state.Bag.TryGetPlacement(id, out var placement) &&
+            var packed = state.Bag.TryGetPlacement(id, out var placement);
+            Check(state.HeldItemId == null && packed &&
                 placement.Column == 0 && placement.Row == 0 && placement.Width == view.Placement(0, 0, 0).Width && placement.Height == view.Placement(0, 0, 0).Height,
                 $"The item occupies {view.Placement(0, 0, 0).Width} by {view.Placement(0, 0, 0).Height} cells in the {(item.NeedsBackpack ? "backpack" : "waist bag")}.");
             if (item == Lamp)
@@ -2396,8 +2397,13 @@ internal static class CheckItemRoute
                 player = await PlaceAndPickUpDoll(search, view, player, state, pointer);
 
             if (item.NeedsBackpack)
-                Check(state.Bag.Check(new BagPlacement(5, 5, new BagFootprint(1, 1), 0)) == BagFit.Occupied,
-                    "The item leaves no room in the backpack.");
+                Check(new BagInventory().Check(placement) == BagFit.Outside &&
+                    new BagInventory().Check(view.Placement(0, 0, 1)) == BagFit.Outside,
+                    "The item needs the backpack in either orientation.");
+            for (var y = 0; y < state.Bag.Height; y++)
+                for (var x = 0; x < state.Bag.Width; x++)
+                    Check((state.Bag.Check(new BagPlacement(x, y, new BagFootprint(1, 1), 0)) == BagFit.Occupied) == placement.Contains(x, y),
+                        $"Packed occupancy matches the silhouette at ({x}, {y}).");
             await Tap(Key.Tab);
             player.Place(GameObject.Find("Yard Exit").transform);
             await Tap(Key.E);

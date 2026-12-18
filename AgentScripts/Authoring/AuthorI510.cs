@@ -257,6 +257,34 @@ public static class AuthorI510
         return new { iconPath, size = 128 };
     }
 
+    public static object RenderPackingIcons()
+    {
+        if (EditorApplication.isPlayingOrWillChangePlaymode)
+            throw new InvalidOperationException("Run in Edit Mode.");
+        var targets = new[]
+        {
+            ("wrench-a", "Wrench"), ("retro-mobile-a", "RetroMobile"),
+            ("vintage-crt-a", "VintageCRT"), ("toolbox-a", "Toolbox")
+        };
+        foreach (var (id, model) in targets)
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>($"{Root}/Content/Models/Items/{model}/Prefabs/{model}.prefab");
+            if (prefab == null)
+                throw new InvalidOperationException($"Missing prefab: {model}");
+            var path = $"{IconFolder}/{id}.png";
+            File.WriteAllBytes(path, Render(prefab));
+            AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceSynchronousImport);
+            var importer = (TextureImporter)AssetImporter.GetAtPath(path);
+            importer.textureType = TextureImporterType.Sprite;
+            importer.spriteImportMode = SpriteImportMode.Single;
+            importer.alphaIsTransparency = true;
+            importer.mipmapEnabled = false;
+            importer.textureCompression = TextureImporterCompression.Uncompressed;
+            importer.SaveAndReimport();
+        }
+        return targets.Select(target => target.Item1).ToArray();
+    }
+
     private static byte[] Render(GameObject source)
     {
         const int size = 128;
@@ -270,7 +298,9 @@ public static class AuthorI510
         {
             if (!renderer.enabled || !VisibleWithinSource(renderer.transform))
                 continue;
-            var mesh = renderer.GetComponent<MeshFilter>()?.sharedMesh;
+            if (!renderer.TryGetComponent<MeshFilter>(out var filter))
+                continue;
+            var mesh = filter.sharedMesh;
             if (mesh == null)
                 continue;
             var matrix = view * toLocal * renderer.localToWorldMatrix;

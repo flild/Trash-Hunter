@@ -6,8 +6,9 @@
 
 ## Порядок чтения
 
-Сейчас выполняется [фигурная укладка C-156](design/LOOT_AND_INVENTORY.md#фигурная-укладка-c-156).
-[Задание этапа 3](NEXT_SESSION.md) · [Отчёт этапа 1](sessions/2026-12-18-shaped-inventory-1.md) · [Отчёт этапа 2](sessions/2026-12-18-shaped-inventory-2.md).
+Завершена техническая часть [фигурной укладки C-156](design/LOOT_AND_INVENTORY.md#фигурная-укладка-c-156).
+[Отчёт этапа 1](sessions/2026-12-18-shaped-inventory-1.md) · [Отчёт этапа 2](sessions/2026-12-18-shaped-inventory-2.md) · [Отчёт этапа 3](sessions/2026-12-18-shaped-inventory-3.md) · [Пересчёт вместимости](design/ECONOMY_BALANCE.md#вместимость-после-c-156).
+[Следующая задача](NEXT_SESSION.md).
 
 Эстафета **готовых моделей** ожидает ITM-140.
 [План ITM](relay/item-models/PLAN.md) · [Передача](relay/item-models/HANDOFF.md).

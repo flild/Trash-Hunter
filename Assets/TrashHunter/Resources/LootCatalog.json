@@ -190,7 +190,7 @@
       "specialistCondition": "Патрон снова вращается.",
       "condition": "Патрон заклинило.",
       "size": { "x": 2, "y": 2 },
-      "packingShape": ["####", "####", ".#..", "##.."]
+      "packingShape": ["##..", "####", "##..", "##.."]
     },
     {
       "id": "portable-cassette-player-a",
@@ -319,7 +319,8 @@
       "specialistCondition": "Рычаг каретки заменён.",
       "condition": "Рычаг каретки сломан.",
       "inspectionEuler": { "x": 18, "y": 192, "z": 0 },
-      "size": { "x": 3, "y": 3 }
+      "size": { "x": 3, "y": 3 },
+      "packingShape": [".###..", ".###..", ".####.", "#####.", ".#####", ".####."]
     },
     {
       "id": "speaker-a",
@@ -387,7 +388,8 @@
       "specialistCondition": "Стекло заменено.",
       "condition": "Стекло треснуло.",
       "inspectionEuler": { "x": 5, "y": 188, "z": 0 },
-      "size": { "x": 3, "y": 3 }
+      "size": { "x": 3, "y": 3 },
+      "packingShape": ["..##..", ".####.", "######", "######", ".####.", "..##.."]
     },
     {
       "id": "desk-fan-a",
@@ -455,7 +457,8 @@
       "specialistCondition": "Крышка чаши установлена.",
       "condition": "На чаше нет крышки.",
       "inspectionEuler": { "x": 24, "y": 188, "z": 0 },
-      "size": { "x": 2, "y": 2 }
+      "size": { "x": 2, "y": 2 },
+      "packingShape": ["##", "##", "##", "##"]
     },
     {
       "id": "espresso-machine-a",
@@ -489,7 +492,8 @@
       "specialistCondition": "Верхний колпак установлен.",
       "condition": "Нет верхнего колпака.",
       "inspectionEuler": { "x": 9, "y": 190, "z": 0 },
-      "size": { "x": 3, "y": 1 }
+      "size": { "x": 3, "y": 1 },
+      "packingShape": ["##", "##", "##", "##", "##", "##"]
     },
     {
       "id": "toolbox-a",
@@ -523,7 +527,8 @@
       "specialistCondition": "Губки ключа выправлены.",
       "condition": "Губки ключа погнуты.",
       "inspectionEuler": { "x": 12, "y": 190, "z": 0 },
-      "size": { "x": 1, "y": 2 }
+      "size": { "x": 1, "y": 2 },
+      "packingShape": ["#", "#", "#", "#"]
     },
     {
       "id": "tire-wrench-a",
@@ -534,7 +539,8 @@
       "tier": 1,
       "conditionDiscount": 0,
       "condition": "",
-      "size": { "x": 1, "y": 2 }
+      "size": { "x": 1, "y": 2 },
+      "packingShape": ["#...", "####"]
     },
     {
       "id": "wooden-hammer-a",
@@ -608,7 +614,8 @@
       "conditionDiscount": 0,
       "condition": "",
       "inspectionEuler": { "x": 8, "y": 145, "z": 0 },
-      "size": { "x": 2, "y": 2 }
+      "size": { "x": 2, "y": 2 },
+      "packingShape": ["##.", "##.", ".#.", ".##"]
     },
     {
       "id": "retro-mobile-a",
@@ -690,7 +697,8 @@
       "conditionDiscount": 0,
       "condition": "Перекошен шарнир.",
       "inspectionEuler": { "x": 68, "y": 0, "z": 155 },
-      "size": { "x": 1, "y": 2 }
+      "size": { "x": 1, "y": 2 },
+      "packingShape": ["..##", "####", "##.."]
     },
     {
       "id": "padlock-a",
@@ -799,7 +807,8 @@
       "conditionDiscount": 2,
       "condition": "Колпачок потёрт.",
       "inspectionEuler": { "x": -8, "y": 165, "z": 0 },
-      "size": { "x": 1, "y": 1 }
+      "size": { "x": 1, "y": 1 },
+      "packingShape": ["#", "#"]
     },
     {
       "id": "spray-paint-blue",
@@ -812,7 +821,8 @@
       "conditionDiscount": 2,
       "condition": "Колпачок потёрт.",
       "inspectionEuler": { "x": -8, "y": 165, "z": 0 },
-      "size": { "x": 1, "y": 1 }
+      "size": { "x": 1, "y": 1 },
+      "packingShape": ["#", "#"]
     },
     {
       "id": "spray-paint-red",
@@ -825,7 +835,8 @@
       "conditionDiscount": 2,
       "condition": "Колпачок потёрт.",
       "inspectionEuler": { "x": -8, "y": 165, "z": 0 },
-      "size": { "x": 1, "y": 1 }
+      "size": { "x": 1, "y": 1 },
+      "packingShape": ["#", "#"]
     },
     {
       "id": "crate-a",

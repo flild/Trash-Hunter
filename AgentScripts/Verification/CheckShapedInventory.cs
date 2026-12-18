@@ -34,6 +34,14 @@ public static class CheckShapedBackpack
     public static void Restore() => CheckShapedInventory.Restore();
 }
 
+public static class CheckShapedCatalog
+{
+    public static object PrepareRoute() => CheckShapedInventory.Prepare(false, true);
+    public static Task<object> RunRoute() => CheckShapedInventory.Run(false, "route", true);
+    public static Task<object> RunResume() => CheckShapedInventory.Run(false, "resume", true);
+    public static void Restore() => CheckShapedInventory.Restore();
+}
+
 internal static class CheckShapedInventory
 {
     private const string SaveDir = "TRASH_HUNTER_EDITOR_SAVE_DIR";
@@ -41,9 +49,11 @@ internal static class CheckShapedInventory
     private const string RestoreKey = "TrashHunter.ShapedInventory.Environment";
     private const string Hammer = "wooden-hammer-a";
     private const string Mug = "ceramic-mug-a";
+    private const string Drill = "power-drill-a";
+    private const string Spray = "spray-paint-red";
     private const BindingFlags Members = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
 
-    public static object Prepare(bool backpack)
+    public static object Prepare(bool backpack, bool catalog = false)
     {
         if (EditorApplication.isPlayingOrWillChangePlaymode ||
             Environment.GetCommandLineArgs().Any(arg => arg is "-trash-hunter-save-dir" or "-trash-hunter-locale"))
@@ -67,9 +77,9 @@ internal static class CheckShapedInventory
         foreach (JObject item in data["world"])
         {
             var id = (string)item["key"];
-            item["packed"] = id is Hammer or Mug;
-            item["column"] = id == Mug ? 4 : 0;
-            item["row"] = 0;
+            item["packed"] = catalog ? id is Drill or Mug or Spray : id is Hammer or Mug;
+            item["column"] = catalog ? id == Mug ? 2 : id == Spray ? 4 : 0 : id == Mug ? 4 : 0;
+            item["row"] = catalog && id == Mug ? 2 : 0;
             item["quarterTurns"] = 0;
         }
         var folder = Path.GetFullPath($"Logs/ItemRoutes/Shaped-{(backpack ? "backpack" : "waist")}-{Guid.NewGuid():N}");
@@ -100,7 +110,7 @@ internal static class CheckShapedInventory
         SessionState.EraseString(RestoreKey);
     }
 
-    public static async Task<object> Run(bool backpack, string phase)
+    public static async Task<object> Run(bool backpack, string phase, bool catalog = false)
     {
         var folder = Environment.GetEnvironmentVariable(SaveDir);
         if (!Application.isPlaying || folder == null || !folder.StartsWith(Path.GetFullPath("Logs/ItemRoutes/Shaped-"), StringComparison.OrdinalIgnoreCase))
@@ -130,7 +140,7 @@ internal static class CheckShapedInventory
             var bag = Object.FindAnyObjectByType<SearchHud>().Bag;
             var player = (SearchPlayer)Field(session, "player");
             var items = ((SearchItem[])Field(session, "items")).ToDictionary(i => i.Id);
-            Check(state.Error == null && state.RecoveryNotice == null && state.HasBackpack == backpack && state.Bag.Count == 2,
+            Check(state.Error == null && state.RecoveryNotice == null && state.HasBackpack == backpack && state.Bag.Count == (catalog ? 3 : 2),
                 "Fresh format-9 checkpoint loads normally.");
             await Tap(Key.Enter);
             await Tap(Key.Tab);
@@ -141,8 +151,43 @@ internal static class CheckShapedInventory
                 state.Bag.Width == 6 && state.Bag.Height == (backpack ? 6 : 4), "Active grid and HUD have matching dimensions.");
             Check(grid.Cast<Transform>().Count(t => t.name == "FineCell" && t.gameObject.activeSelf) == state.Bag.Width * state.Bag.Height,
                 "Every fine background cell is visible.");
-            Check(grid.GetComponentsInChildren<Image>().Count(i => i.name == "OccupiedCell") == 10,
-                "Hammer and mug display exactly ten occupied cells.");
+            Check(grid.GetComponentsInChildren<Image>().Count(i => i.name == "OccupiedCell") == (catalog ? 16 : 10),
+                "The HUD draws exactly the occupied cells.");
+
+            if (catalog)
+            {
+                Check(At(Drill, 0, 0, 0) && At(Mug, 2, 2, 0), "The mug fits inside the new drill mask.");
+                if (phase == "route")
+                {
+                    Check(At(Spray, 4, 0, 0), "The slender spray can starts upright.");
+                    await Point(2, 0);
+                    Check(Selection().Length == 0, "The drill's upper notch is selectable as empty space.");
+                    await Point(2, 2);
+                    Check(Selection().Length > 0, "The mug remains selectable inside the drill bounds.");
+                    await Point(4, 0, 1);
+                    await Tap(Key.R);
+                    await Point(3, 0, 1);
+                    Check(PreviewMatches(items[Spray].Placement(2, 0, 1)) && PreviewColors() == 0,
+                        "Rotated spray fits the drill's two-cell upper notch.");
+                    await Point(3, 0);
+                    Check(At(Spray, 2, 0, 1) && (int)Entry(Read(slot), Spray)["quarterTurns"] == 1,
+                        "The spray occupies the notch and persists its turn.");
+                    await Point(2, 0);
+                    Check(Selection().Length > 0, "The spray can be selected in the drill's upper notch.");
+                }
+                else
+                {
+                    Check(At(Spray, 2, 0, 1), "Fresh Play Mode restores all three nested shapes.");
+                    await Tap(Key.Tab);
+                    player.Place(GameObject.Find("Yard Exit").transform);
+                    await Tap(Key.E); await Tap(Key.Enter);
+                    await Wait.Until(() => Object.FindObjectsByType<SettlementSession>().Any(s => s.gameObject.scene.name == "Home" && HasControl(s)));
+                    Check(state.AtHome && state.Home.Select(i => i.key).ToHashSet().SetEquals(new[] { Drill, Mug, Spray }),
+                        "All three packed items reach home exactly once.");
+                    Check((int)Read(slot)["format"] == 9 && Read(slot)["home"].Count() == 3, "Home stock persists in format 9.");
+                }
+                return new { phase, backpack, folder, frames = Time.frameCount - started, passed = checks.Count, checks };
+            }
 
             if (phase == "route")
             {

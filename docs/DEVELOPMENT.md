@@ -53,19 +53,24 @@ unity command script run --caller plugin --skill unity-pipeline --project-path $
 unity command script eval --caller plugin --skill unity-pipeline --project-path 'F:\UnityProjects\Trash-Hunter' --format json -- --file AgentScripts/Verification/VerifyBagFootprints.cs --timeout 45
 & .\AgentScripts\Verification\RunItemRoute.ps1 -Check CheckShapedWaist -RunTimeoutSeconds 75
 & .\AgentScripts\Verification\RunItemRoute.ps1 -Check CheckShapedBackpack -RunTimeoutSeconds 75
+& .\AgentScripts\Verification\RunItemRoute.ps1 -Check CheckShapedCatalog -RunTimeoutSeconds 75
+python AgentScripts/Verification/ComparePackingEconomy.py
 ```
 
 [VerifyBagFootprints](../AgentScripts/Verification/VerifyBagFootprints.cs) сверяет
-в том числе контрольные грузы с прежними прямоугольниками в новой сетке.
+все записи каталога в четырёх ориентациях, совместные укладки, контрольные
+грузы, размеры тачки и реальные предложения старьёвщика.
 [CheckShapedInventory](../AgentScripts/Verification/CheckShapedInventory.cs)
 создаёт изолированный слот формата 9 с молотком и кружкой на основе
 контрольной геометрии двора, управляет HUD виртуальной мышью и клавиатурой,
 продолжает новую Play-сессию и возвращает вещи домой. Runner восстанавливает
-настройки Editor. Кадры и JSON-результаты остаются в `Logs/ItemRoutes/`.
+настройки Editor. `CheckShapedCatalog` проверяет новую маску дрели с кружкой
+и повёрнутым баллончиком в её свободных клетках, продолжение и возвращение
+трёх вещей домой. Кадры и JSON-результаты остаются в `Logs/ItemRoutes/`.
 Общие текущие маршруты `CheckItemRoute` и `CheckPileRoute` используют новую
 сетку. Исторические отдельные `VerifyBagSelection`, `VerifyBagRearrangement`
 и `VerifyInventoryInspection` заменены для C-156 этим прогоном.
-[Отчёт этапа 2](sessions/2026-12-18-shaped-inventory-2.md).
+[Отчёт этапа 2](sessions/2026-12-18-shaped-inventory-2.md) · [Отчёт этапа 3](sessions/2026-12-18-shaped-inventory-3.md).
 
 ## Проверка предметов в ItemTest
 
