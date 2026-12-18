@@ -69,6 +69,7 @@ namespace TrashHunter
         public int Height { get; }
         public int QuarterTurns { get; }
         public bool Rotated => QuarterTurns % 2 != 0;
+        internal bool IsRectangle => footprint.IsRectangle;
 
         public BagPlacement(int column, int row, int width, int height, bool rotated)
             : this(column, row, new BagFootprint(width, height), rotated ? 1 : 0) { }
@@ -127,9 +128,9 @@ namespace TrashHunter
 
     public sealed class BagInventory
     {
-        public const int Columns = 3;
-        public const int Rows = 2;
-        public const int BackpackRows = 3;
+        public const int Columns = 6;
+        public const int Rows = 4;
+        public const int BackpackRows = 6;
         public const int CellSubdivision = 2;
 
         private readonly Dictionary<string, BagPlacement> items = new();

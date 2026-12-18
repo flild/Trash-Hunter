@@ -345,7 +345,7 @@ internal static class CheckPileRoute
                 await Sample(session,state,player,items,second,checks);
             await Frames(30);
             if (!second) await Pack("turntable-rp07",0,0);
-            await Pack(evidence,second?0:2,0);
+            await Pack(evidence,second?0:4,0);
             var beforeClearing = physical ? await MeasureFrames() : "";
             foreach (var shell in second ? new[]{"parcel-a","sack-a"} : new[]{"sack-a"})
             {
@@ -400,8 +400,8 @@ internal static class CheckPileRoute
             }
             var released = Read(slot)["world"].Where(row=>(string)row["originalPackage"]=="sack-a").ToArray();
             var single = released.Select(row=>items[(string)row["key"]]).FirstOrDefault(i=>
-                i.Placement(0,0,false).Width*i.Placement(0,0,false).Height==1);
-            if (single!=null) await Pack(single.Id,2,second?0:1);
+                i.Placement(0,0,0).Width*i.Placement(0,0,0).Height==4);
+            if (single!=null) await Pack(single.Id,4,second?0:2);
             if (physical)
             {
                 await Aim("sack-a");
@@ -789,8 +789,8 @@ internal static class CheckPileRoute
                     Check(!closed.activeSelf && opened.activeInHierarchy && contents.All(id => items[id].gameObject.activeSelf),
                         "The lid moves beneath the open tray and both finds spill");
                     Check(ReleasedOnce(), "The same two instances were released once");
-                    await Pack("fuse-a", 1, 0);
-                    await Pack("adapter-a", 0, 1);
+                    await Pack("fuse-a", 2, 0);
+                    await Pack("adapter-a", 0, 2);
                     var focus = carton.GetComponent<BoxCollider>().bounds.center;
                     await AimAt(player, focus + player.ViewCamera.transform.right * 0.48f);
                     return;

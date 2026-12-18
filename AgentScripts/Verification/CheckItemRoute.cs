@@ -1564,7 +1564,11 @@ internal static class CheckItemRoute
         else
         {
             var data = Read(Exposure);
-            data["format"] = 8;
+            data["format"] = 9;
+            data.Remove("heldRotated");
+            data["heldQuarterTurns"] = 0;
+            data["homePaint"] = new JArray();
+            data["washerLoad"] = new JArray();
             data["learnedSkills"] = new JArray();
             if (item == Lamp || item == Extinguisher || item == GasCan || item == Lighter || item == Fridge || item == Oven || item == Washer || item == Generator || item == VintageCRT)
                 data["story"] = 7;
@@ -1829,7 +1833,7 @@ internal static class CheckItemRoute
                 await Tap(Key.Enter);
                 Check(state.HasBackpack && state.Bag.Height == BagInventory.BackpackRows &&
                     state.Balance == StartingCash && (bool)Read(slot)["hasBackpack"],
-                    "The usual trader purchase enables and persists the 3 by 3 backpack.");
+                    "The usual trader purchase enables and persists the 6 by 6 backpack.");
                 await Tap(Key.E);
                 await SettlementReady("Home");
             }
@@ -2356,14 +2360,14 @@ internal static class CheckItemRoute
             if (oversized)
             {
                 Check(state.HasBackpack && state.HeldItemId == id && !state.Bag.TryGetPlacement(id, out _) &&
-                    view.Placement(0, 0, false).Width == item.Size.x && view.Placement(0, 0, false).Height == item.Size.y,
+                    view.Placement(0, 0, 0).Width == item.Size.x * 2 && view.Placement(0, 0, 0).Height == item.Size.y * 2,
                     "The backpack rejects the upright appliance");
                 await Tap(Key.R);
                 await Click(1, pointer);
                 Check(state.HeldItemId == id && !state.Bag.TryGetPlacement(id, out _) &&
-                    new BagInventory().Check(view.Placement(0, 0, false)) == BagFit.Outside &&
-                    new BagInventory().Check(view.Placement(0, 0, true)) == BagFit.Outside &&
-                    state.Bag.Check(view.Placement(0, 0, true)) == BagFit.Outside,
+                    new BagInventory().Check(view.Placement(0, 0, 0)) == BagFit.Outside &&
+                    new BagInventory().Check(view.Placement(0, 0, 1)) == BagFit.Outside &&
+                    state.Bag.Check(view.Placement(0, 0, 1)) == BagFit.Outside,
                     "Both orientations rejected by waist bag and backpack");
                 await Tap(Key.Tab);
                 await Frames(25);
@@ -2384,15 +2388,15 @@ internal static class CheckItemRoute
                 return Report();
             }
             Check(state.HeldItemId == null && state.Bag.TryGetPlacement(id, out var placement) &&
-                placement.Column == 0 && placement.Row == 0 && placement.Width == item.Size.x && placement.Height == item.Size.y,
-                $"The item occupies {item.Size.x} by {item.Size.y} cells in the {(item.NeedsBackpack ? "backpack" : "waist bag")}.");
+                placement.Column == 0 && placement.Row == 0 && placement.Width == view.Placement(0, 0, 0).Width && placement.Height == view.Placement(0, 0, 0).Height,
+                $"The item occupies {view.Placement(0, 0, 0).Width} by {view.Placement(0, 0, 0).Height} cells in the {(item.NeedsBackpack ? "backpack" : "waist bag")}.");
             if (item == Lamp)
                 CheckLamp(view, false, "packed");
             if (item == RolyPolyDoll)
                 player = await PlaceAndPickUpDoll(search, view, player, state, pointer);
 
             if (item.NeedsBackpack)
-                Check(state.Bag.Check(new BagPlacement(2, 2, 1, 1, false)) == BagFit.Occupied,
+                Check(state.Bag.Check(new BagPlacement(5, 5, new BagFootprint(1, 1), 0)) == BagFit.Occupied,
                     "The item leaves no room in the backpack.");
             await Tap(Key.Tab);
             player.Place(GameObject.Find("Yard Exit").transform);

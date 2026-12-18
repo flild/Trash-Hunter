@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -5,7 +6,7 @@ namespace TrashHunter
 {
     public sealed class BagView : MonoBehaviour
     {
-        public const int CellSize = 98;
+        public const int CellSize = 49;
 
         [SerializeField] private RectTransform grid;
         [SerializeField] private RectTransform itemTile;
@@ -23,17 +24,25 @@ namespace TrashHunter
         private static readonly Color Accent = new Color32(240, 199, 118, 255);
         private static readonly Color Error = new Color32(255, 170, 149, 255);
         private static readonly Color Neutral = new Color32(232, 225, 208, 255);
-        private ItemTileView[] tiles;
+        private readonly List<ItemTileView> tiles = new();
+        private readonly List<Image> cells = new();
+        private readonly List<Image> previewCells = new();
+        private int columns = BagInventory.Columns;
         private UiStrings strings;
         private int rows = BagInventory.Rows;
 
         private void Awake()
         {
-            var template = itemTile.GetComponent<ItemTileView>();
-            tiles = new ItemTileView[BagInventory.Columns * BagInventory.BackpackRows];
-            for (var i = 0; i < tiles.Length; i++)
-                tiles[i] = Instantiate(template, itemTile.transform.parent);
+            // The existing HUD supplies the panel, tile template and preview layer.
+            // Its coarse background cells are replaced by the active inventory grid.
+            foreach (Transform child in grid)
+                if (child.name.StartsWith("Cell") || child.name.StartsWith("ColumnGuide") || child.name.StartsWith("RowGuide"))
+                    child.gameObject.SetActive(false);
+            foreach (var edge in previewEdges)
+                edge.gameObject.SetActive(false);
+            preview.color = Color.clear;
             preview.transform.SetAsLastSibling();
+            BuildCells();
             OnRectTransformDimensionsChange();
         }
 
@@ -57,23 +66,60 @@ namespace TrashHunter
             controls.text = strings.Get("bag.dragControls");
         }
 
-        private void SetRows(int height)
+        private void SetGrid(BagInventory bag)
         {
-            if (height == rows)
+            if (bag.Width == columns && bag.Height == rows)
                 return;
 
-            var delta = Vector2.up * ((height - rows) * CellSize);
-            rows = height;
+            var delta = new Vector2((bag.Width - columns) * CellSize, (bag.Height - rows) * CellSize);
+            columns = bag.Width;
+            rows = bag.Height;
             grid.sizeDelta += delta;
+            grid.anchoredPosition -= Vector2.right * delta.x / 2f;
             ((RectTransform)title.transform.parent).sizeDelta += delta;
-            selection.rectTransform.anchoredPosition -= delta;
-            feedback.rectTransform.anchoredPosition -= delta;
-            controls.rectTransform.anchoredPosition -= delta;
-            var backpack = height == BagInventory.BackpackRows;
-            foreach (var cell in backpackRow)
-                cell.SetActive(backpack);
-            title.text = strings.Get(backpack ? "bag.backpack" : "bag.title");
+            selection.rectTransform.anchoredPosition -= Vector2.up * delta.y;
+            feedback.rectTransform.anchoredPosition -= Vector2.up * delta.y;
+            controls.rectTransform.anchoredPosition -= Vector2.up * delta.y;
+            title.text = strings.Get(rows == BagInventory.BackpackRows ? "bag.backpack" : "bag.title");
+            BuildCells();
             OnRectTransformDimensionsChange();
+        }
+
+        private void BuildCells()
+        {
+            var count = columns * rows;
+            while (cells.Count < count)
+            {
+                var cell = CreateCell(grid, "FineCell");
+                cell.transform.SetAsFirstSibling();
+                cell.color = new Color32(62, 71, 62, 255);
+                cells.Add(cell);
+                tiles.Add(Instantiate(itemTile.GetComponent<ItemTileView>(), itemTile.parent));
+                previewCells.Add(CreateCell(preview.rectTransform, "PreviewCell"));
+            }
+            for (var i = 0; i < cells.Count; i++)
+            {
+                cells[i].gameObject.SetActive(i < count);
+                if (i < count)
+                    PositionCell(cells[i].rectTransform, i % columns, i / columns, 1);
+            }
+        }
+
+        internal static Image CreateCell(Transform parent, string name)
+        {
+            var cell = new GameObject(name, typeof(RectTransform), typeof(Image));
+            cell.transform.SetParent(parent, false);
+            var image = cell.GetComponent<Image>();
+            image.raycastTarget = false;
+            var rect = image.rectTransform;
+            rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0, 1);
+            return image;
+        }
+
+        internal static void PositionCell(RectTransform rect, int column, int row, float inset)
+        {
+            rect.anchoredPosition = new Vector2(column * CellSize + inset, -row * CellSize - inset);
+            rect.sizeDelta = Vector2.one * (CellSize - 2 * inset);
         }
 
         internal bool IsOverHand(Vector2 screenPosition) =>
@@ -86,14 +132,14 @@ namespace TrashHunter
 
             var column = Mathf.FloorToInt((local.x - grid.rect.xMin) / CellSize);
             var row = Mathf.FloorToInt((grid.rect.yMax - local.y) / CellSize);
-            return column >= 0 && column < BagInventory.Columns && row >= 0 && row < rows
+            return column >= 0 && column < columns && row >= 0 && row < rows
                 ? new Vector2Int(column, row)
                 : new Vector2Int(-1, -1);
         }
 
         public void ShowContents(BagInventory bag, SearchItem[] items, SearchItem moving = null)
         {
-            SetRows(bag.Height);
+            SetGrid(bag);
             var used = 0;
             foreach (var item in items)
             {
@@ -101,23 +147,23 @@ namespace TrashHunter
                     continue;
 
                 var tile = tiles[used++];
-                Position(tile.Rect, placement, 3);
-                tile.Show(BagLabel(item), source: item == moving, itemId: item.Id);
+                Position(tile.Rect, placement, 0);
+                tile.ShowPacked(BagLabel(item), item.Id, placement, item == moving);
                 tile.gameObject.SetActive(true);
             }
 
-            for (var i = used; i < tiles.Length; i++)
+            for (var i = used; i < tiles.Count; i++)
                 tiles[i].gameObject.SetActive(false);
         }
 
-        internal void ShowSelection(SearchItem held, SearchItem hovered, SearchItem moving, BagPlacement placement,
+        internal void ShowSelection(BagInventory bag, int heldQuarterTurns, SearchItem held, SearchItem hovered, SearchItem moving, BagPlacement placement,
             BagFit fit, bool overGrid, bool overHand, Vector2 pointer, bool dragging, string rejectedDrop)
         {
             var item = moving != null ? moving : held;
             var overHandDrop = dragging && overHand && moving != held;
             var handTarget = overHandDrop && held == null;
             handSlot.Show(held == null ? strings.Get("bag.emptyHand") : BagLabel(held),
-                handTarget || (overHand && held != null && !overHandDrop), dragging && moving == held, held?.Id);
+                handTarget || (overHand && held != null && !overHandDrop), dragging && moving == held, held?.Id, heldQuarterTurns);
 
             pointerTile.gameObject.SetActive(dragging);
             if (dragging)
@@ -128,18 +174,31 @@ namespace TrashHunter
                 pointerTile.Rect.anchoredPosition = new Vector2(
                     Mathf.Clamp(point.x, limits.xMin + half.x, limits.xMax - half.x),
                     Mathf.Clamp(point.y + 24f, limits.yMin + half.y, limits.yMax - half.y));
-                pointerTile.Show(BagLabel(moving), itemId: moving.Id);
+                pointerTile.Show(BagLabel(moving), itemId: moving.Id, quarterTurns: placement.QuarterTurns);
             }
 
             var showPreview = overGrid && item != null;
             preview.gameObject.SetActive(showPreview);
             if (showPreview)
             {
-                var tint = fit == BagFit.Fits ? Accent : Error;
-                Position(preview.rectTransform, placement, 2);
-                preview.color = new Color(tint.r, tint.g, tint.b, fit == BagFit.Fits ? 0.22f : 0.30f);
-                foreach (var edge in previewEdges)
-                    edge.color = tint;
+                // Keep the preview at grid origin so out-of-bounds cells are clipped by RectMask2D.
+                preview.rectTransform.anchoredPosition = Vector2.zero;
+                preview.rectTransform.sizeDelta = grid.rect.size;
+                var used = 0;
+                for (var row = 0; row < rows; row++)
+                for (var column = 0; column < columns; column++)
+                {
+                    if (!placement.Contains(column, row))
+                        continue;
+                    var cell = previewCells[used++];
+                    PositionCell(cell.rectTransform, column, row, 2);
+                    var tint = bag.Check(new BagPlacement(column, row, new BagFootprint(1, 1), 0),
+                        item == held ? null : item.Id) == BagFit.Occupied || fit == BagFit.Outside ? Error : Accent;
+                    cell.color = new Color(tint.r, tint.g, tint.b, 0.55f);
+                    cell.gameObject.SetActive(true);
+                }
+                for (var i = used; i < previewCells.Count; i++)
+                    previewCells[i].gameObject.SetActive(false);
             }
 
             selection.text = item != null

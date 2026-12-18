@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true)]
-    [ValidatePattern('^Check(?:ItemTest|ITM\d{3,}(?:[A-Z][A-Za-z]*)?|GP010(?:Yard|Workshop|Training)|GP020(?:Workshop|English))$')]
+    [ValidatePattern('^Check(?:ShapedWaist|ShapedBackpack|ItemTest|ITM\d{3,}(?:[A-Z][A-Za-z]*)?|GP010(?:Yard|Workshop|Training)|GP020(?:Workshop|English))$')]
     [string] $Check,
 
     [ValidateSet('route', 'resume')]
@@ -50,7 +50,7 @@ function Invoke-Pipeline {
 
 function Invoke-Entry {
     param([Parameter(Mandatory = $true)][string] $Entry, [int] $Timeout = 30)
-    $file = if ($Check -eq 'CheckItemTest' -or $Check.StartsWith('CheckGP') -or $Check -in 'CheckITM410','CheckITM420','CheckITM430') { 'CheckPileRoute' } else { 'CheckItemRoute' }
+    $file = if ($Check.StartsWith('CheckShaped')) { 'CheckShapedInventory' } elseif ($Check -eq 'CheckItemTest' -or $Check.StartsWith('CheckGP') -or $Check -in 'CheckITM410','CheckITM420','CheckITM430') { 'CheckPileRoute' } else { 'CheckItemRoute' }
     Invoke-Pipeline @('script', 'run', '--', '--file', "AgentScripts/Verification/$file.cs", '--entry', "$Check.$Entry", '--timeout', "$Timeout")
 }
 
@@ -130,6 +130,9 @@ try {
                 }
                 $view = if ($phase -eq 'route') { 'approach' } else { 'inside' }
                 Invoke-Pipeline @('capture','game_view','--','--source','camera','--output-path',"$outputDirectory/$view.png") | Out-Null
+            }
+            if ($Check.StartsWith('CheckShaped') -and $phase -eq 'route') {
+                Invoke-Pipeline @('capture','game_view','--','--source','camera','--output-path',"$outputDirectory/shaped-grid.png") | Out-Null
             }
             if ($Check -eq 'CheckItemTest' -and $phase -eq 'route') {
                 Invoke-Pipeline @('capture','game_view','--','--source','camera','--output-path',"$outputDirectory/item-test.png") | Out-Null

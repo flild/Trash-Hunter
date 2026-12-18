@@ -6,7 +6,7 @@ namespace TrashHunter
     [Serializable]
     internal sealed class RunSnapshot
     {
-        public const int CurrentFormat = 8;
+        public const int CurrentFormat = 9;
 
         public int format;
         public string runId;
@@ -25,7 +25,7 @@ namespace TrashHunter
         public bool hasAutoWasher;
         public WorldItem[] world;
         public string held;
-        public bool heldRotated;
+        public int heldQuarterTurns;
         public bool heldInWorld;
         public PlayerPose player;
         public HomeItem[] home;
@@ -81,7 +81,7 @@ namespace TrashHunter
         public bool packed;
         public int column;
         public int row;
-        public bool rotated;
+        public int quarterTurns;
     }
 
     [Serializable]
@@ -186,6 +186,9 @@ namespace TrashHunter
                 size.x * BagInventory.CellSubdivision, size.y * BagInventory.CellSubdivision);
         }
 
-        public BagPlacement Placement(WorldItem item) => new(item.column, item.row, Size.x, Size.y, item.rotated);
+        public BagPlacement Placement(int column, int row, int quarterTurns) =>
+            new(column, row, PackingFootprint, quarterTurns);
+
+        public BagPlacement Placement(WorldItem item) => Placement(item.column, item.row, item.quarterTurns);
     }
 }

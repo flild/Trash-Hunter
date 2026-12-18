@@ -41,6 +41,32 @@ unity command editor status --caller plugin --skill unity-pipeline --project-pat
 unity command script run --caller plugin --skill unity-pipeline --project-path $projectPath --format json -- --file AgentScripts/Diagnostics/SetupCheck.cs --entry SetupCheck.Inspect
 ```
 
+## Проверка фигурной укладки
+
+С C-156 действуют поясная сумка 6×4, рюкзак 6×6 и автослот формата 9.
+Для ручной новой игры в Editor используйте **Tools → Trash Hunter → Start From Scratch**.
+Форматы 1–8 не поддерживаются по решению владельца. Ниже приведены исторические
+процедуры, в том числе проверки этих форматов и прежней крупной сетки.
+Актуальная проверка укладки выполняется так:
+
+```powershell
+unity command script eval --caller plugin --skill unity-pipeline --project-path 'F:\UnityProjects\Trash-Hunter' --format json -- --file AgentScripts/Verification/VerifyBagFootprints.cs --timeout 45
+& .\AgentScripts\Verification\RunItemRoute.ps1 -Check CheckShapedWaist -RunTimeoutSeconds 75
+& .\AgentScripts\Verification\RunItemRoute.ps1 -Check CheckShapedBackpack -RunTimeoutSeconds 75
+```
+
+[VerifyBagFootprints](../AgentScripts/Verification/VerifyBagFootprints.cs) сверяет
+в том числе контрольные грузы с прежними прямоугольниками в новой сетке.
+[CheckShapedInventory](../AgentScripts/Verification/CheckShapedInventory.cs)
+создаёт изолированный слот формата 9 с молотком и кружкой на основе
+контрольной геометрии двора, управляет HUD виртуальной мышью и клавиатурой,
+продолжает новую Play-сессию и возвращает вещи домой. Runner восстанавливает
+настройки Editor. Кадры и JSON-результаты остаются в `Logs/ItemRoutes/`.
+Общие текущие маршруты `CheckItemRoute` и `CheckPileRoute` используют новую
+сетку. Исторические отдельные `VerifyBagSelection`, `VerifyBagRearrangement`
+и `VerifyInventoryInspection` заменены для C-156 этим прогоном.
+[Отчёт этапа 2](sessions/2026-12-18-shaped-inventory-2.md).
+
 ## Проверка предметов в ItemTest
 
 [ItemTest.unity](../Assets/TrashHunter/Scenes/ItemTest.unity) — площадка

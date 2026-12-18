@@ -43,7 +43,7 @@ namespace TrashHunter
         internal bool Knows(StoryFact fact) => HasRun && (current.story & fact.saveBit) != 0;
         internal bool HasLearnedSkill(string id) => HasRun && Array.IndexOf(current.learnedSkills, id) >= 0;
         internal bool CanVisitSecondYard => Story.CanVisitSecondYard(current);
-        public bool HeldItemRotated { get; set; }
+        public int HeldItemQuarterTurns { get; set; }
         public int Expedition => current.expedition;
         public RunLocation Location => current?.location ?? RunLocation.Search;
         public bool AtHome => Location == RunLocation.Home;
@@ -117,7 +117,7 @@ namespace TrashHunter
             }
         }
 
-        internal SaveSlot OpenSlot(string folder) => new(folder, Validate, catalog);
+        internal SaveSlot OpenSlot(string folder) => new(folder, Validate);
 
         internal bool StartNewRun(SearchPile pile, PlayerPose spawn)
         {
@@ -277,17 +277,18 @@ namespace TrashHunter
 
             var next = current.Copy();
             next.held = id;
-            next.heldRotated = next.world[index].rotated;
+            next.heldQuarterTurns = next.world[index].quarterTurns;
             next.heldInWorld = !next.world[index].packed;
             next.world[index].packed = false;
-            next.world[index].rotated = false;
+            next.world[index].quarterTurns = 0;
             return Publish(next);
         }
 
         internal bool Pack(BagPlacement placement)
         {
             var index = FindWorldItem(HeldItemId);
-            if (index < 0 || catalog.PackageKeys.Contains(HeldItemId) || bag.Check(placement) != BagFit.Fits)
+            if (index < 0 || catalog.PackageKeys.Contains(HeldItemId) || placement.Width <= 0 || placement.Height <= 0 ||
+                bag.Check(catalog[HeldItemId].Definition.Placement(placement.Column, placement.Row, placement.QuarterTurns)) != BagFit.Fits)
                 return false;
 
             var next = current.Copy();
@@ -295,9 +296,9 @@ namespace TrashHunter
             next.world[index].lampOn = false;
             next.world[index].column = placement.Column;
             next.world[index].row = placement.Row;
-            next.world[index].rotated = placement.Rotated;
+            next.world[index].quarterTurns = placement.QuarterTurns;
             next.held = null;
-            next.heldRotated = false;
+            next.heldQuarterTurns = 0;
             next.heldInWorld = false;
             return Publish(next);
         }
@@ -311,13 +312,13 @@ namespace TrashHunter
             var item = current.world[index];
             item.column = placement.Column;
             item.row = placement.Row;
-            item.rotated = placement.Rotated;
+            item.quarterTurns = placement.QuarterTurns;
             if (bag.Check(catalog[id].Definition.Placement(item), id) != BagFit.Fits)
                 return false;
 
             var next = current.Copy();
             next.world[index] = item;
-            next.heldRotated = HeldItemRotated;
+            next.heldQuarterTurns = HeldItemQuarterTurns;
             return Publish(next);
         }
 
@@ -345,12 +346,12 @@ namespace TrashHunter
             next.world[index].position = position;
             next.world[index].rotation = rotation;
             next.world[index].packed = false;
-            next.world[index].rotated = false;
-            next.heldRotated = HeldItemRotated;
+            next.world[index].quarterTurns = 0;
+            next.heldQuarterTurns = HeldItemQuarterTurns;
             if (next.held == next.world[index].key)
             {
                 next.held = null;
-                next.heldRotated = false;
+                next.heldQuarterTurns = 0;
                 next.heldInWorld = false;
             }
             return Publish(next);
@@ -380,7 +381,7 @@ namespace TrashHunter
             next.home = unpacked.ToArray();
             next.world = Array.Empty<WorldItem>();
             next.held = null;
-            next.heldRotated = false;
+            next.heldQuarterTurns = 0;
             next.heldInWorld = false;
             next.location = RunLocation.Home;
             next.secondYard = false;
@@ -594,11 +595,11 @@ namespace TrashHunter
         internal string SaleBlock(HomeItem item) => Story.SaleBlock(current, item.key);
 
         internal bool ReadHeldEvidence(bool reverse) => HasRun && Location == RunLocation.Search &&
-            SaveStoryFact(Story.Evidence(HeldItemId)?.FactOn(reverse), HeldItemRotated);
+            SaveStoryFact(Story.Evidence(HeldItemId)?.FactOn(reverse), HeldItemQuarterTurns);
 
         internal bool ReadStockEvidence(HomeItem item, bool reverse) => HasRun &&
             Location == RunLocation.Trader && TryGetHomeItem(item, out _) &&
-            SaveStoryFact(Story.Evidence(item.key)?.FactOn(reverse), false);
+            SaveStoryFact(Story.Evidence(item.key)?.FactOn(reverse), 0);
 
         internal StoryFact AvailableStockRecording(HomeItem item) =>
             Location == RunLocation.Trader && TryGetHomeItem(item, out var stored) && stored.IsRepaired &&
@@ -607,12 +608,12 @@ namespace TrashHunter
         internal bool TryStudyStockRecording(HomeItem item, out StoryFact recording)
         {
             recording = AvailableStockRecording(item);
-            return SaveStoryFact(recording, false);
+            return SaveStoryFact(recording, 0);
         }
 
         internal bool RecordDialogueFact(DialogueTopic topic) =>
             Location == RunLocation.Trader && topic.IsAvailable(this) &&
-            SaveStoryFact(topic.GrantedFact, false);
+            SaveStoryFact(topic.GrantedFact, 0);
 
         internal bool HasReadTraderLesson(TraderLesson lesson) => (current.readTraderLessons & lesson) != 0;
 
@@ -641,7 +642,7 @@ namespace TrashHunter
             return Publish(next);
         }
 
-        private bool SaveStoryFact(StoryFact fact, bool heldRotated)
+        private bool SaveStoryFact(StoryFact fact, int heldQuarterTurns)
         {
             if (fact == null)
                 return false;
@@ -650,7 +651,7 @@ namespace TrashHunter
 
             var next = current.Copy();
             next.story |= fact.saveBit;
-            next.heldRotated = heldRotated;
+            next.heldQuarterTurns = heldQuarterTurns;
             return Publish(next);
         }
 
@@ -677,7 +678,7 @@ namespace TrashHunter
         internal bool Save()
         {
             var next = current.Copy();
-            next.heldRotated = HeldItemRotated;
+            next.heldQuarterTurns = HeldItemQuarterTurns;
             return Publish(next);
         }
 
@@ -725,7 +726,7 @@ namespace TrashHunter
                 if (item.packed)
                     bag.TryPack(item.key, catalog[item.key].Definition.Placement(item));
             }
-            HeldItemRotated = current.heldRotated;
+            HeldItemQuarterTurns = current.heldQuarterTurns;
         }
 
         private int FindWorldItem(string id) => Array.FindIndex(current.world, item => item.key == id);
@@ -735,7 +736,7 @@ namespace TrashHunter
             if (data.format != RunSnapshot.CurrentFormat || !Guid.TryParseExact(data.runId, "N", out _) ||
                 data.revision <= 0 || data.utcTicks <= 0 || data.utcTicks > DateTime.MaxValue.Ticks ||
                 data.location is not (RunLocation.Search or RunLocation.Home or RunLocation.Trader) ||
-                data.expedition < 1 || data.cash < 0 || data.home == null || data.world == null ||
+                data.heldQuarterTurns is < 0 or > 3 || data.expedition < 1 || data.cash < 0 || data.home == null || data.world == null ||
                 data.pileGeneratorVersion is < 0 or > SearchPile.GeneratorVersion ||
                 !Finite(data.player.position) || !float.IsFinite(data.player.yaw) ||
                 !float.IsFinite(data.player.pitch) || Mathf.Abs(data.player.pitch) > 82f ||
@@ -772,9 +773,9 @@ namespace TrashHunter
 
             var hasHand = !string.IsNullOrEmpty(data.held);
             if (data.location != RunLocation.Search)
-                return data.hasBag && data.world.Length == 0 && !hasHand && !data.heldRotated && !data.heldInWorld;
+                return data.hasBag && data.world.Length == 0 && !hasHand && data.heldQuarterTurns == 0 && !data.heldInWorld;
             if ((!data.hasBag && (hasHand || data.player.inside || data.hasBackpack)) ||
-                (!hasHand && (data.heldRotated || data.heldInWorld)))
+                (!hasHand && (data.heldQuarterTurns != 0 || data.heldInWorld)))
                 return false;
 
             var hasPackages = data.pileGeneratorVersion >= 2;
@@ -786,6 +787,7 @@ namespace TrashHunter
             {
                 var r = item.rotation;
                 if (string.IsNullOrEmpty(item.key) || !catalog.TryGetDefinition(item.key, out var definition) ||
+                    item.quarterTurns is < 0 or > 3 || (!item.packed && item.quarterTurns != 0) ||
                     !keys.Add(item.key) || !Finite(item.position) || !float.IsFinite(Quaternion.Dot(r, r)) ||
                     Mathf.Abs(Quaternion.Dot(r, r) - 1f) > 0.02f || !catalog[item.key].AcceptsBrand(item.brandId) ||
                     !ValidDirt(item.dirt, catalog[item.key]))
@@ -794,7 +796,7 @@ namespace TrashHunter
                 var nested = !string.IsNullOrEmpty(item.package);
                 var heldPackage = isPackage && item.key == data.held;
                 if (isPackage && (item.packed || nested) ||
-                    heldPackage && (!item.opened || !data.heldInWorld || data.heldRotated ||
+                    heldPackage && (!item.opened || !data.heldInWorld || data.heldQuarterTurns != 0 ||
                                     HasPackageContents(data.world, item.key)) ||
                     item.lampOn && (item.key != DeskLamp.Id || item.packed || nested || !data.hasBag) ||
                     item.antennaFolded && (item.key != RetroMobileAntenna.ItemId || nested || !data.hasBag) ||

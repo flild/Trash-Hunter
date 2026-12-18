@@ -44,7 +44,7 @@ namespace TrashHunter
         private SearchItem movingInBag;
         private readonly Dictionary<string, Vector3> drops = new();
         private readonly Dictionary<SearchItem, string> aimLabels = new();
-        private bool moveRotated;
+        private int moveQuarterTurns;
         private bool draggingInBag;
         private bool crossedDragThreshold;
         private Vector2 dragStart;
@@ -853,14 +853,15 @@ namespace TrashHunter
                 if (movingInBag != null)
                     CancelBagMove();
                 else if (hovered != null)
-                    BeginBagMove(hovered, hoveredPlacement.Rotated, false, Vector2Int.zero, pointer);
+                    BeginBagMove(hovered, hoveredPlacement.QuarterTurns, false,
+                        cell - new Vector2Int(hoveredPlacement.Column, hoveredPlacement.Row), pointer);
             }
             else if (left?.wasPressedThisFrame == true && movingInBag == null)
             {
                 if (overHand && held != null)
-                    BeginBagMove(held, state.HeldItemRotated, true, Vector2Int.zero, pointer);
+                    BeginBagMove(held, state.HeldItemQuarterTurns, true, Vector2Int.zero, pointer);
                 else if (hovered != null)
-                    BeginBagMove(hovered, hoveredPlacement.Rotated, true,
+                    BeginBagMove(hovered, hoveredPlacement.QuarterTurns, true,
                         cell - new Vector2Int(hoveredPlacement.Column, hoveredPlacement.Row), pointer);
             }
 
@@ -868,18 +869,16 @@ namespace TrashHunter
             {
                 if (movingInBag != null)
                 {
-                    if (draggingInBag && movingInBag != held)
+                    if (movingInBag != held)
                     {
-                        var size = movingInBag.Placement(0, 0, moveRotated);
-                        grabOffset = moveRotated
-                            ? new Vector2Int(grabOffset.y, size.Width - 1 - grabOffset.x)
-                            : new Vector2Int(size.Height - 1 - grabOffset.y, grabOffset.x);
+                        var size = movingInBag.Placement(0, 0, moveQuarterTurns);
+                        grabOffset = new Vector2Int(size.Height - 1 - grabOffset.y, grabOffset.x);
                     }
-                    moveRotated = !moveRotated;
+                    moveQuarterTurns = (moveQuarterTurns + 1) % 4;
                     crossedDragThreshold = true;
                 }
                 else if (held != null)
-                    state.HeldItemRotated = !state.HeldItemRotated;
+                    state.HeldItemQuarterTurns = (state.HeldItemQuarterTurns + 1) % 4;
             }
 
             var placement = PreviewPlacement(cell, out var fit);
@@ -903,7 +902,7 @@ namespace TrashHunter
                     CancelBagMove();
             }
 
-            hud.Bag.ShowSelection(held, hovered, movingInBag, placement, fit, overGrid, overHand, pointer,
+            hud.Bag.ShowSelection(state.Bag, state.HeldItemQuarterTurns, held, hovered, movingInBag, placement, fit, overGrid, overHand, pointer,
                 draggingInBag, rejectedDrop);
         }
 
@@ -920,10 +919,10 @@ namespace TrashHunter
             return null;
         }
 
-        private void BeginBagMove(SearchItem item, bool rotated, bool drag, Vector2Int offset, Vector2 pointer)
+        private void BeginBagMove(SearchItem item, int quarterTurns, bool drag, Vector2Int offset, Vector2 pointer)
         {
             movingInBag = item;
-            moveRotated = rotated;
+            moveQuarterTurns = quarterTurns;
             draggingInBag = drag;
             crossedDragThreshold = false;
             grabOffset = offset;
@@ -941,7 +940,7 @@ namespace TrashHunter
             }
 
             var anchor = movingInBag == null ? cell : cell - grabOffset;
-            var placement = item.Placement(anchor.x, anchor.y, movingInBag == null ? state.HeldItemRotated : moveRotated);
+            var placement = item.Placement(anchor.x, anchor.y, movingInBag == null ? state.HeldItemQuarterTurns : moveQuarterTurns);
             fit = state.Bag.Check(placement, item == held ? null : item.Id);
             return placement;
         }
@@ -980,7 +979,7 @@ namespace TrashHunter
             {
                 if (state.Bag.TryGetPlacement(item.Id, out var original) &&
                     original.Column == placement.Column && original.Row == placement.Row &&
-                    original.Rotated == placement.Rotated)
+                    original.QuarterTurns == placement.QuarterTurns)
                     return true;
 
                 CaptureWorld();

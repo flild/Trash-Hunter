@@ -81,18 +81,37 @@ Check(new BagInventory(6, 6).Check(new BagPlacement(0, 0, fridge, 1)) == BagFit.
     "Fridge is too long for the backpack");
 Check(new BagInventory(8, 6).TryPack("fridge", new BagPlacement(0, 0, fridge, 1)), "Rotated fridge fits the proposed cart");
 
-// A caller using the old constructor and boolean rotation keeps the old rectangle semantics.
-var legacyBag = new BagInventory();
-var legacyBackpack = new BagInventory(true);
-Check(legacyBag.Width == 3 && legacyBag.Height == 2 && legacyBackpack.Width == 3 && legacyBackpack.Height == 3,
-    "Active legacy grid dimensions");
-var old = new BagPlacement(1, 0, 1, 2, true);
-Check(old.Rotated && old.QuarterTurns == 1 && old.Width == 2 && old.Height == 1 && old.Contains(2, 0),
-    "Boolean rotation is backwards compatible");
-Check(legacyBag.TryPack("old", old) && legacyBag.Check(new BagPlacement(2, 0, 1, 1, false)) == BagFit.Occupied &&
-    legacyBag.Check(new BagPlacement(2, 1, 1, 1, false)) == BagFit.Fits, "Legacy rectangular collisions");
-Check(legacyBag.Check(new BagPlacement(3, 0, 1, 1, false)) == BagFit.Outside &&
-    legacyBag.Check(new BagPlacement(0, 0, 0, 1, false)) == BagFit.Outside, "Legacy invalid placement checks");
+// Live grids use the same scaled rectangle geometry as the catalog.
+var waist = new BagInventory();
+var backpack = new BagInventory(true);
+Check(waist.Width == 6 && waist.Height == 4 && backpack.Width == 6 && backpack.Height == 6,
+    "Active grid dimensions");
+var rectangle = new BagPlacement(2, 0, new BagFootprint(2, 4), 1);
+Check(rectangle.QuarterTurns == 1 && rectangle.Width == 4 && rectangle.Height == 2 && rectangle.Contains(5, 0),
+    "Scaled rectangular rotation");
+Check(waist.TryPack("rectangle", rectangle) && waist.Check(new BagPlacement(4, 0, new BagFootprint(2, 2), 0)) == BagFit.Occupied &&
+    waist.Check(new BagPlacement(4, 2, new BagFootprint(2, 2), 0)) == BagFit.Fits, "Rectangular collisions");
+Check(waist.Check(new BagPlacement(6, 0, new BagFootprint(2, 2), 0)) == BagFit.Outside &&
+    waist.Check(new BagPlacement(0, 0, new BagFootprint(0, 2), 0)) == BagFit.Outside, "Invalid placement checks");
+
+// The two control hauls established in December retain their exact packing
+// under the interim scaled rectangles, before stage-three catalog tuning.
+CheckControlHaul(("toaster-a", 0, 0, 0), ("tv-remote-a", 4, 0, 0),
+    ("portable-cassette-player-a", 0, 4, 1), ("radio-a", 4, 4, 0));
+CheckControlHaul(("pack-a", 0, 0, 0), ("radio-b", 0, 4, 0),
+    ("dial-b", 2, 4, 0), ("fuse-a", 4, 4, 0));
+
+void CheckControlHaul(params (string id, int x, int y, int turns)[] cargo)
+{
+    var inventory = new BagInventory(true);
+    foreach (var item in cargo)
+        Check(inventory.TryPack(item.id, new BagPlacement(item.x, item.y, Footprint(item.id), item.turns)),
+            $"Control haul fits {item.id}");
+    for (var y = 0; y < inventory.Height; y++)
+        for (var x = 0; x < inventory.Width; x++)
+            Check(inventory.Check(new BagPlacement(x, y, new BagFootprint(1, 1), 0)) == BagFit.Occupied,
+                $"Control haul fills ({x}, {y})");
+}
 
 RejectShape();
 RejectShape("##", "#");

@@ -15,12 +15,6 @@ namespace TrashHunter
             public string checksum;
         }
 
-        [Serializable]
-        private sealed class LegacyLocation
-        {
-            public bool atHome = false;
-        }
-
         private sealed class UnsupportedFormat : Exception
         {
             public UnsupportedFormat() : base("Для этого автосохранения нужна другая версия игры.") { }
@@ -30,7 +24,6 @@ namespace TrashHunter
         private readonly string backup;
         private readonly string temporary;
         private readonly Func<RunSnapshot, bool> validate;
-        private readonly LootCatalog catalog;
         private readonly FileStream lease;
         private string savedChecksum;
         private bool usingBackup;
@@ -38,10 +31,9 @@ namespace TrashHunter
 
         public string RecoveryNotice { get; private set; }
 
-        public SaveSlot(string folder, Func<RunSnapshot, bool> validate, LootCatalog catalog)
+        public SaveSlot(string folder, Func<RunSnapshot, bool> validate)
         {
             this.validate = validate;
-            this.catalog = catalog;
             Directory.CreateDirectory(folder);
             primary = Path.Combine(folder, "slot.json");
             backup = Path.Combine(folder, "slot.backup.json");
@@ -185,41 +177,8 @@ namespace TrashHunter
                 if (!string.IsNullOrEmpty(envelope?.payload) && Checksum(envelope.payload) == envelope.checksum)
                 {
                     var snapshot = JsonUtility.FromJson<RunSnapshot>(envelope.payload);
-                    if (snapshot != null && snapshot.format > RunSnapshot.CurrentFormat)
+                    if (snapshot != null && snapshot.format != RunSnapshot.CurrentFormat)
                         throw new UnsupportedFormat();
-                    if (snapshot?.format == 1)
-                    {
-                        snapshot.location = JsonUtility.FromJson<LegacyLocation>(envelope.payload).atHome
-                            ? RunLocation.Home : RunLocation.Search;
-                    }
-                    if (snapshot?.format is 1 or 2)
-                    {
-                        snapshot.hasSold = snapshot.cash > 0;
-                        snapshot.quests = Array.Empty<QuestProgress>();
-                        snapshot.contacts = Array.Empty<string>();
-                    }
-                    if (snapshot?.format is >= 1 and <= 4)
-                        snapshot.hasBackpack = false;
-                    if (snapshot?.format is >= 1 and <= 5)
-                    {
-                        snapshot.secondYard = false;
-                        snapshot.story = 0;
-                    }
-                    if (snapshot?.format is >= 1 and <= 6)
-                        snapshot.learnedSkills = Array.Empty<string>();
-                    if (snapshot?.format is >= 1 and <= 7 && snapshot.world != null && snapshot.home != null)
-                    {
-                        for (var i = 0; i < snapshot.world.Length; i++)
-                            snapshot.world[i].brandId = catalog.DefaultBrandFor(snapshot.world[i].key);
-                        for (var i = 0; i < snapshot.home.Length; i++)
-                            snapshot.home[i].brandId = catalog.DefaultBrandFor(snapshot.home[i].key);
-                        snapshot.format = RunSnapshot.CurrentFormat;
-                    }
-                    if (snapshot != null)
-                    {
-                        snapshot.washerLoad ??= Array.Empty<HomeItem>();
-                        snapshot.homePaint ??= Array.Empty<PaintMark>();
-                    }
                     if (snapshot != null && validate(snapshot))
                     {
                         checksum = envelope.checksum;

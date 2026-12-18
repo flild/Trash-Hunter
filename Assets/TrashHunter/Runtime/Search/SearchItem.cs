@@ -130,11 +130,8 @@ namespace TrashHunter
             }
         }
 
-        public BagPlacement Placement(int column, int row, bool rotated)
-        {
-            var size = Definition.Size;
-            return new BagPlacement(column, row, size.x, size.y, rotated);
-        }
+        public BagPlacement Placement(int column, int row, int quarterTurns) =>
+            Definition.Placement(column, row, quarterTurns);
 
         internal void CacheLayout() =>
             firstPose = new WorldItem { key = Id, position = transform.position, rotation = transform.rotation };

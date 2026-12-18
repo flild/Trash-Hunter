@@ -107,7 +107,7 @@ namespace TrashHunter
                 return false;
 
             var next = state.Snapshot.Copy();
-            next.heldRotated = state.HeldItemRotated;
+            next.heldQuarterTurns = state.HeldItemQuarterTurns;
             return ApplyFact(next, QuestAction.Inspect, item) && state.Publish(next);
         }
 
