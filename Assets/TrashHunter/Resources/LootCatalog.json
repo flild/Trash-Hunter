@@ -189,7 +189,8 @@
       "specialistSaleValue": 44,
       "specialistCondition": "Патрон снова вращается.",
       "condition": "Патрон заклинило.",
-      "size": { "x": 2, "y": 2 }
+      "size": { "x": 2, "y": 2 },
+      "packingShape": ["####", "####", ".#..", "##.."]
     },
     {
       "id": "portable-cassette-player-a",
@@ -544,7 +545,8 @@
       "tier": 1,
       "conditionDiscount": 0,
       "condition": "",
-      "size": { "x": 1, "y": 2 }
+      "size": { "x": 1, "y": 2 },
+      "packingShape": ["###", ".#.", ".#.", ".#."]
     },
     {
       "id": "fridge-a",

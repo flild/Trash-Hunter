@@ -31,6 +31,7 @@ namespace TrashHunter
             public string condition;
             public int introducedInStoryPile;
             public Vector2Int size;
+            public string[] packingShape;
             public Vector3 inspectionEuler;
             public bool legacyLayoutOnly;
             public bool optionalLayout;
@@ -39,15 +40,29 @@ namespace TrashHunter
             public string[] contents = Array.Empty<string>();
 
             private Model model;
+            private BagFootprint? packingFootprint;
 
             public string DefaultBrandId => string.IsNullOrEmpty(brandId) ? model.ReferenceBrandId : brandId;
             public string ModelCode => model.code;
             public int ReferenceValue => model.baseValue;
-            public LootDefinition Definition => new(name, tier, ReferenceValue, conditionDiscount, condition, size);
+            public LootDefinition Definition => new(name, tier, ReferenceValue, conditionDiscount, condition, size, packingFootprint);
 
             internal void Bind(Model sharedModel)
             {
                 model = sharedModel;
+                if (packingShape != null)
+                {
+                    if (size.x <= 0 || size.y <= 0)
+                        throw new InvalidOperationException($"Loot '{id}' cannot have a packing shape without a carry size.");
+                    try
+                    {
+                        packingFootprint = new BagFootprint(packingShape);
+                    }
+                    catch (ArgumentException exception)
+                    {
+                        throw new InvalidOperationException($"Invalid packing shape on loot '{id}'.", exception);
+                    }
+                }
                 if (!AcceptsBrand(DefaultBrandId) || fixedBrand && string.IsNullOrEmpty(DefaultBrandId))
                     throw new InvalidOperationException($"Invalid default brand on loot '{id}'.");
                 if (specialistSaleValue < 0 || specialistSaleValue > ReferenceValue)

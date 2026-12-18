@@ -171,8 +171,10 @@ namespace TrashHunter
         public int Price { get; }
         public string Condition { get; }
         public Vector2Int Size { get; }
+        public BagFootprint PackingFootprint { get; }
 
-        public LootDefinition(string name, int tier, int baseValue, int conditionDiscount, string condition, Vector2Int size)
+        public LootDefinition(string name, int tier, int baseValue, int conditionDiscount, string condition, Vector2Int size,
+            BagFootprint? packingFootprint = null)
         {
             Name = name;
             Tier = tier;
@@ -180,6 +182,8 @@ namespace TrashHunter
             Price = Mathf.Max(0, baseValue - conditionDiscount);
             Condition = condition;
             Size = size;
+            PackingFootprint = packingFootprint ?? new BagFootprint(
+                size.x * BagInventory.CellSubdivision, size.y * BagInventory.CellSubdivision);
         }
 
         public BagPlacement Placement(WorldItem item) => new(item.column, item.row, Size.x, Size.y, item.rotated);
