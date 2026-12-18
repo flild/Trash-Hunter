@@ -39,10 +39,20 @@ namespace TrashHunter
             public int[] tiers, forms, condition, dirt;
         }
 
+        [Serializable] internal sealed class EventRule
+        {
+            public string id, smallProfile, largeProfile;
+            public int weight;
+            [NonSerialized] internal ExpeditionEvent kind;
+            [NonSerialized] internal Profile small, large;
+        }
+
         public Stage[] stages;
         public Profile[] profiles;
         public Group[] groups;
         public string[] damaged, worn;
+        public int ordinaryEventWeight, leadChancePercent;
+        public EventRule[] events;
 
         internal static PileRules Load(StoryCatalog story, LootCatalog catalog) =>
             Parse(Resources.Load<TextAsset>("PileGeneration")?.text, story, catalog);
@@ -98,6 +108,18 @@ namespace TrashHunter
             }
             var initial = rules.stages[0];
             if (initial.fromExpedition > 1 || initial.facts != 0 || initial.requiresSale) throw Invalid(initial.id);
+            if (rules.ordinaryEventWeight is < 1 or > 10000 || rules.leadChancePercent is < 0 or > 100 ||
+                rules.events == null || rules.events.Length != Enum.GetValues(typeof(ExpeditionEvent)).Length - 1)
+                throw Invalid("events");
+            var eventIds = new HashSet<ExpeditionEvent>();
+            foreach (var item in rules.events)
+            {
+                if (item == null || !Enum.TryParse(item.id, out item.kind) || item.kind == ExpeditionEvent.None ||
+                    !Enum.IsDefined(typeof(ExpeditionEvent), item.kind) || !eventIds.Add(item.kind) ||
+                    item.weight is < 0 or > 10000 || string.IsNullOrEmpty(item.smallProfile) ||
+                    string.IsNullOrEmpty(item.largeProfile) || !profiles.TryGetValue(item.smallProfile, out item.small) ||
+                    !profiles.TryGetValue(item.largeProfile, out item.large)) throw Invalid("events");
+            }
             return rules;
         }
 
@@ -106,8 +128,27 @@ namespace TrashHunter
 
         private static InvalidDataException Invalid(string field) => new($"PileGeneration.json: {field}");
 
-        internal Stage Resolve(RunSnapshot run) => stages.Last(stage => run.expedition >= stage.fromExpedition &&
-            (!stage.requiresSale || run.hasSold) && (run.story & stage.facts) == stage.facts);
+        internal Stage Resolve(RunSnapshot run)
+        {
+            var stage = stages.Last(candidate => run.expedition >= candidate.fromExpedition &&
+                (!candidate.requiresSale || run.hasSold) && (run.story & candidate.facts) == candidate.facts);
+            if (run.pileEvent == ExpeditionEvent.None) return stage;
+            var selected = events.Single(item => item.kind == run.pileEvent);
+            return new Stage { id = stage.id, chances = stage.chances, modelWeights = stage.modelWeights,
+                settings = stage.settings.parcel ? selected.large : selected.small };
+        }
+
+        internal ExpeditionEvent RollEvent(int seed, int expedition, SearchYard yard)
+        {
+            if (expedition == 1) return ExpeditionEvent.None;
+            var random = new Random(unchecked(seed ^ (0x4D2B7931 + (int)yard * 104729)));
+            var roll = random.Next(ordinaryEventWeight + events.Sum(item => item.weight));
+            if (roll < ordinaryEventWeight) return ExpeditionEvent.None;
+            roll -= ordinaryEventWeight;
+            foreach (var item in events)
+                if ((roll -= item.weight) < 0) return item.kind;
+            throw Invalid("events");
+        }
 
         internal int Condition(LootCatalog.Entry entry) => damaged.Contains(entry.id) ? 2 :
             entry.conditionDiscount != 0 || worn.Contains(entry.id) ? 1 : 0;

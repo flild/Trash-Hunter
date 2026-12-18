@@ -23,9 +23,10 @@
 
 [Очередь и критерии GP](relay/gameplay/PLAN.md) · [Передача](relay/gameplay/HANDOFF.md).
 [GP-010](sessions/2026-12-12-gp010-piles.md) и
-[GP-020](sessions/2026-12-12-gp020-physical-search.md) и
-[GP-030](sessions/2026-12-18-gp030-residential-yard.md) выполнены.
-Следующий этап — **GP-040**, события на вылазках. Части I–III идут по порядку.
+[GP-020](sessions/2026-12-12-gp020-physical-search.md),
+[GP-030](sessions/2026-12-18-gp030-residential-yard.md) и
+[GP-040](sessions/2026-12-18-gp040-expedition-events.md) выполнены.
+Следующий этап — **GP-050**, тачка. Части I–III идут по порядку.
 
 - GP-010–050 — генерация, физический поиск, жилой двор, события и тачка.
 - GP-060–100 — вступление, припасы, здоровье, магазин, календарь и долг.

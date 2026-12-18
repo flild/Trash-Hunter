@@ -10,7 +10,7 @@ namespace TrashHunter
     internal sealed class SearchPile
     {
         public const int ProfileVersion = 41;
-        public const int GeneratorVersion = 42;
+        public const int GeneratorVersion = 43;
         private const float Gap = .012f;
         private readonly Dictionary<string, SearchItem> views;
         private readonly Dictionary<string, Vector3> sizes;

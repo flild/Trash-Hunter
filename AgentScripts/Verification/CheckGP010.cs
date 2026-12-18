@@ -25,6 +25,104 @@ public static class CheckGP010
     public static string Inspect() => InspectYards(false);
     public static string InspectAllYards() => InspectYards(true);
 
+    public static string InspectEvents()
+    {
+        if (EditorApplication.isPlayingOrWillChangePlaymode) throw new InvalidOperationException("Stop Play first");
+        var loot = Call(Runtime("LootCatalog"), "Load");
+        var story = Call(Runtime("StoryCatalog"), "Load", loot);
+        var rules = Call(Runtime("PileRules"), "Load", story, loot);
+        using var state = (GameState)Activator.CreateInstance(typeof(GameState), Members, null,
+            new[] { loot, Call(Runtime("QuestCatalog"), "Load", loot), story }, null);
+        var kindType = Runtime("ExpeditionEvent");
+        var yardType = Runtime("SearchYard");
+        var signatures = new Dictionary<(int Progress, int Kind, int Seed), string>();
+        var log = new List<string>();
+        var fixture = JObject.Parse(File.ReadAllText("AgentScripts/Fixtures/gp010-ContainerSearch.json"));
+        foreach (var (name, yard) in new[] { ("ContainerSearch", 0), ("SecondYard", 1), ("ResidentialYard", 2) })
+        {
+            var scene = SceneManager.GetSceneByName(name);
+            var loaded = scene.isLoaded;
+            if (!loaded) scene = EditorSceneManager.OpenScene($"Assets/TrashHunter/Scenes/{name}.unity", OpenSceneMode.Additive);
+            try
+            {
+                var session = scene.GetRootGameObjects().SelectMany(g => g.GetComponentsInChildren<SearchSession>(true)).Single();
+                foreach (var item in (SearchItem[])Get(session, "items")) Call(item, "CacheLayout");
+                Set(session, "searchPrepared", false);
+                Set(session, "pile", null);
+                var pile = Call(session, "PreparePile", loot);
+                var run = JsonUtility.FromJson((string)fixture["payload"], Runtime("RunSnapshot"));
+                if (!(bool)Call(state, "Validate", run)) throw new Exception("Pre-event format 9 invalid");
+                Set(run, "pileGeneratorVersion", 43);
+                Set(run, "secondYard", yard == 1);
+                Set(run, "residentialYard", yard == 2);
+                Set(run, "hasResidentialAccess", yard == 2);
+                Set(run, "hasSold", true);
+                var occurrence = new int[4];
+                for (int n = 1; n <= 3000; n++)
+                {
+                    int seed = unchecked(n * 1597334677);
+                    var target = Enum.ToObject(yardType, yard);
+                    if (Convert.ToInt32(Call(rules, "RollEvent", seed, 1, target)) != 0)
+                        throw new Exception("Training visit got an event");
+                    occurrence[Convert.ToInt32(Call(rules, "RollEvent", seed, 3, target))]++;
+                }
+                if (occurrence.Any(count => count == 0)) throw new Exception("Missing event outcome");
+                log.Add($"{name} event weights sample {Histogram(occurrence)}");
+                foreach (var progress in new[] { 0, 7, 31 })
+                {
+                    var totals = new int[4, 4];
+                    Set(run, "story", progress);
+                    foreach (var kind in Enumerable.Range(0, 4))
+                    {
+                        Set(run, "pileEvent", Enum.ToObject(kindType, kind));
+                        var attempts = new int[4];
+                        for (var n = 1; n <= 100; n++)
+                        {
+                            var seed = unchecked(n * 1597334677);
+                            Set(run, "pileSeed", seed);
+                            var quest = yard == 0 ? "turntable-rp07" : null;
+                            var evidence = yard == 0 ? "home-tag" : yard == 1 ? "batch-recorder" : null;
+                            Array Generate() => (Array)Call(pile, "Generate", run, rules, quest, evidence, -1);
+                            var world = Generate();
+                            Set(run, "world", world);
+                            if (!(bool)Call(state, "Validate", run)) throw new Exception($"Invalid {name}/{progress}/{kind}/{n}");
+                            if (n <= 5)
+                            {
+                                var before = JsonUtility.ToJson(run);
+                                Set(run, "world", Generate());
+                                if (before != JsonUtility.ToJson(run)) throw new Exception("Event reroll changed the manifest");
+                            }
+                            var ids = world.Cast<object>().Select(Id).ToHashSet();
+                            if (quest != null && !ids.Contains(quest) || evidence != null && !ids.Contains(evidence))
+                                throw new Exception("Event displaced a required item");
+                            var goods = world.Cast<object>().Where(item => Id(item) is not ("crate-a" or "cabinet-a" or
+                                "sack-a" or "parcel-a" or "turntable-rp07" or "home-tag" or "batch-recorder")).ToArray();
+                            int count = kind == 3 ? 6 : progress == 0 ? 10 : 12;
+                            if (goods.Length != count || (int)Get(run, "goodsCount") != count)
+                                throw new Exception("Event count differs from the profile");
+                            foreach (var item in goods)
+                                totals[kind, (int)Call(rules, "Category", Get(Entry(loot, Id(item)), "modelId"))]++;
+                            var signature = string.Join(",", goods.OrderBy(Id).Select(item =>
+                                $"{Id(item)}:{Get(item,"brandId")}:{Get(item,"dirt")}:{Get(item,"package")}"));
+                            var key = (progress, kind, n);
+                            if (yard != 0 && signatures[key] != signature) throw new Exception("Event assortment depends on yard");
+                            signatures[key] = signature;
+                            attempts[(int)pile.GetType().GetProperty("Attempts", Members).GetValue(pile) - 1]++;
+                        }
+                        log.Add($"{name} progress {progress} {Enum.ToObject(kindType,kind)}: groups " +
+                            $"{Histogram(Enumerable.Range(0,4).Select(group => totals[kind,group]).ToArray())}; attempts {Histogram(attempts)}");
+                    }
+                    if (totals[1, 1] <= totals[0, 1] || totals[2, 0] <= totals[0, 0])
+                        throw new Exception("Event did not increase its target category");
+                }
+                Set(run, "pileGeneratorVersion", 42);
+                if ((bool)Call(state, "Validate", run)) throw new Exception("Old generator accepted an event");
+            }
+            finally { if (!loaded) EditorSceneManager.CloseScene(scene, true); }
+        }
+        return string.Join("\n", log);
+    }
+
     private static string InspectYards(bool includeResidential)
     {
         if (EditorApplication.isPlayingOrWillChangePlaymode) throw new InvalidOperationException("Stop Play first");

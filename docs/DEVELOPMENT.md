@@ -41,6 +41,28 @@ unity command editor status --caller plugin --skill unity-pipeline --project-pat
 unity command script run --caller plugin --skill unity-pipeline --project-path $projectPath --format json -- --file AgentScripts/Diagnostics/SetupCheck.cs --entry SetupCheck.Inspect
 ```
 
+## Проверка событий на вылазках
+
+С GP-040 генератор v43 сохраняет событие и наводку в автослоте 9.
+[Правила](design/LOOT_GENERATION.md#события-на-вылазках-gp-040).
+В Edit Mode `InspectEvents` сравнивает обычные партии и все события на
+трёх рубежах прохождения во всех дворах. В Play Mode изолированные
+маршруты проверяют обычную поездку, событие с наводкой, неожиданные
+события, отказ записи, продолжение и расходование наводки.
+
+```powershell
+unity command script run --caller plugin --skill unity-pipeline --project-path 'F:\UnityProjects\Trash-Hunter' --format json -- --file AgentScripts/Verification/CheckGP010.cs --entry CheckGP010.InspectEvents --timeout 120
+& .\AgentScripts\Verification\RunItemRoute.ps1 -Check CheckGP040Move -RunTimeoutSeconds 160
+& .\AgentScripts\Verification\RunItemRoute.ps1 -Check CheckGP040Workshop -RunTimeoutSeconds 160
+& .\AgentScripts\Verification\RunItemRoute.ps1 -Check CheckGP040PickedOver -RunTimeoutSeconds 160
+& .\AgentScripts\Verification\RunItemRoute.ps1 -Check CheckGP040Lead -RunTimeoutSeconds 160
+```
+
+Маршруты подбирают воспроизводимые ID прохождения с нужными результатами
+розыгрыша, затем используют обычное создание вылазки. Регрессии GP-010,
+GP-020 и GP-030, которым нужна исходная партия, выбирают контрольный ID
+с обычным событием. Слоты и результаты runner остаются в `Logs/ItemRoutes/`.
+
 ## Проверка фигурной укладки
 
 С C-156 действуют поясная сумка 6×4, рюкзак 6×6 и автослот формата 9.

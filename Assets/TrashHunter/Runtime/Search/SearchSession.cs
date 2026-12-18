@@ -160,9 +160,12 @@ namespace TrashHunter
                 SearchYard.Residential => strings.Get("yard.residential"),
                 _ => string.Format(strings.Get("continue.expedition"), state.Expedition)
             };
-            ShowOverlay(strings.Get("continue.title"), summary, string.Empty,
+            ShowOverlay(strings.Get("continue.title"), summary, EventLabel,
                 strings.Get("continue.actions"), state.RecoveryNotice);
         }
+
+        private string EventLabel => state.Snapshot.pileEvent == ExpeditionEvent.None
+            ? string.Empty : strings.Get("event." + state.Snapshot.pileEvent);
 
         private SearchPile Pile() =>
             pile ??= new SearchPile(items, containerFloor);
@@ -464,6 +467,7 @@ namespace TrashHunter
                 action = nearby;
                 nearby = string.Empty;
             }
+            if (nearby.Length == 0) nearby = EventLabel;
             var controlsKey = "search.controlsWithBag";
             if (held != null)
                 controlsKey = held.IsPackage
@@ -764,7 +768,7 @@ namespace TrashHunter
             EndInspection();
             mode = Mode.Pause;
             var actions = $"{strings.Get("pause.actions")}\n{strings.Get("journal.open")}";
-            ShowOverlay(strings.Get("pause.title"), string.Empty,
+            ShowOverlay(strings.Get("pause.title"), EventLabel,
                 strings.Get("pause.expedition"), actions, state.Error, state.Error != null);
         }
 

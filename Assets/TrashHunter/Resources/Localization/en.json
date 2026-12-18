@@ -1,5 +1,14 @@
 {
   "entries": [
+    {"key": "event.Move", "value": "Moving out"},
+    {"key": "event.WorkshopClosed", "value": "Workshop closure"},
+    {"key": "event.PickedOver", "value": "Partly picked-over pile"},
+    {"key": "event.yard.service", "value": "Regular yard"},
+    {"key": "event.lead.question", "value": "Any news from the yards?"},
+    {"key": "event.lead.summary", "value": "{0}: {1}"},
+    {"key": "event.lead.none", "value": "Haven't heard anything new yet."},
+    {"key": "event.lead.expiry", "value": "This is for your next trip. Things will change after that."},
+    {"key": "event.lead.saveFailed", "value": "Couldn't save the reply. Ask again."},
     {"key": "dialogue.trader.end", "value": "Esc   End conversation"},
     {"key": "dialogue.trader.back", "value": "Esc   Back to topics"},
     {"key": "dialogue.trader.keys", "value": "↑ / ↓   Select     Enter   Open"},

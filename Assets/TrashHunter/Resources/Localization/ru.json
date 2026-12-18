@@ -1,5 +1,14 @@
 {
   "entries": [
+    {"key": "event.Move", "value": "Переезд"},
+    {"key": "event.WorkshopClosed", "value": "Закрытие мастерской"},
+    {"key": "event.PickedOver", "value": "Куча уже частично разобрана"},
+    {"key": "event.yard.service", "value": "Обычный двор"},
+    {"key": "event.lead.question", "value": "Есть новости со дворов?"},
+    {"key": "event.lead.summary", "value": "{0}: {1}"},
+    {"key": "event.lead.none", "value": "Пока ничего нового не слышал."},
+    {"key": "event.lead.expiry", "value": "Это на следующую вылазку. После поездки обстановка изменится."},
+    {"key": "event.lead.saveFailed", "value": "Не удалось сохранить ответ. Спросите ещё раз."},
     {"key": "dialogue.trader.end", "value": "Esc   Закончить разговор"},
     {"key": "dialogue.trader.back", "value": "Esc   К темам"},
     {"key": "dialogue.trader.keys", "value": "↑ / ↓   Выбор     Enter   Открыть"},

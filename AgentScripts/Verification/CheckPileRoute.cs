@@ -84,6 +84,38 @@ public static class CheckGP030Workshop
     public static void Restore() => CheckPileRoute.Restore();
 }
 
+public static class CheckGP040Move
+{
+    public static object PrepareRoute() => CheckPileRoute.Prepare("ContainerSearch");
+    public static Task<object> RunRoute() => CheckPileRoute.Run("route", eventKind: 1);
+    public static Task<object> RunResume() => CheckPileRoute.Run("resume", eventKind: 1);
+    public static void Restore() => CheckPileRoute.Restore();
+}
+
+public static class CheckGP040Workshop
+{
+    public static object PrepareRoute() => CheckPileRoute.Prepare("ContainerSearch");
+    public static Task<object> RunRoute() => CheckPileRoute.Run("route", eventKind: 2);
+    public static Task<object> RunResume() => CheckPileRoute.Run("resume", eventKind: 2);
+    public static void Restore() => CheckPileRoute.Restore();
+}
+
+public static class CheckGP040PickedOver
+{
+    public static object PrepareRoute() => CheckPileRoute.Prepare("ContainerSearch");
+    public static Task<object> RunRoute() => CheckPileRoute.Run("route", eventKind: 3);
+    public static Task<object> RunResume() => CheckPileRoute.Run("resume", eventKind: 3);
+    public static void Restore() => CheckPileRoute.Restore();
+}
+
+public static class CheckGP040Lead
+{
+    public static object PrepareRoute() => CheckPileRoute.Prepare("ContainerSearch");
+    public static Task<object> RunRoute() => CheckPileRoute.Run("route", eventKind: 1, leadOnly: true);
+    public static Task<object> RunResume() => CheckPileRoute.Run("resume", eventKind: 1, leadOnly: true);
+    public static void Restore() => CheckPileRoute.Restore();
+}
+
 public static class CheckITM410
 {
     public static object PrepareRoute() => CheckPileRoute.Prepare("SecondYard");
@@ -155,7 +187,7 @@ internal static class CheckPileRoute
 
     public static async Task<object> Run(string phase, bool training = false, bool physical = false, bool english = false,
         bool shoeBox = false, bool fuseBox = false, bool cameraPan = false, bool itemTest = false,
-        bool residential = false, bool legacyWorkshop = false)
+        bool residential = false, bool legacyWorkshop = false, int eventKind = 0, bool leadOnly = false)
     {
         var folder = Environment.GetEnvironmentVariable(SaveDir);
         if (!Application.isPlaying || folder == null || !folder.StartsWith(Path.GetFullPath("Logs/ItemRoutes/GP010-"), StringComparison.OrdinalIgnoreCase))
@@ -187,6 +219,26 @@ internal static class CheckPileRoute
             started = Time.frameCount;
             Check(isolatedDevices.All(device => !device.enabled) && keyboard.enabled && mouse.enabled,
                 $"Virtual input is enabled and {isolatedDevices.Length} existing keyboard/mouse devices are muted in Input System.");
+
+            if (leadOnly && phase == "resume")
+            {
+                var home = await WaitSettlement("Home");
+                var homeState = (GameState)Field(home,"state");
+                var pending = Read(slot);
+                Check(homeState.AtHome && (int)pending["eventLead"] == 1 && (int)pending["eventLeadYard"] == 1 &&
+                    (bool)pending["eventLeadChecked"], "Cold resume retained the next-trip workshop hint");
+                await Tap(Key.Enter);
+                await Frames();
+                Check(Object.FindAnyObjectByType<SearchHud>().GetComponentsInChildren<UnityEngine.UI.Text>()
+                    .Any(label => label.text.Contains("Двор мастерских: Переезд")), "Home shows the saved direction and event");
+                await Tap(Key.E);
+                var regular = await SearchReady();
+                var departed = Read(slot);
+                Check(regular.gameObject.scene.name == "ContainerSearch" && (int)departed["pileEvent"] == 0 &&
+                    (int)departed["eventLead"] == 0 && !(bool)departed["eventLeadChecked"],
+                    "Travelling elsewhere expires the hint and does not apply its event to the wrong yard");
+                return Report();
+            }
 
             var session = await SearchReady();
             var state = (GameState)Field(session, "state");
@@ -295,6 +347,11 @@ internal static class CheckPileRoute
                 await VerifyResidential();
                 return Report();
             }
+            if (eventKind != 0)
+            {
+                await VerifyEvent();
+                return Report();
+            }
             if (cameraPan)
             {
                 await VerifyWorkshopCamera();
@@ -354,13 +411,14 @@ internal static class CheckPileRoute
             flags["hasSold"] = true;
             flags["story"] = second ? 7 : 0;
             flags["quests"] = new JArray(new JObject {["id"]="trader-turntable",["step"]="show-turntable",["acceptedExpedition"]=1});
+            flags["runId"] = ChooseOrdinaryRun(state, (string)flags["runId"], (state.Expedition + 1, second ? 1 : 0));
             JsonUtility.FromJsonOverwrite(flags.ToString(Formatting.None),run);
             await Tap(second?Key.V:Key.E);
             session = await SearchReady();
             player = (SearchPlayer)Field(session,"player");
             items = ((SearchItem[])Field(session,"items")).ToDictionary(i=>i.Id);
             saved = Read(slot);
-            Check((int)saved["pileGeneratorVersion"]==42 && (bool)saved["secondYard"]==second &&
+            Check((int)saved["pileGeneratorVersion"]==43 && (bool)saved["secondYard"]==second &&
                 (int)saved["goodsCount"]==(second?12:10), $"New {saved["pileStage"]} pile, seed {saved["pileSeed"]}");
             player.Place((Transform)Field(session,"outside"));
             await Frames();
@@ -463,6 +521,134 @@ internal static class CheckPileRoute
                 await Frames();
             }
 
+            async Task VerifyEvent()
+            {
+                var yard = eventKind == 1 ? 1 : eventKind == 2 ? 0 : 2;
+                var yardName = yard == 1 ? "SecondYard" : yard == 2 ? "ResidentialYard" : "ContainerSearch";
+                var eventName = eventKind == 1 ? "Переезд" : eventKind == 2 ? "Закрытие мастерской" : "Куча уже частично разобрана";
+                if (phase == "resume")
+                {
+                    Check(session.gameObject.scene.name == yardName && (int)saved["pileEvent"] == eventKind &&
+                        (int)saved["eventLead"] == 0 && !(bool)saved["eventLeadChecked"], "Cold resume retains the event and consumes the hint");
+                    Check((int)saved["goodsCount"] == (eventKind == 3 ? 6 : yard == 1 ? 12 : 10) &&
+                        state.Bag.Count == 1, "Saved event count and cargo restored");
+                    Check(rows.Single(row => (string)row["key"] == "sack-a")["opened"].Value<bool>() &&
+                        rows.All(row => (string)row["package"] != "sack-a"), "Opened sack remains empty");
+                    await Frames();
+                    await Tap(Key.Escape);
+                    Check(VisibleText(eventName), "Pause shows saved event name");
+                    await Tap(Key.Escape);
+                    var cargo = rows.Single(row => (bool)row["packed"])["key"].Value<string>();
+                    var trip = state.Expedition;
+                    player.Place((Transform)Field(session,"outside"));
+                    await ReturnHome();
+                    Check(state.AtHome && (int)Read(slot)["pileEvent"] == 0 &&
+                        state.Home.Count(item => item.key == cargo && item.expedition == trip) == 1,
+                        "Returning home clears the visit and delivers the cargo once");
+                    return;
+                }
+
+                player.Place((Transform)Field(session,"outside"));
+                await ReturnHome();
+                var current = Field(state,"current");
+                var flags = JObject.Parse(JsonUtility.ToJson(current));
+                flags["hasSold"] = true;
+                flags["story"] = yard == 0 ? 0 : 7;
+                flags["hasResidentialAccess"] = yard == 2;
+                flags["quests"] = new JArray(new JObject { ["id"]="trader-turntable",["step"]="show-turntable",["acceptedExpedition"]=1 });
+                // Choose a deterministic fixture with an ordinary first visit and a matching event on the following one.
+                flags["runId"] = ChooseEventRun(state, state.Expedition, yard, eventKind);
+                JsonUtility.FromJsonOverwrite(flags.ToString(Formatting.None),current);
+                await Tap(Key.E);
+                session = await SearchReady();
+                player = (SearchPlayer)Field(session,"player");
+                Check((int)Read(slot)["pileEvent"] == 0 && (int)Read(slot)["goodsCount"] == (yard == 0 ? 10 : 12),
+                    "Normal visit uses the current progress profile");
+                player.Place((Transform)Field(session,"outside"));
+                await ReturnHome();
+
+                if (eventKind == 1)
+                {
+                    await Tap(Key.T);
+                    await WaitSettlement("Trader");
+                    var before = File.ReadAllText(slot);
+                    await Tap(Key.F);
+                    using (new FileStream(Path.Combine(folder,"slot.pending"), FileMode.Create, FileAccess.Write, FileShare.None))
+                        await SelectLeadTopic();
+                    Check(File.ReadAllText(slot) == before && VisibleText("Не удалось сохранить ответ"), "Failed hint write leaves the previous slot");
+                    await Tap(Key.Escape);
+                    await SelectLeadTopic();
+                    Check(VisibleText("Двор мастерских: Переезд") && VisibleText("на следующую вылазку") &&
+                        (int)Read(slot)["eventLead"] == 1 && (int)Read(slot)["eventLeadYard"] == 1,
+                        "Trader reports the upcoming event in a specific accessible yard and saves it");
+                    var hint = File.ReadAllText(slot);
+                    await Tap(Key.Escape);
+                    await SelectLeadTopic();
+                    Check(File.ReadAllText(slot) == hint && VisibleText("Двор мастерских: Переезд"), "Repeated question cannot reroll the hint");
+                    await Tap(Key.Escape);
+                    await Tap(Key.Escape);
+                    await Tap(Key.E);
+                    await WaitSettlement("Home");
+                    Check(VisibleText("Двор мастерских: Переезд"), "Home retains the direction before departure");
+                    if (leadOnly) return;
+                    before = File.ReadAllText(slot);
+                    using (new FileStream(Path.Combine(folder,"slot.pending"), FileMode.Create, FileAccess.Write, FileShare.None))
+                    {
+                        await Tap(Key.V);
+                        await WaitSettlement("Home");
+                        await Frames(15);
+                        Check(state.AtHome && File.ReadAllText(slot) == before, "Failed departure retains the saved hint");
+                    }
+                }
+
+                await Tap(yard == 1 ? Key.V : yard == 2 ? Key.N : Key.E);
+                session = await SearchReady();
+                player = (SearchPlayer)Field(session,"player");
+                items = ((SearchItem[])Field(session,"items")).ToDictionary(item => item.Id);
+                var manifest = Read(slot);
+                Check(session.gameObject.scene.name == yardName && (int)manifest["pileGeneratorVersion"] == 43 &&
+                    (int)manifest["pileEvent"] == eventKind && (int)manifest["eventLead"] == 0 && !(bool)manifest["eventLeadChecked"],
+                    "Correct event and yard committed with the manifest, pending hint cleared");
+                Check((int)manifest["goodsCount"] == (eventKind == 3 ? 6 : yard == 1 ? 12 : 10) &&
+                    (bool)manifest["hasParcel"] == (yard == 1), "Event uses the expected goods and packaging counts");
+                player.Place((Transform)Field(session,"outside"));
+                await Frames();
+                if (Cursor.lockState != CursorLockMode.Locked) await Click(1);
+                await Tap(Key.E);
+                Check(player.transform.position.z > .5f, "Event pile is accessible from the rim");
+                await Frames(45);
+                await Tap(Key.Escape);
+                Check(VisibleText(eventName), "Event label is shown in the pause view");
+                await Tap(Key.Escape);
+                await Aim("sack-a");
+                await Click(1);
+                await Frames(20);
+                Check(Read(slot)["world"].All(row => (string)row["package"] != "sack-a"), "Event sack opens and spills once");
+                if (yard == 1) await Pack("batch-recorder",0,0);
+                else if (yard == 0)
+                {
+                    await Aim("home-tag");
+                    await Pack("turntable-rp07",0,0);
+                }
+                else
+                {
+                    var candidate = Read(slot)["world"].Where(row => string.IsNullOrEmpty((string)row["package"]) &&
+                        (string)row["key"] is not ("sack-a" or "crate-a" or "cabinet-a"))
+                        .Select(row => items[(string)row["key"]]).First(item => item.Placement(0,0,0).Width *
+                            item.Placement(0,0,0).Height <= 8 && FindAim(player.ViewCamera.transform.position,item.GetComponent<Collider>()).HasValue);
+                    await Pack(candidate.Id,0,0);
+                }
+                Check(state.Bag.Count == 1 && state.Error == null, "A find can be taken from the event pile and saved");
+            }
+
+            async Task SelectLeadTopic()
+            {
+                var button = Object.FindAnyObjectByType<SearchHud>().GetComponentsInChildren<UnityEngine.UI.Button>()
+                    .Single(item => item.GetComponentInChildren<UnityEngine.UI.Text>()?.text == "Есть новости со дворов?");
+                UnityEngine.EventSystems.EventSystem.current.SetSelectedGameObject(button.gameObject);
+                await Tap(Key.Enter);
+            }
+
             async Task VerifyResidential()
             {
                 if (phase == "route")
@@ -489,6 +675,8 @@ internal static class CheckPileRoute
                     progression["cash"] = 500;
                     progression["hasSold"] = true;
                     progression["story"] = 7;
+                    progression["runId"] = ChooseOrdinaryRun(state, (string)progression["runId"],
+                        (state.Expedition + 1, 1), (state.Expedition + 2, 2));
                     JsonUtility.FromJsonOverwrite(progression.ToString(Formatting.None), current);
                     await Tap(Key.F5);
                     await Tap(Key.V);
@@ -515,7 +703,7 @@ internal static class CheckPileRoute
                     Check(session.gameObject.scene.name == "ResidentialYard" && (bool)Read(slot)["residentialYard"] &&
                         !(bool)Read(slot)["secondYard"] && state.Balance == 0, "Purchased direction starts new residential expedition");
                     var world = Read(slot)["world"];
-                    Check((int)Read(slot)["pileGeneratorVersion"] == 42 && (int)Read(slot)["goodsCount"] == 12 &&
+                    Check((int)Read(slot)["pileGeneratorVersion"] == 43 && (int)Read(slot)["goodsCount"] == 12 &&
                         world.All(i => (string)i["key"] is not ("home-tag" or "batch-recorder" or "turntable-rp07")),
                         "Shared progress profile with separate story locations");
                     var ambient = Object.FindObjectsByType<AudioSource>().Single(a => a.gameObject.name == "Residential ambience");
@@ -1133,6 +1321,55 @@ internal static class CheckPileRoute
     }
 
     private static JObject Read(string path) => JObject.Parse((string)JObject.Parse(File.ReadAllText(path))["payload"]);
+
+    private static async Task<SettlementSession> WaitSettlement(string name)
+    {
+        SettlementSession session = null;
+        await Wait.Until(() => (session = Object.FindAnyObjectByType<SettlementSession>()) != null &&
+            session.gameObject.scene.name == name && HasControl(session));
+        return session;
+    }
+
+    private static object LoadEventRules(GameState state)
+    {
+        var type = typeof(GameState).Assembly.GetType("TrashHunter.PileRules", true);
+        return type.GetMethod("Load", Members | BindingFlags.Static).Invoke(null,
+            new[] { state.GetType().GetProperty("Story", Members).GetValue(state), Field(state,"catalog") });
+    }
+
+    private static int RollEvent(object rules, int seed, int expedition, int yard)
+    {
+        var yardType = typeof(GameState).Assembly.GetType("TrashHunter.SearchYard", true);
+        return Convert.ToInt32(rules.GetType().GetMethod("RollEvent", Members).Invoke(rules,
+            new[] { (object)seed, expedition, Enum.ToObject(yardType,yard) }));
+    }
+
+    private static string ChooseEventRun(GameState state, int expedition, int yard, int kind)
+    {
+        var rules = LoadEventRules(state);
+        for (var runSeed = 1; runSeed < 10000; runSeed++)
+        {
+            int firstSeed = runSeed + (expedition + 1) * 1009;
+            int nextSeed = firstSeed + 1009;
+            if (RollEvent(rules,firstSeed,expedition+1,0) != 0 || RollEvent(rules,nextSeed,expedition+2,yard) != kind)
+                continue;
+            if (kind == 1 && (RollEvent(rules,nextSeed,expedition+2,0) != 0 ||
+                new System.Random(unchecked(nextSeed ^ 0x375AE921)).Next(100) >= (int)Field(rules,"leadChancePercent"))) continue;
+            return new Guid(runSeed,0,0,new byte[8]).ToString("N");
+        }
+        throw new InvalidOperationException("Could not find a deterministic event fixture");
+    }
+
+    private static string ChooseOrdinaryRun(GameState state, string original, params (int Expedition, int Yard)[] visits)
+    {
+        var rules = LoadEventRules(state);
+        int originalSeed = BitConverter.ToInt32(Guid.ParseExact(original,"N").ToByteArray(),0);
+        bool IsOrdinary(int seed) => visits.All(visit => RollEvent(rules,unchecked(seed + visit.Expedition*1009),visit.Expedition,visit.Yard) == 0);
+        if (IsOrdinary(originalSeed)) return original;
+        for (var seed = 1; seed < 10000; seed++)
+            if (IsOrdinary(seed)) return new Guid(seed,0,0,new byte[8]).ToString("N");
+        throw new InvalidOperationException("Could not find an ordinary fixture");
+    }
 
     private static object Field(object target, string name) => target.GetType().GetField(name, Members).GetValue(target);
 

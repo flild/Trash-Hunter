@@ -19,6 +19,10 @@ namespace TrashHunter
         public int pileClass;
         public int goodsCount;
         public bool hasParcel;
+        public ExpeditionEvent pileEvent;
+        public bool eventLeadChecked;
+        public ExpeditionEvent eventLead;
+        public SearchYard eventLeadYard;
         public RunLocation location;
         public bool hasBag;
         public bool hasBackpack;
@@ -68,6 +72,8 @@ namespace TrashHunter
             home = remaining;
         }
     }
+
+    internal enum ExpeditionEvent { None, Move, WorkshopClosed, PickedOver }
 
     [Serializable]
     internal struct WorldItem

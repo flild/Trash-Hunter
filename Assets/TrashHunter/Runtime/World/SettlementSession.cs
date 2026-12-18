@@ -857,6 +857,7 @@ namespace TrashHunter
             AddLesson(TraderLesson.Selling, "dialogue.trade");
             AddLesson(TraderLesson.Carrying, "dialogue.backpack");
             topics.Add((strings.Get("dialogue.trader.turntable"), () => ShowTurntableReply()));
+            topics.Add((strings.Get("event.lead.question"), ShowEventLead));
             if (!state.HasAutoWasher)
                 topics.Add((strings.Get("washer.title"), () => ShowWasherOffer()));
             foreach (var topic in dialogue.StoryTopics())
@@ -880,6 +881,28 @@ namespace TrashHunter
                         onBack: saved ? OpenDialogue : null);
                 }));
             }
+        }
+
+        private string EventLeadLabel()
+        {
+            var snapshot = state.Snapshot;
+            if (snapshot.eventLead == ExpeditionEvent.None) return null;
+            var yard = strings.Get(snapshot.eventLeadYard switch
+            {
+                SearchYard.Workshop => "story.yard",
+                SearchYard.Residential => "yard.residential",
+                _ => "event.yard.service"
+            });
+            return string.Format(strings.Get("event.lead.summary"), yard, strings.Get("event." + snapshot.eventLead));
+        }
+
+        private void ShowEventLead()
+        {
+            var saved = state.TryAskEventLead();
+            var message = saved ? EventLeadLabel() ?? strings.Get("event.lead.none") : strings.Get("event.lead.saveFailed");
+            if (saved && state.Snapshot.eventLead != ExpeditionEvent.None)
+                message += "\n\n" + strings.Get("event.lead.expiry");
+            hud.TraderDialogue.ShowReply(strings.Get("event.lead.question"), message, strings.Get("dialogue.trader.back"));
         }
 
         private void ShowWasherOffer(bool saveFailed = false)
@@ -1125,7 +1148,7 @@ namespace TrashHunter
 
             error ??= state.Error;
             view.Show(Title, BalanceLabel(), details, keys,
-                error ?? receipt, error != null, homeStock: workbench != null || counter != null);
+                error ?? receipt ?? EventLeadLabel(), error != null, homeStock: workbench != null || counter != null);
         }
 
         private void OpenWasher(string message = null)

@@ -390,6 +390,7 @@ namespace TrashHunter
             next.location = RunLocation.Home;
             next.secondYard = false;
             next.residentialYard = false;
+            next.pileEvent = ExpeditionEvent.None;
             next.player = default;
             return Publish(next);
         }
@@ -545,6 +546,44 @@ namespace TrashHunter
             SearchYard.Residential => HasResidentialAccess,
             _ => false
         };
+
+        internal bool TryAskEventLead()
+        {
+            if (Location != RunLocation.Trader) return false;
+            if (current.eventLeadChecked || Expedition == int.MaxValue) return true;
+
+            var next = current.Copy();
+            next.eventLeadChecked = true;
+            try
+            {
+                pileRules ??= PileRules.Load(Story, catalog);
+                var expedition = Expedition + 1;
+                var seed = SeedForExpedition(next.runId, expedition);
+                var random = new System.Random(unchecked(seed ^ 0x375AE921));
+                if (random.Next(100) < pileRules.leadChancePercent)
+                {
+                    var leads = new List<(SearchYard Yard, ExpeditionEvent Event)>();
+                    foreach (SearchYard yard in Enum.GetValues(typeof(SearchYard)))
+                    {
+                        if (!CanVisitYard(yard)) continue;
+                        var kind = pileRules.RollEvent(seed, expedition, yard);
+                        if (kind != ExpeditionEvent.None) leads.Add((yard, kind));
+                    }
+                    if (leads.Count > 0)
+                    {
+                        var lead = leads[random.Next(leads.Count)];
+                        next.eventLead = lead.Event;
+                        next.eventLeadYard = lead.Yard;
+                    }
+                }
+                return Publish(next);
+            }
+            catch (Exception exception) when (exception is InvalidDataException or ArgumentException or InvalidOperationException)
+            {
+                Error = exception.Message;
+                return false;
+            }
+        }
 
         internal bool LoadWasher(HashSet<HomeItem> selection)
         {
@@ -770,7 +809,7 @@ namespace TrashHunter
                 data.learnedSkills == null || data.homePaint == null ||
                 Array.Exists(data.homePaint, mark => !mark.IsValid) ||
                 (data.readTraderLessons & ~(TraderLesson.Selling | TraderLesson.Carrying)) != TraderLesson.None ||
-                !Quests.Validate(data) || !Story.ValidateSnapshot(data))
+                !Quests.Validate(data) || !Story.ValidateSnapshot(data) || !ValidEvent(data))
                 return false;
 
             var skills = new HashSet<string>(StringComparer.Ordinal);
@@ -905,6 +944,23 @@ namespace TrashHunter
             return goods == data.goodsCount && sack == 2 && parcel == (data.hasParcel ? 1 : 0);
         }
 
+        private bool ValidEvent(RunSnapshot data)
+        {
+            if (!Enum.IsDefined(typeof(ExpeditionEvent), data.pileEvent) ||
+                !Enum.IsDefined(typeof(ExpeditionEvent), data.eventLead)) return false;
+            if (data.pileEvent != ExpeditionEvent.None && (data.location != RunLocation.Search ||
+                data.expedition == 1 || data.pileGeneratorVersion < 43)) return false;
+            if (data.eventLeadChecked && data.location == RunLocation.Search) return false;
+            if (data.eventLead == ExpeditionEvent.None) return data.eventLeadYard == SearchYard.Service;
+            return data.eventLeadChecked && data.expedition < int.MaxValue && (data.eventLeadYard switch
+            {
+                SearchYard.Service => true,
+                SearchYard.Workshop => Story.CanVisitSecondYard(data),
+                SearchYard.Residential => data.hasResidentialAccess,
+                _ => false
+            });
+        }
+
         private static bool Finite(Vector3 value) =>
             float.IsFinite(value.x) && float.IsFinite(value.y) && float.IsFinite(value.z);
 
@@ -922,14 +978,18 @@ namespace TrashHunter
         private bool TryGeneratePile(RunSnapshot snapshot, SearchPile pile)
         {
             // A failed write and retry for the same expedition must produce the same pile.
-            var runSeed = BitConverter.ToInt32(Guid.ParseExact(snapshot.runId, "N").ToByteArray(), 0);
-            snapshot.pileSeed = unchecked(runSeed + snapshot.expedition * 1009);
+            snapshot.pileSeed = SeedForExpedition(snapshot.runId, snapshot.expedition);
             var questFind = snapshot.Yard == SearchYard.Service ? Quests.ExpeditionFind(snapshot) : null;
             var evidence = Story.ExpeditionEvidence(snapshot);
             snapshot.pileGeneratorVersion = SearchPile.GeneratorVersion;
             try
             {
                 pileRules ??= PileRules.Load(Story, catalog);
+                snapshot.pileEvent = snapshot.eventLead != ExpeditionEvent.None && snapshot.eventLeadYard == snapshot.Yard
+                    ? snapshot.eventLead : pileRules.RollEvent(snapshot.pileSeed, snapshot.expedition, snapshot.Yard);
+                snapshot.eventLead = ExpeditionEvent.None;
+                snapshot.eventLeadYard = SearchYard.Service;
+                snapshot.eventLeadChecked = false;
                 snapshot.world = pile.Generate(snapshot, pileRules, questFind, evidence);
                 Error = null;
                 return true;
@@ -939,6 +999,12 @@ namespace TrashHunter
                 Error = exception.Message;
                 return false;
             }
+        }
+
+        private static int SeedForExpedition(string runId, int expedition)
+        {
+            var runSeed = BitConverter.ToInt32(Guid.ParseExact(runId, "N").ToByteArray(), 0);
+            return unchecked(runSeed + expedition * 1009);
         }
 
         internal static int LayoutIndex(int expedition) => (expedition - 1) % 3;
