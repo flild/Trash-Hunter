@@ -9,7 +9,7 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 using Object = UnityEngine.Object;
 
-// Regenerate the Editor-only test layout from the two real search inventories.
+// Regenerate the Editor-only test layout from the real search inventories.
 public static class AuthorItemTest
 {
     private const string Scenes = "Assets/TrashHunter/Scenes/";
@@ -26,8 +26,9 @@ public static class AuthorItemTest
             var test = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             var yard = EditorSceneManager.OpenScene(Scenes + "ContainerSearch.unity", OpenSceneMode.Additive);
             var workshop = EditorSceneManager.OpenScene(Scenes + "SecondYard.unity", OpenSceneMode.Additive);
+            var residential = EditorSceneManager.OpenScene(Scenes + "ResidentialYard.unity", OpenSceneMode.Additive);
             SceneManager.SetActiveScene(test);
-            var sources = Items(yard).Concat(Items(workshop)).GroupBy(item => item.Id)
+            var sources = Items(yard).Concat(Items(workshop)).Concat(Items(residential)).GroupBy(item => item.Id)
                 .ToDictionary(group => group.Key, group => group.First());
             var keys = JObject.Parse(Resources.Load<TextAsset>("LootCatalog").text)["items"]
                 .Select(entry => (string)entry["id"]).ToList();
@@ -42,9 +43,9 @@ public static class AuthorItemTest
             keys.RemoveAll(tools.Contains);
             keys.InsertRange(3, tools);
 
-            int firstCount = HideLoot(yard), secondCount = HideLoot(workshop);
-            // Work in the two temporary, already saved scenes. Move complete instances
-            // (including scene-only colliders and scripts) and discard both source copies.
+            int firstCount = HideLoot(yard), secondCount = HideLoot(workshop), residentialCount = HideLoot(residential);
+            // Work in the temporary, already saved scenes. Move complete instances
+            // (including scene-only colliders and scripts) and discard the source copies.
             var scope = Object.Instantiate(Root(yard, "Search Scope"));
             scope.name = "Search Scope";
             Object.Instantiate(Root(yard, "EventSystem")).name = "EventSystem";
@@ -119,13 +120,14 @@ public static class AuthorItemTest
             PlaceAppliance(test, items, "Generator", "generator-a", -6.8f);
             PlaceAppliance(test, items, "VintageCRT", "vintage-crt-a", -8.1f);
             session.ApplyModifiedPropertiesWithoutUndo();
+            EditorSceneManager.CloseScene(residential, true);
             EditorSceneManager.CloseScene(workshop, true);
             EditorSceneManager.CloseScene(yard, true);
             if (test.GetRootGameObjects().Sum(root => root.GetComponentsInChildren<SearchItem>().Length) != sources.Count ||
                 !EditorSceneManager.SaveScene(test, Destination))
                 throw new InvalidOperationException("Incomplete ItemTest scene.");
 
-            return new { count = sources.Count, firstYard = firstCount, workshop = secondCount };
+            return new { count = sources.Count, firstYard = firstCount, workshop = secondCount, residential = residentialCount };
         }
         finally { EditorSceneManager.RestoreSceneManagerSetup(setup); }
     }

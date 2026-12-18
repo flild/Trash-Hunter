@@ -69,6 +69,21 @@ public static class CheckGP020English
     public static void Restore() => CheckPileRoute.Restore();
 }
 
+public static class CheckGP030Residential
+{
+    public static object PrepareRoute() => CheckPileRoute.Prepare("ContainerSearch");
+    public static Task<object> RunRoute() => CheckPileRoute.Run("route", residential: true);
+    public static Task<object> RunResume() => CheckPileRoute.Run("resume", residential: true);
+    public static void Restore() => CheckPileRoute.Restore();
+}
+
+public static class CheckGP030Workshop
+{
+    public static object PrepareRoute() => CheckPileRoute.Prepare("SecondYard");
+    public static Task<object> RunRoute() => CheckPileRoute.Run("route", legacyWorkshop: true);
+    public static void Restore() => CheckPileRoute.Restore();
+}
+
 public static class CheckITM410
 {
     public static object PrepareRoute() => CheckPileRoute.Prepare("SecondYard");
@@ -139,7 +154,8 @@ internal static class CheckPileRoute
     }
 
     public static async Task<object> Run(string phase, bool training = false, bool physical = false, bool english = false,
-        bool shoeBox = false, bool fuseBox = false, bool cameraPan = false, bool itemTest = false)
+        bool shoeBox = false, bool fuseBox = false, bool cameraPan = false, bool itemTest = false,
+        bool residential = false, bool legacyWorkshop = false)
     {
         var folder = Environment.GetEnvironmentVariable(SaveDir);
         if (!Application.isPlaying || folder == null || !folder.StartsWith(Path.GetFullPath("Logs/ItemRoutes/GP010-"), StringComparison.OrdinalIgnoreCase))
@@ -264,6 +280,21 @@ internal static class CheckPileRoute
             await Tap(Key.Enter);
             await Frames(15);
             if (Cursor.lockState != CursorLockMode.Locked) await Click(1);
+            if (legacyWorkshop)
+            {
+                Check(second && session.gameObject.scene.name == "SecondYard" && (int)saved["pileGeneratorVersion"] == 8 &&
+                    state.Bag.TryGetPlacement("dial-a", out _) && saved["hasResidentialAccess"] == null,
+                    "Existing workshop slot opens with its old yard and packed item, before residential fields existed");
+                player.Place((Transform)Field(session,"outside"));
+                await ReturnHome();
+                Check(state.AtHome && state.Home.Any(item => item.key == "dial-a"), "Old workshop cargo returned home");
+                return Report();
+            }
+            if (residential)
+            {
+                await VerifyResidential();
+                return Report();
+            }
             if (cameraPan)
             {
                 await VerifyWorkshopCamera();
@@ -429,6 +460,127 @@ internal static class CheckPileRoute
                 await Tap(Key.E);
                 await Tap(Key.Enter);
                 await Wait.Until(()=>Object.FindAnyObjectByType<SettlementSession>() is {} home && HasControl(home));
+                await Frames();
+            }
+
+            async Task VerifyResidential()
+            {
+                if (phase == "route")
+                {
+                    Check(!second && session.gameObject.scene.name == "ContainerSearch" &&
+                        (int)saved["pileGeneratorVersion"] == 40 && state.Bag.TryGetPlacement("dial-a", out _) &&
+                        saved["hasResidentialAccess"] == null, "Existing service yard slot and packed item load");
+                    player.Place((Transform)Field(session,"outside"));
+                    await ReturnHome();
+                    Check(state.AtHome && state.Home.Any(item => item.key == "dial-a"), "Old service cargo returned home");
+                    await Tap(Key.V);
+                    Check(state.AtHome, "Workshop departure is gated before the lead");
+
+                    var noMoney = File.ReadAllText(slot);
+                    await Tap(Key.N);
+                    Check(VisibleText("500 ₽") && VisibleText("Не хватает денег"), "Home access offer shows price and insufficient balance");
+                    await Tap(Key.Enter);
+                    Check(File.ReadAllText(slot) == noMoney && state.AtHome, "Insufficient funds leave the slot and location unchanged");
+                    await Tap(Key.Escape);
+                    Check(File.ReadAllText(slot) == noMoney, "Cancelling offer does not write");
+
+                    var current = Field(state, "current");
+                    var progression = JObject.Parse(JsonUtility.ToJson(current));
+                    progression["cash"] = 500;
+                    progression["hasSold"] = true;
+                    progression["story"] = 7;
+                    JsonUtility.FromJsonOverwrite(progression.ToString(Formatting.None), current);
+                    await Tap(Key.F5);
+                    await Tap(Key.V);
+                    session = await SearchReady();
+                    player = (SearchPlayer)Field(session,"player");
+                    Check(session.gameObject.scene.name == "SecondYard" && Read(slot)["world"].Any(i => (string)i["key"] == "batch-recorder"),
+                        "Workshop remains available after lead with its required evidence");
+                    player.Place((Transform)Field(session,"outside"));
+                    await ReturnHome();
+
+                    var before = File.ReadAllText(slot);
+                    await Tap(Key.N);
+                    using (new FileStream(Path.Combine(folder,"slot.pending"), FileMode.Create, FileAccess.Write, FileShare.None))
+                        await Tap(Key.Enter);
+                    Check(state.Balance == 500 && File.ReadAllText(slot) == before && !(bool)Read(slot)["hasResidentialAccess"],
+                        "Failed access write preserves balance and locked access");
+                    await Tap(Key.Enter);
+                    Check(state.AtHome && state.Balance == 0 && (bool)Read(slot)["hasResidentialAccess"] &&
+                        (int)Read(slot)["cash"] == 0 && VisibleText("Доступ куплен"), "Paid exactly 500 and saved permanent access");
+                    await Tap(Key.N);
+                    session = await SearchReady();
+                    player = (SearchPlayer)Field(session,"player");
+                    items = ((SearchItem[])Field(session,"items")).ToDictionary(i=>i.Id);
+                    Check(session.gameObject.scene.name == "ResidentialYard" && (bool)Read(slot)["residentialYard"] &&
+                        !(bool)Read(slot)["secondYard"] && state.Balance == 0, "Purchased direction starts new residential expedition");
+                    var world = Read(slot)["world"];
+                    Check((int)Read(slot)["pileGeneratorVersion"] == 42 && (int)Read(slot)["goodsCount"] == 12 &&
+                        world.All(i => (string)i["key"] is not ("home-tag" or "batch-recorder" or "turntable-rp07")),
+                        "Shared progress profile with separate story locations");
+                    var ambient = Object.FindObjectsByType<AudioSource>().Single(a => a.gameObject.name == "Residential ambience");
+                    Check(ambient.isPlaying && ambient.loop && ambient.clip.length > 20, "Residential ambient loop playing");
+                    player.Place((Transform)Field(session,"outside"));
+                    await Frames();
+                    if (Cursor.lockState != CursorLockMode.Locked) await Click(1);
+                    await Tap(Key.E);
+                    Check(player.transform.position.z > .5f, "Climbed into lifting skip");
+                    await Frames(45);
+                    await Sample(session, state, player, items, false, checks, residential: true);
+                    await Frames(30);
+                    await Aim("sack-a");
+                    await Click(1);
+                    await Frames(20);
+                    Check((bool)Read(slot)["world"].Single(i => (string)i["key"] == "sack-a")["opened"] &&
+                        Read(slot)["world"].All(i => (string)i["package"] != "sack-a"), "Sack opened and contents released");
+                    await Aim("parcel-a");
+                    await Click(1);
+                    await Frames(20);
+                    await Aim("parcel-a");
+                    await Tap(Key.R);
+                    Check((bool)Read(slot)["world"].Single(i => (string)i["key"] == "parcel-a")["crushed"], "Empty carton crushed and saved");
+                    var candidate = Read(slot)["world"].Where(row => string.IsNullOrEmpty((string)row["package"]) &&
+                        (string)row["key"] is not ("sack-a" or "parcel-a" or "crate-a" or "cabinet-a"))
+                        .Select(row => items[(string)row["key"]]).First(item =>
+                            item.Placement(0,0,0).Width * item.Placement(0,0,0).Height <= 8 &&
+                            FindAim(player.ViewCamera.transform.position,item.GetComponent<Collider>()).HasValue);
+                    await Pack(candidate.Id,0,0);
+                    Check(state.Bag.Count == 1 && state.Error == null, "Residential cargo and partial search saved");
+                    return;
+                }
+
+                Check(session.gameObject.scene.name == "ResidentialYard" && (bool)saved["residentialYard"] &&
+                    (bool)saved["hasResidentialAccess"] && state.Balance == 0 && state.Bag.Count == 1,
+                    "Cold resume restores selected yard, paid access, cash and one cargo item");
+                Check(rows.Single(i => (string)i["key"] == "parcel-a")["crushed"].Value<bool>() &&
+                    items["parcel-a"].transform.localScale.y < .2f && rows.All(i => string.IsNullOrEmpty((string)i["package"])),
+                    "Opened shells and crushed carton restored");
+                await Aim("sack-a");
+                InputSystem.QueueStateEvent(mouse, new MouseState { buttons = 1 });
+                await Frames();
+                Check(state.HeldItemId == "sack-a", "Restored empty sack can be grabbed");
+                InputSystem.QueueStateEvent(mouse, new MouseState { buttons = 3 });
+                await Frames();
+                InputSystem.QueueStateEvent(mouse, new MouseState());
+                await Frames();
+                Check(state.HeldItemId == null && Read(slot)["world"].All(i => string.IsNullOrEmpty((string)i["package"])) &&
+                    Read(slot)["world"].Select(i => (string)i["key"]).SequenceEqual(rows.Select(i => (string)i["key"])),
+                    "Throwing the empty sack produces no duplicate contents");
+                var cargo = rows.Single(i => (bool)i["packed"])["key"].Value<string>();
+                var expedition = state.Expedition;
+                await Tap(Key.E);
+                Check(player.transform.position.z < 0, "Climbed out of residential skip");
+                await ReturnHome();
+                Check(state.AtHome && state.Home.Count(i => i.key == cargo && i.expedition == expedition) == 1 &&
+                    (bool)Read(slot)["hasResidentialAccess"] && !(bool)Read(slot)["residentialYard"],
+                    "Cargo delivered once, visit flag cleared and paid access persists");
+                await Tap(Key.N);
+                session = await SearchReady();
+                Check(session.gameObject.scene.name == "ResidentialYard" && state.Expedition == expedition + 1 &&
+                    state.Balance == 0 && (bool)Read(slot)["hasResidentialAccess"], "Repeated visit requires no new payment");
+                player = (SearchPlayer)Field(session,"player");
+                if (Cursor.lockState != CursorLockMode.Locked) await Click(1);
+                await AimAt(player, new Vector3(8, 1.4f, 3.2f));
                 await Frames();
             }
 
@@ -1020,14 +1172,15 @@ internal static class CheckPileRoute
     }
 
     private static async Task Sample(SearchSession session, GameState state, SearchPlayer player,
-        Dictionary<string, SearchItem> items, bool second, List<string> checks)
+        Dictionary<string, SearchItem> items, bool second, List<string> checks, bool residential = false)
     {
         var run = Field(state,"current");
         var current = typeof(GameState).GetField("current",Members);
         var pile = Field(session,"pile");
         var rules = Field(state,"pileRules");
         var simulation = Physics.simulationMode;
-        var targets = second ? new[] {"batch-recorder","sack-a","parcel-a"} : new[] {"home-tag","turntable-rp07","sack-a"};
+        var targets = residential ? new[] {"sack-a","parcel-a"} :
+            second ? new[] {"batch-recorder","sack-a","parcel-a"} : new[] {"home-tag","turntable-rp07","sack-a"};
         var reach = player.ViewCamera.transform;
         try
         {
@@ -1040,7 +1193,8 @@ internal static class CheckPileRoute
                     var copy=run.GetType().GetMethod("Copy",Members).Invoke(run,null);
                     copy.GetType().GetField("pileSeed").SetValue(copy,unchecked(i*1597334677));
                     var world=(Array)pile.GetType().GetMethod("Generate",Members).Invoke(pile,new object[]{
-                        copy,rules,second?null:"turntable-rp07",second?"batch-recorder":"home-tag",grade});
+                        copy,rules,second || residential ? null : "turntable-rp07",
+                        residential ? null : second ? "batch-recorder" : "home-tag",grade});
                     copy.GetType().GetField("world").SetValue(copy,world);
                     current.SetValue(state,copy);
                     foreach(var view in items.Values) view.Restore(state);
@@ -1048,7 +1202,7 @@ internal static class CheckPileRoute
                     for(int frame=0;frame<100;frame++) Physics.Simulate(.02f);
                     var live=items.Values.Where(v=>v.gameObject.activeSelf).ToArray();
                     int misses=targets.Count(id=>!FindAim(reach.position,items[id].GetComponent<Collider>()).HasValue);
-                    int lost=live.Count(item=>Mathf.Abs(item.transform.position.x)>2.09f ||
+                    int lost=live.Count(item=>Mathf.Abs(item.transform.position.x)>(residential ? 2.45f : 2.09f) ||
                         item.transform.position.z<0 || item.transform.position.z>5.21f);
                     if(misses+lost!=0) throw new Exception($"grade={grade} n={i} missed={misses} lost={lost} "+
                         string.Join(" ",targets.Select(id=>DescribeAimFailure(player,items[id].GetComponent<Collider>()))));

@@ -22,7 +22,10 @@ public static class CheckGP010
     static object Entry(object loot, string key) => loot.GetType().GetProperty("Item", Members).GetValue(loot,new object[]{key});
     static string Histogram(int[] counts) => string.Join("/",counts);
 
-    public static string Inspect()
+    public static string Inspect() => InspectYards(false);
+    public static string InspectAllYards() => InspectYards(true);
+
+    private static string InspectYards(bool includeResidential)
     {
         if (EditorApplication.isPlayingOrWillChangePlaymode) throw new InvalidOperationException("Stop Play first");
         var log = new List<string>();
@@ -47,9 +50,12 @@ public static class CheckGP010
         using var state = (GameState)Activator.CreateInstance(typeof(GameState), Members, null,
             new[] { loot, Call(Runtime("QuestCatalog"), "Load", loot), story }, null);
         var signatures = new Dictionary<(int,int,int),string>();
-        foreach (var second in new[] { false, true })
+        Dictionary<string, Vector3> goodsShapes = null;
+        foreach (var name in includeResidential ? new[] { "ContainerSearch", "SecondYard", "ResidentialYard" } :
+            new[] { "ContainerSearch", "SecondYard" })
         {
-            var name = second ? "SecondYard" : "ContainerSearch";
+            var second = name == "SecondYard";
+            var residential = name == "ResidentialYard";
             var scene = SceneManager.GetSceneByName(name);
             var loaded = scene.isLoaded;
             if (!loaded) scene = EditorSceneManager.OpenScene($"Assets/TrashHunter/Scenes/{name}.unity", OpenSceneMode.Additive);
@@ -61,12 +67,32 @@ public static class CheckGP010
                 Set(session, "searchPrepared", false);
                 Set(session, "pile", null);
                 var pile = Call(session, "PreparePile", loot);
-                var old = JsonUtility.FromJson(File.ReadAllText($"AgentScripts/Fixtures/gp010-{name}.json"),
+                if (includeResidential)
+                {
+                    var shapes = items.Where(item => !(bool)item.GetType().GetProperty("OptionalLayout", Members).GetValue(item) &&
+                        !(bool)item.GetType().GetProperty("LegacyLayoutOnly", Members).GetValue(item) &&
+                        !(bool)item.GetType().GetProperty("IsPackage", Members).GetValue(item))
+                        .ToDictionary(item => item.Id, item => item.GetComponent<BoxCollider>().size);
+                    if (goodsShapes == null) goodsShapes = shapes;
+                    else
+                    {
+                        var missing = goodsShapes.Keys.Except(shapes.Keys);
+                        var excess = shapes.Keys.Except(goodsShapes.Keys);
+                        var changed = shapes.Keys.Intersect(goodsShapes.Keys).Where(key => (shapes[key] - goodsShapes[key]).magnitude > .0001f)
+                            .Select(key => $"{key} {goodsShapes[key]:F4} / {shapes[key]:F4}");
+                        var differences = $"Missing {string.Join(",",missing)}; excess {string.Join(",",excess)}; changed {string.Join(",",changed)}";
+                        if (missing.Any() || excess.Any() || changed.Any()) throw new Exception($"{name} goods shapes: {differences}");
+                    }
+                }
+                var fixture = residential ? "ContainerSearch" : name;
+                var old = JsonUtility.FromJson(File.ReadAllText($"AgentScripts/Fixtures/gp010-{fixture}.json"),
                     Runtime("SaveSlot").GetNestedType("Envelope",Members));
                 var run = JsonUtility.FromJson((string)Get(old,"payload"), Runtime("RunSnapshot"));
                 if (!(bool)Call(state,"Validate",run)) throw new Exception("Legacy validation failed");
-                log.Add($"{name} v{Get(run,"pileGeneratorVersion")} restored");
-                Set(run,"pileGeneratorVersion",41);
+                if (!residential) log.Add($"{name} v{Get(run,"pileGeneratorVersion")} restored");
+                Set(run,"pileGeneratorVersion",includeResidential ? 42 : 41);
+                Set(run,"residentialYard",residential);
+                Set(run,"hasResidentialAccess",residential);
                 Set(run,"hasSold",true);
                 for (int seed=0; seed<20; seed++)
                 {
@@ -102,8 +128,8 @@ public static class CheckGP010
                     {
                         var seed = unchecked(n*1597334677);
                         Set(run,"pileSeed",seed);
-                        Array Generate() => (Array)Call(pile,"Generate",run,rules,second?null:"turntable-rp07",
-                            second?"batch-recorder":"home-tag",grade);
+                        Array Generate() => (Array)Call(pile,"Generate",run,rules,second || residential ? null : "turntable-rp07",
+                            residential ? null : second ? "batch-recorder" : "home-tag",grade);
                         try
                         {
                             var world = Generate();
@@ -120,7 +146,8 @@ public static class CheckGP010
                             var key = (progress,grade,n);
                             var signature = string.Join(",",itemsOut.OrderBy(Id).Select(i=>
                                 $"{Id(i)}:{Get(i,"brandId")}:{Get(i,"dirt")}:{Get(i,"package")}"));
-                            if (second && signatures[key]!=signature) throw new Exception("Yard-dependent goods");
+                            if ((second || residential) && signatures[key]!=signature)
+                                throw new Exception($"Yard-dependent goods: service [{signatures[key]}], {name} [{signature}]");
                             signatures[key]=signature;
                             variants.Add(signature);
                             classes[(int)Get(run,"pileClass")]++;
@@ -155,7 +182,7 @@ public static class CheckGP010
                             throw new Exception($"{name} progress={progress} grade={grade} n={n} seed={seed} placed {string.Join(",", placed.Keys.Cast<string>())}, hits {string.Join(",", blockers.Where(b=>b!=null).Select(b=>b.name+b.bounds))} {ex.GetBaseException()}");
                         }
                     }
-                    log.Add($"{Get(run,"pileStage")} {grade} classes {Histogram(classes)} attempts {Histogram(attempts)} distinct {variants.Count} min {min} repeats {repeats} tiers {Histogram(tiers)} forms {Histogram(forms)} groups {Histogram(groups)} condition {Histogram(condition)} dirt {Histogram(dirt)}");
+                    log.Add($"{name} {Get(run,"pileStage")} {grade} classes {Histogram(classes)} attempts {Histogram(attempts)} distinct {variants.Count} min {min} repeats {repeats} tiers {Histogram(tiers)} forms {Histogram(forms)} groups {Histogram(groups)} condition {Histogram(condition)} dirt {Histogram(dirt)}");
                 }
             }
             finally { if (!loaded) EditorSceneManager.CloseScene(scene,true); }

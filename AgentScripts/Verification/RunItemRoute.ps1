@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true)]
-    [ValidatePattern('^Check(?:ShapedWaist|ShapedBackpack|ShapedCatalog|ItemTest|ITM\d{3,}(?:[A-Z][A-Za-z]*)?|GP010(?:Yard|Workshop|Training)|GP020(?:Workshop|English))$')]
+    [ValidatePattern('^Check(?:ShapedWaist|ShapedBackpack|ShapedCatalog|ItemTest|ITM\d{3,}(?:[A-Z][A-Za-z]*)?|GP010(?:Yard|Workshop|Training)|GP020(?:Workshop|English)|GP030(?:Residential|Workshop))$')]
     [string] $Check,
 
     [ValidateSet('route', 'resume')]
@@ -146,6 +146,9 @@ try {
             }
             if ($Check -eq 'CheckITM430') {
                 Invoke-Pipeline @('capture','game_view','--','--source','camera','--output-path',"$outputDirectory/workshop-camera.png") | Out-Null
+            }
+            if ($Check -eq 'CheckGP030Residential' -and $phase -eq 'resume') {
+                Invoke-Pipeline @('capture','game_view','--','--source','camera','--output-path',"$outputDirectory/residential-yard.png") | Out-Null
             }
             [IO.File]::WriteAllText($resultPath, ($result | ConvertTo-Json -Depth 50), (New-Object System.Text.UTF8Encoding($false)))
             [pscustomobject]@{ check = $Check; phase = $phase; passed = $result.result.passed; frames = $result.result.frames; folder = $result.result.folder; result = $resultPath }

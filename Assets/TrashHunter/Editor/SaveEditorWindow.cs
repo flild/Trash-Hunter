@@ -179,7 +179,12 @@ namespace TrashHunter.Authoring
             {
                 RunLocation.Home => "Дом",
                 RunLocation.Trader => "Старьёвщик",
-                _ => snapshot.secondYard ? "Двор мастерских" : "Поиск"
+                _ => snapshot.Yard switch
+                {
+                    SearchYard.Workshop => "Двор мастерских",
+                    SearchYard.Residential => "Жилой двор",
+                    _ => "Поиск"
+                }
             };
             var summary = new Label($"{location} · Вылазка {snapshot.expedition} · Ревизия {snapshot.revision}") { name = "summary" };
             summary.style.marginTop = 4;

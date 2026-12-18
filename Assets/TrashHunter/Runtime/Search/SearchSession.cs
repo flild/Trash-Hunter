@@ -154,8 +154,12 @@ namespace TrashHunter
             mode = Mode.Continue;
             foreach (var item in items)
                 item.FreezeWorld(true);
-            var summary = state.AtSecondYard ? strings.Get("story.yard")
-                : string.Format(strings.Get("continue.expedition"), state.Expedition);
+            var summary = state.Yard switch
+            {
+                SearchYard.Workshop => strings.Get("story.yard"),
+                SearchYard.Residential => strings.Get("yard.residential"),
+                _ => string.Format(strings.Get("continue.expedition"), state.Expedition)
+            };
             ShowOverlay(strings.Get("continue.title"), summary, string.Empty,
                 strings.Get("continue.actions"), state.RecoveryNotice);
         }

@@ -118,7 +118,7 @@ python AgentScripts/Verification/ComparePackingEconomy.py
 ### Как собирается раскладка ItemTest
 
 **При пересборке сцены** [AuthorItemTest.Install](../AgentScripts/Authoring/AuthorItemTest.cs)
-читает все `SearchItem` из `ContainerSearch` и `SecondYard`, включая скрытые.
+читает все `SearchItem` из `ContainerSearch`, `SecondYard` и `ResidentialYard`, включая скрытые.
 Для столов берёт первый экземпляр каждого ID в этом порядке вместе с префабом,
 коллайдерами и компонентами сцены. Набор ID должен совпасть с каталогом.
 Упаковки очищаются, их содержимое выставляется отдельно.
@@ -143,7 +143,7 @@ python AgentScripts/Verification/ComparePackingEconomy.py
 Сначала зарегистрируйте вещь в каталоге и игровых сценах. Выйдите из
 Play Mode и сохраните открытые сцены. Из корня проекта выполните
 в PowerShell следующие команды. Первая перезапишет `ItemTest.unity`
-и сохранит скрытыми находки и стартовую сумку в обоих дворах.
+и сохранит скрытыми находки и стартовую сумку во всех трёх дворах.
 Ручные изменения расстановки в тестовой сцене при этом потеряются.
 
 ```powershell
@@ -870,7 +870,7 @@ unity command script eval @pipeline -- $import
 
 | Путь от корня | Содержание |
 |---|---|
-| `Assets/TrashHunter/Scenes/` | Список сборки начинается с `Startup`, далее `ContainerSearch`, `Home`, `Trader` и `SecondYard`. |
+| `Assets/TrashHunter/Scenes/` | Список сборки начинается с `Startup`, далее `ContainerSearch`, `Home`, `Trader`, `SecondYard` и `ResidentialYard`. |
 | `Assets/TrashHunter/Content/Models/Environment/` | Модели дворов, строительные модули и мебель. |
 | `Assets/TrashHunter/Content/Models/Items/` | Модели находок, упаковок и поясной сумки. |
 | `Assets/TrashHunter/Content/Search/` | Общие материалы и текстуры поиска, меши кучи, префабы игрока и HUD. |
@@ -881,7 +881,7 @@ unity command script eval @pipeline -- $import
 | `Assets/Settings/` | Профили рендера Unity, общий `PipelineVolumeProfile` и Input Actions в `Input/`. |
 | `AgentScripts/` | `Authoring/` для авторинга, `Blender/` для экспорта моделей, `Diagnostics/` для диагностики, `Verification/` для проверок и замеров, `Fixtures/` для их входных данных. |
 
-В обоих дворах окружение лежит в `Environment`, свет в `Lighting`,
+Во всех трёх дворах окружение лежит в `Environment`, свет в `Lighting`,
 выход, точки входа и стартовая сумка в `Interaction Points`. Объекты
 поиска лежат в `Search Items`, а сохранённые маркеры ручных укладок —
 в `Layout Reference Poses`. В `Home` и `Trader` оболочка комнаты и дверь

@@ -17,6 +17,21 @@ public static class AuthorFireExtinguisher
     private const string PrefabPath = Folder + "/Prefabs/FireExtinguisher.prefab";
     private static readonly Vector3 Size = new(.20106f, .45262f, .11804f);
 
+    public static object ShareAcrossYards()
+    {
+        if (EditorApplication.isPlayingOrWillChangePlaymode)
+            throw new InvalidOperationException("Edit Mode required.");
+        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabPath);
+        if (prefab == null) throw new InvalidOperationException("Missing extinguisher prefab.");
+        foreach (var yard in new[] { "ContainerSearch", "ResidentialYard" })
+        {
+            var scene = SceneManager.GetSceneByName(yard);
+            if (scene.isLoaded && scene.isDirty) throw new InvalidOperationException($"Unsaved {yard}.");
+            EditScene(yard, target => AddFind(Find<SearchSession>(target), prefab));
+        }
+        return "Extinguisher available in all search yards.";
+    }
+
     public static object Install()
     {
         if (EditorApplication.isPlayingOrWillChangePlaymode ||
@@ -161,6 +176,7 @@ public static class AuthorFireExtinguisher
         view.transform.SetParent(reference.transform.parent, false);
         view.transform.position = reference.transform.position + new Vector3(.38f, .15f, .31f);
         view.layer = reference.gameObject.layer;
+        view.SetActive(false);
         list.GetArrayElementAtIndex(list.arraySize++).objectReferenceValue = view.GetComponent<SearchItem>();
         data.ApplyModifiedPropertiesWithoutUndo();
     }

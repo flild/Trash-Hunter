@@ -218,6 +218,8 @@ namespace TrashHunter
 
         internal string ExpeditionEvidence(RunSnapshot run)
         {
+            if (run.residentialYard)
+                return null;
             foreach (var rule in evidence.Values)
             {
                 if (rule.secondYard == run.secondYard && rule.spawn?.Allows(run) != false &&
@@ -234,7 +236,8 @@ namespace TrashHunter
             // remain valid after a requirement changes.
             return (run.story & ~knownBits) == 0 &&
                 (!run.secondYard || (run.location == RunLocation.Search && run.pileGeneratorVersion >= 3)) &&
-                !Array.Exists(run.world, item => Evidence(item.key) is { } rule && rule.secondYard != run.secondYard);
+                !Array.Exists(run.world, item => Evidence(item.key) is { } rule &&
+                    (run.residentialYard || rule.secondYard != run.secondYard));
         }
     }
 }

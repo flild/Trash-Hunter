@@ -6,10 +6,12 @@ using UnityEngine;
 namespace TrashHunter
 {
     public enum RunLocation { Search = 0, Home = 1, Trader = 2 }
+    internal enum SearchYard { Service, Workshop, Residential }
 
     public sealed class GameState : IDisposable
     {
         private const string CabinetId = "cabinet-a";
+        internal const int ResidentialAccessPrice = 500;
         private static readonly string[] LegacyLayout = { "crate-a", "lamp-a", "radio-a", "strip-a", "dial-a" };
         private readonly LootCatalog catalog;
         private PileRules pileRules;
@@ -39,6 +41,8 @@ namespace TrashHunter
         public string HeldItemId => string.IsNullOrEmpty(current.held) ? null : current.held;
         internal bool HeldInWorld => current.heldInWorld;
         internal bool AtSecondYard => current?.secondYard == true;
+        internal SearchYard Yard => current?.Yard ?? SearchYard.Service;
+        internal bool HasResidentialAccess => current?.hasResidentialAccess == true;
         internal StoryCatalog Story { get; }
         internal bool Knows(StoryFact fact) => HasRun && (current.story & fact.saveBit) != 0;
         internal bool HasLearnedSkill(string id) => HasRun && Array.IndexOf(current.learnedSkills, id) >= 0;
@@ -385,6 +389,7 @@ namespace TrashHunter
             next.heldInWorld = false;
             next.location = RunLocation.Home;
             next.secondYard = false;
+            next.residentialYard = false;
             next.player = default;
             return Publish(next);
         }
@@ -522,6 +527,25 @@ namespace TrashHunter
             return Publish(next);
         }
 
+        internal bool BuyResidentialAccess()
+        {
+            if (!AtHome || HasResidentialAccess || Balance < ResidentialAccessPrice)
+                return false;
+
+            var next = current.Copy();
+            next.cash -= ResidentialAccessPrice;
+            next.hasResidentialAccess = true;
+            return Publish(next);
+        }
+
+        internal bool CanVisitYard(SearchYard yard) => yard switch
+        {
+            SearchYard.Service => true,
+            SearchYard.Workshop => CanVisitSecondYard,
+            SearchYard.Residential => HasResidentialAccess,
+            _ => false
+        };
+
         internal bool LoadWasher(HashSet<HomeItem> selection)
         {
             if (!AtHome || !HasAutoWasher || WasherLoad.Count > 0 || selection.Count == 0)
@@ -655,16 +679,17 @@ namespace TrashHunter
             return Publish(next);
         }
 
-        internal RunSnapshot PrepareDeparture(int previousExpedition, SearchPile pile, PlayerPose spawn, bool secondYard)
+        internal RunSnapshot PrepareDeparture(int previousExpedition, SearchPile pile, PlayerPose spawn, SearchYard yard)
         {
             if (!AtHome || Expedition != previousExpedition || Expedition == int.MaxValue ||
-                (secondYard && !CanVisitSecondYard))
+                !CanVisitYard(yard))
                 return null;
 
             var next = current.Copy();
             next.expedition++;
             next.location = RunLocation.Search;
-            next.secondYard = secondYard;
+            next.secondYard = yard == SearchYard.Workshop;
+            next.residentialYard = yard == SearchYard.Residential;
             if (!TryGeneratePile(next, pile))
                 return null;
             next.player = spawn;
@@ -738,6 +763,8 @@ namespace TrashHunter
                 data.location is not (RunLocation.Search or RunLocation.Home or RunLocation.Trader) ||
                 data.heldQuarterTurns is < 0 or > 3 || data.expedition < 1 || data.cash < 0 || data.home == null || data.world == null ||
                 data.pileGeneratorVersion is < 0 or > SearchPile.GeneratorVersion ||
+                data.residentialYard && (data.secondYard || !data.hasResidentialAccess ||
+                    data.location != RunLocation.Search || data.pileGeneratorVersion < SearchPile.ProfileVersion) ||
                 !Finite(data.player.position) || !float.IsFinite(data.player.yaw) ||
                 !float.IsFinite(data.player.pitch) || Mathf.Abs(data.player.pitch) > 82f ||
                 data.learnedSkills == null || data.homePaint == null ||
@@ -858,7 +885,7 @@ namespace TrashHunter
             if (string.IsNullOrWhiteSpace(data.pileStage) || data.pileClass is < 0 or > 2 ||
                 data.goodsCount < (data.hasParcel ? 5 : 4) || data.goodsCount > 16 ||
                 !keys.Contains(CabinetId) || !keys.Contains("crate-a") || !keys.Contains("sack-a") ||
-                keys.Contains("parcel-a") != data.hasParcel || data.secondYard && keys.Contains("turntable-rp07"))
+                keys.Contains("parcel-a") != data.hasParcel || data.Yard != SearchYard.Service && keys.Contains("turntable-rp07"))
                 return false;
             int goods = 0, sack = 0, parcel = 0;
             foreach (var item in data.world)
@@ -897,7 +924,7 @@ namespace TrashHunter
             // A failed write and retry for the same expedition must produce the same pile.
             var runSeed = BitConverter.ToInt32(Guid.ParseExact(snapshot.runId, "N").ToByteArray(), 0);
             snapshot.pileSeed = unchecked(runSeed + snapshot.expedition * 1009);
-            var questFind = snapshot.secondYard ? null : Quests.ExpeditionFind(snapshot);
+            var questFind = snapshot.Yard == SearchYard.Service ? Quests.ExpeditionFind(snapshot) : null;
             var evidence = Story.ExpeditionEvidence(snapshot);
             snapshot.pileGeneratorVersion = SearchPile.GeneratorVersion;
             try

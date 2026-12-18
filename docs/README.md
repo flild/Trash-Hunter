@@ -13,7 +13,7 @@
 Эстафета **готовых моделей** ожидает ITM-140.
 [План ITM](relay/item-models/PLAN.md) · [Передача](relay/item-models/HANDOFF.md).
 
-Эстафета **«Поиск, выживание и убежище»** ожидает GP-030.
+Эстафета **«Поиск, выживание и убежище»** ожидает GP-040.
 [План GP](relay/gameplay/PLAN.md) ·
 [Контекст](relay/gameplay/CONTEXT.md) · [Передача](relay/gameplay/HANDOFF.md) ·
 [Учёт файлов](relay/gameplay/FILES.md) · [Отчёт о подготовке](sessions/2026-12-12-gameplay-relay.md).
@@ -26,6 +26,9 @@
 
 [GP-020](sessions/2026-12-12-gp020-physical-search.md) — захват за точку,
 действия с пустой тарой, звуки материалов и проверка продолжения.
+
+[GP-030](sessions/2026-12-18-gp030-residential-yard.md) — жилой двор, второй
+тип контейнера, покупка доступа за 500 ₽ из дома и общая генерация трёх дворов.
 
 [Материалы будущих эстафет](design/FUTURE_RELAYS.md) сохраняют части IV–VI и дополнительные идеи.
 

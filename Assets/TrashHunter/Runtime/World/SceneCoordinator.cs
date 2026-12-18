@@ -13,6 +13,7 @@ namespace TrashHunter
         private static readonly ProfilerMarker PrepareDepartureMarker = new("TrashHunter.PrepareDeparture");
         private static readonly ProfilerMarker CommitDepartureMarker = new("TrashHunter.CommitDeparture");
         private const string SecondYardPath = "Assets/TrashHunter/Scenes/SecondYard.unity";
+        private const string ResidentialYardPath = "Assets/TrashHunter/Scenes/ResidentialYard.unity";
 
         private readonly Dictionary<RunLocation, string> paths = new()
         {
@@ -57,7 +58,7 @@ namespace TrashHunter
             var start = Time.realtimeSinceStartupAsDouble;
             state.LoadSlot();
             SlotReadMs = Elapsed(start);
-            if (scene.path == PathFor(state.Location, state.AtSecondYard) &&
+            if (scene.path == PathFor(state.Location, state.Yard) &&
                 TryGetScope(scene, state.Location, out var scope))
                 Activate(scope);
             else
@@ -85,38 +86,47 @@ namespace TrashHunter
             return true;
         }
 
-        internal void Depart(bool secondYard = false)
+        internal void Depart(bool secondYard = false) =>
+            DepartTo(secondYard ? SearchYard.Workshop : SearchYard.Service);
+
+        internal void DepartResidential() => DepartTo(SearchYard.Residential);
+
+        private void DepartTo(SearchYard yard)
         {
-            if (HasControl && state.AtHome && (!secondYard || state.CanVisitSecondYard))
-                BeginMove(RunLocation.Search, state.Expedition, secondYard: secondYard);
+            if (HasControl && state.AtHome && state.CanVisitYard(yard))
+                BeginMove(RunLocation.Search, state.Expedition, yard: yard);
         }
 
         internal bool RetrySlot()
         {
-            if (!state.LoadSlot() || state.Location == active.Location)
+            if (!state.LoadSlot() || PathFor(state.Location, state.Yard) == active.gameObject.scene.path)
                 return true;
 
             BeginMove(state.Location);
             return false;
         }
 
-        private string PathFor(RunLocation location, bool secondYard) =>
-            location == RunLocation.Search && secondYard ? SecondYardPath : paths[location];
+        private string PathFor(RunLocation location, SearchYard yard) => location == RunLocation.Search ? yard switch
+        {
+            SearchYard.Workshop => SecondYardPath,
+            SearchYard.Residential => ResidentialYardPath,
+            _ => paths[location]
+        } : paths[location];
 
         private void BeginMove(RunLocation location, int? departure = null, double? start = null, double writeMs = 0,
-            bool secondYard = false)
+            SearchYard yard = SearchYard.Service)
         {
             busy = true;
             pending = departure.HasValue ? null : location;
             active?.ShowTransition(false, departure.HasValue);
-            var yard = departure.HasValue ? secondYard : state.AtSecondYard;
-            StartCoroutine(Move(location, departure, yard, start ?? Time.realtimeSinceStartupAsDouble, writeMs));
+            StartCoroutine(Move(location, departure, departure.HasValue ? yard : state.Yard,
+                start ?? Time.realtimeSinceStartupAsDouble, writeMs));
         }
 
-        private IEnumerator Move(RunLocation location, int? departure, bool secondYard, double start, double writeMs)
+        private IEnumerator Move(RunLocation location, int? departure, SearchYard yard, double start, double writeMs)
         {
             var source = SceneManager.GetActiveScene();
-            var path = PathFor(location, secondYard);
+            var path = PathFor(location, yard);
             var destination = default(Scene);
             var loadStart = Time.realtimeSinceStartupAsDouble;
 
@@ -155,7 +165,7 @@ namespace TrashHunter
                 using (PrepareDepartureMarker.Auto())
                 {
                     var pile = scope.Session.PreparePile(catalog);
-                    next = state.PrepareDeparture(departure.Value, pile, scope.EntryPose, secondYard);
+                    next = state.PrepareDeparture(departure.Value, pile, scope.EntryPose, yard);
                 }
 
                 bool saved;

@@ -10,7 +10,7 @@ namespace TrashHunter
         private const int VisibleRows = 5;
         private const string QuestId = QuestCatalog.TraderTurntable;
         private const string TurntableOffer = "trader-turntable-offer";
-        private enum Mode { Home, Trader, Sale, SaleTable, Pause, Continue, Journal, Bench, BenchInspect, BenchParts, Repair, Backpack, Evidence, Dialogue, Washer, Paint }
+        private enum Mode { Home, Trader, Sale, SaleTable, Pause, Continue, Journal, Bench, BenchInspect, BenchParts, Repair, Backpack, Evidence, Dialogue, Washer, Paint, ResidentialAccess }
 
         [SerializeField] private Workbench workbench;
         [SerializeField] private CounterDisplay counter;
@@ -222,6 +222,20 @@ namespace TrashHunter
                             ShowBackpack(state.Error != null);
                     }
                     break;
+                case Mode.ResidentialAccess:
+                    if (cancel)
+                        ShowStock();
+                    else if (confirm && state.Balance >= GameState.ResidentialAccessPrice)
+                    {
+                        if (state.BuyResidentialAccess())
+                        {
+                            receipt = strings.Get("yard.accessBought");
+                            ShowStock();
+                        }
+                        else
+                            ShowResidentialAccess(state.Error != null);
+                    }
+                    break;
                 case Mode.SaleTable:
                     if (cancel)
                         CancelTableSale();
@@ -286,6 +300,13 @@ namespace TrashHunter
                 scenes.Depart();
             else if (!AtTrader && keyboard.vKey.wasPressedThisFrame && state.CanVisitSecondYard)
                 scenes.Depart(secondYard: true);
+            else if (!AtTrader && keyboard.nKey.wasPressedThisFrame)
+            {
+                if (state.HasResidentialAccess)
+                    scenes.DepartResidential();
+                else
+                    ShowResidentialAccess();
+            }
             else if (!AtTrader && state.HasAutoWasher && keyboard.mKey.wasPressedThisFrame)
                 OpenWasher();
             else if (!AtTrader && CanUseBench && (keyboard.bKey.wasPressedThisFrame || ClickedBench()))
@@ -1073,9 +1094,12 @@ namespace TrashHunter
             keys = $"{strings.Get("journal.open")}     {keys}";
             if (state.AtHome)
             {
-                keys = state.CanVisitSecondYard
-                    ? $"{strings.Get("story.firstYardKey")}     {strings.Get("story.yardKey")}\n{keys}"
-                    : $"{strings.Get("home.depart")}     {keys}";
+                var directions = new List<string> { strings.Get("story.firstYardKey") };
+                if (state.CanVisitSecondYard)
+                    directions.Add(strings.Get("story.yardKey"));
+                directions.Add(state.HasResidentialAccess ? strings.Get("yard.residentialKey") :
+                    string.Format(strings.Get("yard.accessKey"), GameState.ResidentialAccessPrice));
+                keys = $"{string.Join("     ", directions)}\n{keys}";
             }
             if (AtTrader && count > 0)
             {
@@ -1328,6 +1352,17 @@ namespace TrashHunter
             view.Show(strings.Get("bag.backpack"), $"{TradeCounter.BackpackPrice} ₽  ·  {BalanceLabel()}",
                 strings.Get("backpack.detail"), strings.Get(enough ? "backpack.actions" : "trade.cancel"),
                 message, message != null, homeStock: counter != null);
+        }
+
+        private void ShowResidentialAccess(bool saveFailed = false)
+        {
+            mode = Mode.ResidentialAccess;
+            var enough = state.Balance >= GameState.ResidentialAccessPrice;
+            var message = saveFailed ? strings.Get("trade.saveFailed") :
+                enough ? null : strings.Get("trade.insufficient");
+            view.Show(strings.Get("yard.residential"), $"{GameState.ResidentialAccessPrice} ₽  ·  {BalanceLabel()}",
+                strings.Get("yard.accessDetail"), strings.Get(enough ? "backpack.actions" : "trade.cancel"),
+                message, message != null, homeStock: workbench != null);
         }
 
         private string BalanceLabel() => string.Format(strings.Get("home.balance"), state.Balance);

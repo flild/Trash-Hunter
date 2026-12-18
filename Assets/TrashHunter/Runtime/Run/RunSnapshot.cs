@@ -35,11 +35,16 @@ namespace TrashHunter
         public long cash;
         public bool hasSold;
         public bool secondYard;
+        public bool residentialYard;
+        public bool hasResidentialAccess;
         public int story;
         public QuestProgress[] quests = Array.Empty<QuestProgress>();
         public string[] contacts = Array.Empty<string>();
         public string[] learnedSkills = Array.Empty<string>();
         public TraderLesson readTraderLessons;
+
+        internal SearchYard Yard => residentialYard ? SearchYard.Residential :
+            secondYard ? SearchYard.Workshop : SearchYard.Service;
 
         public RunSnapshot Copy()
         {
