@@ -14,11 +14,13 @@ namespace TrashHunter
         public Vector3 normal;
         public float radius;
         public SprayColor color;
+        public HomeFixtureKind fixture;
 
         internal bool IsValid =>
             color is SprayColor.Ochre or SprayColor.Blue or SprayColor.Red &&
             float.IsFinite(point.x) && float.IsFinite(point.y) && float.IsFinite(point.z) &&
-            Mathf.Abs(normal.sqrMagnitude - 1f) < .02f && radius is >= .04f and <= .16f;
+            Mathf.Abs(normal.sqrMagnitude - 1f) < .02f && radius is >= .04f and <= .16f &&
+            (fixture == HomeFixtureKind.None || HomeFixture.IsMoving(fixture));
     }
 
     internal sealed class SprayPaintSurface : MonoBehaviour
@@ -31,6 +33,7 @@ namespace TrashHunter
         private const int ChunkSize = 64;
 
         private readonly List<Mesh> meshes = new();
+        private readonly List<GameObject> markObjects = new();
         private readonly bool[] contacts = new bool[Grid * Grid];
         private readonly Vector3[] points = new Vector3[Grid * Grid];
         private readonly List<Vector3> vertices = new(ChunkSize * Grid * Grid);
@@ -64,19 +67,40 @@ namespace TrashHunter
             model.Find("Nozzle").gameObject.SetActive(open);
         }
 
-        internal void RestoreHome(GameState state)
+        internal void RestoreHome(GameState state, HomeFixture[] fixtures)
         {
             home = state;
             Physics.SyncTransforms();
-            foreach (var mark in state.Snapshot.homePaint)
+            foreach (var saved in state.Snapshot.homePaint)
+            {
+                var mark = saved;
+                if (mark.fixture != HomeFixtureKind.None)
+                {
+                    var fixture = Array.Find(fixtures, candidate => candidate.Kind == mark.fixture);
+                    if (fixture == null || fixture.MovingPart == null) continue;
+                    mark.point = fixture.MovingPart.TransformPoint(mark.point);
+                    mark.normal = fixture.MovingPart.TransformDirection(mark.normal);
+                }
                 if (Physics.Raycast(mark.point + mark.normal * ProbeDepth, -mark.normal,
                     out var hit, 2f * ProbeDepth, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore) &&
                     IsSurface(hit.collider) && Vector3.Dot(hit.normal, mark.normal) > .85f)
                     AddMark(hit.collider, mark);
+            }
             Upload();
         }
 
         internal void BreakStroke() => lastTarget = null;
+
+        internal void ClearHomePaint()
+        {
+            BreakStroke();
+            foreach (var mark in markObjects) Destroy(mark);
+            foreach (var allocated in meshes) Destroy(allocated);
+            markObjects.Clear();
+            meshes.Clear();
+            mesh = null;
+            target = null;
+        }
 
         internal void Spray(Transform view, SprayColor color)
         {
@@ -114,7 +138,16 @@ namespace TrashHunter
 
                 var mark = new PaintMark { point = sample.point, normal = sample.normal, radius = radius, color = color };
                 if (AddMark(hit.collider, mark))
+                {
+                    var fixture = hit.collider.GetComponentInParent<HomeFixture>();
+                    if (home != null && fixture != null && HomeFixture.IsMoving(fixture.Kind) && fixture.MovingPart != null)
+                    {
+                        mark.fixture = fixture.Kind;
+                        mark.point = fixture.MovingPart.InverseTransformPoint(mark.point);
+                        mark.normal = fixture.MovingPart.InverseTransformDirection(mark.normal);
+                    }
                     home?.RecordPaint(mark);
+                }
             }
 
             lastTarget = hit.collider;
@@ -199,6 +232,7 @@ namespace TrashHunter
             if (material == null)
                 material = new Material(Resources.Load<Shader>("SprayPaintMark"));
             var markObject = new GameObject("Spray paint");
+            markObjects.Add(markObject);
             UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(markObject, surface.gameObject.scene);
             markObject.transform.SetParent(surface.transform, false);
             mesh = new Mesh { name = "Spray paint" };

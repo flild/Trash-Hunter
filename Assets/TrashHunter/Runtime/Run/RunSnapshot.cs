@@ -37,6 +37,7 @@ namespace TrashHunter
         public PlayerPose player;
         public HomeItem[] home;
         public PaintMark[] homePaint = Array.Empty<PaintMark>();
+        public HomeRoomState homeRoom;
         public HomeItem[] washerLoad = Array.Empty<HomeItem>();
         public long washerReadyUtcTicks;
         public long cash;

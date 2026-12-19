@@ -10,7 +10,7 @@ namespace TrashHunter
         private const int VisibleRows = 5;
         private const string QuestId = QuestCatalog.TraderTurntable;
         private const string TurntableOffer = "trader-turntable-offer";
-        private enum Mode { Home, Trader, Sale, SaleTable, Pause, Continue, Journal, Bench, BenchInspect, BenchParts, Repair, Backpack, Evidence, Dialogue, Washer, Paint, ResidentialAccess, Cart, Departure, Supplies, Shop, Debt, DebtPayment, Defeat, NewGame }
+        private enum Mode { Home, Trader, Sale, SaleTable, Pause, Continue, Journal, Bench, BenchInspect, BenchParts, Repair, Backpack, Evidence, Dialogue, Washer, Paint, ResidentialAccess, Cart, Departure, Supplies, Shop, Debt, DebtPayment, Defeat, NewGame, HomeWalk }
 
         [SerializeField] private Workbench workbench;
         [SerializeField] private CounterDisplay counter;
@@ -26,6 +26,7 @@ namespace TrashHunter
         private Camera viewCamera;
         private SearchPlayer player;
         private SprayPaintSurface paintSurface;
+        private HomeFixture[] homeFixtures = System.Array.Empty<HomeFixture>();
         [SerializeField] private GameObject gasCan;
         [SerializeField] private GameObject lighter;
         private FuelTrail fuel;
@@ -34,6 +35,7 @@ namespace TrashHunter
         private SprayColor paintColor;
         private GameObject handCan;
         private PlayerPose paintPose;
+        private PlayerPose walkSpawn;
         private PlayerPose stockPose;
         private Vector3 playerCameraOffset;
         private Vector3 stockCameraPosition;
@@ -84,10 +86,16 @@ namespace TrashHunter
             viewCamera = player.ViewCamera;
             playerCameraOffset = viewCamera.transform.localPosition;
             paintPose = spawn;
+            walkSpawn = spawn;
             if (sceneLocation == RunLocation.Home)
             {
+                var fixtures = new List<HomeFixture>();
+                foreach (var root in gameObject.scene.GetRootGameObjects())
+                    fixtures.AddRange(root.GetComponentsInChildren<HomeFixture>());
+                homeFixtures = fixtures.ToArray();
+                ApplyHomeFixtures();
                 paintSurface = gameObject.AddComponent<SprayPaintSurface>();
-                paintSurface.RestoreHome(state);
+                paintSurface.RestoreHome(state, homeFixtures);
             }
             strings = new UiStrings();
             player.Restore(spawn);
@@ -140,6 +148,9 @@ namespace TrashHunter
                         {
                             state.AcknowledgeResume();
                             receipt = null;
+                            paintPose = walkSpawn;
+                            paintSurface?.ClearHomePaint();
+                            ApplyHomeFixtures();
                             ShowStock();
                         }
                         else view.Show(strings.Get("debt.newTitle"), string.Empty, strings.Get("debt.newBody"), strings.Get("debt.confirm"), state.Error, true);
@@ -169,6 +180,9 @@ namespace TrashHunter
                     break;
                 case Mode.Paint:
                     UpdatePainting(keyboard);
+                    break;
+                case Mode.HomeWalk:
+                    UpdateHomeWalk(keyboard);
                     break;
                 case Mode.Continue:
                     if (confirm)
@@ -356,7 +370,7 @@ namespace TrashHunter
             if (hud != null)
             {
                 hud.UpdateGoals(state, strings, scenes.HasControl &&
-                    mode is Mode.Home or Mode.Trader or Mode.Evidence or Mode.Bench or Mode.BenchInspect or Mode.Supplies or Mode.Shop);
+                    mode is Mode.Home or Mode.HomeWalk or Mode.Trader or Mode.Evidence or Mode.Bench or Mode.BenchInspect or Mode.Supplies or Mode.Shop);
                 if (state.HasRun && player != null)
                     player.PresentSurvival(state.Snapshot, mode != Mode.Pause && hud.SwayEnabled, mode != Mode.Pause && hud.VomitSceneEnabled);
             }
@@ -366,6 +380,8 @@ namespace TrashHunter
         {
             if (cancel)
                 Pause();
+            else if (!AtTrader && keyboard.tabKey.wasPressedThisFrame)
+                BeginHomeWalk();
             else if (keyboard.f5Key.wasPressedThisFrame)
             {
                 if (!scenes.SaveAndTravel(state.Save))
@@ -415,13 +431,7 @@ namespace TrashHunter
             else if (!AtTrader && state.HasAutoWasher && keyboard.mKey.wasPressedThisFrame)
                 OpenWasher();
             else if (!AtTrader && CanUseBench && (keyboard.bKey.wasPressedThisFrame || ClickedBench()))
-            {
-                benchItem = state.Home[selection];
-                waitForBenchClick = Mouse.current?.leftButton.isPressed == true;
-                mode = Mode.Bench;
-                workbench.Focus(viewCamera);
-                ShowBench();
-            }
+                OpenBench();
             else if (state.Home.Count > 0)
             {
                 if (keyboard.rKey.wasPressedThisFrame && (SelectedPaint != SprayColor.None || SelectedExtinguisher || SelectedFuel != null))
@@ -484,11 +494,7 @@ namespace TrashHunter
             else
                 paintSurface ??= gameObject.AddComponent<SprayPaintSurface>();
             paintColor = SelectedPaint;
-            stockPose = player.Capture(false);
-            stockCameraPosition = viewCamera.transform.position;
-            stockCameraRotation = viewCamera.transform.rotation;
-            player.Restore(paintPose);
-            viewCamera.transform.localPosition = playerCameraOffset;
+            BeginFreeWalk();
             handCan = new GameObject(tool != null ? "Held " + tool : useFoam ? "Held extinguisher" : "Held spray paint");
             handCan.transform.SetParent(viewCamera.transform, false);
             var modelName = tool != null ? FuelTrail.ModelName(tool) : useFoam ? FoamSpray.ModelName : "SprayPaintModel";
@@ -510,10 +516,102 @@ namespace TrashHunter
                 SprayPaintSurface.OpenCan(handCan, true);
             }
             mode = Mode.Paint;
+            hud.Show(string.Empty, strings.Get(tool != null ? tool + ".controls" : useFoam ? "foam.controls" : "paint.settlementControls"), true);
+        }
+
+        private void BeginFreeWalk()
+        {
+            stockPose = player.Capture(false);
+            stockCameraPosition = viewCamera.transform.position;
+            stockCameraRotation = viewCamera.transform.rotation;
+            player.Restore(paintPose);
+            viewCamera.transform.localPosition = playerCameraOffset;
             view.Hide();
             Cursor.lockState = CursorLockMode.Locked;
             Cursor.visible = false;
-            hud.Show(string.Empty, strings.Get(tool != null ? tool + ".controls" : useFoam ? "foam.controls" : "paint.settlementControls"), true);
+        }
+
+        private void BeginHomeWalk()
+        {
+            BeginFreeWalk();
+            mode = Mode.HomeWalk;
+            hud.Show(string.Empty, strings.Get("home.walkControls"), true);
+        }
+
+        private void UpdateHomeWalk(Keyboard keyboard)
+        {
+            if (keyboard.escapeKey.wasPressedThisFrame || keyboard.tabKey.wasPressedThisFrame)
+            {
+                EndFreeWalk();
+                ShowStock();
+                return;
+            }
+            if (keyboard.f5Key.wasPressedThisFrame)
+            {
+                EndFreeWalk();
+                if (!scenes.SaveAndTravel(state.Save)) ShowStock();
+                return;
+            }
+
+            var mouse = Mouse.current;
+            if (Cursor.lockState != CursorLockMode.Locked)
+            {
+                if (mouse?.leftButton.wasPressedThisFrame == true)
+                {
+                    Cursor.lockState = CursorLockMode.Locked;
+                    Cursor.visible = false;
+                }
+                return;
+            }
+            player.Move(keyboard, mouse?.delta.ReadValue() ?? Vector2.zero);
+            var fixture = Physics.Raycast(viewCamera.transform.position, viewCamera.transform.forward, out var hit,
+                2.5f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)
+                ? hit.collider.GetComponentInParent<HomeFixture>() : null;
+            var prompt = fixture != null ? strings.Get(fixture.Prompt(state.Snapshot.homeRoom)) : string.Empty;
+            hud.Show(prompt, strings.Get("home.walkControls"), true);
+            if (fixture == null || !keyboard.eKey.wasPressedThisFrame) return;
+
+            if (fixture.Flag != HomeRoomState.None)
+            {
+                if (state.ToggleHomeFixture(fixture.Flag)) ApplyHomeFixtures();
+                hud.ShowError(state.Error);
+                return;
+            }
+
+            EndFreeWalk();
+            switch (fixture.Kind)
+            {
+                case HomeFixtureKind.Supplies:
+                    supplySelection = 0;
+                    ShowSupplies();
+                    break;
+                case HomeFixtureKind.Bench:
+                    if (CanUseBench) OpenBench();
+                    else ShowStock();
+                    break;
+                case HomeFixtureKind.Exit:
+                    ShowDeparture(state.BeforeFirstDeparture ? SearchYard.Starter : SearchYard.Service);
+                    break;
+                default:
+                    ShowStock();
+                    break;
+            }
+        }
+
+        private void ApplyHomeFixtures()
+        {
+            if (!state.HasRun) return;
+            foreach (var fixture in homeFixtures) fixture.Apply(state.Snapshot.homeRoom);
+            Physics.SyncTransforms();
+        }
+
+        private void OpenBench()
+        {
+            benchItem = state.Home[selection];
+            waitForBenchClick = Mouse.current?.leftButton.isPressed == true;
+            mode = Mode.Bench;
+            workbench.Focus(viewCamera);
+            ShowBench();
         }
 
         private void UpdatePainting(Keyboard keyboard)
@@ -578,6 +676,11 @@ namespace TrashHunter
             fuel?.Unequip();
             foamOutlet = null;
             Destroy(handCan);
+            EndFreeWalk();
+        }
+
+        private void EndFreeWalk()
+        {
             paintPose = player.Capture(false);
             player.Restore(stockPose);
             viewCamera.transform.SetPositionAndRotation(stockCameraPosition, stockCameraRotation);
@@ -1381,7 +1484,7 @@ namespace TrashHunter
             if (!AtTrader && state.BeforeFirstDeparture)
             {
                 view.Show(Title, BalanceLabel(), strings.Get("intro.monologue") + "\n\n" + strings.Get("intro.findFood") + "\n" + DebtSummary(),
-                    $"{strings.Get("intro.firstDeparture")}     {strings.Get("shop.open")}     {strings.Get("debt.open")}", error ?? state.Error, error != null || state.Error != null, homeStock: true);
+                    $"{strings.Get("intro.firstDeparture")}     {strings.Get("shop.open")}     {strings.Get("debt.open")}     {strings.Get("home.walk")}", error ?? state.Error, error != null || state.Error != null, homeStock: true);
                 return;
             }
             if (AtTrader && !state.HasBackpack)
@@ -1396,7 +1499,7 @@ namespace TrashHunter
                     directions.Add(strings.Get("story.yardKey"));
                 directions.Add(state.HasResidentialAccess ? strings.Get("yard.residentialKey") :
                     string.Format(strings.Get("yard.accessKey"), GameState.ResidentialAccessPrice));
-                var localActions = new List<string> { strings.Get("intro.starterKey"), strings.Get("survival.openSupplies"), strings.Get("shop.open") };
+                var localActions = new List<string> { strings.Get("intro.starterKey"), strings.Get("survival.openSupplies"), strings.Get("shop.open"), strings.Get("home.walk") };
                 if (state.HasBackpack || state.HasCart)
                     localActions.Add(string.Format(strings.Get("cart.select"), strings.Get(CarrierName(state.SelectedCarrier))));
                 keys = $"{string.Join("   ", directions)}\n{string.Join("   ", localActions)}\n{keys}";
@@ -1765,6 +1868,11 @@ namespace TrashHunter
                 if (mode == Mode.Paint)
                 {
                     EndPainting();
+                    ShowStock();
+                }
+                else if (mode == Mode.HomeWalk)
+                {
+                    EndFreeWalk();
                     ShowStock();
                 }
                 else

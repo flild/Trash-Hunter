@@ -116,6 +116,62 @@ public static class CheckGP100DebtEnglish
     public static void Restore() => CheckPileRoute.Restore();
 }
 
+public static class CheckGP110Home
+{
+    public static object PrepareRoute() => Prepare("ru");
+    public static Task<object> RunRoute() => CheckPileRoute.Run("route", homeRoom: true);
+    public static Task<object> RunResume() => CheckPileRoute.Run("resume", homeRoom: true);
+    public static void Restore() => CheckPileRoute.Restore();
+
+    internal static object Prepare(string locale)
+    {
+        var fixture = CheckPileRoute.Prepare("GP070Departure", locale);
+        var slot = Path.Combine(Environment.GetEnvironmentVariable("TRASH_HUNTER_EDITOR_SAVE_DIR"), "slot.json");
+        var data = JObject.Parse(File.ReadAllText(slot));
+        var payload = JObject.Parse((string)data["payload"]);
+        payload.Remove("homeRoom");
+        payload["hasAutoWasher"] = true;
+        payload["home"] = new JArray(
+            new JObject { ["key"] = "spray-paint-blue", ["expedition"] = 3 },
+            new JObject { ["key"] = "lamp-intact", ["expedition"] = 3, ["brandId"] = "filipych" });
+        payload["homePaint"] = new JArray(new JObject
+        {
+            ["point"] = new JObject { ["x"] = -3.9f, ["y"] = 1.5f, ["z"] = 2f },
+            ["normal"] = new JObject { ["x"] = 1f, ["y"] = 0f, ["z"] = 0f },
+            ["radius"] = .1f, ["color"] = 1
+        });
+        var json = payload.ToString(Formatting.None);
+        using var hash = System.Security.Cryptography.SHA256.Create();
+        data["payload"] = json;
+        data["checksum"] = Convert.ToBase64String(hash.ComputeHash(System.Text.Encoding.UTF8.GetBytes(json)));
+        File.WriteAllText(slot, data.ToString(Formatting.None));
+        const BindingFlags all = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.Instance;
+        var assembly = typeof(GameState).Assembly;
+        var catalog = assembly.GetType("TrashHunter.LootCatalog", true).GetMethod("Load", all).Invoke(null, null);
+        object Load(string name) => assembly.GetType("TrashHunter." + name, true).GetMethod("Load", all).Invoke(null, new object[] { catalog });
+        using var validator = (GameState)Activator.CreateInstance(typeof(GameState), all, null,
+            new object[] { catalog, Load("QuestCatalog"), Load("StoryCatalog") }, null);
+        var snapshot = JsonUtility.FromJson(json, assembly.GetType("TrashHunter.RunSnapshot", true));
+        if (!(bool)typeof(GameState).GetMethod("Validate", all).Invoke(validator, new[] { snapshot }))
+            throw new InvalidDataException("GP-110 legacy home fixture was rejected.");
+        return fixture;
+    }
+}
+
+public static class CheckGP110HomeEnglish
+{
+    public static object PrepareRoute() => CheckGP110Home.Prepare("en");
+    public static Task<object> RunRoute() => CheckPileRoute.Run("route", homeRoom: true, homeRoomEnglish: true);
+    public static void Restore() => CheckPileRoute.Restore();
+}
+
+public static class CheckGP110Paint
+{
+    public static object PrepareRoute() => CheckGP110Home.PrepareRoute();
+    public static Task<object> RunRoute() => CheckPileRoute.Run("route", homeRoom: true, homePaintOnly: true);
+    public static void Restore() => CheckPileRoute.Restore();
+}
+
 public static class CheckGP090ShopEnglish
 {
     public static object PrepareRoute() => CheckPileRoute.Prepare("GP070Departure", "en");
@@ -256,7 +312,7 @@ internal static class CheckPileRoute
 
     public static async Task<object> Run(string phase, bool training = false, bool physical = false, bool english = false,
         bool shoeBox = false, bool fuseBox = false, bool cameraPan = false, bool itemTest = false,
-        bool residential = false, bool legacyWorkshop = false, int eventKind = 0, bool leadOnly = false, bool survival = false, bool yardProbe = false, bool health = false, bool healthEnglish = false, bool shop = false, bool shopEnglish = false, bool debt = false, bool debtEnglish = false)
+        bool residential = false, bool legacyWorkshop = false, int eventKind = 0, bool leadOnly = false, bool survival = false, bool yardProbe = false, bool health = false, bool healthEnglish = false, bool shop = false, bool shopEnglish = false, bool debt = false, bool debtEnglish = false, bool homeRoom = false, bool homeRoomEnglish = false, bool homePaintOnly = false)
     {
         var folder = Environment.GetEnvironmentVariable(SaveDir);
         if (!Application.isPlaying || folder == null || !folder.StartsWith(Path.GetFullPath("Logs/ItemRoutes/GP010-"), StringComparison.OrdinalIgnoreCase))
@@ -290,6 +346,234 @@ internal static class CheckPileRoute
             started = Time.frameCount;
             Check(isolatedDevices.All(device => !device.enabled) && keyboard.enabled && mouse.enabled,
                 $"Virtual input is enabled and {isolatedDevices.Length} existing keyboard/mouse devices are muted in Input System.");
+
+            if (homeRoom)
+            {
+                var shelter = await WaitSettlement("Home");
+                var game = (GameState)Field(shelter, "state");
+                var hero = (SearchPlayer)Field(shelter, "player");
+                var hud = Object.FindAnyObjectByType<SearchHud>();
+                var fixtures = Object.FindObjectsByType<HomeFixture>();
+                var parts = fixtures.ToDictionary(f => f.GetType().GetProperty("Kind", Members).GetValue(f).ToString());
+                var door = GameObject.Find("Cupboard Door").GetComponent<Collider>();
+                var drawer = GameObject.Find("Drawer Front").GetComponent<Collider>();
+                var lightSwitch = GameObject.Find("Light Switch").GetComponent<Collider>();
+                var powerSwitch = GameObject.Find("Power Switch").GetComponent<Collider>();
+                var indicator = GameObject.Find("Power Indicator").GetComponent<Renderer>();
+                var lamp = GameObject.Find("Bare Bulb").GetComponent<Light>();
+                int Flags() => Convert.ToInt32(Field(Field(game, "current"), "homeRoom"));
+                bool InMode(string mode) => Field(shelter, "mode").ToString() == mode;
+                int PaintVertices() => Object.FindObjectsByType<MeshFilter>().Where(m => m.name == "Spray paint")
+                    .Sum(m => m.sharedMesh.vertexCount);
+                void FitPanel()
+                {
+                    Canvas.ForceUpdateCanvases();
+                    foreach (var name in new[] { "heading", "subtitle", "body", "actions", "feedback" })
+                    {
+                        var label = (UnityEngine.UI.Text)Field(hud.Expedition, name);
+                        Check(label.preferredHeight <= label.rectTransform.rect.height + 1, "Home panel fits: " + name);
+                    }
+                }
+
+                async Task WalkTo(Vector3 point)
+                {
+                    for (int attempt = 0; attempt < 110; attempt++)
+                    {
+                        var remaining = Vector3.ProjectOnPlane(point - hero.transform.position, Vector3.up);
+                        if (remaining.magnitude < .36f) break;
+                        await AimAt(hero, hero.ViewCamera.transform.position + remaining);
+                        await MoveKeys(Key.W, 8);
+                    }
+                    Check(Vector3.ProjectOnPlane(point-hero.transform.position, Vector3.up).magnitude < .40f &&
+                        Mathf.Abs(hero.transform.position.y) < .20f,
+                        $"Walk reached {point:F2}, player={hero.transform.position:F2}");
+                }
+
+                async Task AimFixture(Collider collider)
+                {
+                    var target = FindAim(hero.ViewCamera.transform.position, collider);
+                    Check(target.HasValue, "Fixture visible: " + collider.name + DescribeAimFailure(hero,collider));
+                    await AimAt(hero, target.Value);
+                    Check(Physics.Raycast(hero.ViewCamera.transform.position,hero.ViewCamera.transform.forward,out var hit,2.5f,
+                        Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore) && hit.collider == collider,
+                        "Crosshair hits " + collider.name + DescribeAimFailure(hero, collider));
+                }
+
+                async Task Use(Collider collider)
+                {
+                    await AimFixture(collider);
+                    await Tap(Key.E);
+                }
+
+                await Tap(Key.Enter);
+                Check(InMode("Home") && game.Expedition == 5 && game.Home.Count == 2 && (bool)Field(Field(game, "current"), "hasAutoWasher"),
+                    "Existing format-10 home loads inventory, washer and day");
+                Check(parts.Count == 7, "Seven physical targets in Home");
+                FitPanel();
+                if (phase == "resume")
+                {
+                    Check(Flags() == 11 && !lamp.enabled && !indicator.enabled, "Cold continuation restores lights, power and drawer");
+                    var marks = Read(slot)["homePaint"].ToArray();
+                    Check(marks.Any(mark => (int?)mark["fixture"] == 3) && PaintVertices() == marks.Length * 25,
+                        "Old wall drawing and moving-panel paint both reload");
+                    await Tap(Key.Tab);
+                    Check(InMode("HomeWalk"), "Walking remains available after cold continuation");
+                    await WalkTo(new Vector3(0,0,-.35f));
+                    await WalkTo(new Vector3(-1.9f,0,-.35f));
+                    await Use(drawer);
+                    Check(Flags() == 3, "Restored drawer closes through physical input");
+                    await Use(powerSwitch);
+                    Check(Flags() == 1 && indicator.enabled, "Restored power circuit switches on");
+                    await WalkTo(new Vector3(0,0,-.35f));
+                    await WalkTo(new Vector3(0,0,2.0f));
+                    await WalkTo(new Vector3(2.4f,0,3.0f));
+                    await Use(lightSwitch);
+                    Check(Flags() == 0 && lamp.enabled && GameObject.Find("Room Light").GetComponent<Light>().enabled,
+                        "Restored room lighting switches on");
+                    await Tap(Key.Tab);
+                    await Tap(Key.M);
+                    Check(InMode("Washer"), "Washer remains accessible after cold load");
+                    return Report();
+                }
+
+                Check(Flags() == 0 && lamp.enabled && indicator.enabled && PaintVertices() == 25,
+                    "Older slot defaults to working lighting and power, original wall mark restored");
+                if (homePaintOnly)
+                {
+                    async Task PaintFloor()
+                    {
+                        await Tap(Key.R);
+                        Check(InMode("Paint"), "Selected saved can equips in settlement");
+                        if (Cursor.lockState != CursorLockMode.Locked) await Click(1);
+                        var eye = hero.ViewCamera.transform;
+                        await AimAt(hero, eye.position + Vector3.ProjectOnPlane(eye.forward, Vector3.up).normalized - Vector3.up * 1.64f);
+                        Check(Physics.Raycast(eye.position,eye.forward,out var hit,3f,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore) &&
+                            hit.collider.name == "Floor", "The first raycast hit is the settlement floor");
+                        await Click(1);
+                        await Tap(Key.R);
+                    }
+
+                    await PaintFloor();
+                    var floorMarks = Read(slot)["homePaint"].ToArray();
+                    Check(floorMarks.Any(m => (int)m["color"] == 1) && floorMarks.Any(m => (int)m["color"] == 2 &&
+                        (float)m["normal"]["y"] > .9f), "Existing ochre wall paint and new blue floor paint coexist");
+                    await Tap(Key.Tab);
+                    await WalkTo(new Vector3(0,0,-.35f));
+                    await WalkTo(new Vector3(-1.9f,0,-.35f));
+                    await Use(drawer);
+                    Check(Flags() == 8, "Drawer opened before painting");
+                    await Tap(Key.Tab);
+                    await Tap(Key.R);
+                    if (Cursor.lockState != CursorLockMode.Locked) await Click(1);
+                    await AimFixture(drawer);
+                    await Click(1);
+                    await Tap(Key.R);
+                    Check(Read(slot)["homePaint"].Any(m => (int?)m["fixture"] == 4), "Drawer paint uses moving-part coordinates");
+                    await Tap(Key.Tab);
+                    await Use(drawer);
+                    await Tap(Key.Tab);
+                    var marks = Read(slot)["homePaint"].ToArray();
+                    Check(Flags() == 0 && PaintVertices() == marks.Length * 25, "Closed drawer carries its paint mesh");
+                    await Tap(Key.T);
+                    await Tap(Key.Enter);
+                    shelter = await WaitSettlement("Trader");
+                    hero = (SearchPlayer)Field(shelter,"player");
+                    Check(PaintVertices() == 0, "Home paint is unloaded during the trader visit");
+                    await PaintFloor();
+                    Check(PaintVertices() > 0 && Read(slot)["homePaint"].ToArray().SequenceEqual(marks, JToken.EqualityComparer),
+                        "Painting at trader produces local marks without changing home paint");
+                    await Tap(Key.E);
+                    shelter = await WaitSettlement("Home");
+                    Check(PaintVertices() == marks.Length * 25 && Read(slot)["homePaint"].ToArray().SequenceEqual(marks, JToken.EqualityComparer),
+                        "Returning home replaces trader marks and restores all home surfaces");
+                    return Report();
+                }
+                await Tap(Key.Tab);
+                Check(InMode("HomeWalk") && VisibleText(homeRoomEnglish ? "Interact" : "Действие"), "Tab enters walking mode with controls");
+                if (Cursor.lockState != CursorLockMode.Locked) await Click(1);
+                await WalkTo(new Vector3(0,0,-.35f));
+                await WalkTo(new Vector3(-1.9f,0,-.35f));
+                var position = door.transform.position;
+                await AimFixture(door);
+                Check(VisibleText(homeRoomEnglish ? "Open cabinet" : "Открыть дверцу"), "Localized door prompt");
+                await Tap(Key.E);
+                Check(Flags() == 4 && Vector3.Distance(position,door.transform.position) > .3f, "Door swings open and saves");
+                if (homeRoomEnglish)
+                {
+                    await AimFixture(drawer);
+                    Check(VisibleText("Open drawer"), "English drawer prompt is readable");
+                    await WalkTo(new Vector3(0,0,-.35f));
+                    await WalkTo(new Vector3(2.1f,0,-2.0f));
+                    await AimFixture(GameObject.Find("Desk Top").GetComponent<Collider>());
+                    await WalkTo(new Vector3(2.1f,0,1.25f));
+                    var shelf = GameObject.Find("Display Shelving").GetComponentsInChildren<Collider>()
+                        .Single(c => c.name == "Shelf" && Mathf.Abs(c.bounds.center.y - .98f) < .02f);
+                    await AimFixture(shelf);
+                    Check(GameObject.Find("Computer Outlet").GetComponentInChildren<Collider>() != null,
+                        "Desk outlet and both fixed placement areas are accessible");
+                    await Tap(Key.Tab);
+                    Check(VisibleText("Explore shelter"), "English stock walking control");
+                    FitPanel();
+                    return Report();
+                }
+
+                var drawerPosition = drawer.transform.position;
+                await Use(drawer);
+                Check(Flags() == 12 && Vector3.Distance(drawer.transform.position, drawerPosition) > .3f,
+                    "Drawer slides out and saves");
+                await Use(powerSwitch);
+                Check(Flags() == 14 && !indicator.enabled, "Socket strip switches off and indicator follows");
+                var unchanged = File.ReadAllText(slot);
+                await AimFixture(powerSwitch);
+                using (new FileStream(Path.Combine(folder,"slot.pending"),FileMode.Create,FileAccess.ReadWrite,FileShare.None)) await Tap(Key.E);
+                Check(Flags() == 14 && !indicator.enabled && File.ReadAllText(slot) == unchanged,
+                    "Failed state write preserves socket state and saved slot");
+                await Tap(Key.Tab);
+                await Tap(Key.R);
+                Check(InMode("Paint"), "Old spray paint remains usable in living area");
+                if (Cursor.lockState != CursorLockMode.Locked) await Click(1);
+                await AimFixture(door);
+                await Click(1);
+                await Tap(Key.R);
+                Check(Read(slot)["homePaint"].Any(mark => (int?)mark["fixture"] == 3), "Paint on moving door uses its own coordinates");
+                await Tap(Key.Tab);
+                await Use(door);
+                Check(Flags() == 10 && Vector3.Distance(position, door.transform.position) < .01f,
+                    "Door closes with painted mesh attached");
+                await Use(GameObject.Find("Supply Crate").GetComponent<Collider>());
+                Check(InMode("Supplies") && game.Expedition == 5, "Kitchen storage opens consolidated supplies without travel");
+                await Tap(Key.Escape);
+                await Tap(Key.DownArrow);
+                await Tap(Key.Tab);
+                await WalkTo(new Vector3(0,0,-.35f));
+                // Show the remodelled room from the actual eye height before the light is turned off.
+                await AimAt(hero, new Vector3(-3.2f,.65f,-2.1f));
+                await Wait.Until(() => !ShaderUtil.anythingCompiling);
+                ScreenCapture.CaptureScreenshot(Path.Combine(folder, "gp110-living-area.png"));
+                await Frames();
+                await WalkTo(new Vector3(0,0,2.0f));
+                await Use(GameObject.Find("Bench").GetComponent<Collider>());
+                Check(InMode("Bench"), "Original workbench opens by aiming at it");
+                await Tap(Key.Escape);
+                await Tap(Key.M);
+                Check(InMode("Washer"), "Purchased washer still opens with existing control");
+                await Tap(Key.Escape);
+                await Tap(Key.Tab);
+                await WalkTo(new Vector3(2.4f,0,3.0f));
+                await Use(GameObject.Find("Door").GetComponent<Collider>());
+                Check(InMode("Departure"), "Original exit opens departure confirmation");
+                await Tap(Key.Escape);
+                Check(game.Expedition == 5 && game.Home.Count == 2, "Cancelled departure leaves day and stock intact");
+                await Tap(Key.Tab);
+                await Use(lightSwitch);
+                Check(Flags() == 11 && !lamp.enabled && !GameObject.Find("Room Light").GetComponent<Light>().enabled,
+                    "Wall switch turns off home lighting and saves");
+                await Tap(Key.Tab);
+                Check(GameObject.Find("Front Wall").GetComponent<Collider>().enabled && GameObject.Find("Ceiling").GetComponent<Collider>().enabled,
+                    "Room perimeter and ceiling close previous open boundary");
+                Check(game.Home.Count == 2 && game.Balance == 12 && game.Expedition == 5, "Furniture interactions do not charge money, consume goods or advance day");
+                return Report();
+            }
 
             if (debt)
             {
@@ -2480,7 +2764,7 @@ internal static class CheckPileRoute
         async Task Tap(Key key)
         {
             await MoveKeys(key, 3);
-            if (survival || training || debt) return;
+            if (survival || training || debt || homeRoom) return;
             var settlement = Object.FindAnyObjectByType<SettlementSession>();
             if (settlement != null && Field(settlement,"mode").ToString() == "Departure")
                 await MoveKeys(Key.Enter, 3);

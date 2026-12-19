@@ -936,6 +936,15 @@ namespace TrashHunter
 
         internal void RecordPaint(PaintMark mark) => pendingPaint.Add(mark);
 
+        internal bool ToggleHomeFixture(HomeRoomState flag)
+        {
+            if (!AtHome || Defeated || flag == HomeRoomState.None)
+                return false;
+            var next = current.Copy();
+            next.homeRoom ^= flag;
+            return Publish(next);
+        }
+
         internal bool HasUnsavedPaint => pendingPaint.Count > 0;
 
         internal bool Save()
@@ -1014,6 +1023,7 @@ namespace TrashHunter
                 !Finite(data.player.position) || !float.IsFinite(data.player.yaw) ||
                 !float.IsFinite(data.player.pitch) || Mathf.Abs(data.player.pitch) > 82f ||
                 data.learnedSkills == null || data.homePaint == null ||
+                (data.homeRoom & ~(HomeRoomState.LightOff | HomeRoomState.PowerOff | HomeRoomState.DoorOpen | HomeRoomState.DrawerOpen)) != HomeRoomState.None ||
                 Array.Exists(data.homePaint, mark => !mark.IsValid) ||
                 (data.readTraderLessons & ~(TraderLesson.Selling | TraderLesson.Carrying)) != TraderLesson.None ||
                 !Quests.Validate(data) || !Story.ValidateSnapshot(data) || !ValidEvent(data) || !Survival.Validate(data, catalog) || !Debt.Validate(data))
