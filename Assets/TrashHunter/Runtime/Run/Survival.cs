@@ -14,6 +14,7 @@ namespace TrashHunter
     {
         public string id;
         public int expedition;
+        public int purchase;
         public bool inCarrier;
         public int column;
         public int row;
@@ -49,6 +50,24 @@ namespace TrashHunter
         };
 
         internal static bool IsSupply(string id) => Refill(id) > 0;
+        internal static int ShopPrice(string id) => id switch
+        {
+            Crackers => 10,
+            CannedFood or Water => 8,
+            _ => 0
+        };
+
+        internal static void Purchase(RunSnapshot run, string id)
+        {
+            // Purchased portions can share a product and expedition. The two
+            // stock positions bound the number of live purchase identifiers.
+            var purchase = Array.Exists(run.supplies, p => p.purchase == 1) ? 2 : 1;
+            run.supplies = run.supplies.Append(new SupplyPortion
+            {
+                id = id, expedition = run.expedition, purchase = purchase
+            }).ToArray();
+            run.cash -= ShopPrice(id);
+        }
         internal static bool NeedsRecovery(RunSnapshot run) => run.food == 0 || run.water == 0;
         internal static int StockCount(RunSnapshot run) => run.supplies.Count(p => !p.inCarrier);
         internal static bool HasOverflow(RunSnapshot run) => Array.Exists(run.supplies, p => p.inCarrier);
@@ -212,14 +231,18 @@ namespace TrashHunter
                 StockCount(run) > StockLimit || !run.survivalInitialized &&
                     (run.food != 0 || run.water != 0 || run.exhaustedStart || run.supplies.Length != 0))
                 return false;
-            var keys = new HashSet<(string, int)>();
+            var keys = new HashSet<(string, int, int)>();
+            var purchases = new HashSet<int>();
             var carrier = new BagInventory(GameState.ResolveCarrier(run));
             foreach (var portion in run.supplies)
             {
                 if (!IsSupply(portion.id) || portion.expedition <= 0 || portion.expedition > run.expedition ||
+                    portion.purchase is < 0 or > StockLimit ||
+                    portion.purchase != 0 && (portion.inCarrier || portion.risk != FoodRisk.Safe ||
+                        portion.effect != FoodEffect.None || !purchases.Add(portion.purchase)) ||
                     !ValidFood(portion.id, portion.risk, portion.effect) ||
                     portion.expedition == 1 && portion.risk != FoodRisk.Safe ||
-                    !keys.Add((portion.id, portion.expedition)) || portion.quarterTurns is < 0 or > 3)
+                    !keys.Add((portion.id, portion.expedition, portion.purchase)) || portion.quarterTurns is < 0 or > 3)
                     return false;
                 if (portion.inCarrier)
                 {

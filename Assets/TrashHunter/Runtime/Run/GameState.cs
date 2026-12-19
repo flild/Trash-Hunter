@@ -55,6 +55,7 @@ namespace TrashHunter
         internal bool CanVisitSecondYard => Story.CanVisitSecondYard(current);
         public int HeldItemQuarterTurns { get; set; }
         public int Expedition => current.expedition;
+        internal long Day => (long)Expedition + 1;
         public RunLocation Location => current?.location ?? RunLocation.Search;
         public bool AtHome => Location == RunLocation.Home;
         internal bool BeforeFirstDeparture => HasRun && Expedition == 0;
@@ -250,6 +251,16 @@ namespace TrashHunter
             }
             Survival.Consume(next, id, next.world[index].foodEffect);
             if (next.starterYard && id != Survival.Water) next.starterMealTaken = true;
+            return Publish(next);
+        }
+
+        internal bool BuySupply(string id)
+        {
+            var price = Survival.ShopPrice(id);
+            if (!AtHome || price == 0 || Balance < price || SupplyCount >= Survival.StockLimit)
+                return false;
+            var next = current.Copy();
+            Survival.Purchase(next, id);
             return Publish(next);
         }
 

@@ -20,6 +20,9 @@ namespace TrashHunter
         private Vector2 defaultPanelPosition;
         private Vector2 defaultActionsSize;
         private Vector2 defaultActionsPosition;
+        private Vector2 defaultFeedbackPosition;
+        private RectTransform actionDivider;
+        private Vector2 defaultDividerPosition;
 
         private void Awake()
         {
@@ -30,6 +33,9 @@ namespace TrashHunter
             defaultActionsPosition = actions.rectTransform.anchoredPosition;
             defaultBodyPosition = body.rectTransform.anchoredPosition;
             defaultBodySize = body.rectTransform.sizeDelta;
+            defaultFeedbackPosition = feedback.rectTransform.anchoredPosition;
+            actionDivider = panel.Find("Action Divider") as RectTransform;
+            if (actionDivider != null) defaultDividerPosition = actionDivider.anchoredPosition;
         }
 
         private static readonly Color Neutral = new Color32(232, 225, 208, 255);
@@ -56,6 +62,15 @@ namespace TrashHunter
                 : new Vector2(defaultActionsSize.x, thirdRow ? 66f : 52f);
             actions.rectTransform.anchoredPosition = defaultActionsPosition - (thirdRow ? Vector2.up * 9f : Vector2.zero);
             actions.text = keys;
+            // More home controls can wrap as equipment and locations unlock.
+            // Grow the bottom-anchored panel together with its action area.
+            var extra = homeStock ? Mathf.Max(0, Mathf.Ceil(actions.preferredHeight + 4f) - actions.rectTransform.sizeDelta.y) : 0f;
+            panel.sizeDelta += Vector2.up * extra;
+            panel.anchoredPosition += Vector2.up * (extra / 2f);
+            actions.rectTransform.sizeDelta += Vector2.up * extra;
+            actions.rectTransform.anchoredPosition += Vector2.up * (extra / 2f);
+            feedback.rectTransform.anchoredPosition = defaultFeedbackPosition + Vector2.up * extra;
+            if (actionDivider != null) actionDivider.anchoredPosition = defaultDividerPosition + Vector2.up * extra;
             feedback.text = message ?? string.Empty;
             feedback.color = isWarning ? Warning : Neutral;
         }

@@ -10,7 +10,7 @@ namespace TrashHunter
         private const int VisibleRows = 5;
         private const string QuestId = QuestCatalog.TraderTurntable;
         private const string TurntableOffer = "trader-turntable-offer";
-        private enum Mode { Home, Trader, Sale, SaleTable, Pause, Continue, Journal, Bench, BenchInspect, BenchParts, Repair, Backpack, Evidence, Dialogue, Washer, Paint, ResidentialAccess, Cart, Departure, Supplies }
+        private enum Mode { Home, Trader, Sale, SaleTable, Pause, Continue, Journal, Bench, BenchInspect, BenchParts, Repair, Backpack, Evidence, Dialogue, Washer, Paint, ResidentialAccess, Cart, Departure, Supplies, Shop }
 
         [SerializeField] private Workbench workbench;
         [SerializeField] private CounterDisplay counter;
@@ -44,6 +44,7 @@ namespace TrashHunter
         private Mode mode;
         private int selection;
         private int supplySelection;
+        private int shopSelection;
         private SearchYard? departureYard;
         private SaleOffer offer;
         private readonly List<SaleOffer> tableOffers = new();
@@ -252,6 +253,10 @@ namespace TrashHunter
                     if (cancel) ShowStock();
                     else UpdateSupplies(keyboard, confirm);
                     break;
+                case Mode.Shop:
+                    if (cancel) ShowStock();
+                    else UpdateShop(keyboard, confirm);
+                    break;
                 case Mode.Cart:
                     if (cancel)
                         ShowStock();
@@ -305,7 +310,7 @@ namespace TrashHunter
             if (hud != null)
             {
                 hud.UpdateGoals(state, strings, scenes.HasControl &&
-                    mode is Mode.Home or Mode.Trader or Mode.Evidence or Mode.Bench or Mode.BenchInspect or Mode.Supplies);
+                    mode is Mode.Home or Mode.Trader or Mode.Evidence or Mode.Bench or Mode.BenchInspect or Mode.Supplies or Mode.Shop);
                 if (state.HasRun && player != null)
                     player.PresentSurvival(state.Snapshot, mode != Mode.Pause && hud.SwayEnabled, mode != Mode.Pause && hud.VomitSceneEnabled);
             }
@@ -332,6 +337,11 @@ namespace TrashHunter
             {
                 supplySelection = 0;
                 ShowSupplies();
+            }
+            else if (!AtTrader && keyboard.pKey.wasPressedThisFrame)
+            {
+                shopSelection = 0;
+                ShowShop();
             }
             else if (!AtTrader && keyboard.cKey.wasPressedThisFrame && (state.HasBackpack || state.HasCart))
                 CycleCarrier();
@@ -1212,6 +1222,48 @@ namespace TrashHunter
             ShowSupplies();
         }
 
+        private string ShopUnavailable(string id)
+        {
+            if (state.SupplyCount >= Survival.StockLimit) return strings.Get("shop.full");
+            if (state.Balance < Survival.ShopPrice(id)) return strings.Get("shop.funds");
+            return null;
+        }
+
+        private void ShowShop(string message = null, bool warning = false)
+        {
+            mode = Mode.Shop;
+            var rows = new StringBuilder();
+            for (var i = 0; i < Survival.Ids.Length; i++)
+            {
+                var id = Survival.Ids[i];
+                var label = string.Format(strings.Get("shop.row"), strings.ItemName(id, catalog[id].name),
+                    Survival.Refill(id), Survival.ShopPrice(id));
+                rows.AppendLine(i == shopSelection ? $"<color=#F0C776>›  {label}</color>" : $"    {label}");
+            }
+            var summary = $"{BalanceLabel()} · {string.Format(strings.Get("survival.stockCount"), state.SupplyCount, Survival.StockLimit)}";
+            var unavailable = ShopUnavailable(Survival.Ids[shopSelection]);
+            view.Show(strings.Get("shop.title"), summary, rows.ToString().TrimEnd(),
+                strings.Get(unavailable == null ? "shop.actions" : "shop.browse"),
+                message ?? unavailable, warning || message == null && unavailable != null);
+        }
+
+        private void UpdateShop(Keyboard keyboard, bool confirm)
+        {
+            if (keyboard.upArrowKey.wasPressedThisFrame) shopSelection = Mathf.Max(0, shopSelection - 1);
+            else if (keyboard.downArrowKey.wasPressedThisFrame) shopSelection = Mathf.Min(Survival.Ids.Length - 1, shopSelection + 1);
+            else if (confirm)
+            {
+                var id = Survival.Ids[shopSelection];
+                var unavailable = ShopUnavailable(id);
+                if (unavailable != null) ShowShop(unavailable, true);
+                else if (state.BuySupply(id)) ShowShop(strings.Get("shop.bought"));
+                else ShowShop(state.Error, true);
+                return;
+            }
+            else return;
+            ShowShop();
+        }
+
         private void Travel(RunLocation destination)
         {
             if (!scenes.SaveAndTravel(() => state.TravelBetweenSettlements(destination)))
@@ -1247,7 +1299,7 @@ namespace TrashHunter
             if (!AtTrader && state.BeforeFirstDeparture)
             {
                 view.Show(Title, BalanceLabel(), strings.Get("intro.monologue") + "\n\n" + strings.Get("intro.findFood"),
-                    strings.Get("intro.firstDeparture"), error ?? state.Error, error != null || state.Error != null, homeStock: true);
+                    $"{strings.Get("intro.firstDeparture")}     {strings.Get("shop.open")}", error ?? state.Error, error != null || state.Error != null, homeStock: true);
                 return;
             }
             if (AtTrader && !state.HasBackpack)
@@ -1262,9 +1314,10 @@ namespace TrashHunter
                     directions.Add(strings.Get("story.yardKey"));
                 directions.Add(state.HasResidentialAccess ? strings.Get("yard.residentialKey") :
                     string.Format(strings.Get("yard.accessKey"), GameState.ResidentialAccessPrice));
-                keys = $"{string.Join("     ", directions)}\n{strings.Get("intro.starterKey")}   {strings.Get("survival.openSupplies")}   {keys}";
+                var localActions = new List<string> { strings.Get("intro.starterKey"), strings.Get("survival.openSupplies"), strings.Get("shop.open") };
                 if (state.HasBackpack || state.HasCart)
-                    keys = $"{string.Format(strings.Get("cart.select"), strings.Get(CarrierName(state.SelectedCarrier)))}\n{keys}";
+                    localActions.Add(string.Format(strings.Get("cart.select"), strings.Get(CarrierName(state.SelectedCarrier))));
+                keys = $"{string.Join("   ", directions)}\n{string.Join("   ", localActions)}\n{keys}";
             }
             if (AtTrader && count > 0)
             {
