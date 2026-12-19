@@ -1564,7 +1564,10 @@ internal static class CheckItemRoute
         else
         {
             var data = Read(Exposure);
-            data["format"] = 9;
+            var currentFixture = Read("AgentScripts/Fixtures/gp010-ContainerSearch.json");
+            data["format"] = currentFixture["format"].DeepClone();
+            foreach (var field in currentFixture.Properties().Where(p => p.Name.StartsWith("debt", StringComparison.Ordinal)))
+                data[field.Name] = field.Value.DeepClone();
             data.Remove("heldRotated");
             data["heldQuarterTurns"] = 0;
             data["homePaint"] = new JArray();

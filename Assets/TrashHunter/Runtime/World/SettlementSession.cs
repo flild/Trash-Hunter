@@ -10,7 +10,7 @@ namespace TrashHunter
         private const int VisibleRows = 5;
         private const string QuestId = QuestCatalog.TraderTurntable;
         private const string TurntableOffer = "trader-turntable-offer";
-        private enum Mode { Home, Trader, Sale, SaleTable, Pause, Continue, Journal, Bench, BenchInspect, BenchParts, Repair, Backpack, Evidence, Dialogue, Washer, Paint, ResidentialAccess, Cart, Departure, Supplies, Shop }
+        private enum Mode { Home, Trader, Sale, SaleTable, Pause, Continue, Journal, Bench, BenchInspect, BenchParts, Repair, Backpack, Evidence, Dialogue, Washer, Paint, ResidentialAccess, Cart, Departure, Supplies, Shop, Debt, DebtPayment, Defeat, NewGame }
 
         [SerializeField] private Workbench workbench;
         [SerializeField] private CounterDisplay counter;
@@ -45,6 +45,7 @@ namespace TrashHunter
         private int selection;
         private int supplySelection;
         private int shopSelection;
+        private bool fullDebtPayment;
         private SearchYard? departureYard;
         private SaleOffer offer;
         private readonly List<SaleOffer> tableOffers = new();
@@ -97,7 +98,9 @@ namespace TrashHunter
             Cursor.visible = true;
             Application.wantsToQuit += SaveBeforeQuit;
 
-            if (state.ResumePending)
+            if (state.Defeated)
+                ShowDefeat();
+            else if (state.ResumePending)
             {
                 mode = Mode.Continue;
                 view.Show(strings.Get("continue.title"), Title, string.Empty,
@@ -113,7 +116,7 @@ namespace TrashHunter
             if (scenes == null || !scenes.HasControl)
                 return;
 
-            if (mode is not (Mode.Pause or Mode.Continue)) state.TickSurvival(Time.deltaTime);
+            if (mode is not (Mode.Pause or Mode.Continue or Mode.Defeat or Mode.NewGame)) state.TickSurvival(Time.deltaTime);
             if (keyboard == null || Time.frameCount == dialogueClosedFrame)
                 return;
 
@@ -121,6 +124,49 @@ namespace TrashHunter
             var cancel = keyboard.escapeKey.wasPressedThisFrame;
             switch (mode)
             {
+                case Mode.Defeat:
+                    if (keyboard.nKey.wasPressedThisFrame)
+                    {
+                        mode = Mode.NewGame;
+                        view.Show(strings.Get("debt.newTitle"), string.Empty, strings.Get("debt.newBody"), strings.Get("debt.confirm"));
+                    }
+                    else if (cancel) Application.Quit();
+                    break;
+                case Mode.NewGame:
+                    if (cancel) ShowDefeat();
+                    else if (confirm)
+                    {
+                        if (state.StartNewRun(replaceDefeated: true))
+                        {
+                            state.AcknowledgeResume();
+                            receipt = null;
+                            ShowStock();
+                        }
+                        else view.Show(strings.Get("debt.newTitle"), string.Empty, strings.Get("debt.newBody"), strings.Get("debt.confirm"), state.Error, true);
+                    }
+                    break;
+                case Mode.Debt:
+                    if (cancel) ShowStock();
+                    else if (confirm || keyboard.fKey.wasPressedThisFrame)
+                    {
+                        fullDebtPayment = keyboard.fKey.wasPressedThisFrame;
+                        var amount = fullDebtPayment ? state.Snapshot.debtRemaining : TrashHunter.Debt.Payment(state.Snapshot);
+                        if (amount > 0 && state.Balance >= amount)
+                        {
+                            mode = Mode.DebtPayment;
+                            view.Show(strings.Get("debt.payTitle"), BalanceLabel(), string.Format(strings.Get("debt.payBody"), amount), strings.Get("debt.confirm"));
+                        }
+                        else ShowDebt(strings.Get("debt.noCash"));
+                    }
+                    break;
+                case Mode.DebtPayment:
+                    if (cancel) ShowDebt();
+                    else if (confirm)
+                    {
+                        var paid = state.PayDebt(fullDebtPayment);
+                        ShowDebt(paid ? strings.Get("debt.paid") : state.Error ?? strings.Get("debt.noCash"));
+                    }
+                    break;
                 case Mode.Paint:
                     UpdatePainting(keyboard);
                     break;
@@ -329,6 +375,8 @@ namespace TrashHunter
                 OpenDialogue();
             else if (keyboard.jKey.wasPressedThisFrame)
                 ShowJournal();
+            else if (keyboard.lKey.wasPressedThisFrame)
+                ShowDebt();
             else if (AtTrader && !state.HasBackpack && keyboard.kKey.wasPressedThisFrame)
                 ShowBackpack();
             else if (AtTrader && !state.HasCart && keyboard.cKey.wasPressedThisFrame)
@@ -1166,7 +1214,8 @@ namespace TrashHunter
             var water = yard.HasValue ? Survival.YardWaterCost : Survival.ContactCost;
             var exhausted = yard.HasValue && !state.CanVisitContact;
             view.Show(strings.Get(destination), NeedsLabel(),
-                string.Format(strings.Get("survival.departCost"), food, water), strings.Get("survival.departActions"),
+                string.Format(strings.Get("survival.departCost"), food, water) +
+                    (yard.HasValue ? "\n\n" + DebtSummary() + "\n" + DebtWarning() : string.Empty), strings.Get("survival.departActions"),
                 exhausted ? strings.Get("survival.exhaustedWarning") : state.Error,
                 exhausted || state.Error != null, homeStock: true);
         }
@@ -1181,6 +1230,38 @@ namespace TrashHunter
                 case SearchYard.Service: scenes.Depart(); break;
                 default: Travel(RunLocation.Trader); break;
             }
+        }
+
+        private string DebtSummary()
+        {
+            var run = state.Snapshot;
+            if (run.debtRemaining == 0) return strings.Get("debt.cleared");
+            var summary = string.Format(strings.Get("debt.summary"), run.debtRemaining,
+                strings.Get(run.debtCollectors ? "debt.collectors" : "debt.bank"),
+                TrashHunter.Debt.Payment(run), TrashHunter.Debt.PaymentDue(run), TrashHunter.Debt.Overdue(run));
+            if (run.debtPayment == 0 && run.debtArrears.Length == 0) summary += "\n" + strings.Get("debt.prepaid");
+            if (state.AtHome && run.debtCollectors && state.Expedition == 10) summary += "\n" + strings.Get("debt.transfer");
+            return summary;
+        }
+
+        private string DebtWarning()
+        {
+            var run = state.Snapshot;
+            if (TrashHunter.Debt.Overdue(run) == 0) return strings.Get("debt.safe");
+            return strings.Get(!run.debtCollectors ? "debt.bankWarning" : run.debtStrikes == 0 ? "debt.beatingWarning" : "debt.defeatWarning");
+        }
+
+        private void ShowDebt(string message = null)
+        {
+            mode = Mode.Debt;
+            view.Show(strings.Get("debt.title"), BalanceLabel(), DebtSummary() + "\n\n" + DebtWarning(),
+                strings.Get("debt.actions"), message ?? state.Error, message != null || state.Error != null, homeStock: true);
+        }
+
+        private void ShowDefeat()
+        {
+            mode = Mode.Defeat;
+            view.Show(strings.Get("debt.defeatTitle"), string.Empty, strings.Get("debt.defeatBody"), strings.Get("debt.defeatActions"), state.Error);
         }
 
         private void ShowSupplies(string message = null)
@@ -1272,6 +1353,7 @@ namespace TrashHunter
 
         internal void ShowStock(string error = null)
         {
+            if (state.Defeated) { ShowDefeat(); return; }
             CloseTableSale();
             hud.Journal.Hide();
             CloseBench();
@@ -1298,8 +1380,8 @@ namespace TrashHunter
             var keys = strings.Get(AtTrader ? "trader.actions" : "home.actions");
             if (!AtTrader && state.BeforeFirstDeparture)
             {
-                view.Show(Title, BalanceLabel(), strings.Get("intro.monologue") + "\n\n" + strings.Get("intro.findFood"),
-                    $"{strings.Get("intro.firstDeparture")}     {strings.Get("shop.open")}", error ?? state.Error, error != null || state.Error != null, homeStock: true);
+                view.Show(Title, BalanceLabel(), strings.Get("intro.monologue") + "\n\n" + strings.Get("intro.findFood") + "\n" + DebtSummary(),
+                    $"{strings.Get("intro.firstDeparture")}     {strings.Get("shop.open")}     {strings.Get("debt.open")}", error ?? state.Error, error != null || state.Error != null, homeStock: true);
                 return;
             }
             if (AtTrader && !state.HasBackpack)
@@ -1344,6 +1426,8 @@ namespace TrashHunter
             error ??= state.Error;
             if (state.AtHome && state.Expedition > 0 && state.Snapshot.medicalAidExpedition == state.Expedition)
                 details += "\n" + string.Format(strings.Get("survival.medicalAid"), state.Snapshot.medicalAidPaid);
+            details += "\n" + DebtSummary();
+            keys += "     " + strings.Get("debt.open");
             var introGoal = state.IntroductionGoal();
             if (introGoal != null) details += "\n" + strings.Get(introGoal);
             view.Show(Title, BalanceLabel(), details, keys,

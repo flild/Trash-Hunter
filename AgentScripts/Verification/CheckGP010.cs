@@ -51,7 +51,7 @@ public static class CheckGP010
                 Set(session, "pile", null);
                 var pile = Call(session, "PreparePile", loot);
                 var run = JsonUtility.FromJson((string)fixture["payload"], Runtime("RunSnapshot"));
-                if (!(bool)Call(state, "Validate", run)) throw new Exception("Pre-event format 9 invalid");
+                if (!(bool)Call(state, "Validate", run)) throw new Exception("Current-format pre-event fixture invalid");
                 Set(run, "pileGeneratorVersion", 43);
                 Set(run, "secondYard", yard == 1);
                 Set(run, "residentialYard", yard == 2);

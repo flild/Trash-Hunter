@@ -13,7 +13,10 @@
 Эстафета **готовых моделей** ожидает ITM-140.
 [План ITM](relay/item-models/PLAN.md) · [Передача](relay/item-models/HANDOFF.md).
 
-Эстафета **«Поиск, выживание и убежище»** ожидает GP-100.
+Эстафета **«Поиск, выживание и убежище»** продолжает GP-110 после завершения
+GP-100 — долга, просрочки и проигрыша. [Отчёт GP-100](sessions/2026-12-19-gp100-debt.md) ·
+[Повторная приёмка GP-100](sessions/2026-12-20-gp100-audit-fix.md) ·
+[предыдущий документальный checkpoint](sessions/2026-12-19-gp100-debt-design.md).
 [План GP](relay/gameplay/PLAN.md) ·
 [Контекст](relay/gameplay/CONTEXT.md) · [Передача](relay/gameplay/HANDOFF.md) ·
 [Учёт файлов](relay/gameplay/FILES.md) · [Отчёт о подготовке](sessions/2026-12-12-gameplay-relay.md).

@@ -22,13 +22,14 @@ namespace TrashHunter
         private float verticalSpeed;
         private bool stableSupport;
         private bool survivalCameraActive;
+        private float debtSpeedMultiplier = 1f;
 
         public Camera ViewCamera => viewCamera;
         internal float FoodSpeedMultiplier { get; set; } = 1f;
 
         internal void PresentSurvival(RunSnapshot run, bool sway, bool vomitScene)
         {
-            var swaying = sway && (run.exhaustedStart || run.poisonSeconds > 0);
+            var swaying = sway && (run.exhaustedStart || run.poisonSeconds > 0 || run.debtBeaten);
             var vomiting = vomitScene && run.vomitSeconds > 0;
             if (swaying || vomiting || survivalCameraActive)
             {
@@ -38,6 +39,14 @@ namespace TrashHunter
             }
             survivalCameraActive = swaying || vomiting;
             FoodSpeedMultiplier = run.boostSeconds > 0 ? Survival.BoostMultiplier : 1f;
+            debtSpeedMultiplier = run.debtBeaten ? .8f : 1f;
+        }
+
+        internal void PresentDebtImpact(float impact, float fall, bool sway)
+        {
+            var dip = sway ? impact * 9f + fall * 32f : 0f;
+            var roll = sway ? impact * -8f + fall * 16f : 0f;
+            viewCamera.transform.localRotation = Quaternion.Euler(Mathf.Clamp(pitch + dip, -82f, 82f), 0f, roll);
         }
 
         private void Awake() => controller = GetComponent<CharacterController>();
@@ -91,7 +100,7 @@ namespace TrashHunter
             else
                 verticalSpeed = grounded ? GroundSpeed : verticalSpeed + gravity * Time.deltaTime;
 
-            var velocity = (transform.right * input.x + transform.forward * input.y) * moveSpeed;
+            var velocity = (transform.right * input.x + transform.forward * input.y) * moveSpeed * debtSpeedMultiplier;
             if (pushingCart)
                 velocity *= 0.55f;
             else if (keys?.leftShiftKey.isPressed == true || keys?.rightShiftKey.isPressed == true)

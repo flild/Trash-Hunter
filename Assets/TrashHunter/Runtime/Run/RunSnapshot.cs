@@ -6,7 +6,7 @@ namespace TrashHunter
     [Serializable]
     internal sealed class RunSnapshot
     {
-        public const int CurrentFormat = 9;
+        public const int CurrentFormat = 10;
 
         public int format;
         public string runId;
@@ -40,6 +40,17 @@ namespace TrashHunter
         public HomeItem[] washerLoad = Array.Empty<HomeItem>();
         public long washerReadyUtcTicks;
         public long cash;
+        public long debtRemaining = 500000;
+        public long debtRate = 60;
+        public long debtPayment = 60;
+        public long debtNextDue = 5;
+        public long debtRevenue;
+        public DebtInstallment[] debtArrears = Array.Empty<DebtInstallment>();
+        public bool debtCollectors;
+        public int debtStrikes;
+        public bool debtBeaten;
+        public bool debtEncounterPending;
+        public bool debtDefeated;
         public bool hasSold;
         public bool secondYard;
         public bool residentialYard;
@@ -76,6 +87,7 @@ namespace TrashHunter
             copy.world = (WorldItem[])world.Clone();
             copy.quests = (QuestProgress[])quests.Clone();
             copy.supplies = (SupplyPortion[])supplies.Clone();
+            copy.debtArrears = (DebtInstallment[])debtArrears.Clone();
             return copy;
         }
 

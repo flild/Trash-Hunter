@@ -101,6 +101,21 @@ public static class CheckGP090Shop
     public static void Restore() => CheckPileRoute.Restore();
 }
 
+public static class CheckGP100Debt
+{
+    public static object PrepareRoute() => CheckPileRoute.Prepare(null);
+    public static Task<object> RunRoute() => CheckPileRoute.Run("route", debt: true);
+    public static Task<object> RunResume() => CheckPileRoute.Run("resume", debt: true);
+    public static void Restore() => CheckPileRoute.Restore();
+}
+
+public static class CheckGP100DebtEnglish
+{
+    public static object PrepareRoute() => CheckPileRoute.Prepare(null, "en");
+    public static Task<object> RunRoute() => CheckPileRoute.Run("route", debt: true, debtEnglish: true);
+    public static void Restore() => CheckPileRoute.Restore();
+}
+
 public static class CheckGP090ShopEnglish
 {
     public static object PrepareRoute() => CheckPileRoute.Prepare("GP070Departure", "en");
@@ -241,7 +256,7 @@ internal static class CheckPileRoute
 
     public static async Task<object> Run(string phase, bool training = false, bool physical = false, bool english = false,
         bool shoeBox = false, bool fuseBox = false, bool cameraPan = false, bool itemTest = false,
-        bool residential = false, bool legacyWorkshop = false, int eventKind = 0, bool leadOnly = false, bool survival = false, bool yardProbe = false, bool health = false, bool healthEnglish = false, bool shop = false, bool shopEnglish = false)
+        bool residential = false, bool legacyWorkshop = false, int eventKind = 0, bool leadOnly = false, bool survival = false, bool yardProbe = false, bool health = false, bool healthEnglish = false, bool shop = false, bool shopEnglish = false, bool debt = false, bool debtEnglish = false)
     {
         var folder = Environment.GetEnvironmentVariable(SaveDir);
         if (!Application.isPlaying || folder == null || !folder.StartsWith(Path.GetFullPath("Logs/ItemRoutes/GP010-"), StringComparison.OrdinalIgnoreCase))
@@ -258,6 +273,8 @@ internal static class CheckPileRoute
         Keyboard keyboard = null;
         Mouse mouse = null;
         var started = 0;
+        var debtComfortKeys = new[] { "TrashHunter.Sway", "TrashHunter.ExhaustionDim" };
+        var debtComfort = debt ? debtComfortKeys.Select(key => (PlayerPrefs.HasKey(key), PlayerPrefs.GetInt(key, 1))).ToArray() : null;
 
         try
         {
@@ -273,6 +290,283 @@ internal static class CheckPileRoute
             started = Time.frameCount;
             Check(isolatedDevices.All(device => !device.enabled) && keyboard.enabled && mouse.enabled,
                 $"Virtual input is enabled and {isolatedDevices.Length} existing keyboard/mouse devices are muted in Input System.");
+
+            if (debt)
+            {
+                var debtSearch = phase == "route" ? null : await SearchReady();
+                var home = debtSearch == null ? await WaitSettlement("Home") : null;
+                var game = (GameState)Field((Component)debtSearch ?? home, "state");
+                var snapshotType = Field(game, "current").GetType();
+                var publish = game.GetType().GetMethod("Publish", Members);
+                var debtType = typeof(GameState).Assembly.GetType("TrashHunter.Debt", true);
+                var installmentType = typeof(GameState).Assembly.GetType("TrashHunter.DebtInstallment", true);
+                object Clone() => snapshotType.GetMethod("Copy", Members).Invoke(Field(game,"current"), null);
+                void Set(object draft, string name, object value) => snapshotType.GetField(name).SetValue(draft, value);
+                void Write(object draft) => Check((bool)publish.Invoke(game,new[]{draft}), "Debt fixture saved: " + game.Error);
+                long Number(string name) => Convert.ToInt64(Field(Field(game,"current"),name));
+                bool Flag(string name) => (bool)Field(Field(game,"current"),name);
+                bool Pay(bool full) => (bool)game.GetType().GetMethod("PayDebt",Members).Invoke(game,new object[]{full});
+                bool DebtText(string russian, string english) => Object.FindAnyObjectByType<SearchHud>()
+                    .GetComponentsInChildren<UnityEngine.UI.Text>()
+                    .Any(label => label.text.IndexOf(debtEnglish ? english : russian, StringComparison.OrdinalIgnoreCase) >= 0);
+                object DebtFixture(long remaining, long rate, long payment, long due, int expedition)
+                {
+                    var fixture = Activator.CreateInstance(snapshotType);
+                    Set(fixture, "debtRemaining", remaining);
+                    Set(fixture, "debtRate", rate);
+                    Set(fixture, "debtPayment", payment);
+                    Set(fixture, "debtNextDue", due);
+                    Set(fixture, "expedition", expedition);
+                    Set(fixture, "debtArrears", Array.CreateInstance(installmentType, 0));
+                    return fixture;
+                }
+                void Panel()
+                {
+                    Canvas.ForceUpdateCanvases();
+                    var view = Object.FindAnyObjectByType<SearchHud>().Expedition;
+                    foreach (var name in new[]{"heading","subtitle","body","actions","feedback"})
+                    {
+                        var label = (UnityEngine.UI.Text)Field(view,name);
+                        Check(label.preferredHeight <= label.rectTransform.rect.height + 1, "Debt panel fits: " + name);
+                    }
+                }
+                async Task RefreshHome()
+                {
+                    home = await WaitSettlement("Home");
+                    home.GetType().GetMethod("ShowStock",Members).Invoke(home,new object[]{null});
+                    await Frames();
+                }
+                async Task Go()
+                {
+                    await Tap(Key.G);
+                    Check(DebtText("просроч", "overdue"), "Departure shows debt and overdue amount");
+                    await Tap(Key.Enter);
+                    debtSearch = await SearchReady();
+                    await Frames();
+                }
+                async Task Back()
+                {
+                    var hero = (SearchPlayer)Field(debtSearch,"player");
+                    hero.Place((Transform)Field(debtSearch,"exit"));
+                    await Frames();
+                    await Tap(Key.E);
+                    await Tap(Key.Enter);
+                    await RefreshHome();
+                }
+                if (phase == "route")
+                {
+                    foreach (var key in debtComfortKeys) PlayerPrefs.SetInt(key, 1);
+                    Check(Number("debtRemaining") == 500000 && Number("debtPayment") == 60 && Number("debtNextDue") == 5, "New debt and initial due date");
+                    var legacyFolder = Path.Combine(folder, "format9");
+                    Directory.CreateDirectory(legacyFolder);
+                    var legacy = Read("AgentScripts/Fixtures/gp010-ContainerSearch.json");
+                    legacy["format"] = 9;
+                    foreach (var field in legacy.Properties().Where(p => p.Name.StartsWith("debt", StringComparison.Ordinal)).ToArray()) field.Remove();
+                    var payload = legacy.ToString(Formatting.None);
+                    using (var hash = System.Security.Cryptography.SHA256.Create())
+                    {
+                        var checksum = Convert.ToBase64String(hash.ComputeHash(System.Text.Encoding.UTF8.GetBytes(payload)));
+                        File.WriteAllText(Path.Combine(legacyFolder, "slot.json"), new JObject { ["payload"] = payload, ["checksum"] = checksum }.ToString(Formatting.None));
+                    }
+                    Exception legacyError = null;
+                    var legacySlot = game.GetType().GetMethod("OpenSlot", Members).Invoke(game, new object[] { legacyFolder });
+                    try
+                    {
+                        legacySlot.GetType().GetMethod("Load", Members).Invoke(legacySlot, null);
+                    }
+                    catch (TargetInvocationException exception)
+                    {
+                        legacyError = exception.InnerException ?? exception;
+                    }
+                    finally
+                    {
+                        ((IDisposable)legacySlot).Dispose();
+                    }
+                    Check(legacyError?.GetType().Name == "UnsupportedFormat", "Format 9 slot is rejected without migration");
+                    var capped = DebtFixture(125, 60, 60, 5, 5);
+                    debtType.GetMethod("Depart", BindingFlags.Static | Members).Invoke(null, new[]{capped});
+                    Set(capped, "expedition", 9);
+                    debtType.GetMethod("Depart", BindingFlags.Static | Members).Invoke(null, new[]{capped});
+                    Check(Convert.ToInt64(Field(capped, "debtPayment")) == 5, "Last installment is capped by the remaining principal");
+                    var duplicate = ((Array)Field(capped, "debtArrears")).GetValue(0);
+                    var duplicateArrears = Array.CreateInstance(installmentType, 2);
+                    duplicateArrears.SetValue(duplicate, 0);
+                    duplicateArrears.SetValue(duplicate, 1);
+                    Set(capped, "debtArrears", duplicateArrears);
+                    Check(!(bool)debtType.GetMethod("Validate", BindingFlags.Static | Members).Invoke(null, new[]{capped}),
+                        "Debt validation rejects duplicate arrears");
+                    await Tap(Key.L);
+                    Panel();
+                    Check(DebtText("банк", "bank") && VisibleText("500000"), "Debt screen before introduction");
+                    await Tap(Key.Escape);
+                    var draft = Clone();
+                    Set(draft,"cash",1000L);
+                    Set(draft,"expedition",4);
+                    Set(draft,"hasBag",true);
+                    Set(draft,"food",100);
+                    Set(draft,"water",100);
+                    Set(draft,"debtRevenue",200L);
+                    var stockObject = (object)new HomeItem { expedition = 1, key = "radio-b" };
+                    typeof(HomeItem).GetField("brandId", Members).SetValue(stockObject, "radioolly");
+                    var stock = (HomeItem)stockObject;
+                    Set(draft,"home",new[]{stock});
+                    Set(draft,"location",RunLocation.Trader);
+                    Write(draft);
+                    var sale = game.Trade.Quote(stock);
+                    Check(sale.Price > 0 && game.Trade.Sell(sale), "Real sale of old stock succeeds");
+                    var startingCash = game.Balance;
+                    var revenueBeforeRoll = Number("debtRevenue");
+                    Check(revenueBeforeRoll == 200 + sale.Price && game.Home.Count == 0,
+                        "Sale adds its actual price to the debt period revenue");
+                    draft = Clone();
+                    Set(draft,"location",RunLocation.Home);
+                    Write(draft);
+                    await RefreshHome();
+                    var before = File.ReadAllText(slot);
+                    await Tap(Key.L);
+                    await Tap(Key.Enter);
+                    await Tap(Key.Escape);
+                    Check(File.ReadAllText(slot) == before, "Cancel payment leaves all state unchanged");
+                    await Tap(Key.Enter);
+                    using (new FileStream(Path.Combine(folder,"slot.pending"),FileMode.Create,FileAccess.ReadWrite,FileShare.None)) await Tap(Key.Enter);
+                    Check(File.ReadAllText(slot) == before && game.Balance == startingCash && Number("debtPayment") == 60, "Failed payment preserves cash and debt");
+                    await Tap(Key.Enter);
+                    await Tap(Key.Enter);
+                    Check(game.Balance == startingCash - 60 && Number("debtRemaining") == 499940 && Number("debtPayment") == 0, "Retry pays one entire installment toward principal");
+                    Check(!Pay(false), "Cannot pay further future installments early");
+                    await Tap(Key.Escape);
+                    draft = Clone();
+                    Write(draft);
+                    await Go();
+                    var expectedRate = Math.Max(60, (revenueBeforeRoll + 1) / 2);
+                    Check(game.Expedition == 5 && Number("debtRate") == expectedRate && Number("debtPayment") == expectedRate &&
+                        Number("debtRevenue") == 0 && !Flag("debtBeaten"), "Period rolls once from actual sales and rounds half revenue upward");
+                    await Back();
+                    draft = Clone();
+                    Set(draft,"expedition",8);
+                    Set(draft,"debtRevenue",20L);
+                    Write(draft);
+                    await Go();
+                    Check(Number("debtRate") == expectedRate && ((Array)Field(Field(game,"current"),"debtArrears")).Length == 1, "Rate never decreases and missed bank payment accumulates");
+                    await Back();
+                    draft = Clone();
+                    Set(draft,"expedition",9);
+                    Set(draft,"food",100);
+                    Set(draft,"water",100);
+                    Write(draft);
+                    await Go();
+                    Check(!Flag("debtCollectors") && !Flag("debtBeaten"), "Tenth trip still belongs to bank");
+                    await Back();
+                    Check(Flag("debtCollectors") && DebtText("банк продал", "bank sold"), "Transfer notice at home after tenth return");
+                    await Tap(Key.G);
+                    Panel();
+                    Check(DebtText("изобьют", "beating"), "First collector departure warns of beating");
+                    before = File.ReadAllText(slot);
+                    await Tap(Key.Escape);
+                    Check(File.ReadAllText(slot) == before && Number("debtStrikes") == 0, "Cancel departure leaves day, schedule and series intact");
+                    await Go();
+                    Check(game.Expedition == 11 && Flag("debtBeaten") && Number("debtStrikes") == 1 && Flag("debtEncounterPending"),
+                        "First collector encounter is pending in the saved expedition");
+                    var hero = (SearchPlayer)Field(debtSearch,"player");
+                    var pitch = (float)Field(hero, "pitch");
+                    var baseline = Quaternion.Euler(pitch, 0f, 0f);
+                    var debtHud = Object.FindAnyObjectByType<SearchHud>();
+                    await Wait.Until(() => Quaternion.Angle(hero.ViewCamera.transform.localRotation, baseline) > 15f &&
+                        ((UnityEngine.UI.Image)Field(debtHud, "exhaustionShade")).color.a > .4f, because: "first-person collector impact changes the view");
+                    Check(Field(debtSearch,"mode").ToString() == "DebtImpact", "Collector encounter animates camera and dimming before search");
+                    await Wait.Until(() => Field(debtSearch,"mode").ToString() == "DebtEncounter", because: "collector encounter finishes");
+                    Check(DebtText("Удар сбивает", "A blow knocks you down") && Quaternion.Angle(hero.ViewCamera.transform.localRotation, baseline) < .1f,
+                        "Encounter recap is shown after camera returns to its normal pose");
+                    Panel();
+                    before = File.ReadAllText(slot);
+                    using (new FileStream(Path.Combine(folder,"slot.pending"),FileMode.Create,FileAccess.ReadWrite,FileShare.None)) await Tap(Key.Enter);
+                    Check(Flag("debtEncounterPending") && Field(debtSearch,"mode").ToString() == "DebtEncounter" && File.ReadAllText(slot) == before,
+                        "Failed encounter confirmation keeps the recap and pending save");
+                    if (debtEnglish)
+                    {
+                        await Tap(Key.Enter);
+                        Check(!Flag("debtEncounterPending") && Field(debtSearch,"mode").ToString() == "Search", "Successful confirmation opens search");
+                    }
+                    Check(Mathf.Approximately((float)Field(hero,"debtSpeedMultiplier"),.8f), "Walking and sprinting share debt multiplier");
+                    return Report();
+                }
+                Check(game.Expedition == 11 && Flag("debtBeaten") && Flag("debtEncounterPending") && Number("debtStrikes") == 1, "Cold resume retains pending encounter and expedition");
+                foreach (var key in debtComfortKeys) PlayerPrefs.SetInt(key, 0);
+                await Tap(Key.Enter);
+                var resumedHero = (SearchPlayer)Field(debtSearch,"player");
+                var resumedHud = Object.FindAnyObjectByType<SearchHud>();
+                Check(Field(debtSearch,"mode").ToString() == "DebtEncounter" && !((UnityEngine.UI.Image)Field(resumedHud,"exhaustionShade")).gameObject.activeSelf &&
+                    Quaternion.Angle(resumedHero.ViewCamera.transform.localRotation, Quaternion.Euler((float)Field(resumedHero,"pitch"),0f,0f)) < .1f,
+                    "Resume presents recap without animation or dimming when both comfort options are disabled");
+                await Tap(Key.Enter);
+                Check(!Flag("debtEncounterPending") && Field(debtSearch,"mode").ToString() == "Search" &&
+                    Mathf.Approximately((float)Field(resumedHero,"debtSpeedMultiplier"),.8f), "Confirmation persists and debuff applies with effects disabled");
+                await Back();
+                Check(!Flag("debtBeaten") && Number("debtStrikes") == 1, "Home clears debuff but retains collector series");
+                var recovered = Clone();
+                Set(recovered,"cash",1000L);
+                Write(recovered);
+                var recoveredPayment = Pay(false);
+                Check(recoveredPayment && Number("debtStrikes") == 0, $"Paying all arrears interrupts collector series (paid={recoveredPayment}, cash={game.Balance}, strikes={Number("debtStrikes")}, location={game.Location}, error={game.Error})");
+                var final = Clone();
+                Set(final,"debtRemaining",5L);
+                Set(final,"debtPayment",5L);
+                Set(final,"cash",5L);
+                Set(final,"debtRevenue",17L);
+                Write(final);
+                Check(Pay(false) && game.Balance == 0 && Number("debtRemaining") == 0 && Number("debtRevenue") == 0 &&
+                    !Flag("debtCollectors") && (long)Read(slot)["debtRemaining"] == 0, "Ordinary last installment fully settles debt and persists");
+                var lastArrear = Clone();
+                Set(lastArrear,"debtRemaining",5L);
+                Set(lastArrear,"cash",5L);
+                Set(lastArrear,"debtCollectors",true);
+                Set(lastArrear,"debtStrikes",1);
+                var installment = Activator.CreateInstance(installmentType);
+                installmentType.GetField("amount").SetValue(installment,5L);
+                installmentType.GetField("due").SetValue(installment,9L);
+                var arrears = Array.CreateInstance(installmentType,1);
+                arrears.SetValue(installment,0);
+                Set(lastArrear,"debtArrears",arrears);
+                Write(lastArrear);
+                Check(Pay(false) && game.Balance == 0 && Number("debtRemaining") == 0 && Number("debtStrikes") == 0 &&
+                    !Flag("debtCollectors") && !Read(slot)["debtArrears"].Any(), "Paying the final arrear also clears all debt pressure and persists");
+                Write(recovered);
+                var cleared = Clone();
+                Set(cleared,"cash",500000L);
+                Write(cleared);
+                Check(Pay(true) && Number("debtRemaining") == 0 && Number("debtPayment") == 0 && Number("debtStrikes") == 0, "Full settlement clears debt pressure");
+                Check(!Pay(false) && !Pay(true), "No unsupported zero or partial debt payment");
+                var repeat = recovered;
+                Set(repeat,"food",100);
+                Set(repeat,"water",100);
+                Write(repeat);
+                await RefreshHome();
+                await Tap(Key.G);
+                Check(DebtText("завершит игру", "ends the game"), "Second collector exit warns of saved game over");
+                await Tap(Key.Escape);
+                var unchanged = File.ReadAllText(slot);
+                await Tap(Key.G);
+                using (new FileStream(Path.Combine(folder,"slot.pending"),FileMode.Create,FileAccess.ReadWrite,FileShare.None)) await Tap(Key.Enter);
+                Check(game.AtHome && !Flag("debtDefeated") && game.Expedition == 11 && File.ReadAllText(slot) == unchanged, "Failed defeat write preserves prior home and day");
+                await Tap(Key.G);
+                await Tap(Key.Enter);
+                Check(game.AtHome && Flag("debtDefeated") && game.Expedition == 12 && DebtText("Игра окончена", "Game over"), "Second exit saves defeat before search");
+                Panel();
+                game.Dispose();
+                Check((bool)game.GetType().GetMethod("LoadSlot",Members).Invoke(game,null), "Saved defeat reloads from disk");
+                await RefreshHome();
+                Check(VisibleText("Игра окончена"), "Continue returns to defeat screen");
+                unchanged = File.ReadAllText(slot);
+                await Tap(Key.N);
+                await Tap(Key.Escape);
+                Check(File.ReadAllText(slot) == unchanged && Flag("debtDefeated"), "Cancel new game preserves defeated slot");
+                await Tap(Key.N);
+                using (new FileStream(Path.Combine(folder,"slot.pending"),FileMode.Create,FileAccess.ReadWrite,FileShare.None)) await Tap(Key.Enter);
+                Check(Flag("debtDefeated") && File.ReadAllText(slot) == unchanged, "Failed new-game write retains defeat");
+                await Tap(Key.Enter);
+                    Check(!Flag("debtDefeated") && game.Expedition == 0 && game.Balance == 0 && Number("debtRemaining") == 500000, "Only confirmed successful new game replaces slot");
+                    return Report();
+                }
 
             if (shopEnglish)
             {
@@ -802,7 +1096,7 @@ internal static class CheckPileRoute
                     var current = Field(game,"current");
                     var old = JsonUtility.FromJson(json.ToString(Formatting.None),current.GetType());
                     var validate = game.GetType().GetMethod("Validate", Members);
-                    Check((bool)validate.Invoke(game,new[] { old }), "Old format-9 slot validates before migration (v" + previousVersion + ")");
+                    Check((bool)validate.Invoke(game,new[] { old }), "Current-format slot with a legacy pile validates before initializing survival (v" + previousVersion + ")");
                     var world = JsonUtility.ToJson(old);
                     var migrate = typeof(GameState).Assembly.GetType("TrashHunter.Survival").GetMethod("InitializeLegacy", Members | BindingFlags.Static);
                     migrate.Invoke(null,new[] { old });
@@ -877,7 +1171,7 @@ internal static class CheckPileRoute
                     typeof(GameState).Assembly.GetType("TrashHunter.Survival").GetMethod("InitializeLegacy",Members | BindingFlags.Static).Invoke(null,new[] { legacy });
                     var migrated = JObject.Parse(JsonUtility.ToJson(legacy));
                     Check((int)migrated["food"] == 100 && (int)migrated["water"] == 100 && migrated["world"].Count() == oldJson["world"].Count(),
-                        "Previously established format-9 runs receive full needs once and keep their original cargo");
+                        "Current-format runs with legacy survival data receive full needs once and keep their original cargo");
                 }
                 bool Needs(int food, int water) => (int)Read(slot)["food"] == food && (int)Read(slot)["water"] == water;
                 string FoodId() => Read(slot)["world"].Select(p => (string)p["key"]).FirstOrDefault(id => id is "supply-crackers" or "supply-can");
@@ -2163,6 +2457,15 @@ internal static class CheckPileRoute
             if (oldKeyboard?.added == true && oldKeyboard.enabled) oldKeyboard.MakeCurrent();
             settings.backgroundBehavior = background;
             settings.editorInputBehaviorInPlayMode = input;
+            if (debtComfort != null)
+            {
+                for (var i = 0; i < debtComfortKeys.Length; i++)
+                {
+                    if (debtComfort[i].Item1) PlayerPrefs.SetInt(debtComfortKeys[i], debtComfort[i].Item2);
+                    else PlayerPrefs.DeleteKey(debtComfortKeys[i]);
+                }
+                PlayerPrefs.Save();
+            }
         }
 
         object Report() => new { phase, folder, frames = Time.frameCount - started, passed = checks.Count, checks };
@@ -2177,7 +2480,7 @@ internal static class CheckPileRoute
         async Task Tap(Key key)
         {
             await MoveKeys(key, 3);
-            if (survival || training) return;
+            if (survival || training || debt) return;
             var settlement = Object.FindAnyObjectByType<SettlementSession>();
             if (settlement != null && Field(settlement,"mode").ToString() == "Departure")
                 await MoveKeys(Key.Enter, 3);

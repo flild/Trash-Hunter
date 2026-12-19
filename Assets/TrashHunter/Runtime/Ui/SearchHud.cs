@@ -76,6 +76,7 @@ namespace TrashHunter
                 string.Format(strings.Get("survival.needs"), state.Food, state.Water);
             var run = state.Snapshot;
             if (run.exhaustedStart) text += "\n" + strings.Get("survival.exhausted");
+            if (run.debtBeaten) text += "\n" + strings.Get("debt.beaten");
             if (run.poisonSeconds > 0) text += "\n" + strings.Get("survival.poison") + (run.vomitSeconds > 0 ? " · " + strings.Get("survival.vomit") : "");
             if (run.hallucinationSeconds > 0) text += "\n" + strings.Get("survival.hallucination");
             if (run.boostSeconds > 0) text += "\n" + strings.Get("survival.boost");
@@ -86,6 +87,12 @@ namespace TrashHunter
         {
             PlayerPrefs.SetInt(ExhaustionDimKey, ExhaustionDimEnabled ? 0 : 1);
             PlayerPrefs.Save();
+        }
+
+        internal void PresentDebtImpact(float impact, float fall)
+        {
+            if (ExhaustionDimEnabled)
+                exhaustionShade.color = new Color(0, 0, 0, Mathf.Clamp01(.16f + .38f * impact + .48f * fall));
         }
 
         public BagView Bag => bag;
@@ -155,8 +162,10 @@ namespace TrashHunter
             var run = state.Snapshot;
             var poisoned = state.HasRun && run.poisonSeconds > 0;
             var hallucinates = state.HasRun && run.hallucinationSeconds > 0;
-            exhaustionShade.gameObject.SetActive(state.HasRun && ExhaustionDimEnabled && (run.exhaustedStart || poisoned));
+            exhaustionShade.gameObject.SetActive(state.HasRun && ExhaustionDimEnabled && (run.exhaustedStart || poisoned || run.debtBeaten));
             exhaustionShade.color = poisoned ? new Color(.14f, .09f, .02f, .22f) : new Color(0, 0, 0, .16f);
+            if (state.HasRun && run.debtBeaten)
+                exhaustionShade.color = new Color(0, 0, 0, .15f + .025f * Mathf.Sin(Time.time * 1.6f));
             hallucination.gameObject.SetActive(visible && hallucinates && HallucinationImageEnabled);
             if (hallucination.gameObject.activeSelf)
             {

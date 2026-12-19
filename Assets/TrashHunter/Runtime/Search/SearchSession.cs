@@ -8,7 +8,8 @@ namespace TrashHunter
 {
     public sealed class SearchSession : MonoBehaviour
     {
-        private enum Mode { Search, Paint, Return, Pause, Continue, LoadError, Journal }
+        private enum Mode { Search, Paint, Return, Pause, Continue, LoadError, Journal, DebtImpact, DebtEncounter }
+        private const float DebtImpactDuration = 2.2f;
 
         [SerializeField] private Transform outside;
         [SerializeField] private Transform yardEntry;
@@ -71,6 +72,7 @@ namespace TrashHunter
         private float holdDistance;
         private Vector3? localGrip;
         private int returnExpedition;
+        private float debtImpactStarted;
 
         internal Transform SearchEntry => yardEntry != null ? yardEntry : outside;
 
@@ -172,6 +174,11 @@ namespace TrashHunter
             ApplySnapshot();
             if (!state.ResumePending)
             {
+                if (state.Snapshot.debtEncounterPending)
+                {
+                    StartDebtEncounter();
+                    return;
+                }
                 CloseOverlay();
                 return;
             }
@@ -800,6 +807,15 @@ namespace TrashHunter
 
         private void UpdateOverlay(Keyboard keyboard)
         {
+            if (mode == Mode.DebtImpact)
+            {
+                var elapsed = Time.unscaledTime - debtImpactStarted;
+                if (elapsed >= DebtImpactDuration || keyboard?.escapeKey.wasPressedThisFrame == true)
+                    ShowDebtEncounter();
+                else if (elapsed >= .55f)
+                    hud.Show(strings.Get("debt.impact"), strings.Get("debt.skipImpact"), false);
+                return;
+            }
             if (keyboard == null)
                 return;
 
@@ -807,10 +823,26 @@ namespace TrashHunter
             var cancel = keyboard.escapeKey.wasPressedThisFrame;
             switch (mode)
             {
+                case Mode.DebtEncounter:
+                    if (confirm)
+                    {
+                        if (state.CompleteDebtEncounter())
+                        {
+                            foreach (var item in items) item.FreezeWorld(false);
+                            CloseOverlay();
+                        }
+                        else ShowDebtEncounter();
+                    }
+                    break;
                 case Mode.Continue:
                     if (confirm)
                     {
                         state.AcknowledgeResume();
+                        if (state.Snapshot.debtEncounterPending)
+                        {
+                            StartDebtEncounter();
+                            break;
+                        }
                         foreach (var item in items)
                             item.FreezeWorld(false);
                         CloseOverlay();
@@ -856,6 +888,30 @@ namespace TrashHunter
                         Application.Quit();
                     break;
             }
+        }
+
+        private void StartDebtEncounter()
+        {
+            foreach (var item in items) item.FreezeWorld(true);
+            if (!hud.SwayEnabled && !hud.ExhaustionDimEnabled)
+            {
+                ShowDebtEncounter();
+                return;
+            }
+            mode = Mode.DebtImpact;
+            debtImpactStarted = Time.unscaledTime;
+            hud.Expedition.Hide();
+            hud.ShowError(null);
+            hud.Show(strings.Get("debt.approach"), strings.Get("debt.skipImpact"), false);
+            LockCursor();
+        }
+
+        private void ShowDebtEncounter()
+        {
+            player.PresentDebtImpact(0f, 0f, false);
+            mode = Mode.DebtEncounter;
+            ShowOverlay(strings.Get("debt.encounterTitle"), string.Empty, strings.Get("debt.encounterBody"),
+                strings.Get("debt.encounterActions"), state.Error, state.Error != null);
         }
 
         private void ShowJournal()
@@ -945,7 +1001,7 @@ namespace TrashHunter
 
         private bool SaveBeforeQuit()
         {
-            if (quitting || mode == Mode.LoadError || mode == Mode.Continue || !scenes.HasControl)
+            if (quitting || mode is Mode.LoadError or Mode.Continue or Mode.DebtImpact or Mode.DebtEncounter || !scenes.HasControl)
                 return true;
 
             if (!SaveWorld())
@@ -1267,6 +1323,17 @@ namespace TrashHunter
                 hud.UpdateGoals(state, strings, mode == Mode.Search && scenes.HasControl);
                 if (state.HasRun && player != null)
                     player.PresentSurvival(state.Snapshot, mode == Mode.Search && hud.SwayEnabled, mode == Mode.Search && hud.VomitSceneEnabled);
+                if (mode == Mode.DebtImpact)
+                {
+                    var elapsed = Time.unscaledTime - debtImpactStarted;
+                    var first = Mathf.Clamp01(1f - Mathf.Abs(elapsed - .4f) / .16f);
+                    var second = Mathf.Clamp01(1f - Mathf.Abs(elapsed - .82f) / .18f);
+                    var impact = Mathf.Max(first, second);
+                    var fall = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.75f, 1.2f, elapsed)) *
+                        (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(1.45f, DebtImpactDuration, elapsed)));
+                    player.PresentDebtImpact(impact, fall, hud.SwayEnabled);
+                    hud.PresentDebtImpact(impact, fall);
+                }
             }
 
             SetAimHighlight(aimedItem);

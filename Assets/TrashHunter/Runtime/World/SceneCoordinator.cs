@@ -97,8 +97,16 @@ namespace TrashHunter
 
         private void DepartTo(SearchYard yard)
         {
-            if (HasControl && state.AtHome && state.CanVisitYard(yard) && !state.HasSupplyOverflow)
-                BeginMove(RunLocation.Search, state.Expedition, yard: yard);
+            if (!HasControl || !state.AtHome || state.Defeated || !state.CanVisitYard(yard) || state.HasSupplyOverflow)
+                return;
+            if (state.Snapshot.debtCollectors &&
+                state.Snapshot.debtStrikes == 1 && Debt.Overdue(state.Snapshot) > 0)
+            {
+                state.ConfirmDebtDefeat();
+                active.RestoreSettlement();
+                return;
+            }
+            BeginMove(RunLocation.Search, state.Expedition, yard: yard);
         }
 
         internal bool RetrySlot()

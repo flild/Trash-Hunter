@@ -31,6 +31,7 @@ namespace TrashHunter
 
         internal bool SlotLoaded => slot != null;
         internal bool HasRun => current != null;
+        internal bool Defeated => current?.debtDefeated == true;
         internal RunSnapshot Snapshot => current;
         internal bool ResumePending { get; private set; }
         public BagInventory Bag => bag;
@@ -159,9 +160,9 @@ namespace TrashHunter
 
         internal SaveSlot OpenSlot(string folder) => new(folder, Validate);
 
-        internal bool StartNewRun()
+        internal bool StartNewRun(bool replaceDefeated = false)
         {
-            if (!SlotLoaded || HasRun)
+            if (!SlotLoaded || HasRun && !(replaceDefeated && Defeated))
                 return false;
 
             var snapshot = new RunSnapshot
@@ -175,6 +176,35 @@ namespace TrashHunter
                 home = Array.Empty<HomeItem>()
             };
             return Publish(snapshot);
+        }
+
+        internal bool PayDebt(bool full)
+        {
+            if (!HasRun || Defeated || Location == RunLocation.Search) return false;
+            var amount = full ? current.debtRemaining : Debt.Payment(current);
+            if (amount <= 0 || Balance < amount) return false;
+            var next = current.Copy();
+            Debt.Pay(next, full);
+            return Publish(next);
+        }
+
+        internal bool ConfirmDebtDefeat()
+        {
+            if (!AtHome || Defeated || Expedition == int.MaxValue || !current.debtCollectors || current.debtStrikes != 1 || Debt.Overdue(current) == 0)
+                return false;
+            var next = current.Copy();
+            next.expedition++;
+            Debt.Depart(next);
+            return Publish(next);
+        }
+
+        internal bool CompleteDebtEncounter()
+        {
+            if (!HasRun || Location != RunLocation.Search || !current.debtEncounterPending)
+                return false;
+            var next = current.Copy();
+            next.debtEncounterPending = false;
+            return Publish(next);
         }
 
         internal void AcknowledgeResume() => ResumePending = false;
@@ -503,6 +533,9 @@ namespace TrashHunter
             next.starterYard = false;
             next.starterMealTaken = false;
             Survival.CompleteExpedition(next);
+            next.debtBeaten = false;
+            next.debtEncounterPending = false;
+            if (next.expedition >= 10 && next.debtRemaining > 0) next.debtCollectors = true;
             next.pileEvent = ExpeditionEvent.None;
             next.player = default;
             next.cart = default;
@@ -802,6 +835,8 @@ namespace TrashHunter
             var next = current.Copy();
             next.home = remaining;
             next.cash += total;
+            if (next.debtRemaining > 0)
+                next.debtRevenue = total > long.MaxValue - next.debtRevenue ? long.MaxValue : next.debtRevenue + total;
             next.hasSold = true;
             foreach (var offer in offers)
                 if (!Quests.ApplyFact(next, QuestAction.Sell, offer.Item.key))
@@ -874,12 +909,14 @@ namespace TrashHunter
 
         internal RunSnapshot PrepareDeparture(int previousExpedition, SearchPile pile, PlayerPose spawn, SearchYard yard)
         {
-            if (!AtHome || Expedition != previousExpedition || Expedition == int.MaxValue ||
+            if (!AtHome || Defeated || Expedition != previousExpedition || Expedition == int.MaxValue ||
                 !CanVisitYard(yard) || HasSupplyOverflow)
                 return null;
 
             var next = current.Copy();
             next.expedition++;
+            Debt.Depart(next);
+            if (next.debtDefeated) return null;
             next.location = RunLocation.Search;
             next.secondYard = yard == SearchYard.Workshop;
             next.residentialYard = yard == SearchYard.Residential;
@@ -979,7 +1016,7 @@ namespace TrashHunter
                 data.learnedSkills == null || data.homePaint == null ||
                 Array.Exists(data.homePaint, mark => !mark.IsValid) ||
                 (data.readTraderLessons & ~(TraderLesson.Selling | TraderLesson.Carrying)) != TraderLesson.None ||
-                !Quests.Validate(data) || !Story.ValidateSnapshot(data) || !ValidEvent(data) || !Survival.Validate(data, catalog))
+                !Quests.Validate(data) || !Story.ValidateSnapshot(data) || !ValidEvent(data) || !Survival.Validate(data, catalog) || !Debt.Validate(data))
                 return false;
 
             var skills = new HashSet<string>(StringComparer.Ordinal);

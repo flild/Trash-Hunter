@@ -94,6 +94,7 @@ public static class CheckGP050Cart
         if (!Application.isPlaying || folder == null || !folder.StartsWith(Path.GetFullPath("Logs/ItemRoutes/GP050-"), StringComparison.OrdinalIgnoreCase))
             throw new InvalidOperationException("Expected isolated GP050 route.");
         var slot = Path.Combine(folder, "slot.json");
+        var currentFormat = (int)typeof(GameState).Assembly.GetType("TrashHunter.RunSnapshot").GetField("CurrentFormat").GetRawConstantValue();
         var checks = new List<string>();
         var settings = InputSystem.settings;
         var background = settings.backgroundBehavior;
@@ -121,7 +122,7 @@ public static class CheckGP050Cart
                 await Tap(Key.Enter);
                 Check(!Object.FindAnyObjectByType<SearchHud>().GetComponentsInChildren<UnityEngine.UI.Text>().Any(t =>
                     t.text.Contains(englishOnly ? "I used to be a millionaire" : "Когда-то я был миллионером")),
-                    "Previous format-9 slot has no opening monologue.");
+                    "Existing slot has no opening monologue.");
                 Canvas.ForceUpdateCanvases();
                 var actions = (UnityEngine.UI.Text)Field(Object.FindAnyObjectByType<SearchHud>().Expedition, "actions");
                 Check(actions.preferredHeight <= actions.rectTransform.rect.height + 1f,
@@ -166,7 +167,7 @@ public static class CheckGP050Cart
                 var trader = await Settlement("Trader");
                 state = (GameState)Field(trader, "state");
                 await Tap(Key.Enter);
-                Check(state.Balance == 145 && !state.HasBackpack && state.Bag.Height == 4, "Existing format-9 fixture loads with its waist bag.");
+                Check(state.Balance == 145 && !state.HasBackpack && state.Bag.Height == 4, "Existing current-format fixture loads with its waist bag.");
                 await Tap(Key.C);
                 var before = File.ReadAllText(slot);
                 var pending = Path.Combine(folder, "slot.pending");
@@ -330,7 +331,7 @@ public static class CheckGP050Cart
                 await Tap(Key.E); await Tap(Key.Enter);
                 await Settlement("Home");
                 Check(state.Home.Count == 1 && state.Home[0].key == cabinet.Id, "Only the selected cabinet arrived home; the unloaded item was left behind.");
-                Check(Read(slot)["world"].Count() == 0 && Read(slot)["home"].Count() == 1 && Read(slot).Value<int>("format") == 9,
+                Check(Read(slot)["world"].Count() == 0 && Read(slot)["home"].Count() == 1 && Read(slot).Value<int>("format") == currentFormat,
                     "Return publishes one cabinet in the unchanged save format.");
                 await Tap(Key.C); await Tap(Key.E);
                 var waist = await SearchReady();

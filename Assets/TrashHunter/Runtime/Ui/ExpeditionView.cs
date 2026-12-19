@@ -56,6 +56,11 @@ namespace TrashHunter
             heading.text = title;
             subtitle.text = summary;
             body.text = details;
+            var bodyExtra = package ? 0f : Mathf.Max(0f, Mathf.Ceil(body.preferredHeight) - defaultBodySize.y);
+            body.rectTransform.sizeDelta += Vector2.up * bodyExtra;
+            body.rectTransform.anchoredPosition -= Vector2.up * (bodyExtra / 2f);
+            panel.sizeDelta += Vector2.up * bodyExtra;
+            if (homeStock) panel.anchoredPosition += Vector2.up * (bodyExtra / 2f);
             var firstBreak = keys.IndexOf('\n');
             var thirdRow = firstBreak >= 0 && firstBreak != keys.LastIndexOf('\n');
             actions.rectTransform.sizeDelta = firstBreak < 0 ? defaultActionsSize

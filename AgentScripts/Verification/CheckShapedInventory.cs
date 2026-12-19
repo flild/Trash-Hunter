@@ -66,9 +66,8 @@ internal static class CheckShapedInventory
             }));
 
         // Reuse the known yard layout to isolate inventory interactions from pile sampling.
-        // Construct a fresh format-9 checkpoint with explicit shaped coordinates.
+        // Construct a fresh checkpoint with explicit shaped coordinates.
         var data = Read("AgentScripts/Fixtures/gp010-ContainerSearch.json");
-        data["format"] = 9;
         data["runId"] = Guid.NewGuid().ToString("N");
         data["revision"] = 1;
         data["utcTicks"] = DateTime.UtcNow.Ticks;
@@ -141,7 +140,7 @@ internal static class CheckShapedInventory
             var player = (SearchPlayer)Field(session, "player");
             var items = ((SearchItem[])Field(session, "items")).ToDictionary(i => i.Id);
             Check(state.Error == null && state.RecoveryNotice == null && state.HasBackpack == backpack && state.Bag.Count == (catalog ? 3 : 2),
-                "Fresh format-9 checkpoint loads normally.");
+                "Fresh current-format checkpoint loads normally.");
             await Tap(Key.Enter);
             await Tap(Key.Tab);
             Canvas.ForceUpdateCanvases();
@@ -184,7 +183,7 @@ internal static class CheckShapedInventory
                     await Wait.Until(() => Object.FindObjectsByType<SettlementSession>().Any(s => s.gameObject.scene.name == "Home" && HasControl(s)));
                     Check(state.AtHome && state.Home.Select(i => i.key).ToHashSet().SetEquals(new[] { Drill, Mug, Spray }),
                         "All three packed items reach home exactly once.");
-                    Check((int)Read(slot)["format"] == 9 && Read(slot)["home"].Count() == 3, "Home stock persists in format 9.");
+                    Check((int)Read(slot)["format"] == CurrentFormat && Read(slot)["home"].Count() == 3, "Home stock persists in the current format.");
                 }
                 return new { phase, backpack, folder, frames = Time.frameCount - started, passed = checks.Count, checks };
             }
@@ -265,7 +264,7 @@ internal static class CheckShapedInventory
                     await Drag(4, 4, 2, 0);
                 }
                 var snapshot = Read(slot);
-                Check((int)snapshot["format"] == 9 && (int)Entry(snapshot, Hammer)["quarterTurns"] == 2 &&
+                Check((int)snapshot["format"] == CurrentFormat && (int)Entry(snapshot, Hammer)["quarterTurns"] == 2 &&
                     (int)Entry(snapshot, Mug)["column"] == 2 && (int)Entry(snapshot, Mug)["row"] == 0 && snapshot["heldRotated"] == null,
                     "Format 9 persists fine coordinates and quarter turns.");
                 await Point(0, 0);
@@ -312,7 +311,7 @@ internal static class CheckShapedInventory
                 await Tap(Key.E); await Tap(Key.Enter);
                 await Wait.Until(() => Object.FindObjectsByType<SettlementSession>().Any(s => s.gameObject.scene.name == "Home" && HasControl(s)));
                 Check(state.AtHome && state.Home.Select(i => i.key).ToHashSet().SetEquals(new[] { Hammer, Mug }), "Return home transfers both packed items exactly once.");
-                Check((int)Read(slot)["format"] == 9 && !Read(slot)["world"].Any() && Read(slot)["home"].Count() == 2, "Home stock is persisted in format 9.");
+                Check((int)Read(slot)["format"] == CurrentFormat && !Read(slot)["world"].Any() && Read(slot)["home"].Count() == 2, "Home stock is persisted in the current format.");
             }
             return new { phase, backpack, folder, frames = Time.frameCount - started, passed = checks.Count, checks };
 
@@ -366,6 +365,7 @@ internal static class CheckShapedInventory
         }
     }
 
+    private static int CurrentFormat => (int)typeof(GameState).Assembly.GetType("TrashHunter.RunSnapshot").GetField("CurrentFormat").GetRawConstantValue();
     private static JObject Read(string path) => JObject.Parse((string)JObject.Parse(File.ReadAllText(path))["payload"]);
     private static JToken Entry(JObject data, string id) => data["world"].Single(i => (string)i["key"] == id);
     private static object Field(object target, string name) => target.GetType().GetField(name, Members).GetValue(target);
