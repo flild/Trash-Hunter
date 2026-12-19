@@ -31,7 +31,7 @@ public static class AuthorItemTest
             var sources = Items(yard).Concat(Items(workshop)).Concat(Items(residential)).GroupBy(item => item.Id)
                 .ToDictionary(group => group.Key, group => group.First());
             var keys = JObject.Parse(Resources.Load<TextAsset>("LootCatalog").text)["items"]
-                .Select(entry => (string)entry["id"]).ToList();
+                .Select(entry => (string)entry["id"]).Where(id => !id.StartsWith("supply-", StringComparison.Ordinal)).ToList();
             if (!sources.Keys.ToHashSet().SetEquals(keys))
                 throw new InvalidOperationException("Missing model: " + string.Join(", ", keys.Except(sources.Keys)));
             keys.Remove("fridge-a");

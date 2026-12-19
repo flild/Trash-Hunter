@@ -35,6 +35,7 @@
     {"id": "dieson", "nameRu": "Да, Сын", "nameEn": "Dieson", "mark": "Две короткие насечки на корпусе", "tier": 5}
   ],
   "models": [
+    {"id": "supply", "baseValue": 0, "outsideTiers": true},
     {"id": "plug", "baseValue": 8},
     {"id": "fuse", "baseValue": 9},
     {"id": "tin", "baseValue": 10},
@@ -102,6 +103,9 @@
     {"id": "home-tag", "baseValue": 5, "outsideTiers": true}
   ],
   "items": [
+    {"id": "supply-crackers", "modelId": "supply", "name": "Сухари", "tier": 0, "condition": "Порция еды", "size": {"x": 1, "y": 1}, "optionalLayout": true, "introducedInPile": 44},
+    {"id": "supply-can", "modelId": "supply", "name": "Консервы", "tier": 0, "condition": "Порция еды", "size": {"x": 1, "y": 1}, "optionalLayout": true, "introducedInPile": 44},
+    {"id": "supply-water", "modelId": "supply", "name": "Бутылка воды", "tier": 0, "condition": "Питьевая вода", "size": {"x": 1, "y": 1}, "optionalLayout": true, "introducedInPile": 44},
     {
       "id": "flashlight-a",
       "modelId": "flashlight",

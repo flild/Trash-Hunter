@@ -24,7 +24,7 @@
 `docs/NEXT_SESSION.md`, `docs/BACKLOG.md`, `docs/DECISIONS.md`,
 `docs/DEVELOPMENT.md`, `docs/ARCHITECTURE.md`, все документы дизайна и
 отдельная эстафета в `docs/relay/item-models/` остаются в проекте.
-Сохранять тестовые фикстуры GP-010 в AgentScripts/Fixtures и проверки в
+Сохранять тестовые фикстуры GP-010 и `gp070-departure.json` в AgentScripts/Fixtures и проверки в
 AgentScripts/Verification. Вывод штатного runner в Logs/ItemRoutes в Git не входит.
 Новые постоянные документы — `docs/design/FUTURE_RELAYS.md` и
 `docs/sessions/2026-12-12-gameplay-relay.md`. Сохранять также отчёты этапов.

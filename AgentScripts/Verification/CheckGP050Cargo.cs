@@ -155,6 +155,7 @@ public static class CheckGP050Cargo
                 await Tap(Key.DownArrow);
             }
             await Tap(Key.T);
+            await Tap(Key.Enter);
             var trader = await Settlement("Trader");
             var cash = state.Balance;
             foreach (var id in Ids)

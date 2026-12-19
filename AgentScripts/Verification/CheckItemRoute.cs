@@ -3475,7 +3475,13 @@ internal static class CheckItemRoute
             Check(true, "Repaired wax moves more than 3 mm and visibly stretches with time.");
         }
 
-        async Task Tap(Key key) => await MoveKeys(key, 3);
+        async Task Tap(Key key)
+        {
+            await MoveKeys(key, 3);
+            var settlement = Object.FindAnyObjectByType<SettlementSession>();
+            if (settlement != null && Field(settlement,"mode").ToString() == "Departure")
+                await MoveKeys(Key.Enter, 3);
+        }
 
         async Task MoveKeys(Key key, int frames)
         {

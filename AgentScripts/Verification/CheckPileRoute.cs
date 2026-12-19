@@ -13,6 +13,7 @@ using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.LowLevel;
+using UnityEngine.SceneManagement;
 using Object = UnityEngine.Object;
 
 public static class CheckItemTest
@@ -59,6 +60,21 @@ public static class CheckGP060Intro
     public static object PrepareRoute() => CheckPileRoute.Prepare(null);
     public static Task<object> RunRoute() => CheckPileRoute.Run("route", true);
     public static Task<object> RunResume() => CheckPileRoute.Run("resume", true);
+    public static void Restore() => CheckPileRoute.Restore();
+}
+
+public static class CheckGP070Survival
+{
+    public static object PrepareRoute() => CheckPileRoute.Prepare(null);
+    public static Task<object> RunRoute() => CheckPileRoute.Run("route", survival: true);
+    public static Task<object> RunResume() => CheckPileRoute.Run("resume", survival: true);
+    public static void Restore() => CheckPileRoute.Restore();
+}
+
+public static class CheckGP070Yards
+{
+    public static object PrepareRoute() => CheckPileRoute.Prepare("GP070Departure");
+    public static Task<object> RunRoute() => CheckPileRoute.Run("route", survival: true, yardProbe: true);
     public static void Restore() => CheckPileRoute.Restore();
 }
 
@@ -171,7 +187,7 @@ internal static class CheckPileRoute
         var folder = Path.GetFullPath($"Logs/ItemRoutes/GP010-{Guid.NewGuid():N}");
         Directory.CreateDirectory(folder);
         if (scene != null)
-            File.Copy($"AgentScripts/Fixtures/gp010-{scene}.json", Path.Combine(folder, "slot.json"));
+            File.Copy(scene == "GP070Departure" ? "AgentScripts/Fixtures/gp070-departure.json" : $"AgentScripts/Fixtures/gp010-{scene}.json", Path.Combine(folder, "slot.json"));
         Environment.SetEnvironmentVariable(SaveDir, folder);
         Environment.SetEnvironmentVariable(Locale, locale);
         EditorSceneManager.playModeStartScene = AssetDatabase.LoadAssetAtPath<SceneAsset>("Assets/TrashHunter/Scenes/Startup.unity");
@@ -195,7 +211,7 @@ internal static class CheckPileRoute
 
     public static async Task<object> Run(string phase, bool training = false, bool physical = false, bool english = false,
         bool shoeBox = false, bool fuseBox = false, bool cameraPan = false, bool itemTest = false,
-        bool residential = false, bool legacyWorkshop = false, int eventKind = 0, bool leadOnly = false)
+        bool residential = false, bool legacyWorkshop = false, int eventKind = 0, bool leadOnly = false, bool survival = false, bool yardProbe = false)
     {
         var folder = Environment.GetEnvironmentVariable(SaveDir);
         if (!Application.isPlaying || folder == null || !folder.StartsWith(Path.GetFullPath("Logs/ItemRoutes/GP010-"), StringComparison.OrdinalIgnoreCase))
@@ -227,6 +243,303 @@ internal static class CheckPileRoute
             started = Time.frameCount;
             Check(isolatedDevices.All(device => !device.enabled) && keyboard.enabled && mouse.enabled,
                 $"Virtual input is enabled and {isolatedDevices.Length} existing keyboard/mouse devices are muted in Input System.");
+
+            if (survival)
+            {
+                var shelter = await WaitSettlement("Home");
+                var game = (GameState)Field(shelter, "state");
+                SearchSession yard = null;
+                SearchPlayer hero = null;
+                if (yardProbe)
+                {
+                    await Tap(Key.Enter);
+                    await Depart(Key.E);
+                    Check(yard.gameObject.scene.name == "ContainerSearch" && FoodId() != null, "Previously failing deterministic ordinary departure succeeds");
+                    await CheckSamples();
+                }
+                else if (phase == "route")
+                {
+                    Check(game.Expedition == 0 && game.AtHome && Needs(0, 0), "New game starts hungry and thirsty in Home");
+                    CheckLegacy(initialHome: true);
+                    var original = File.ReadAllText(slot);
+                    await Tap(Key.E);
+                    Check(VisibleText("Расход за поездку") && VisibleText("Истощённый старт"), "Departure discloses costs and exhausted start");
+                    await Tap(Key.Escape);
+                    Check(File.ReadAllText(slot) == original && game.Expedition == 0, "Cancel preserves slot and needs");
+                    await Depart(Key.E);
+                    Check(game.Expedition == 1 && Needs(0, 0) && (bool)Read(slot)["exhaustedStart"], "Zero before debit starts exhausted expedition");
+                    Check(Find("supply-crackers") != null && Find("supply-water") != null && Find("radio-b") != null,
+                        "Small starter yard guarantees crackers, water and radio");
+                    var bag = (Collider)Field(yard, "starterBag");
+                    hero.Place((Transform)Field(yard, "outside"));
+                    await Frames();
+                    await AimAt(hero, bag.bounds.center);
+                    await Tap(Key.E);
+                    Check(game.HasBag, "Tutorial bag equipped");
+                    CheckLegacy(initialHome: false);
+                    var hud = Object.FindAnyObjectByType<SearchHud>();
+                    var shade = (UnityEngine.UI.Image)Field(hud, "exhaustionShade");
+                    const string dimKey = "TrashHunter.ExhaustionDim";
+                    var hadPreference = PlayerPrefs.HasKey(dimKey);
+                    var dimPreference = PlayerPrefs.GetInt(dimKey, 1);
+                    try
+                    {
+                        await Tap(Key.Escape);
+                        await Tap(Key.D);
+                        Check(shade.gameObject.activeSelf == (dimPreference == 0) && (bool)Read(slot)["exhaustedStart"],
+                            "Comfort control toggles shade while the exhausted state persists");
+                        await Tap(Key.D);
+                        await Tap(Key.Escape);
+                    }
+                    finally
+                    {
+                        if (hadPreference) PlayerPrefs.SetInt(dimKey, dimPreference);
+                        else PlayerPrefs.DeleteKey(dimKey);
+                        PlayerPrefs.Save();
+                    }
+                    await Tap(Key.E);
+                    await Consume("supply-crackers");
+                    Check(Needs(45, 0) && (bool)Read(slot)["exhaustedStart"], "Food alone does not clear exhaustion");
+                    await PackSupply("supply-water", 0, 0);
+                    await Tap(Key.Tab);
+                    var grid = (RectTransform)Object.FindAnyObjectByType<SearchHud>().Bag.transform.Find("BagPanel/BagGrid");
+                    Canvas.ForceUpdateCanvases();
+                    var pointer = RectTransformUtility.WorldToScreenPoint(null, grid.TransformPoint(new Vector3(BagView.CellSize*.5f,-BagView.CellSize*.5f)));
+                    InputSystem.QueueStateEvent(mouse,new MouseState { position = pointer });
+                    await Frames();
+                    await Tap(Key.U);
+                    Check(!game.Bag.TryGetPlacement("supply-water",out _) && (bool)Read(slot)["world"].Single(row => (string)row["key"] == "supply-water")["consumed"],
+                        "Consume packed water frees its exact grid space and saves once");
+                    await Tap(Key.Tab);
+                    Check(Needs(45, 50) && !(bool)Read(slot)["exhaustedStart"], "Food and water replenish and clear exhaustion");
+                    var afterFood = File.ReadAllText(slot);
+                    await Frames(80);
+                    Check(File.ReadAllText(slot) == afterFood, "Waiting leaves needs and slot unchanged");
+                    await PackSupply("radio-b", 0, 0);
+                    await Return();
+                    Check(game.Home.Count == 1 && Needs(45, 50), "Return delivers radio without another debit");
+                    await Tap(Key.T);
+                    await Tap(Key.Escape);
+                    Check(game.AtHome && Needs(45, 50), "Cancel trader travel preserves resources");
+                    var beforeFailedTravel = File.ReadAllText(slot);
+                    await Tap(Key.T);
+                    using (new FileStream(Path.Combine(folder,"slot.pending"), FileMode.Create, FileAccess.ReadWrite, FileShare.None))
+                        await Tap(Key.Enter);
+                    Check(game.AtHome && Needs(45, 50) && File.ReadAllText(slot) == beforeFailedTravel,
+                        "Rejected trip write preserves location, revision and both needs");
+                    await Tap(Key.T);
+                    await Tap(Key.Enter);
+                    var trader = await WaitSettlement("Trader");
+                    Check(Needs(35, 40), "Trader departure charges 10/10 once");
+                    await Tap(Key.Enter);
+                    var offer = (SaleOffer)Field(trader, "offer");
+                    await Tap(Key.Enter);
+                    Check(game.Balance == offer.Price && offer.Price > 0, "First radio sale remains possible");
+                    await Tap(Key.E);
+                    await WaitSettlement("Home");
+                    Check(Needs(35, 40), "Return from trader is part of same visit");
+                    await Depart(Key.G);
+                    Check(Needs(15, 15) && !(bool)Read(slot)["exhaustedStart"], "Positive pre-debit reserves start normally");
+                    await Return();
+                    await Depart(Key.G);
+                    Check(Needs(0, 0) && !(bool)Read(slot)["exhaustedStart"], "Debit to zero does not retroactively exhaust current trip");
+                    await Return();
+                    await Tap(Key.T);
+                    Check(game.AtHome && VisibleText("Для поездки к старьёвщику"), "Contact trip blocked at zero");
+                    await Depart(Key.G);
+                    Check((bool)Read(slot)["exhaustedStart"] && Find("supply-water") != null, "Recovery yard guarantees water at zero");
+                    await PackSupply(FoodId(), 0, 0);
+                    await PackSupply("supply-water", 2, 0);
+                    await Return();
+                    Check(Read(slot)["supplies"].Count() == 2 && game.Home.Count == 0, "Food and water share two stock slots, separate from trade goods");
+                    await Depart(Key.G);
+                    await PackSupply(FoodId(), 0, 0);
+                    await PackSupply("supply-water", 2, 0);
+                    await Return();
+                    Check(Read(slot)["supplies"].Count() == 4 && Read(slot)["supplies"].Count(p => (bool)p["inCarrier"]) == 2,
+                        "Excess portions retained in carrier with limited home stock");
+                    await Tap(Key.G);
+                    Check(game.AtHome && VisibleText("Разберите лишние порции"), "Overflow blocks next departure");
+                }
+                else
+                {
+                    Check(game.AtHome && Needs(0, 0) && Read(slot)["supplies"].Count() == 4 &&
+                        Read(slot)["supplies"].Count(p => (bool)p["inCarrier"]) == 2, "Cold resume retains needs and carrier overflow");
+                    await Tap(Key.Enter);
+                    await Tap(Key.U);
+                    Check(VisibleText("Припасы") && VisibleText("Переноска"), "Stock and overflow visible after resume");
+                    await Tap(Key.Enter);
+                    Check(Read(slot)["supplies"].Count() == 3 && (int)Read(slot)["food"] > 0, "Consume one stored food portion");
+                    await Tap(Key.Enter);
+                    Check(Read(slot)["supplies"].Count() == 2 && (int)Read(slot)["water"] > 0, "Consume stored water");
+                    await Tap(Key.Space);
+                    Check(Read(slot)["supplies"].Count(p => (bool)p["inCarrier"]) == 1, "Move one overflow portion into freed reserve");
+                    await Tap(Key.DownArrow);
+                    await Tap(Key.Delete);
+                    Check(Read(slot)["supplies"].Count(p => (bool)p["inCarrier"]) == 0, "Discard remaining overflow");
+                    await Tap(Key.Escape);
+                    await Depart(Key.E);
+                    Check(yard.gameObject.scene.name == "ContainerSearch" && FoodId() != null && (int)Read(slot)["pileGeneratorVersion"] == 44,
+                        "Ordinary yard accessible after sorting and contains food");
+                    await CheckSamples();
+                }
+                return Report();
+
+                void CheckLegacy(bool initialHome)
+                {
+                    var json = Read(slot);
+                    var previousVersion = initialHome ? 0 : 43;
+                    json["pileGeneratorVersion"] = previousVersion;
+                    json["world"] = new JArray(json["world"].Where(row => !((string)row["key"]).StartsWith("supply-")));
+                    foreach (var name in new[] { "food", "water", "exhaustedStart", "survivalInitialized", "supplies" }) json.Remove(name);
+                    if (!initialHome)
+                    {
+                        json["starterMealTaken"] = true;
+                        json["introFoodFound"] = true;
+                    }
+                    var current = Field(game,"current");
+                    var old = JsonUtility.FromJson(json.ToString(Formatting.None),current.GetType());
+                    var validate = game.GetType().GetMethod("Validate", Members);
+                    Check((bool)validate.Invoke(game,new[] { old }), "Old format-9 slot validates before migration (v" + previousVersion + ")");
+                    var world = JsonUtility.ToJson(old);
+                    var migrate = typeof(GameState).Assembly.GetType("TrashHunter.Survival").GetMethod("InitializeLegacy", Members | BindingFlags.Static);
+                    migrate.Invoke(null,new[] { old });
+                    var migrated = JObject.Parse(JsonUtility.ToJson(old));
+                    Check((int)migrated["food"] == (initialHome ? 0 : 45) && (int)migrated["water"] == (initialHome ? 0 : 50) &&
+                        JToken.DeepEquals(JObject.Parse(world)["world"],migrated["world"]) && (bool)validate.Invoke(game,new[] { old }),
+                        "Migration preserves old manifest and recognized meal, including the empty Home slot");
+                    migrate.Invoke(null,new[] { old });
+                    Check(JToken.DeepEquals(migrated,JObject.Parse(JsonUtility.ToJson(old))), "Migration is idempotent");
+                }
+                async Task CheckSamples()
+                {
+                    var current = Field(game,"current");
+                    var rules = Field(game,"pileRules");
+                    var catalog = Field(game,"catalog");
+                    var originalSlot = File.ReadAllText(slot);
+                    foreach (var name in new[] { "ContainerSearch", "SecondYard", "ResidentialYard" })
+                    {
+                        var scene = SceneManager.GetSceneByName(name);
+                        bool added = !scene.isLoaded;
+                        if (added)
+                        {
+                            var load = SceneManager.LoadSceneAsync("Assets/TrashHunter/Scenes/" + name + ".unity", LoadSceneMode.Additive);
+                            await Wait.Until(() => load.isDone);
+                            scene = SceneManager.GetSceneByName(name);
+                        }
+                        try
+                        {
+                            var session = scene.GetRootGameObjects().SelectMany(root => root.GetComponentsInChildren<SearchSession>(true)).Single();
+                            var pile = Field(session,"pile") ?? session.GetType().GetMethod("PreparePile",Members).Invoke(session,new[] { catalog });
+                            var generate = pile.GetType().GetMethod("Generate",Members);
+                            int water = 0, count = 0;
+                            var stages = (Array)Field(rules,"stages");
+                            var largeFacts = (int)Field(stages.GetValue(1),"facts");
+                            foreach (var facts in new[] { 0, largeFacts })
+                            for (int grade = 0; grade < 3; grade++)
+                            for (int seed = -8; seed < 8; seed++)
+                            {
+                                var copy = current.GetType().GetMethod("Copy",Members).Invoke(current,null);
+                                var type = copy.GetType();
+                                type.GetField("pileSeed").SetValue(copy,unchecked(seed * 1597334677));
+                                type.GetField("story").SetValue(copy,facts);
+                                type.GetField("secondYard").SetValue(copy,name == "SecondYard");
+                                type.GetField("residentialYard").SetValue(copy,name == "ResidentialYard");
+                                type.GetField("hasResidentialAccess").SetValue(copy,true);
+                                type.GetField("pileEvent").SetValue(copy,Enum.ToObject(type.GetField("pileEvent").FieldType,0));
+                                var rows = ((Array)generate.Invoke(pile,new[] { copy,rules,null,null,(object)grade })).Cast<object>().ToArray();
+                                var ids = rows.Select(row => (string)Field(row,"key")).ToArray();
+                                if (ids.Count(id => id is "supply-crackers" or "supply-can") != 1 || ids.Distinct().Count() != ids.Length)
+                                    throw new InvalidOperationException($"{name} facts={facts} grade={grade} seed={seed}: invalid portions");
+                                water += ids.Contains("supply-water") ? 1 : 0;
+                                count++;
+                            }
+                            Check(water > 0 && water < count, $"{name}: {count} layouts always contain food; water in {water}");
+                        }
+                        finally
+                        {
+                            if (added)
+                            {
+                                var unload = SceneManager.UnloadSceneAsync(scene);
+                                await Wait.Until(() => unload.isDone);
+                            }
+                        }
+                    }
+                    Check(originalSlot == File.ReadAllText(slot), "Sampling all yards leaves actual manifest and save untouched");
+                    var oldJson = Read(slot);
+                    oldJson["world"] = new JArray(oldJson["world"].Where(row => !((string)row["key"]).StartsWith("supply-")));
+                    oldJson["pileGeneratorVersion"] = 43;
+                    foreach (var name in new[] { "food", "water", "exhaustedStart", "survivalInitialized", "supplies" }) oldJson.Remove(name);
+                    var legacy = JsonUtility.FromJson(oldJson.ToString(Formatting.None),current.GetType());
+                    Check((bool)game.GetType().GetMethod("Validate",Members).Invoke(game,new[] { legacy }), "Ordinary v43 manifest remains valid unchanged");
+                    typeof(GameState).Assembly.GetType("TrashHunter.Survival").GetMethod("InitializeLegacy",Members | BindingFlags.Static).Invoke(null,new[] { legacy });
+                    var migrated = JObject.Parse(JsonUtility.ToJson(legacy));
+                    Check((int)migrated["food"] == 100 && (int)migrated["water"] == 100 && migrated["world"].Count() == oldJson["world"].Count(),
+                        "Previously established format-9 runs receive full needs once and keep their original cargo");
+                }
+                bool Needs(int food, int water) => (int)Read(slot)["food"] == food && (int)Read(slot)["water"] == water;
+                string FoodId() => Read(slot)["world"].Select(p => (string)p["key"]).FirstOrDefault(id => id is "supply-crackers" or "supply-can");
+                SearchItem Find(string id) => ((SearchItem[])Field(yard,"items")).SingleOrDefault(item => item.Id == id && item.gameObject.activeSelf);
+                async Task Depart(Key key)
+                {
+                    var revision = (long)Read(slot)["revision"];
+                    await Tap(key);
+                    var settlement = Object.FindAnyObjectByType<SettlementSession>();
+                    Check(settlement != null && Field(settlement,"mode").ToString() == "Departure",
+                        "Departure confirmation opened: " + (settlement == null ? "no settlement" : Field(settlement,"mode").ToString()));
+                    await Tap(Key.Enter);
+                    await Wait.Until(() => game.Location == RunLocation.Search || !string.IsNullOrEmpty(game.Error), because: "departure generated or reported its error");
+                    Check(string.IsNullOrEmpty(game.Error), "Departure result " + game.Error);
+                    yard = await SearchReady();
+                    hero = (SearchPlayer)Field(yard, "player");
+                    Check((long)Read(slot)["revision"] == revision + 1, "Departure publishes exactly one revision");
+                    if (Cursor.lockState != CursorLockMode.Locked) await Click(1);
+                }
+                async Task Return()
+                {
+                    hero.Place((Transform)Field(yard,"exit"));
+                    await Frames();
+                    await Tap(Key.E);
+                    await Tap(Key.Enter);
+                    await WaitSettlement("Home");
+                }
+                async Task AimSupply(string id)
+                {
+                    var item = Find(id);
+                    Check(item != null, "Present " + id);
+                    hero.Place((Transform)Field(yard,"inside"));
+                    await Frames();
+                    var collider = item.GetComponent<BoxCollider>();
+                    var target = FindAim(hero.ViewCamera.transform.position, collider);
+                    Check(target.HasValue, "Reachable " + id + (target.HasValue ? "" : DescribeAimFailure(hero,collider)));
+                    await AimAt(hero,target.Value);
+                    var camera = hero.ViewCamera.transform;
+                    Check(Physics.Raycast(camera.position,camera.forward,out var hit,3f) && hit.collider == collider,
+                        "Raycast hits " + id + DescribeAimFailure(hero,collider));
+                }
+                async Task Consume(string id)
+                {
+                    await AimSupply(id);
+                    Check(VisibleText("Употребить"), "Consume action displayed");
+                    await Tap(Key.U);
+                    Check(Find(id) == null && (bool)Read(slot)["world"].Single(row => (string)row["key"] == id)["consumed"], "Consumed once " + id);
+                }
+                async Task PackSupply(string id, int x, int y)
+                {
+                    await AimSupply(id);
+                    InputSystem.QueueStateEvent(mouse, new MouseState { buttons = 1 });
+                    await Frames();
+                    Check(game.HeldItemId == id, "Took " + id);
+                    await Tap(Key.Tab);
+                    InputSystem.QueueStateEvent(mouse, new MouseState());
+                    await Frames();
+                    var grid = (RectTransform)Object.FindAnyObjectByType<SearchHud>().Bag.transform.Find("BagPanel/BagGrid");
+                    Canvas.ForceUpdateCanvases();
+                    await Click(1, RectTransformUtility.WorldToScreenPoint(null, grid.TransformPoint(new Vector3(BagView.CellSize*(x+.5f),-BagView.CellSize*(y+.5f)))));
+                    Check(game.Bag.TryGetPlacement(id,out _), "Grid packed " + id);
+                    await Tap(Key.Tab);
+                }
+            }
 
             if (leadOnly && phase == "resume")
             {
@@ -264,6 +577,7 @@ internal static class CheckPileRoute
                 await Tap(Key.T);
                 Check(initial.AtHome, "Trader is unavailable before the first search");
                 await Tap(Key.E);
+                await Tap(Key.Enter);
             }
             var session = await SearchReady();
             var state = (GameState)Field(session, "state");
@@ -297,6 +611,7 @@ internal static class CheckPileRoute
                     await GoHome();
                     Check(state.AtHome && state.Home.Count == 0 && state.Balance == 0, "Empty return is permitted without a sale");
                     await Tap(Key.G);
+                    await Tap(Key.Enter);
                     session = await SearchReady();
                     hero = (SearchPlayer)Field(session,"player");
                     Check(session.gameObject.scene.name == "StarterYard" && state.Expedition == 2 && state.HasBag &&
@@ -334,10 +649,14 @@ internal static class CheckPileRoute
                         (bool)Read(slot)["introFoodFound"] && (bool)Read(slot)["introRadioInspected"] &&
                         (bool)Read(slot)["starterMealTaken"] && !((Collider)Field(session,"starterFood")).gameObject.activeSelf,
                         "Cold resume restores the meal, inspected radio, bag and second trip");
+                    Check(Read(slot)["world"].Any(row => (string)row["key"] is "supply-crackers" or "supply-can" && (bool)row["consumed"]) &&
+                        ((SearchItem[])Field(session,"items")).All(item => item.Id is not ("supply-crackers" or "supply-can") || !item.gameObject.activeSelf),
+                        "Consumed food stays absent after cold resume");
                     await Tap(Key.Enter);
                     await GoHome();
                     Check(state.Home.Count == 1 && state.Home[0].key == "radio-b", "Returned with exactly the radio");
                     await Tap(Key.T);
+                    await Tap(Key.Enter);
                     var trader = await WaitSettlement("Trader");
                     await Tap(Key.Enter);
                     var offer = (SaleOffer)Field(trader,"offer");
@@ -348,6 +667,7 @@ internal static class CheckPileRoute
                     await WaitSettlement("Home");
                     Check(!VisibleText("Когда-то я был миллионером"), "Returning home after the first sale does not replay the intro");
                     await Tap(Key.E);
+                    await Tap(Key.Enter);
                     session = await SearchReady();
                     Check(session.gameObject.scene.name == "ContainerSearch" && state.TryGetPose("home-tag", out _), "Ordinary yard now supplies the required story clue");
                 }
@@ -368,14 +688,16 @@ internal static class CheckPileRoute
                             sample.GetType().GetField("hasSold").SetValue(sample, sold);
                             var rows = ((Array)generate.Invoke(pile, new[] { sample, null, null, null, (object)-1 })).Cast<object>().ToArray();
                             var ids = rows.Select(row => (string)Field(row,"key")).ToArray();
-                            if (ids.Length != 4 || ids.Distinct().Count() != 4 || ids.Contains("radio-b") == sold)
+                            if (ids.Count(id => !id.StartsWith("supply-")) != 4 || ids.Distinct().Count() != ids.Length ||
+                                ids.Contains("radio-b") == sold || ids.Count(id => id is "supply-crackers" or "supply-can") != 1 ||
+                                !ids.Contains("supply-water"))
                                 throw new InvalidOperationException($"Invalid starter pile for seed {seed}, sold={sold}: {string.Join(",", ids)}");
                             var repeated = ((Array)generate.Invoke(pile, new[] { sample, null, null, null, (object)-1 })).Cast<object>();
                             if (!rows.Select(row => JsonUtility.ToJson(row)).SequenceEqual(repeated.Select(row => JsonUtility.ToJson(row))))
                                 throw new InvalidOperationException($"Starter pile rerolled for seed {seed}, sold={sold}");
                         }
                     }
-                    Check(slotBefore == File.ReadAllText(slot), "128 starter piles and their repetitions have four distinct goods, expected radio and identical placement; real slot unchanged");
+                    Check(slotBefore == File.ReadAllText(slot), "128 starter piles and repetitions have four distinct goods, food and water, expected radio and identical placement; real slot unchanged");
                 }
 
                 async Task AimCollider(Collider collider)
@@ -390,13 +712,19 @@ internal static class CheckPileRoute
 
                 async Task EatFood()
                 {
-                    var food = (Collider)Field(session,"starterFood");
-                    await AimCollider(food);
-                    Check(VisibleText("Съесть найденные сухари"), "Food action is visible");
-                    await Tap(Key.E);
-                    Check(!food.gameObject.activeSelf && (bool)Read(slot)["starterMealTaken"],
-                        $"Meal taken once and saved (visible={food.gameObject.activeSelf}, error={state.Error}, mode={Field(session, "mode")})" +
-                        (food.gameObject.activeSelf ? DescribeAimFailure(hero, food) : ""));
+                    var views = ((SearchItem[])Field(session,"items"));
+                    var food = views.Single(item => item.gameObject.activeSelf && item.Id is "supply-crackers" or "supply-can");
+                    await AimCollider(food.GetComponent<Collider>());
+                    Check(VisibleText("Употребить"), "Food action is visible");
+                    await Tap(Key.U);
+                    Check(!food.gameObject.activeSelf && (bool)Read(slot)["starterMealTaken"], "Meal taken once and saved");
+                    var water = views.Single(item => item.Id == "supply-water");
+                    if (water.gameObject.activeSelf)
+                    {
+                        await AimCollider(water.GetComponent<Collider>());
+                        await Tap(Key.U);
+                        Check(!water.gameObject.activeSelf, "Water taken once and saved");
+                    }
                 }
 
                 async Task GoHome()
@@ -555,7 +883,7 @@ internal static class CheckPileRoute
             player = (SearchPlayer)Field(session,"player");
             items = ((SearchItem[])Field(session,"items")).ToDictionary(i=>i.Id);
             saved = Read(slot);
-            Check((int)saved["pileGeneratorVersion"]==43 && (bool)saved["secondYard"]==second &&
+            Check((int)saved["pileGeneratorVersion"]==44 && (bool)saved["secondYard"]==second &&
                 (int)saved["goodsCount"]==(second?12:10), $"New {saved["pileStage"]} pile, seed {saved["pileSeed"]}");
             player.Place((Transform)Field(session,"outside"));
             await Frames();
@@ -743,7 +1071,7 @@ internal static class CheckPileRoute
                 player = (SearchPlayer)Field(session,"player");
                 items = ((SearchItem[])Field(session,"items")).ToDictionary(item => item.Id);
                 var manifest = Read(slot);
-                Check(session.gameObject.scene.name == yardName && (int)manifest["pileGeneratorVersion"] == 43 &&
+                Check(session.gameObject.scene.name == yardName && (int)manifest["pileGeneratorVersion"] == 44 &&
                     (int)manifest["pileEvent"] == eventKind && (int)manifest["eventLead"] == 0 && !(bool)manifest["eventLeadChecked"],
                     "Correct event and yard committed with the manifest, pending hint cleared");
                 Check((int)manifest["goodsCount"] == (eventKind == 3 ? 6 : yard == 1 ? 12 : 10) &&
@@ -840,7 +1168,7 @@ internal static class CheckPileRoute
                     Check(session.gameObject.scene.name == "ResidentialYard" && (bool)Read(slot)["residentialYard"] &&
                         !(bool)Read(slot)["secondYard"] && state.Balance == 0, "Purchased direction starts new residential expedition");
                     var world = Read(slot)["world"];
-                    Check((int)Read(slot)["pileGeneratorVersion"] == 43 && (int)Read(slot)["goodsCount"] == 12 &&
+                    Check((int)Read(slot)["pileGeneratorVersion"] == 44 && (int)Read(slot)["goodsCount"] == 12 &&
                         world.All(i => (string)i["key"] is not ("home-tag" or "batch-recorder" or "turntable-rp07")),
                         "Shared progress profile with separate story locations");
                     var ambient = Object.FindObjectsByType<AudioSource>().Single(a => a.gameObject.name == "Residential ambience");
@@ -1427,7 +1755,14 @@ internal static class CheckPileRoute
             checks.Add(message);
         }
 
-        async Task Tap(Key key) => await MoveKeys(key, 3);
+        async Task Tap(Key key)
+        {
+            await MoveKeys(key, 3);
+            if (survival || training) return;
+            var settlement = Object.FindAnyObjectByType<SettlementSession>();
+            if (settlement != null && Field(settlement,"mode").ToString() == "Departure")
+                await MoveKeys(Key.Enter, 3);
+        }
 
         async Task MoveKeys(Key key, int frames)
         {

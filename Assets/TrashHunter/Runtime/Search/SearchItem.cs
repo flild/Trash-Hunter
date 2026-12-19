@@ -49,6 +49,7 @@ namespace TrashHunter
         private Renderer[] highlightRenderers;
         private Vector3? uncrushedScale;
         private SearchFeedback feedback;
+        private Material supplyMaterial;
 
         public string Id => itemId;
         public string DisplayName => Definition.Name;
@@ -73,6 +74,68 @@ namespace TrashHunter
         internal void ShowBrandOn(GameObject view) => ItemBrandMount.Show(view, brandId, dirt, entry.brandMarkingUnreadable);
 
         internal void SetFeedback(SearchFeedback effects) => feedback = effects;
+
+        internal static SearchItem CreateSupply(string id, SearchItem tin, Transform parent)
+        {
+            var view = new GameObject(id);
+            view.SetActive(false);
+            view.transform.SetParent(parent, false);
+            var item = view.AddComponent<SearchItem>();
+            item.itemId = id;
+            item.bagLabel = id;
+            item.lampShell = Array.Empty<Renderer>();
+            var body = view.GetComponent<Rigidbody>();
+            body.mass = .35f;
+            body.isKinematic = true;
+            var bounds = view.GetComponent<BoxCollider>();
+            var source = tin.GetComponentInChildren<MeshRenderer>(true).sharedMaterial;
+            var material = item.supplyMaterial = new Material(source);
+            if (material.HasProperty("_BaseMap")) material.SetTexture("_BaseMap", null);
+            if (material.HasProperty(BaseColor)) material.SetColor(BaseColor, id switch
+            {
+                Survival.Water => new Color(.22f, .52f, .73f),
+                Survival.Crackers => new Color(.76f, .58f, .32f),
+                _ => new Color(.56f, .60f, .48f)
+            });
+            if (material.HasProperty("_Metallic") && id != Survival.CannedFood) material.SetFloat("_Metallic", 0);
+            if (id == Survival.Water)
+            {
+                bounds.size = new Vector3(.085f, .22f, .085f);
+                Part(PrimitiveType.Cylinder, new Vector3(0, -.025f, 0), new Vector3(.08f, .08f, .08f));
+                Part(PrimitiveType.Cylinder, new Vector3(0, .071f, 0), new Vector3(.045f, .018f, .045f));
+                Part(PrimitiveType.Cylinder, new Vector3(0, .099f, 0), new Vector3(.052f, .01f, .052f));
+            }
+            else if (id == Survival.Crackers)
+            {
+                bounds.size = new Vector3(.13f, .055f, .09f);
+                Part(PrimitiveType.Cube, Vector3.zero, bounds.size);
+            }
+            else
+            {
+                bounds.size = new Vector3(.09f, .09f, .09f);
+                Part(PrimitiveType.Cylinder, Vector3.zero, new Vector3(.09f, .045f, .09f));
+            }
+            item.CacheLayout();
+            return item;
+
+            void Part(PrimitiveType primitive, Vector3 position, Vector3 scale)
+            {
+                var part = GameObject.CreatePrimitive(primitive);
+                part.transform.SetParent(view.transform, false);
+                part.transform.localPosition = position;
+                part.transform.localScale = scale;
+                var collider = part.GetComponent<Collider>();
+                collider.enabled = false;
+                Destroy(collider);
+                part.GetComponent<Renderer>().sharedMaterial = material;
+            }
+        }
+
+
+        private void OnDestroy()
+        {
+            if (supplyMaterial != null) Destroy(supplyMaterial);
+        }
 
         private void OnCollisionEnter(Collision collision)
         {
@@ -151,7 +214,7 @@ namespace TrashHunter
             body = GetComponent<Rigidbody>();
             layoutBounds = GetComponent<BoxCollider>();
             shape = physicsShape != null ? physicsShape : layoutBounds;
-            if (!state.TryGetWorldItem(Id, out var item))
+            if (!state.TryGetWorldItem(Id, out var item) || item.consumed)
             {
                 Store();
                 return;

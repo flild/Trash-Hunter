@@ -87,6 +87,7 @@ namespace TrashHunter
             if (!HasSearchSetup)
                 return;
 
+            if (gameObject.scene.name == "ItemTest") AddSupplyViews(displayOnTable: true);
             foreach (var item in items)
             {
                 item.CacheLayout();
@@ -97,6 +98,7 @@ namespace TrashHunter
         internal SearchPile PreparePile(LootCatalog catalog)
         {
             BindSearchItems(catalog);
+            if (starterFood != null) starterFood.gameObject.SetActive(false);
             Physics.SyncTransforms();
             return Pile();
         }
@@ -128,11 +130,31 @@ namespace TrashHunter
             Open();
         }
 
+        private void AddSupplyViews(bool displayOnTable)
+        {
+            var tin = items.First(item => item.Id == "tin-a");
+            var supplies = Survival.Ids.Select(id => SearchItem.CreateSupply(id, tin, transform)).ToArray();
+            if (displayOnTable)
+            {
+                var height = tin.GetComponent<BoxCollider>().bounds.min.y;
+                for (int i = 0; i < supplies.Length; i++)
+                {
+                    var portion = supplies[i];
+                    var size = portion.GetComponent<BoxCollider>().size;
+                    var position = tin.transform.position;
+                    portion.transform.position = new Vector3(position.x + (i - 1) * .27f,
+                        height + size.y * .5f + .012f, position.z - .36f);
+                }
+            }
+            items = items.Concat(supplies).ToArray();
+        }
+
         private void BindSearchItems(LootCatalog catalog)
         {
             if (searchPrepared)
                 return;
 
+            if (!items.Any(item => Survival.IsSupply(item.Id))) AddSupplyViews(displayOnTable: false);
             var views = items.ToDictionary(item => item.Id, StringComparer.Ordinal);
             foreach (var item in items)
                 item.Bind(catalog[item.Id], views);
@@ -182,7 +204,8 @@ namespace TrashHunter
             localGrip = null;
             starterBag.gameObject.SetActive(!state.HasBag);
             if (starterFood != null)
-                starterFood.gameObject.SetActive(!state.Snapshot.starterMealTaken);
+                starterFood.gameObject.SetActive(state.CanEatStarterFood ||
+                    !state.HasBag && state.Snapshot.pileGeneratorVersion < SearchPile.SurvivalVersion && !state.Snapshot.starterMealTaken);
             foreach (var item in items)
             {
                 item.Restore(state);
@@ -308,6 +331,11 @@ namespace TrashHunter
             }
             if (inspecting)
             {
+                if (Survival.IsSupply(held.Id) && keyboard?.uKey.wasPressedThisFrame == true)
+                {
+                    EatSupply(held);
+                    return;
+                }
                 inspectRotation = Quaternion.Euler(delta.y * 0.55f, -delta.x * 0.55f, 0f) * inspectRotation;
                 if (radioInspection != null && keyboard != null)
                     radioInspection.Tune((keyboard.rightArrowKey.wasPressedThisFrame ? 1 : 0) -
@@ -436,6 +464,13 @@ namespace TrashHunter
             if (target != null && (!target.IsPackage || emptyPackage) && player.IsSupportedBy(hit.collider))
                 target = null;
             var doors = target != null ? target.GetComponent<ApplianceDoors>() : null;
+            var supply = held ?? target;
+            if (supply != null && Survival.IsSupply(supply.Id) && keyboard?.uKey.wasPressedThisFrame == true)
+            {
+                EatSupply(supply);
+                return;
+            }
+
             if (held != null && mouse != null)
             {
                 var scroll = mouse.scroll.ReadValue().y;
@@ -481,6 +516,8 @@ namespace TrashHunter
             aimedItem = held == null ? target : null;
             var action = aimedItem != null ? AimLabel(aimedItem, emptyPackage) : string.Empty;
             if (foodAimed) action = strings.Get("intro.eatFood");
+            if (supply != null && Survival.IsSupply(supply.Id))
+                action = $"{ItemName(supply)} · {strings.Get("survival.consumeKey")}";
             var television = aimedItem?.GetComponent<VintageCRTDisplay>();
             if (television != null && keyboard?.rKey.wasPressedThisFrame == true)
                 television.Toggle();
@@ -581,6 +618,24 @@ namespace TrashHunter
             else
                 paintSurface?.BreakStroke();
             hud.Show(string.Empty, SprayControls, true);
+        }
+
+        private bool EatSupply(SearchItem portion)
+        {
+            CaptureWorld();
+            if (!state.ConsumeWorldSupply(portion.Id))
+            {
+                UpdateError();
+                return false;
+            }
+            if (held == portion)
+            {
+                EndInspection();
+                ClearHand();
+            }
+            portion.Store();
+            UpdateError();
+            return true;
         }
 
         private void ToggleLamp(DeskLamp lamp)
@@ -781,7 +836,12 @@ namespace TrashHunter
                     hud.Journal.HandleKeys(keyboard);
                     break;
                 case Mode.Pause:
-                    if (keyboard.jKey.wasPressedThisFrame)
+                    if (keyboard.dKey.wasPressedThisFrame)
+                    {
+                        hud.ToggleExhaustionDim();
+                        Pause();
+                    }
+                    else if (keyboard.jKey.wasPressedThisFrame)
                         ShowJournal();
                     else if (cancel || confirm)
                         CloseOverlay();
@@ -823,7 +883,8 @@ namespace TrashHunter
                 CloseBag();
             EndInspection();
             mode = Mode.Pause;
-            var actions = $"{strings.Get("pause.actions")}\n{strings.Get("journal.open")}";
+            var dim = strings.Get(hud.ExhaustionDimEnabled ? "survival.dimOn" : "survival.dimOff");
+            var actions = $"{strings.Get("pause.actions")}\n{strings.Get("journal.open")}     {dim}";
             ShowOverlay(strings.Get("pause.title"), EventLabel,
                 strings.Get("pause.expedition"), actions, state.Error, state.Error != null);
         }
@@ -899,6 +960,15 @@ namespace TrashHunter
             var overHand = mouse != null && hud.Bag.IsOverHand(pointer);
             var hovered = PackedAt(cell, out var hoveredPlacement);
             var selected = movingInBag != null ? movingInBag : hovered;
+            if (keyboard?.uKey.wasPressedThisFrame == true && movingInBag == null)
+            {
+                var portion = overHand ? held : selected ?? held;
+                if (portion != null && Survival.IsSupply(portion.Id) && EatSupply(portion))
+                {
+                    hud.Bag.ShowContents(state.Bag, items);
+                    return;
+                }
+            }
             if (selected != null && selected != held && keyboard?.gKey.wasPressedThisFrame == true &&
                 PlaceFromBag(selected))
             {

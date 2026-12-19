@@ -222,13 +222,16 @@ namespace TrashHunter
                 ? Error : message == null ? Neutral : Accent;
             controls.text = strings.Get(moving == null ? "bag.dragControls" : "bag.moveControls");
             var selected = moving != null ? moving : hovered;
-            if (selected != null && selected != held)
+            var supply = selected ?? held;
+            if (moving == null && supply != null && Survival.IsSupply(supply.Id))
+                controls.text = strings.Get("survival.bagControls");
+            else if (selected != null && selected != held)
                 controls.text = strings.Get("bag.placeOutside") + (moving == null ? "    " : "\n") + controls.text;
         }
 
         internal static string FitMessage(BagFit fit) => fit == BagFit.Occupied ? "bag.occupied" : "bag.outside";
 
-        private string BagLabel(SearchItem item) => strings.Get($"item.{item.Id}", item.BagLabel);
+        private string BagLabel(SearchItem item) => strings.Get($"item.{item.Id}", strings.ItemName(item.Id, item.BagLabel));
 
         private static void Position(RectTransform rect, BagPlacement placement, float inset)
         {

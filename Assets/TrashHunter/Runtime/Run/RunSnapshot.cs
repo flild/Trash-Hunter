@@ -48,6 +48,11 @@ namespace TrashHunter
         public bool introFoodFound;
         public bool introRadioInspected;
         public bool starterMealTaken;
+        public bool survivalInitialized;
+        public int food;
+        public int water;
+        public bool exhaustedStart;
+        public SupplyPortion[] supplies = Array.Empty<SupplyPortion>();
         public bool hasResidentialAccess;
         public int story;
         public QuestProgress[] quests = Array.Empty<QuestProgress>();
@@ -63,6 +68,7 @@ namespace TrashHunter
             var copy = (RunSnapshot)MemberwiseClone();
             copy.world = (WorldItem[])world.Clone();
             copy.quests = (QuestProgress[])quests.Clone();
+            copy.supplies = (SupplyPortion[])supplies.Clone();
             return copy;
         }
 
@@ -106,6 +112,7 @@ namespace TrashHunter
         public bool crushed;
         public bool lampOn;
         public bool antennaFolded;
+        public bool consumed;
         public bool packed;
         public int column;
         public int row;

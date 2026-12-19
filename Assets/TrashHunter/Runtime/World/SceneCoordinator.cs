@@ -97,7 +97,7 @@ namespace TrashHunter
 
         private void DepartTo(SearchYard yard)
         {
-            if (HasControl && state.AtHome && state.CanVisitYard(yard))
+            if (HasControl && state.AtHome && state.CanVisitYard(yard) && !state.HasSupplyOverflow)
                 BeginMove(RunLocation.Search, state.Expedition, yard: yard);
         }
 

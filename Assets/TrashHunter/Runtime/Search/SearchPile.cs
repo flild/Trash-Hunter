@@ -10,7 +10,8 @@ namespace TrashHunter
     internal sealed class SearchPile
     {
         public const int ProfileVersion = 41;
-        public const int GeneratorVersion = 43;
+        public const int SurvivalVersion = 44;
+        public const int GeneratorVersion = SurvivalVersion;
         private static readonly string[] StarterGoods =
         {
             "radio-b", "plug-a", "plug-b", "fuse-a", "fuse-b", "dial-a", "dial-b", "bell-a", "bell-b", "tin-b"
@@ -56,7 +57,8 @@ namespace TrashHunter
             {
                 occupied.Clear();
                 placed.Clear();
-                if (TryPlace(goods, run.hasParcel, questFind, evidence, random))
+                if (TryPlace(goods, run.hasParcel, questFind, evidence, random,
+                    run.pileGeneratorVersion >= SurvivalVersion ? Survival.Draw(run).ToArray() : System.Array.Empty<string>()))
                     return placed.Values.ToArray();
             }
             throw new InvalidDataException($"Не удалось безопасно разместить навал {stage.id}.");
@@ -83,7 +85,8 @@ namespace TrashHunter
                     if (Mathf.Abs(x) > .5f || z > 1.4f)
                         positions.Add(new Vector3(x, floorHeight + 1.35f, z));
 
-            foreach (var id in pool.Take(run.goodsCount))
+            foreach (var id in pool.Take(run.goodsCount).Concat(run.pileGeneratorVersion >= SurvivalVersion
+                         ? Survival.Draw(run) : System.Array.Empty<string>()))
             {
                 var item = new WorldItem { key = id, rotation = Quaternion.identity, brandId = views[id].Entry.DefaultBrandId };
                 var size = Size(id);
@@ -103,7 +106,7 @@ namespace TrashHunter
             return placed.Values.ToArray();
         }
 
-        private bool TryPlace(List<WorldItem> goods, bool large, string quest, string evidence, Random random)
+        private bool TryPlace(List<WorldItem> goods, bool large, string quest, string evidence, Random random, string[] supplies)
         {
             var fallback = Attempts == 4;
             float Offset() => fallback ? 0 : ((float)random.NextDouble() - .5f) * .10f;
@@ -153,6 +156,12 @@ namespace TrashHunter
                 if (PlaceOn(item, side, sideHeight) || PlaceOn(item, front, PileSupport.FrontHeight) ||
                     PlaceOn(item, top, crateTop)) continue;
                 return false;
+            }
+            foreach (var id in supplies)
+            {
+                var item = new WorldItem { key = id };
+                if (!PlaceOn(item, top, crateTop) && !PlaceOn(item, front, PileSupport.FrontHeight) &&
+                    !PlaceOn(item, side, sideHeight)) return false;
             }
             return true;
 

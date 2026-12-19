@@ -58,7 +58,15 @@ namespace TrashHunter
         public RunLocation Location => current?.location ?? RunLocation.Search;
         public bool AtHome => Location == RunLocation.Home;
         internal bool BeforeFirstDeparture => HasRun && Expedition == 0;
-        internal bool CanEatStarterFood => HasBag && Yard == SearchYard.Starter && !current.starterMealTaken;
+        internal bool CanEatStarterFood => HasBag && Yard == SearchYard.Starter &&
+            current.pileGeneratorVersion < SearchPile.SurvivalVersion && !current.starterMealTaken;
+        internal int Food => current.food;
+        internal int Water => current.water;
+        internal bool ExhaustedStart => current.exhaustedStart;
+        internal bool CanVisitContact => !Survival.NeedsRecovery(current);
+        internal bool HasSupplyOverflow => Survival.HasOverflow(current);
+        internal IReadOnlyList<SupplyPortion> Supplies => current.supplies;
+        internal int SupplyCount => Survival.StockCount(current);
         internal bool IntroductionActive => current?.hasIntroduction == true && !current.hasSold;
         public long Balance => current.cash;
         public IReadOnlyList<HomeItem> Home => current.home;
@@ -112,7 +120,7 @@ namespace TrashHunter
             IsItemTest = true;
             current = new RunSnapshot
             {
-                expedition = 1, hasBag = true, player = spawn,
+                expedition = 1, hasBag = true, player = spawn, survivalInitialized = true, food = 100, water = 100,
                 home = Array.Empty<HomeItem>(), world = layout.ToArray()
             };
         }
@@ -129,7 +137,10 @@ namespace TrashHunter
                 current = slot.Load();
                 ResumePending = HasRun;
                 if (HasRun)
+                {
+                    Survival.InitializeLegacy(current);
                     RestoreBag();
+                }
                 Error = null;
                 return true;
             }
@@ -154,6 +165,7 @@ namespace TrashHunter
                 runId = Guid.NewGuid().ToString("N"),
                 location = RunLocation.Home,
                 hasIntroduction = true,
+                survivalInitialized = true,
                 world = Array.Empty<WorldItem>(),
                 home = Array.Empty<HomeItem>()
             };
@@ -210,7 +222,50 @@ namespace TrashHunter
             if (!CanEatStarterFood) return false;
             var next = current.Copy();
             next.starterMealTaken = true;
-            if (IntroductionActive) next.introFoodFound = true;
+            Survival.Consume(next, Survival.Crackers);
+            return Publish(next);
+        }
+
+        internal bool ConsumeWorldSupply(string id)
+        {
+            var index = FindWorldItem(id);
+            if (Location != RunLocation.Search || !HasBag || !Survival.IsSupply(id) || index < 0 ||
+                current.world[index].consumed || !string.IsNullOrEmpty(current.world[index].package) ||
+                HeldItemId != null && HeldItemId != id && !current.world[index].packed)
+                return false;
+            var next = current.Copy();
+            next.heldQuarterTurns = HeldItemQuarterTurns;
+            next.world[index].consumed = true;
+            next.world[index].packed = false;
+            next.world[index].quarterTurns = 0;
+            if (next.held == id)
+            {
+                next.held = null;
+                next.heldQuarterTurns = 0;
+                next.heldInWorld = false;
+            }
+            Survival.Consume(next, id);
+            if (next.starterYard && id != Survival.Water) next.starterMealTaken = true;
+            return Publish(next);
+        }
+
+        internal bool ResolveSupply(int index, bool consume, bool store = false)
+        {
+            if (!AtHome || index < 0 || index >= current.supplies.Length) return false;
+            var next = current.Copy();
+            var portion = next.supplies[index];
+            if (store)
+            {
+                if (!portion.inCarrier || SupplyCount >= Survival.StockLimit) return false;
+                portion.inCarrier = false;
+                portion.column = portion.row = portion.quarterTurns = 0;
+                next.supplies[index] = portion;
+            }
+            else
+            {
+                if (consume) Survival.Consume(next, portion.id);
+                next.supplies = next.supplies.Where((_, i) => i != index).ToArray();
+            }
             return Publish(next);
         }
 
@@ -307,7 +362,7 @@ namespace TrashHunter
         internal bool Take(string id)
         {
             var index = FindWorldItem(id);
-            if (!HasBag || HeldItemId != null || index < 0 ||
+            if (!HasBag || HeldItemId != null || index < 0 || current.world[index].consumed ||
                 catalog.PackageKeys.Contains(id) && !IsPackageEmpty(id))
                 return false;
 
@@ -407,6 +462,11 @@ namespace TrashHunter
             {
                 if (item.packed)
                 {
+                    if (Survival.IsSupply(item.key))
+                    {
+                        Survival.Collect(next, item);
+                        continue;
+                    }
                     unpacked.Add(new HomeItem
                     {
                         expedition = Expedition,
@@ -427,6 +487,7 @@ namespace TrashHunter
             next.residentialYard = false;
             next.starterYard = false;
             next.starterMealTaken = false;
+            next.exhaustedStart = false;
             next.pileEvent = ExpeditionEvent.None;
             next.player = default;
             next.cart = default;
@@ -439,7 +500,10 @@ namespace TrashHunter
                 (Location == RunLocation.Trader && destination == RunLocation.Home)))
                 return false;
 
+            if (destination == RunLocation.Trader && !CanVisitContact) return false;
             var next = current.Copy();
+            if (destination == RunLocation.Trader)
+                Survival.Spend(next, Survival.ContactCost, Survival.ContactCost);
             next.location = destination;
             return Publish(next);
         }
@@ -570,6 +634,7 @@ namespace TrashHunter
 
         internal bool SelectCarrier(Carrier carrier)
         {
+            if (HasSupplyOverflow) return false;
             if (!AtHome || carrier == Carrier.Legacy || !CarrierAvailable(current, carrier))
                 return false;
             if (SelectedCarrier == carrier)
@@ -588,7 +653,7 @@ namespace TrashHunter
             _ => false
         };
 
-        private bool CanStore(string id) => id == CabinetId || catalog[id].Definition.Price > 0;
+        private bool CanStore(string id) => id == CabinetId || Survival.IsSupply(id) || catalog[id].Definition.Price > 0;
 
         internal bool CompleteAutoWasherPurchase(int price)
         {
@@ -795,7 +860,7 @@ namespace TrashHunter
         internal RunSnapshot PrepareDeparture(int previousExpedition, SearchPile pile, PlayerPose spawn, SearchYard yard)
         {
             if (!AtHome || Expedition != previousExpedition || Expedition == int.MaxValue ||
-                !CanVisitYard(yard))
+                !CanVisitYard(yard) || HasSupplyOverflow)
                 return null;
 
             var next = current.Copy();
@@ -805,6 +870,7 @@ namespace TrashHunter
             next.residentialYard = yard == SearchYard.Residential;
             next.starterYard = yard == SearchYard.Starter;
             next.starterMealTaken = false;
+            Survival.Depart(next);
             if (!TryGeneratePile(next, pile))
                 return null;
             next.player = spawn;
@@ -886,6 +952,7 @@ namespace TrashHunter
                 (data.location != RunLocation.Search || ResolveCarrier(data) != Carrier.Cart) &&
                     (data.cart.position != Vector3.zero || data.cart.yaw != 0f || data.cart.placed) ||
                 data.pileGeneratorVersion is < 0 or > SearchPile.GeneratorVersion ||
+                data.pileGeneratorVersion >= SearchPile.SurvivalVersion && !data.survivalInitialized ||
                 data.residentialYard && (data.secondYard || !data.hasResidentialAccess ||
                     data.location != RunLocation.Search || data.pileGeneratorVersion < SearchPile.ProfileVersion) ||
                 data.starterYard && (data.secondYard || data.residentialYard || data.location != RunLocation.Search ||
@@ -897,7 +964,7 @@ namespace TrashHunter
                 data.learnedSkills == null || data.homePaint == null ||
                 Array.Exists(data.homePaint, mark => !mark.IsValid) ||
                 (data.readTraderLessons & ~(TraderLesson.Selling | TraderLesson.Carrying)) != TraderLesson.None ||
-                !Quests.Validate(data) || !Story.ValidateSnapshot(data) || !ValidEvent(data))
+                !Quests.Validate(data) || !Story.ValidateSnapshot(data) || !ValidEvent(data) || !Survival.Validate(data, catalog))
                 return false;
 
             var skills = new HashSet<string>(StringComparer.Ordinal);
@@ -921,7 +988,7 @@ namespace TrashHunter
 
             bool ValidStoredItem(HomeItem item) =>
                 !string.IsNullOrEmpty(item.key) && catalog.TryGetDefinition(item.key, out var definition) &&
-                CanStore(item.key) && item.expedition > 0 && item.expedition <= data.expedition &&
+                CanStore(item.key) && !Survival.IsSupply(item.key) && item.expedition > 0 && item.expedition <= data.expedition &&
                 (data.location != RunLocation.Search || item.expedition != data.expedition) && stored.Add(item) &&
                 catalog[item.key].AcceptsBrand(item.brandId) && ValidHomeWork(item, catalog[item.key]);
 
@@ -955,7 +1022,10 @@ namespace TrashHunter
                 var isPackage = catalog.PackageKeys.Contains(item.key);
                 var nested = !string.IsNullOrEmpty(item.package);
                 var heldPackage = isPackage && item.key == data.held;
-                if (isPackage && (item.packed || nested) ||
+                if (item.consumed && (!Survival.IsSupply(item.key) || item.packed || nested || item.key == data.held || !data.hasBag) ||
+                    Survival.IsSupply(item.key) && (data.pileGeneratorVersion < SearchPile.SurvivalVersion ||
+                        nested || !string.IsNullOrEmpty(item.originalPackage)) ||
+                    isPackage && (item.packed || nested) ||
                     heldPackage && (!item.opened || !data.heldInWorld || data.heldQuarterTurns != 0 ||
                                     HasPackageContents(data.world, item.key)) ||
                     item.lampOn && (item.key != DeskLamp.Id || item.packed || nested || !data.hasBag) ||
@@ -982,6 +1052,12 @@ namespace TrashHunter
             }
             if (hasHand && !keys.Contains(data.held))
                 return false;
+            if (data.pileGeneratorVersion >= SearchPile.SurvivalVersion)
+            {
+                var foodCount = keys.Count(id => id is Survival.Crackers or Survival.CannedFood);
+                if (foodCount != 1 || data.expedition == 1 && data.starterYard && !keys.Contains(Survival.Water)) return false;
+                keys.RemoveWhere(Survival.IsSupply);
+            }
             if (data.starterYard)
                 return data.pileStage == "starter" && data.pileClass == 0 && !data.hasParcel &&
                     data.goodsCount is >= 1 and <= 16 && keys.Count == data.goodsCount &&

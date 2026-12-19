@@ -26,6 +26,17 @@ namespace TrashHunter
         private static readonly Color TargetTint = new Color32(240, 199, 118, 255);
         private bool? previousHasTarget;
         private RunSnapshot goalSnapshot;
+        private Text needs;
+        private RunSnapshot needsSnapshot;
+        private Image exhaustionShade;
+        private const string ExhaustionDimKey = "TrashHunter.ExhaustionDim";
+        internal bool ExhaustionDimEnabled => PlayerPrefs.GetInt(ExhaustionDimKey, 1) != 0;
+
+        internal void ToggleExhaustionDim()
+        {
+            PlayerPrefs.SetInt(ExhaustionDimKey, ExhaustionDimEnabled ? 0 : 1);
+            PlayerPrefs.Save();
+        }
 
         public BagView Bag => bag;
         internal ItemInspectionView Inspection => inspection;
@@ -39,6 +50,43 @@ namespace TrashHunter
 
         internal void UpdateGoals(GameState state, UiStrings strings, bool visible)
         {
+            if (needs == null)
+            {
+                var shade = new GameObject("Exhaustion shade", typeof(RectTransform), typeof(Image));
+                shade.transform.SetParent(storyGoalBacking.transform.parent, false);
+                shade.transform.SetAsFirstSibling();
+                var shadeRect = (RectTransform)shade.transform;
+                shadeRect.anchorMin = Vector2.zero;
+                shadeRect.anchorMax = Vector2.one;
+                shadeRect.offsetMin = shadeRect.offsetMax = Vector2.zero;
+                exhaustionShade = shade.GetComponent<Image>();
+                exhaustionShade.color = new Color(0, 0, 0, .16f);
+                exhaustionShade.raycastTarget = false;
+                var background = new GameObject("Needs", typeof(RectTransform), typeof(Image));
+                background.transform.SetParent(storyGoalBacking.transform.parent, false);
+                var rect = (RectTransform)background.transform;
+                rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0, 1);
+                rect.anchoredPosition = new Vector2(18, -24);
+                rect.sizeDelta = new Vector2(290, 58);
+                var image = background.GetComponent<Image>();
+                image.color = storyGoalBacking.GetComponent<Image>().color;
+                image.raycastTarget = false;
+                needs = Instantiate(storyGoal, background.transform, false);
+                needs.gameObject.SetActive(true);
+                needs.alignment = TextAnchor.MiddleLeft;
+                needs.rectTransform.anchorMin = Vector2.zero;
+                needs.rectTransform.anchorMax = Vector2.one;
+                needs.rectTransform.offsetMin = new Vector2(12, 4);
+                needs.rectTransform.offsetMax = new Vector2(-12, -4);
+            }
+            if (visible && needsSnapshot != state.Snapshot && state.HasRun)
+            {
+                needsSnapshot = state.Snapshot;
+                needs.text = string.Format(strings.Get("survival.needs"), state.Food, state.Water);
+                if (state.ExhaustedStart) needs.text += "\n" + strings.Get("survival.exhausted");
+            }
+            needs.transform.parent.gameObject.SetActive(visible && state.HasRun);
+            exhaustionShade.gameObject.SetActive(state.HasRun && state.ExhaustedStart && ExhaustionDimEnabled);
             if (visible && goalSnapshot != state.Snapshot)
             {
                 goalSnapshot = state.Snapshot;

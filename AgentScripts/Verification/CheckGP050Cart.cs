@@ -471,7 +471,13 @@ public static class CheckGP050Cart
             if (!success) throw new InvalidOperationException(message);
             checks.Add(message);
         }
-        async Task Tap(Key key) => await Hold(key, 3);
+        async Task Tap(Key key)
+        {
+            await Hold(key, 3);
+            var settlement = Object.FindAnyObjectByType<SettlementSession>();
+            if (settlement != null && Field(settlement,"mode").ToString() == "Departure")
+                await Hold(Key.Enter, 3);
+        }
         async Task Hold(Key key, int frames)
         {
             InputSystem.QueueStateEvent(keyboard, new KeyboardState(key)); await Frames(frames);
