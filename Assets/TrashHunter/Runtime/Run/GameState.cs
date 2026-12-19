@@ -63,6 +63,10 @@ namespace TrashHunter
         internal int Food => current.food;
         internal int Water => current.water;
         internal bool ExhaustedStart => current.exhaustedStart;
+        internal void TickSurvival(float seconds)
+        {
+            if (HasRun) Survival.Tick(current, seconds);
+        }
         internal bool CanVisitContact => !Survival.NeedsRecovery(current);
         internal bool HasSupplyOverflow => Survival.HasOverflow(current);
         internal IReadOnlyList<SupplyPortion> Supplies => current.supplies;
@@ -244,7 +248,7 @@ namespace TrashHunter
                 next.heldQuarterTurns = 0;
                 next.heldInWorld = false;
             }
-            Survival.Consume(next, id);
+            Survival.Consume(next, id, next.world[index].foodEffect);
             if (next.starterYard && id != Survival.Water) next.starterMealTaken = true;
             return Publish(next);
         }
@@ -263,7 +267,7 @@ namespace TrashHunter
             }
             else
             {
-                if (consume) Survival.Consume(next, portion.id);
+                if (consume) Survival.Consume(next, portion.id, portion.effect);
                 next.supplies = next.supplies.Where((_, i) => i != index).ToArray();
             }
             return Publish(next);
@@ -487,7 +491,7 @@ namespace TrashHunter
             next.residentialYard = false;
             next.starterYard = false;
             next.starterMealTaken = false;
-            next.exhaustedStart = false;
+            Survival.CompleteExpedition(next);
             next.pileEvent = ExpeditionEvent.None;
             next.player = default;
             next.cart = default;
@@ -1023,6 +1027,9 @@ namespace TrashHunter
                 var nested = !string.IsNullOrEmpty(item.package);
                 var heldPackage = isPackage && item.key == data.held;
                 if (item.consumed && (!Survival.IsSupply(item.key) || item.packed || nested || item.key == data.held || !data.hasBag) ||
+                    !Survival.ValidFood(item.key, item.foodRisk, item.foodEffect) ||
+                    data.expedition == 1 && item.foodRisk != FoodRisk.Safe ||
+                    data.pileGeneratorVersion < SearchPile.FoodRiskVersion && (item.foodRisk != FoodRisk.Safe || item.foodEffect != FoodEffect.None) ||
                     Survival.IsSupply(item.key) && (data.pileGeneratorVersion < SearchPile.SurvivalVersion ||
                         nested || !string.IsNullOrEmpty(item.originalPackage)) ||
                     isPackage && (item.packed || nested) ||

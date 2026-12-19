@@ -52,6 +52,13 @@ namespace TrashHunter
         public int food;
         public int water;
         public bool exhaustedStart;
+        public int exhaustedReturns;
+        public int medicalAidExpedition;
+        public long medicalAidPaid;
+        public float poisonSeconds;
+        public float vomitSeconds;
+        public float hallucinationSeconds;
+        public float boostSeconds;
         public SupplyPortion[] supplies = Array.Empty<SupplyPortion>();
         public bool hasResidentialAccess;
         public int story;
@@ -113,6 +120,8 @@ namespace TrashHunter
         public bool lampOn;
         public bool antennaFolded;
         public bool consumed;
+        public FoodRisk foodRisk;
+        public FoodEffect foodEffect;
         public bool packed;
         public int column;
         public int row;

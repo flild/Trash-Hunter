@@ -11,7 +11,8 @@ namespace TrashHunter
     {
         public const int ProfileVersion = 41;
         public const int SurvivalVersion = 44;
-        public const int GeneratorVersion = SurvivalVersion;
+        public const int FoodRiskVersion = 45;
+        public const int GeneratorVersion = FoodRiskVersion;
         private static readonly string[] StarterGoods =
         {
             "radio-b", "plug-a", "plug-b", "fuse-a", "fuse-b", "dial-a", "dial-b", "bell-a", "bell-b", "tin-b"
@@ -41,7 +42,7 @@ namespace TrashHunter
         internal WorldItem[] Generate(RunSnapshot run, PileRules rules, string questFind, string evidence,
             int forcedClass = -1)
         {
-            if (run.starterYard) return GenerateStarter(run);
+            if (run.starterYard) return Survival.AssignFoodRisks(run, GenerateStarter(run));
             var stage = rules.Resolve(run);
             var random = new Random(run.pileSeed);
             if (run.pileSeed < 0) random.Next();
@@ -59,7 +60,7 @@ namespace TrashHunter
                 placed.Clear();
                 if (TryPlace(goods, run.hasParcel, questFind, evidence, random,
                     run.pileGeneratorVersion >= SurvivalVersion ? Survival.Draw(run).ToArray() : System.Array.Empty<string>()))
-                    return placed.Values.ToArray();
+                    return Survival.AssignFoodRisks(run, placed.Values.ToArray());
             }
             throw new InvalidDataException($"Не удалось безопасно разместить навал {stage.id}.");
         }

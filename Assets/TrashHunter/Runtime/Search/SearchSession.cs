@@ -237,6 +237,9 @@ namespace TrashHunter
             if (player == null || !scenes.HasControl)
                 return;
 
+            if (mode is Mode.Search or Mode.Paint or Mode.Return or Mode.Journal)
+                state.TickSurvival(Time.deltaTime);
+
             var keyboard = Keyboard.current;
             var mouse = Mouse.current;
             if (mode == Mode.Paint)
@@ -517,7 +520,10 @@ namespace TrashHunter
             var action = aimedItem != null ? AimLabel(aimedItem, emptyPackage) : string.Empty;
             if (foodAimed) action = strings.Get("intro.eatFood");
             if (supply != null && Survival.IsSupply(supply.Id))
-                action = $"{ItemName(supply)} · {strings.Get("survival.consumeKey")}";
+            {
+                state.TryGetWorldItem(supply.Id, out var portion);
+                action = $"{ItemName(supply)} · {strings.Get(Survival.SignsKey(portion.foodRisk))} · {strings.Get("survival.consumeKey")}";
+            }
             var television = aimedItem?.GetComponent<VintageCRTDisplay>();
             if (television != null && keyboard?.rKey.wasPressedThisFrame == true)
                 television.Toggle();
@@ -721,6 +727,8 @@ namespace TrashHunter
 
             var entry = catalog[item.key];
             var condition = ItemInspectionView.VisibleCondition(strings, entry);
+            if (Survival.IsSupply(item.key))
+                condition = strings.Get(Survival.SignsKey(item.foodRisk));
             if (item.dirt != DirtLevel.Clean)
             {
                 var dirt = strings.Get("bench.dirty");
@@ -836,9 +844,8 @@ namespace TrashHunter
                     hud.Journal.HandleKeys(keyboard);
                     break;
                 case Mode.Pause:
-                    if (keyboard.dKey.wasPressedThisFrame)
+                    if (hud.HandleComfort(keyboard))
                     {
-                        hud.ToggleExhaustionDim();
                         Pause();
                     }
                     else if (keyboard.jKey.wasPressedThisFrame)
@@ -883,8 +890,7 @@ namespace TrashHunter
                 CloseBag();
             EndInspection();
             mode = Mode.Pause;
-            var dim = strings.Get(hud.ExhaustionDimEnabled ? "survival.dimOn" : "survival.dimOff");
-            var actions = $"{strings.Get("pause.actions")}\n{strings.Get("journal.open")}     {dim}";
+            var actions = $"{strings.Get("pause.actions")}    {strings.Get("journal.open")}\n{hud.ComfortActions(strings)}";
             ShowOverlay(strings.Get("pause.title"), EventLabel,
                 strings.Get("pause.expedition"), actions, state.Error, state.Error != null);
         }
@@ -1257,7 +1263,11 @@ namespace TrashHunter
             if (cart != null)
                 cart.ShowCargo(state.Bag, items);
             if (hud != null)
+            {
                 hud.UpdateGoals(state, strings, mode == Mode.Search && scenes.HasControl);
+                if (state.HasRun && player != null)
+                    player.PresentSurvival(state.Snapshot, mode == Mode.Search && hud.SwayEnabled, mode == Mode.Search && hud.VomitSceneEnabled);
+            }
 
             SetAimHighlight(aimedItem);
             PresentHand();

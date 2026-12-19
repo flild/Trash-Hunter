@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true)]
-    [ValidatePattern('^Check(?:ShapedWaist|ShapedBackpack|ShapedCatalog|ItemTest|ITM\d{3,}(?:[A-Z][A-Za-z]*)?|GP010(?:Yard|Workshop|Training)|GP020(?:Workshop|English)|GP030(?:Residential|Workshop)|GP040(?:Move|Workshop|PickedOver|Lead)|GP050(?:Cart|Yards|Cargo)|GP060(?:Intro|Cart|HomeEnglish)|GP070(?:Survival|Yards))$')]
+    [ValidatePattern('^Check(?:ShapedWaist|ShapedBackpack|ShapedCatalog|ItemTest|ITM\d{3,}(?:[A-Z][A-Za-z]*)?|GP010(?:Yard|Workshop|Training)|GP020(?:Workshop|English)|GP030(?:Residential|Workshop)|GP040(?:Move|Workshop|PickedOver|Lead)|GP050(?:Cart|Yards|Cargo)|GP060(?:Intro|Cart|HomeEnglish)|GP070(?:Survival|Yards)|GP080Health(?:English)?)$')]
     [string] $Check,
 
     [ValidateSet('route', 'resume')]
@@ -108,7 +108,7 @@ try {
             $prepare = Invoke-Entry -Entry 'PrepareRoute'
             $prepareResult = $prepare | ConvertFrom-Json
             if ($prepareResult.diagnostics.Count -gt 0) { throw "PrepareRoute diagnostics: $($prepareResult.diagnostics | ConvertTo-Json -Compress)" }
-            if ($null -eq $prepareResult.result.folder -or ($Check -notin @('CheckGP010Training', 'CheckGP060Intro', 'CheckGP070Survival') -and
+            if ($null -eq $prepareResult.result.folder -or ($Check -notin @('CheckGP010Training', 'CheckGP060Intro', 'CheckGP070Survival', 'CheckGP080Health') -and
                 -not (Test-Path -LiteralPath (Join-Path $prepareResult.result.folder 'slot.json')))) {
                 throw "PrepareRoute did not create its isolated slot: $prepare"
             }
@@ -145,6 +145,9 @@ try {
             }
             if ($Check -eq 'CheckGP060Intro' -and $phase -eq 'route') {
                 Invoke-Pipeline @('capture','game_view','--','--source','camera','--output-path',"$outputDirectory/starter-yard.png") | Out-Null
+            }
+            if ($Check -eq 'CheckGP080Health' -and $phase -eq 'route') {
+                Invoke-Pipeline @('capture','game_view','--','--source','camera','--output-path',"$outputDirectory/health-pause.png") | Out-Null
             }
             if ($Check -eq 'CheckItemTest' -and $phase -eq 'route') {
                 Invoke-Pipeline @('capture','game_view','--','--source','camera','--output-path',"$outputDirectory/item-test.png") | Out-Null

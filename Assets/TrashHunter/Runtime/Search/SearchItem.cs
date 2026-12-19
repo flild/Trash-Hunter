@@ -50,6 +50,7 @@ namespace TrashHunter
         private Vector3? uncrushedScale;
         private SearchFeedback feedback;
         private Material supplyMaterial;
+        internal FoodRisk SupplyRisk { get; private set; }
 
         public string Id => itemId;
         public string DisplayName => Definition.Name;
@@ -91,12 +92,7 @@ namespace TrashHunter
             var source = tin.GetComponentInChildren<MeshRenderer>(true).sharedMaterial;
             var material = item.supplyMaterial = new Material(source);
             if (material.HasProperty("_BaseMap")) material.SetTexture("_BaseMap", null);
-            if (material.HasProperty(BaseColor)) material.SetColor(BaseColor, id switch
-            {
-                Survival.Water => new Color(.22f, .52f, .73f),
-                Survival.Crackers => new Color(.76f, .58f, .32f),
-                _ => new Color(.56f, .60f, .48f)
-            });
+            if (material.HasProperty(BaseColor)) material.SetColor(BaseColor, SupplyColor(id));
             if (material.HasProperty("_Metallic") && id != Survival.CannedFood) material.SetFloat("_Metallic", 0);
             if (id == Survival.Water)
             {
@@ -130,6 +126,13 @@ namespace TrashHunter
                 part.GetComponent<Renderer>().sharedMaterial = material;
             }
         }
+
+        private static Color SupplyColor(string id) => id switch
+        {
+            Survival.Water => new Color(.22f, .52f, .73f),
+            Survival.Crackers => new Color(.76f, .58f, .32f),
+            _ => new Color(.56f, .60f, .48f)
+        };
 
 
         private void OnDestroy()
@@ -222,6 +225,12 @@ namespace TrashHunter
 
             if (TryGetComponent<DeskLamp>(out var lamp))
                 lamp.SetLight(item.lampOn);
+            SupplyRisk = item.foodRisk;
+            if (supplyMaterial != null && supplyMaterial.HasProperty(BaseColor))
+            {
+                var color = SupplyColor(Id);
+                supplyMaterial.SetColor(BaseColor, item.foodRisk == FoodRisk.Spoiled ? Color.Lerp(color, new Color(.19f, .16f, .1f), .55f) : color);
+            }
             if (TryGetComponent<RetroMobileAntenna>(out var antenna))
                 antenna.SetFolded(item.antennaFolded, immediately: true);
             brandId = item.brandId;

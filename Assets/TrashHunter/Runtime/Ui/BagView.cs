@@ -224,7 +224,10 @@ namespace TrashHunter
             var selected = moving != null ? moving : hovered;
             var supply = selected ?? held;
             if (moving == null && supply != null && Survival.IsSupply(supply.Id))
+            {
                 controls.text = strings.Get("survival.bagControls");
+                selection.text += " · " + strings.Get(Survival.SignsKey(supply.SupplyRisk));
+            }
             else if (selected != null && selected != held)
                 controls.text = strings.Get("bag.placeOutside") + (moving == null ? "    " : "\n") + controls.text;
         }

@@ -5,6 +5,10 @@ using UnityEngine;
 
 namespace TrashHunter
 {
+    internal enum FoodRisk { Safe, Suspect, Spoiled }
+    [Flags]
+    internal enum FoodEffect { None = 0, Poison = 1, Hallucination = 2, Boost = 4 }
+
     [Serializable]
     internal struct SupplyPortion
     {
@@ -14,6 +18,8 @@ namespace TrashHunter
         public int column;
         public int row;
         public int quarterTurns;
+        public FoodRisk risk;
+        public FoodEffect effect;
     }
 
     internal static class Survival
@@ -23,6 +29,12 @@ namespace TrashHunter
         internal const int YardFoodCost = 20;
         internal const int YardWaterCost = 25;
         internal const int ContactCost = 10;
+        internal const int MedicalAidPrice = 60;
+        internal const float PoisonDuration = 20f;
+        internal const float VomitDuration = 2f;
+        internal const float HallucinationDuration = 6f;
+        internal const float BoostDuration = 15f;
+        internal const float BoostMultiplier = 1.2f;
         internal const string Crackers = "supply-crackers";
         internal const string CannedFood = "supply-can";
         internal const string Water = "supply-water";
@@ -60,6 +72,7 @@ namespace TrashHunter
         internal static void Depart(RunSnapshot run)
         {
             run.exhaustedStart = NeedsRecovery(run);
+            if (!run.exhaustedStart) run.exhaustedReturns = 0;
             Spend(run, YardFoodCost, YardWaterCost);
         }
 
@@ -69,7 +82,7 @@ namespace TrashHunter
             run.water = Mathf.Max(0, run.water - water);
         }
 
-        internal static void Consume(RunSnapshot run, string id)
+        internal static void Consume(RunSnapshot run, string id, FoodEffect effect = FoodEffect.None)
         {
             if (id == Water) run.water = Mathf.Min(Maximum, run.water + Refill(id));
             else
@@ -77,7 +90,90 @@ namespace TrashHunter
                 run.food = Mathf.Min(Maximum, run.food + Refill(id));
                 if (run.hasIntroduction) run.introFoodFound = true;
             }
-            if (!NeedsRecovery(run)) run.exhaustedStart = false;
+            if (!NeedsRecovery(run))
+            {
+                run.exhaustedStart = false;
+                run.exhaustedReturns = 0;
+            }
+            if ((effect & FoodEffect.Poison) != 0)
+            {
+                run.poisonSeconds = PoisonDuration;
+                run.vomitSeconds = VomitDuration;
+            }
+            if ((effect & FoodEffect.Hallucination) != 0) run.hallucinationSeconds = HallucinationDuration;
+            if ((effect & FoodEffect.Boost) != 0) run.boostSeconds = BoostDuration;
+        }
+
+        internal static void CompleteExpedition(RunSnapshot run)
+        {
+            if (run.exhaustedStart && NeedsRecovery(run))
+            {
+                run.exhaustedReturns++;
+                if (run.exhaustedReturns >= 2)
+                {
+                    var paid = Math.Min(run.cash, MedicalAidPrice);
+                    var recovered = Math.Max(30, (int)((Maximum * paid + MedicalAidPrice - 1) / MedicalAidPrice));
+                    run.cash -= paid;
+                    run.food = Math.Max(run.food, recovered);
+                    run.water = Math.Max(run.water, recovered);
+                    run.medicalAidExpedition = run.expedition;
+                    run.medicalAidPaid = paid;
+                    run.exhaustedReturns = 0;
+                }
+            }
+            else run.exhaustedReturns = 0;
+            run.exhaustedStart = false;
+        }
+
+        internal static WorldItem[] AssignFoodRisks(RunSnapshot run, WorldItem[] world)
+        {
+            if (run.pileGeneratorVersion < SearchPile.FoodRiskVersion) return world;
+            var random = new System.Random(unchecked(run.pileSeed ^ 0x19082026));
+            for (var i = 0; i < world.Length; i++)
+            {
+                var item = world[i];
+                if (!IsSupply(item.key) || item.key == Water) continue;
+                var risk = run.expedition == 1 ? 0 : random.Next(100);
+                item.foodRisk = risk < 70 ? FoodRisk.Safe : risk < 90 ? FoodRisk.Suspect : FoodRisk.Spoiled;
+                item.foodEffect = FoodEffect.None;
+                var chance = item.foodRisk == FoodRisk.Suspect ? 30 : item.foodRisk == FoodRisk.Spoiled ? 80 : 0;
+                if (random.Next(100) < chance)
+                {
+                    item.foodEffect = FoodEffect.Poison;
+                    if (random.Next(3) == 0) item.foodEffect |= FoodEffect.Hallucination;
+                }
+                else if (item.foodRisk == FoodRisk.Safe && item.key == Crackers && random.Next(5) == 0)
+                    item.foodEffect = FoodEffect.Boost;
+                world[i] = item;
+            }
+            return world;
+        }
+
+        internal static bool ValidFood(string id, FoodRisk risk, FoodEffect effect)
+        {
+            if (!IsSupply(id) || id == Water) return risk == FoodRisk.Safe && effect == FoodEffect.None;
+            return risk switch
+            {
+                FoodRisk.Safe => effect == FoodEffect.None || id == Crackers && effect == FoodEffect.Boost,
+                FoodRisk.Suspect or FoodRisk.Spoiled => effect is FoodEffect.None or FoodEffect.Poison or (FoodEffect.Poison | FoodEffect.Hallucination),
+                _ => false
+            };
+        }
+
+        internal static string SignsKey(FoodRisk risk) => risk == FoodRisk.Spoiled ? "survival.signsSpoiled" : "survival.signsIntact";
+        internal static string RiskKey(FoodRisk risk) => risk switch
+        {
+            FoodRisk.Safe => "survival.riskSafe",
+            FoodRisk.Suspect => "survival.riskSuspect",
+            _ => "survival.riskSpoiled"
+        };
+
+        internal static void Tick(RunSnapshot run, float seconds)
+        {
+            run.poisonSeconds = Mathf.Max(0, run.poisonSeconds - seconds);
+            run.vomitSeconds = Mathf.Max(0, run.vomitSeconds - seconds);
+            run.hallucinationSeconds = Mathf.Max(0, run.hallucinationSeconds - seconds);
+            run.boostSeconds = Mathf.Max(0, run.boostSeconds - seconds);
         }
 
         internal static IEnumerable<string> Draw(RunSnapshot run)
@@ -94,6 +190,7 @@ namespace TrashHunter
             var portion = new SupplyPortion
             {
                 id = item.key, expedition = run.expedition, inCarrier = overflow,
+                risk = item.foodRisk, effect = item.foodEffect,
                 column = overflow ? item.column : 0, row = overflow ? item.row : 0,
                 quarterTurns = overflow ? item.quarterTurns : 0
             };
@@ -102,7 +199,15 @@ namespace TrashHunter
 
         internal static bool Validate(RunSnapshot run, LootCatalog catalog)
         {
+            bool ValidTimer(float value, float limit) => float.IsFinite(value) && value >= 0 && value <= limit;
             if (run.supplies == null || run.food is < 0 or > Maximum || run.water is < 0 or > Maximum ||
+                run.exhaustedReturns is < 0 or > 1 || run.exhaustedReturns > 0 && !NeedsRecovery(run) ||
+                run.medicalAidExpedition < 0 || run.medicalAidExpedition > run.expedition || run.medicalAidPaid < 0 ||
+                run.medicalAidExpedition == 0 && run.medicalAidPaid != 0 ||
+                run.medicalAidPaid > MedicalAidPrice ||
+                !ValidTimer(run.poisonSeconds, PoisonDuration) || !ValidTimer(run.vomitSeconds, VomitDuration) ||
+                !ValidTimer(run.hallucinationSeconds, HallucinationDuration) || !ValidTimer(run.boostSeconds, BoostDuration) ||
+                run.vomitSeconds > run.poisonSeconds || run.hallucinationSeconds > run.poisonSeconds ||
                 run.exhaustedStart && (run.location != RunLocation.Search || !NeedsRecovery(run)) ||
                 StockCount(run) > StockLimit || !run.survivalInitialized &&
                     (run.food != 0 || run.water != 0 || run.exhaustedStart || run.supplies.Length != 0))
@@ -112,6 +217,8 @@ namespace TrashHunter
             foreach (var portion in run.supplies)
             {
                 if (!IsSupply(portion.id) || portion.expedition <= 0 || portion.expedition > run.expedition ||
+                    !ValidFood(portion.id, portion.risk, portion.effect) ||
+                    portion.expedition == 1 && portion.risk != FoodRisk.Safe ||
                     !keys.Add((portion.id, portion.expedition)) || portion.quarterTurns is < 0 or > 3)
                     return false;
                 if (portion.inCarrier)

@@ -109,7 +109,11 @@ namespace TrashHunter
         private void Update()
         {
             var keyboard = Keyboard.current;
-            if (scenes == null || !scenes.HasControl || keyboard == null || Time.frameCount == dialogueClosedFrame)
+            if (scenes == null || !scenes.HasControl)
+                return;
+
+            if (mode is not (Mode.Pause or Mode.Continue)) state.TickSurvival(Time.deltaTime);
+            if (keyboard == null || Time.frameCount == dialogueClosedFrame)
                 return;
 
             var confirm = keyboard.enterKey.wasPressedThisFrame || keyboard.numpadEnterKey.wasPressedThisFrame;
@@ -129,7 +133,9 @@ namespace TrashHunter
                         Application.Quit();
                     break;
                 case Mode.Pause:
-                    if (cancel || confirm)
+                    if (hud.HandleComfort(keyboard))
+                        Pause();
+                    else if (cancel || confirm)
                         ShowStock();
                     else if (keyboard.qKey.wasPressedThisFrame && SaveBeforeQuit())
                         Application.Quit();
@@ -297,8 +303,12 @@ namespace TrashHunter
         private void LateUpdate()
         {
             if (hud != null)
+            {
                 hud.UpdateGoals(state, strings, scenes.HasControl &&
-                    mode is Mode.Home or Mode.Trader or Mode.Evidence or Mode.Bench or Mode.BenchInspect);
+                    mode is Mode.Home or Mode.Trader or Mode.Evidence or Mode.Bench or Mode.BenchInspect or Mode.Supplies);
+                if (state.HasRun && player != null)
+                    player.PresentSurvival(state.Snapshot, mode != Mode.Pause && hud.SwayEnabled, mode != Mode.Pause && hud.VomitSceneEnabled);
+            }
         }
 
         private void UpdateStock(Keyboard keyboard, bool confirm, bool cancel)
@@ -1173,6 +1183,7 @@ namespace TrashHunter
                 var portion = state.Supplies[i];
                 var label = string.Format(strings.Get("survival.portionRow"), strings.ItemName(portion.id, catalog[portion.id].name),
                     Survival.Refill(portion.id), strings.Get(portion.inCarrier ? "survival.carrier" : "survival.stock"));
+                label += " · " + strings.Get(Survival.RiskKey(portion.risk));
                 rows.AppendLine(i == supplySelection ? $"<color=#F0C776>›  {label}</color>" : $"    {label}");
             }
             var summary = $"{NeedsLabel()} · {string.Format(strings.Get("survival.stockCount"), state.SupplyCount, Survival.StockLimit)}";
@@ -1278,6 +1289,8 @@ namespace TrashHunter
                 keys = $"{strings.Get(SelectedFuel != null ? SelectedFuel + ".equip" : SelectedExtinguisher ? "foam.equip" : "paint.equip")}     {keys}";
 
             error ??= state.Error;
+            if (state.AtHome && state.Expedition > 0 && state.Snapshot.medicalAidExpedition == state.Expedition)
+                details += "\n" + string.Format(strings.Get("survival.medicalAid"), state.Snapshot.medicalAidPaid);
             var introGoal = state.IntroductionGoal();
             if (introGoal != null) details += "\n" + strings.Get(introGoal);
             view.Show(Title, BalanceLabel(), details, keys,
@@ -1591,7 +1604,7 @@ namespace TrashHunter
             counter?.Hide();
             mode = Mode.Pause;
             view.Show(strings.Get("pause.title"), string.Empty,
-                strings.Get(AtTrader ? "pause.trader" : "pause.home"), strings.Get("pause.actions"),
+                strings.Get(AtTrader ? "pause.trader" : "pause.home"), strings.Get("pause.actions") + "\n" + hud.ComfortActions(strings),
                 state.Error, state.Error != null);
         }
 

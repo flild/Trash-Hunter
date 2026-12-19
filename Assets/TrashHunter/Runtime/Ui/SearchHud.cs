@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.UI;
+using UnityEngine.InputSystem;
 
 namespace TrashHunter
 {
@@ -28,9 +29,57 @@ namespace TrashHunter
         private RunSnapshot goalSnapshot;
         private Text needs;
         private RunSnapshot needsSnapshot;
+        private (bool exhausted, bool poisoned, bool vomiting, bool hallucinating, bool boosted) previousEffects;
         private Image exhaustionShade;
+        private Text hallucination;
+        private AudioSource poisonSound;
+        private AudioSource hallucinationSound;
+        private AudioClip poisonClip;
+        private AudioClip hallucinationClip;
         private const string ExhaustionDimKey = "TrashHunter.ExhaustionDim";
         internal bool ExhaustionDimEnabled => PlayerPrefs.GetInt(ExhaustionDimKey, 1) != 0;
+        internal bool SwayEnabled => ComfortEnabled("Sway");
+        internal bool VomitSceneEnabled => ComfortEnabled("VomitScene");
+        internal bool HallucinationImageEnabled => ComfortEnabled("HallucinationImage");
+        internal bool HallucinationSoundEnabled => ComfortEnabled("HallucinationSound");
+
+        private static bool ComfortEnabled(string key) => PlayerPrefs.GetInt("TrashHunter." + key, 1) != 0;
+
+        private static void ToggleComfort(string key)
+        {
+            PlayerPrefs.SetInt("TrashHunter." + key, ComfortEnabled(key) ? 0 : 1);
+            PlayerPrefs.Save();
+        }
+
+        internal bool HandleComfort(Keyboard keyboard)
+        {
+            if (keyboard.dKey.wasPressedThisFrame) ToggleExhaustionDim();
+            else if (keyboard.sKey.wasPressedThisFrame) ToggleComfort("Sway");
+            else if (keyboard.vKey.wasPressedThisFrame) ToggleComfort("HallucinationImage");
+            else if (keyboard.aKey.wasPressedThisFrame) ToggleComfort("HallucinationSound");
+            else if (keyboard.rKey.wasPressedThisFrame) ToggleComfort("VomitScene");
+            else return false;
+            return true;
+        }
+
+        internal string ComfortActions(UiStrings strings)
+        {
+            string Option(string key, bool enabled) => string.Format(strings.Get(key), strings.Get(enabled ? "survival.on" : "survival.off"));
+            return strings.Get(ExhaustionDimEnabled ? "survival.dimOn" : "survival.dimOff") + "    " +
+                Option("survival.swayOption", SwayEnabled) + "    " + Option("survival.vomitOption", VomitSceneEnabled) + "\n" +
+                Option("survival.imageOption", HallucinationImageEnabled) + "    " + Option("survival.soundOption", HallucinationSoundEnabled);
+        }
+
+        private static string NeedsAndEffects(GameState state, UiStrings strings)
+        {
+            var text = string.Format(strings.Get("survival.needs"), state.Food, state.Water);
+            var run = state.Snapshot;
+            if (run.exhaustedStart) text += "\n" + strings.Get("survival.exhausted");
+            if (run.poisonSeconds > 0) text += "\n" + strings.Get("survival.poison") + (run.vomitSeconds > 0 ? " · " + strings.Get("survival.vomit") : "");
+            if (run.hallucinationSeconds > 0) text += "\n" + strings.Get("survival.hallucination");
+            if (run.boostSeconds > 0) text += "\n" + strings.Get("survival.boost");
+            return text;
+        }
 
         internal void ToggleExhaustionDim()
         {
@@ -67,7 +116,7 @@ namespace TrashHunter
                 var rect = (RectTransform)background.transform;
                 rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0, 1);
                 rect.anchoredPosition = new Vector2(18, -24);
-                rect.sizeDelta = new Vector2(290, 58);
+                rect.sizeDelta = new Vector2(320, 58);
                 var image = background.GetComponent<Image>();
                 image.color = storyGoalBacking.GetComponent<Image>().color;
                 image.raycastTarget = false;
@@ -78,15 +127,43 @@ namespace TrashHunter
                 needs.rectTransform.anchorMax = Vector2.one;
                 needs.rectTransform.offsetMin = new Vector2(12, 4);
                 needs.rectTransform.offsetMax = new Vector2(-12, -4);
+                hallucination = Instantiate(storyGoal, background.transform.parent, false);
+                hallucination.name = "Food hallucination";
+                hallucination.raycastTarget = false;
+                hallucination.alignment = TextAnchor.MiddleCenter;
+                var apparition = hallucination.rectTransform;
+                apparition.anchorMin = apparition.anchorMax = apparition.pivot = new Vector2(.5f, .5f);
+                apparition.anchoredPosition = new Vector2(125, 160);
+                apparition.sizeDelta = new Vector2(310, 64);
+                hallucination.gameObject.SetActive(false);
             }
-            if (visible && needsSnapshot != state.Snapshot && state.HasRun)
+            if (state.HasRun)
             {
-                needsSnapshot = state.Snapshot;
-                needs.text = string.Format(strings.Get("survival.needs"), state.Food, state.Water);
-                if (state.ExhaustedStart) needs.text += "\n" + strings.Get("survival.exhausted");
+                var snapshot = state.Snapshot;
+                var effects = (snapshot.exhaustedStart, snapshot.poisonSeconds > 0, snapshot.vomitSeconds > 0,
+                    snapshot.hallucinationSeconds > 0, snapshot.boostSeconds > 0);
+                if (needsSnapshot != snapshot || previousEffects != effects)
+                {
+                    needsSnapshot = snapshot;
+                    previousEffects = effects;
+                    needs.text = NeedsAndEffects(state, strings);
+                    ((RectTransform)needs.transform.parent).sizeDelta = new Vector2(320, Mathf.Max(58, needs.preferredHeight + 12));
+                }
             }
             needs.transform.parent.gameObject.SetActive(visible && state.HasRun);
-            exhaustionShade.gameObject.SetActive(state.HasRun && state.ExhaustedStart && ExhaustionDimEnabled);
+            var run = state.Snapshot;
+            var poisoned = state.HasRun && run.poisonSeconds > 0;
+            var hallucinates = state.HasRun && run.hallucinationSeconds > 0;
+            exhaustionShade.gameObject.SetActive(state.HasRun && ExhaustionDimEnabled && (run.exhaustedStart || poisoned));
+            exhaustionShade.color = poisoned ? new Color(.14f, .09f, .02f, .22f) : new Color(0, 0, 0, .16f);
+            hallucination.gameObject.SetActive(visible && hallucinates && HallucinationImageEnabled);
+            if (hallucination.gameObject.activeSelf)
+            {
+                hallucination.text = strings.Get("survival.hallucinationImage");
+                hallucination.color = new Color(.8f, .88f, .74f, .35f + .2f * Mathf.Sin(run.hallucinationSeconds * 3f));
+            }
+            UpdateSound(ref poisonSound, ref poisonClip, visible && poisoned && run.vomitSeconds > 0 && VomitSceneEnabled, false);
+            UpdateSound(ref hallucinationSound, ref hallucinationClip, visible && hallucinates && HallucinationSoundEnabled, true);
             if (visible && goalSnapshot != state.Snapshot)
             {
                 goalSnapshot = state.Snapshot;
@@ -98,6 +175,41 @@ namespace TrashHunter
             var show = visible && (storyGoal.text.Length > 0 || requestGoal.text.Length > 0);
             if (storyGoalBacking.activeSelf != show)
                 storyGoalBacking.SetActive(show);
+        }
+
+        private void UpdateSound(ref AudioSource source, ref AudioClip clip, bool active, bool signal)
+        {
+            if (active && source == null)
+            {
+                source = gameObject.AddComponent<AudioSource>();
+                source.playOnAwake = false;
+                source.loop = true;
+                source.spatialBlend = 0;
+                source.volume = .18f;
+                const int rate = 24000;
+                var samples = new float[rate];
+                var random = new System.Random(834);
+                for (var i = 0; i < samples.Length; i++)
+                {
+                    var t = (float)i / rate;
+                    var envelope = Mathf.Sin(Mathf.PI * t);
+                    var noise = (float)(random.NextDouble() * 2 - 1);
+                    samples[i] = envelope * (signal ? Mathf.Sin(t * 2 * Mathf.PI * 390) * .2f + noise * .12f :
+                        Mathf.Sin(t * 2 * Mathf.PI * 63) * .36f + noise * .08f);
+                }
+                clip = AudioClip.Create(signal ? "Food signal" : "Nausea", rate, 1, rate, false);
+                clip.SetData(samples, 0);
+                source.clip = clip;
+            }
+            if (source == null) return;
+            if (active && !source.isPlaying) source.Play();
+            else if (!active && source.isPlaying) source.Stop();
+        }
+
+        private void OnDestroy()
+        {
+            if (poisonClip != null) Destroy(poisonClip);
+            if (hallucinationClip != null) Destroy(hallucinationClip);
         }
 
         private static void SetGoal(Text text, UiStrings strings, string labelKey, string goalKey)

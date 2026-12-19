@@ -78,6 +78,21 @@ public static class CheckGP070Yards
     public static void Restore() => CheckPileRoute.Restore();
 }
 
+public static class CheckGP080Health
+{
+    public static object PrepareRoute() => CheckPileRoute.Prepare(null);
+    public static Task<object> RunRoute() => CheckPileRoute.Run("route", survival: true, health: true);
+    public static Task<object> RunResume() => CheckPileRoute.Run("resume", survival: true, health: true);
+    public static void Restore() => CheckPileRoute.Restore();
+}
+
+public static class CheckGP080HealthEnglish
+{
+    public static object PrepareRoute() => CheckPileRoute.Prepare("GP070Departure", "en");
+    public static Task<object> RunRoute() => CheckPileRoute.Run("route", healthEnglish: true);
+    public static void Restore() => CheckPileRoute.Restore();
+}
+
 public static class CheckGP020Workshop
 {
     public static object PrepareRoute() => CheckPileRoute.Prepare("SecondYard");
@@ -211,7 +226,7 @@ internal static class CheckPileRoute
 
     public static async Task<object> Run(string phase, bool training = false, bool physical = false, bool english = false,
         bool shoeBox = false, bool fuseBox = false, bool cameraPan = false, bool itemTest = false,
-        bool residential = false, bool legacyWorkshop = false, int eventKind = 0, bool leadOnly = false, bool survival = false, bool yardProbe = false)
+        bool residential = false, bool legacyWorkshop = false, int eventKind = 0, bool leadOnly = false, bool survival = false, bool yardProbe = false, bool health = false, bool healthEnglish = false)
     {
         var folder = Environment.GetEnvironmentVariable(SaveDir);
         if (!Application.isPlaying || folder == null || !folder.StartsWith(Path.GetFullPath("Logs/ItemRoutes/GP010-"), StringComparison.OrdinalIgnoreCase))
@@ -244,13 +259,233 @@ internal static class CheckPileRoute
             Check(isolatedDevices.All(device => !device.enabled) && keyboard.enabled && mouse.enabled,
                 $"Virtual input is enabled and {isolatedDevices.Length} existing keyboard/mouse devices are muted in Input System.");
 
+            if (healthEnglish)
+            {
+                var home = await WaitSettlement("Home");
+                var game = (GameState)Field(home,"state");
+                await Tap(Key.Enter);
+                await Tap(Key.U);
+                var hud = Object.FindAnyObjectByType<SearchHud>();
+                var englishSupplyRows = (UnityEngine.UI.Text)Field(hud.Expedition,"body");
+                Canvas.ForceUpdateCanvases();
+                Check(VisibleText("Safe (0%)") && englishSupplyRows.preferredHeight <= englishSupplyRows.rectTransform.rect.height+1,"English risk row fits and legacy portion is safe");
+                await Tap(Key.Escape);
+                var current = Field(game,"current");
+                var copy = current.GetType().GetMethod("Copy",Members).Invoke(current,null);
+                foreach (var effect in new[] { ("poisonSeconds",20f), ("vomitSeconds",2f), ("hallucinationSeconds",6f), ("boostSeconds",15f) })
+                    copy.GetType().GetField(effect.Item1).SetValue(copy,effect.Item2);
+                Check((bool)game.GetType().GetMethod("Publish",Members).Invoke(game,new[]{copy}),"Controlled English effect fixture saved");
+                await Frames();
+                var needsText = (UnityEngine.UI.Text)Field(hud,"needs");
+                Canvas.ForceUpdateCanvases();
+                Check(VisibleText("Food poisoning") && VisibleText("Food hallucination") && VisibleText("Crackers: sprint") &&
+                    needsText.preferredHeight <= needsText.rectTransform.rect.height+1,"English symptom and bonus labels fit HUD");
+                await Tap(Key.Escape);
+                var settingsText = (UnityEngine.UI.Text)Field(hud.Expedition,"actions");
+                Canvas.ForceUpdateCanvases();
+                Check(VisibleText("Hallucination audio") && VisibleText("Vomiting scene") && settingsText.preferredHeight <= settingsText.rectTransform.rect.height+1,
+                    "English comfort controls fit the pause panel");
+                return Report();
+            }
+
             if (survival)
             {
-                var shelter = await WaitSettlement("Home");
-                var game = (GameState)Field(shelter, "state");
-                SearchSession yard = null;
-                SearchPlayer hero = null;
-                if (yardProbe)
+                SearchSession yard = health && phase == "resume" ? await SearchReady() : null;
+                var shelter = yard == null ? await WaitSettlement("Home") : null;
+                var game = (GameState)Field(yard != null ? (Component)yard : shelter, "state");
+                SearchPlayer hero = yard == null ? null : (SearchPlayer)Field(yard, "player");
+                if (health)
+                {
+                    var type = Field(game,"current").GetType();
+                    var publish = game.GetType().GetMethod("Publish", Members);
+                    var copy = type.GetMethod("Copy", Members);
+                    var returnHome = game.GetType().GetMethod("ReturnHome", Members);
+                    var validate = game.GetType().GetMethod("Validate", Members);
+                    object Clone() => copy.Invoke(Field(game,"current"),null);
+                    void Set(object snapshot, string key, object value) => type.GetField(key).SetValue(snapshot,value);
+                    void Write(object snapshot) => Check((bool)publish.Invoke(game,new[]{snapshot}), "Controlled snapshot saved: " + game.Error);
+                    float Remaining(string key) => (float)Field(Field(game,"current"),key);
+                    JToken Portion() => Read(slot)["world"].Single(row => (string)row["key"] == FoodId());
+
+                    if (phase == "route")
+                    {
+                        // Pick a real generator seed with an externally spoiled second meal and a third meal that poisons and hallucinates.
+                        int seed = Enumerable.Range(1,100000).First(s =>
+                        {
+                            var second = new System.Random(unchecked((s + 2 * 1009) ^ 0x19082026));
+                            if (second.Next(100) < 90) return false;
+                            var third = new System.Random(unchecked((s + 3 * 1009) ^ 0x19082026));
+                            var risk = third.Next(100);
+                            return risk >= 70 && third.Next(100) < (risk >= 90 ? 80 : 30) && third.Next(3) == 0;
+                        });
+                        var start = Clone();
+                        Set(start,"runId",new Guid(seed,0,0,new byte[8]).ToString("N"));
+                        Write(start);
+                        await Depart(Key.E);
+                        Check((int)Portion()["foodRisk"] == 0 && (int)Read(slot)["world"].Single(row => (string)row["key"] == "supply-water")["foodRisk"] == 0,
+                            "First meal and water are safe");
+                        var survivalType = typeof(GameState).Assembly.GetType("TrashHunter.Survival");
+                        var assign = survivalType.GetMethod("AssignFoodRisks",Members | BindingFlags.Static);
+                        var consume = survivalType.GetMethod("Consume",Members | BindingFlags.Static);
+                        var sample = Clone();
+                        Set(sample,"expedition",2);
+                        var world = (Array)Field(sample,"world");
+                        var risks = new int[3];
+                        var poison = new int[3];
+                        int boosts = 0;
+                        for (int i = 0; i < 10000; i++)
+                        {
+                            Set(sample,"pileSeed",unchecked(i*1597334677));
+                            var result = (Array)assign.Invoke(null,new object[]{sample,world.Clone()});
+                            var meal = result.Cast<object>().Single(row => (string)Field(row,"key") == "supply-crackers");
+                            var risk = Convert.ToInt32(Field(meal,"foodRisk"));
+                            var effect = Convert.ToInt32(Field(meal,"foodEffect"));
+                            risks[risk]++;
+                            if ((effect & 1) != 0) poison[risk]++;
+                            if (effect == 4) boosts++;
+                            if (Convert.ToInt32(Field(result.Cast<object>().Single(row => (string)Field(row,"key") == "supply-water"),"foodRisk")) != 0)
+                                throw new InvalidOperationException("Water cannot be risky");
+                        }
+                        Check(Math.Abs(risks[0]-7000)<200 && Math.Abs(risks[1]-2000)<150 && Math.Abs(risks[2]-1000)<150 &&
+                            poison[0] == 0 && Math.Abs((double)poison[1]/risks[1]-.3)<.05 && Math.Abs((double)poison[2]/risks[2]-.8)<.06 && boosts>1000,
+                            $"10,000 deterministic food rolls: risks {string.Join("/",risks)}, poison {string.Join("/",poison)}, boosts {boosts}");
+                        var recovery = Clone();
+                        Set(recovery,"exhaustedReturns",1);
+                        Set(recovery,"water",1);
+                        Set(recovery,"food",0);
+                        consume.Invoke(null,new[]{recovery,"supply-crackers",Enum.ToObject(Field(world.GetValue(0),"foodEffect").GetType(),4)});
+                        Check((int)Field(recovery,"exhaustedReturns") == 0 && !(bool)Field(recovery,"exhaustedStart") &&
+                            (float)Field(recovery,"boostSeconds") == 15f,"Replenishing both needs resets series; safe cracker bonus lasts 15 seconds");
+                        var present = hero.GetType().GetMethod("PresentSurvival",Members);
+                        var speed = hero.GetType().GetProperty("FoodSpeedMultiplier",Members);
+                        present.Invoke(hero,new[]{recovery,(object)false,false});
+                        Check(Mathf.Approximately((float)speed.GetValue(hero),1.2f),"Player sprint multiplier includes the cracker bonus");
+                        survivalType.GetMethod("Tick",Members|BindingFlags.Static).Invoke(null,new[]{recovery,(object)15f});
+                        present.Invoke(hero,new[]{recovery,(object)false,false});
+                        Check(Mathf.Approximately((float)speed.GetValue(hero),1f),"Sprint multiplier returns to normal after expiration");
+                        var bag = (Collider)Field(yard,"starterBag");
+                        hero.Place((Transform)Field(yard,"outside"));
+                        await Frames();
+                        await AimAt(hero,bag.bounds.center);
+                        await Tap(Key.E);
+                        Check(game.HasBag,"Starter bag acquired");
+                        await Return();
+                        Check((int)Read(slot)["exhaustedReturns"] == 1 && game.Balance == 0 && Needs(0,0),"Empty first return counts, without aid");
+                        var partialCash = Clone();
+                        Set(partialCash,"cash",30L);
+                        Write(partialCash);
+                        await Depart(Key.G);
+                        Check((int)Portion()["foodRisk"] == 2, "Generator selected a spoiled portion");
+                        await AimSupply(FoodId());
+                        Check(VisibleText("Следы порчи упаковки") && !VisibleText("Испорченная (80%)"),"External signs conceal exact risk");
+                        await PackSupply(FoodId(),0,0);
+                        await PackSupply("radio-b",2,0);
+                        var pending = Clone();
+                        foreach (var cash in new[] { 0L, 120L })
+                        {
+                            var draft = copy.Invoke(pending,null);
+                            Set(draft,"cash",cash);
+                            Set(draft,"food",70);
+                            Write(draft);
+                            var before = File.ReadAllText(slot);
+                            using (new FileStream(Path.Combine(folder,"slot.pending"),FileMode.Create,FileAccess.ReadWrite,FileShare.None))
+                                Check(!(bool)returnHome.Invoke(game,new object[]{game.Expedition}),"Aid return rejects a failed slot write");
+                            Check(File.ReadAllText(slot) == before && game.Balance == cash && game.Bag.Count == 2,"Failed aid keeps cash, cargo and series");
+                            Check((bool)returnHome.Invoke(game,new object[]{game.Expedition}),"Controlled return publishes aid");
+                            Check(Needs(cash == 0 ? 70 : 100,cash == 0 ? 30 : 100) && game.Balance == Math.Max(0,cash-60) &&
+                                game.Home.Count == 1 && Read(slot)["supplies"].Count() == 1 && (int)Read(slot)["exhaustedReturns"] == 0,
+                                "Aid floors needs, preserves cargo and charges once (cash " + cash + ")");
+                            Check(!(bool)returnHome.Invoke(game,new object[]{game.Expedition}),"Repeated return cannot charge twice");
+                            Write(copy.Invoke(pending,null));
+                        }
+                        await Return();
+                        Check(Needs(50,50) && game.Balance == 0 && game.Home.Count == 1 && (int)Read(slot)["medicalAidPaid"] == 30 &&
+                            (int)Read(slot)["exhaustedReturns"] == 0, "Partial aid through normal return retains loot and resets series");
+                        Check(VisibleText("Медпомощь"),"Home shows aid receipt");
+                        await Tap(Key.U);
+                        Check(VisibleText("Испорченная (80%)"),"Home discloses actual risk of the same portion");
+                        var riskRows = (UnityEngine.UI.Text)Field(Object.FindAnyObjectByType<SearchHud>().Expedition,"body");
+                        Canvas.ForceUpdateCanvases();
+                        Check(riskRows.preferredHeight <= riskRows.rectTransform.rect.height+1,"Risk label fits the supplies view");
+                        await Tap(Key.Escape);
+                        await Depart(Key.G);
+                        Check((int)Portion()["foodEffect"] == 3,"Real risky meal has the controlled hidden outcome");
+                        var old = Read(slot);
+                        old["pileGeneratorVersion"] = 44;
+                        foreach (var row in old["world"])
+                        {
+                            ((JObject)row).Remove("foodRisk");
+                            ((JObject)row).Remove("foodEffect");
+                        }
+                        Check((bool)validate.Invoke(game,new[]{JsonUtility.FromJson(old.ToString(Formatting.None),type)}),"Existing v44 manifest remains valid with default safe portions");
+                        var id = FoodId();
+                        var foodBefore = (int)Read(slot)["food"];
+                        var waterBefore = (int)Read(slot)["water"];
+                        await Consume(id);
+                        Check(Needs(Math.Min(100,foodBefore+(id == "supply-crackers" ? 45 : 25)),waterBefore) && Remaining("poisonSeconds") > 0 &&
+                            Remaining("vomitSeconds") > 0 && Remaining("hallucinationSeconds") > 0,"Poisoning replenishes and preserves both needs during vomiting");
+                        Check(VisibleText("Пищевое отравление") && VisibleText("Пищевая галлюцинация"),"HUD identifies effects through text");
+                        await Tap(Key.Escape);
+                        var savedRemaining = Remaining("poisonSeconds");
+                        await Frames(15);
+                        Check(Mathf.Abs(savedRemaining-Remaining("poisonSeconds")) < .001f,"Pause freezes timers");
+                        Check((bool)game.GetType().GetMethod("Save",Members).Invoke(game,null),"Save remaining effects");
+                    }
+                    else
+                    {
+                        var healthSave = Read(slot);
+                        Check((float)healthSave["poisonSeconds"] > 0 && Remaining("poisonSeconds") == (float)healthSave["poisonSeconds"] &&
+                            (float)healthSave["hallucinationSeconds"] > 0 && (bool)Portion()["consumed"], "Cold resume retains elapsed effect and consumed portion");
+                        await Tap(Key.Enter);
+                        Check(Remaining("poisonSeconds") < (float)healthSave["poisonSeconds"] && VisibleText("Пищевое отравление"),"Effects continue after accepting resume");
+                        var hud = Object.FindAnyObjectByType<SearchHud>();
+                        var settingsKeys = new[] { "ExhaustionDim", "Sway", "HallucinationImage", "HallucinationSound", "VomitScene" };
+                        var originals = settingsKeys.Select(key => (PlayerPrefs.HasKey("TrashHunter."+key), PlayerPrefs.GetInt("TrashHunter."+key,1))).ToArray();
+                        try
+                        {
+                            foreach (var key in settingsKeys) PlayerPrefs.SetInt("TrashHunter."+key,1);
+                            await Frames();
+                            Check(((UnityEngine.UI.Text)Field(hud,"hallucination")).gameObject.activeSelf &&
+                                ((AudioSource)Field(hud,"hallucinationSound")).isPlaying,"Image and audio presentation are active when enabled");
+                            var needsLabel = (UnityEngine.UI.Text)Field(hud,"needs");
+                            Canvas.ForceUpdateCanvases();
+                            Check(needsLabel.preferredHeight <= needsLabel.rectTransform.rect.height+1,"Effect status text fits HUD");
+                            await Tap(Key.Escape);
+                            foreach (var key in new[] { Key.D, Key.S, Key.V, Key.A, Key.R }) await Tap(key);
+                            Check(settingsKeys.All(key => PlayerPrefs.GetInt("TrashHunter."+key,1) == 0),"Five comfort switches act independently");
+                            var actions = (UnityEngine.UI.Text)Field(hud.Expedition,"actions");
+                            Canvas.ForceUpdateCanvases();
+                            Check(actions.preferredHeight <= actions.rectTransform.rect.height+1,"Pause comfort text fits");
+                            await Tap(Key.Escape);
+                            Check(VisibleText("Пищевое отравление") && !((UnityEngine.UI.Image)Field(hud,"exhaustionShade")).gameObject.activeSelf &&
+                                !((UnityEngine.UI.Text)Field(hud,"hallucination")).gameObject.activeSelf &&
+                                !((AudioSource)Field(hud,"hallucinationSound")).isPlaying &&
+                                Quaternion.Angle(hero.ViewCamera.transform.localRotation,Quaternion.Euler((float)Field(hero,"pitch"),0,0)) < .1f,
+                                "Text remains with visual, audio and camera effects disabled");
+                            await Return();
+                            Check(game.AtHome && game.Home.Count == 1 && Remaining("poisonSeconds") > 0,"Voluntary return during poisoning preserves loot and effect");
+                            var previousScale = Time.timeScale;
+                            try
+                            {
+                                Time.timeScale = 8;
+                                await Wait.Until(() => Remaining("poisonSeconds") == 0, because: "poison expires in game time");
+                            }
+                            finally { Time.timeScale = previousScale; }
+                            Check(Remaining("vomitSeconds") == 0 && Remaining("hallucinationSeconds") == 0 && !VisibleText("Пищевое отравление"),"All expired symptoms disappear");
+                        }
+                        finally
+                        {
+                            for (var i = 0; i < settingsKeys.Length; i++)
+                            {
+                                var key = "TrashHunter."+settingsKeys[i];
+                                if (originals[i].Item1) PlayerPrefs.SetInt(key,originals[i].Item2);
+                                else PlayerPrefs.DeleteKey(key);
+                            }
+                            PlayerPrefs.Save();
+                        }
+                    }
+                }
+                else if (yardProbe)
                 {
                     await Tap(Key.Enter);
                     await Depart(Key.E);
@@ -363,7 +598,7 @@ internal static class CheckPileRoute
                 }
                 else
                 {
-                    Check(game.AtHome && Needs(0, 0) && Read(slot)["supplies"].Count() == 4 &&
+                    Check(game.AtHome && (int)Read(slot)["food"] >= 30 && (int)Read(slot)["water"] >= 30 && Read(slot)["supplies"].Count() == 4 &&
                         Read(slot)["supplies"].Count(p => (bool)p["inCarrier"]) == 2, "Cold resume retains needs and carrier overflow");
                     await Tap(Key.Enter);
                     await Tap(Key.U);
@@ -379,7 +614,7 @@ internal static class CheckPileRoute
                     Check(Read(slot)["supplies"].Count(p => (bool)p["inCarrier"]) == 0, "Discard remaining overflow");
                     await Tap(Key.Escape);
                     await Depart(Key.E);
-                    Check(yard.gameObject.scene.name == "ContainerSearch" && FoodId() != null && (int)Read(slot)["pileGeneratorVersion"] == 44,
+                    Check(yard.gameObject.scene.name == "ContainerSearch" && FoodId() != null && (int)Read(slot)["pileGeneratorVersion"] == 45,
                         "Ordinary yard accessible after sorting and contains food");
                     await CheckSamples();
                 }
@@ -574,6 +809,13 @@ internal static class CheckPileRoute
                 var actions = (UnityEngine.UI.Text)Field(opening, "actions");
                 Check(body.preferredHeight <= body.rectTransform.rect.height + 1f && actions.preferredHeight <= actions.rectTransform.rect.height + 1f,
                     $"Opening text fits: body {body.preferredHeight}/{body.rectTransform.rect.height}, actions {actions.preferredHeight}/{actions.rectTransform.rect.height}");
+                // Demonstrate the introductory story with a safe second meal from the ordinary generator.
+                var introSnapshot = Field(initial,"current");
+                var safeSeed = Enumerable.Range(1,10000).First(seed =>
+                    new System.Random(unchecked((seed+2*1009)^0x19082026)).Next(100) < 70);
+                var safeStart = introSnapshot.GetType().GetMethod("Copy",Members).Invoke(introSnapshot,null);
+                introSnapshot.GetType().GetField("runId").SetValue(safeStart,new Guid(safeSeed,0,0,new byte[8]).ToString("N"));
+                Check((bool)initial.GetType().GetMethod("Publish",Members).Invoke(initial,new[]{safeStart}),"Controlled safe introduction seed saved");
                 await Tap(Key.T);
                 Check(initial.AtHome, "Trader is unavailable before the first search");
                 await Tap(Key.E);
@@ -607,7 +849,8 @@ internal static class CheckPileRoute
                     await Frames();
                     await Tap(Key.E);
                     await EatFood();
-                    Check((bool)Read(slot)["introFoodFound"] && VisibleText("Осмотреть сломанное радио"), "Eating advances the introductory goal");
+                    Check((bool)Read(slot)["introFoodFound"] && VisibleText("Осмотреть сломанное радио") && (float)Read(slot)["poisonSeconds"] == 0,
+                        "Eating safely advances the introductory goal");
                     await GoHome();
                     Check(state.AtHome && state.Home.Count == 0 && state.Balance == 0, "Empty return is permitted without a sale");
                     await Tap(Key.G);
@@ -622,6 +865,7 @@ internal static class CheckPileRoute
                     await Frames();
                     await Tap(Key.E);
                     await EatFood();
+                    Check((float)Read(slot)["poisonSeconds"] == 0,"Repeat introductory meal is safe on the controlled seed");
                     var radio = ((SearchItem[])Field(session,"items")).Single(item => item.Id == "radio-b");
                     await AimCollider(radio.GetComponent<Collider>());
                     InputSystem.QueueStateEvent(mouse, new MouseState { buttons = 1 });
@@ -883,7 +1127,7 @@ internal static class CheckPileRoute
             player = (SearchPlayer)Field(session,"player");
             items = ((SearchItem[])Field(session,"items")).ToDictionary(i=>i.Id);
             saved = Read(slot);
-            Check((int)saved["pileGeneratorVersion"]==44 && (bool)saved["secondYard"]==second &&
+            Check((int)saved["pileGeneratorVersion"]==45 && (bool)saved["secondYard"]==second &&
                 (int)saved["goodsCount"]==(second?12:10), $"New {saved["pileStage"]} pile, seed {saved["pileSeed"]}");
             player.Place((Transform)Field(session,"outside"));
             await Frames();
@@ -1071,7 +1315,7 @@ internal static class CheckPileRoute
                 player = (SearchPlayer)Field(session,"player");
                 items = ((SearchItem[])Field(session,"items")).ToDictionary(item => item.Id);
                 var manifest = Read(slot);
-                Check(session.gameObject.scene.name == yardName && (int)manifest["pileGeneratorVersion"] == 44 &&
+                Check(session.gameObject.scene.name == yardName && (int)manifest["pileGeneratorVersion"] == 45 &&
                     (int)manifest["pileEvent"] == eventKind && (int)manifest["eventLead"] == 0 && !(bool)manifest["eventLeadChecked"],
                     "Correct event and yard committed with the manifest, pending hint cleared");
                 Check((int)manifest["goodsCount"] == (eventKind == 3 ? 6 : yard == 1 ? 12 : 10) &&
@@ -1168,7 +1412,7 @@ internal static class CheckPileRoute
                     Check(session.gameObject.scene.name == "ResidentialYard" && (bool)Read(slot)["residentialYard"] &&
                         !(bool)Read(slot)["secondYard"] && state.Balance == 0, "Purchased direction starts new residential expedition");
                     var world = Read(slot)["world"];
-                    Check((int)Read(slot)["pileGeneratorVersion"] == 44 && (int)Read(slot)["goodsCount"] == 12 &&
+                    Check((int)Read(slot)["pileGeneratorVersion"] == 45 && (int)Read(slot)["goodsCount"] == 12 &&
                         world.All(i => (string)i["key"] is not ("home-tag" or "batch-recorder" or "turntable-rp07")),
                         "Shared progress profile with separate story locations");
                     var ambient = Object.FindObjectsByType<AudioSource>().Single(a => a.gameObject.name == "Residential ambience");

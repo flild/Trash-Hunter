@@ -21,8 +21,24 @@ namespace TrashHunter
         private float pitch;
         private float verticalSpeed;
         private bool stableSupport;
+        private bool survivalCameraActive;
 
         public Camera ViewCamera => viewCamera;
+        internal float FoodSpeedMultiplier { get; set; } = 1f;
+
+        internal void PresentSurvival(RunSnapshot run, bool sway, bool vomitScene)
+        {
+            var swaying = sway && (run.exhaustedStart || run.poisonSeconds > 0);
+            var vomiting = vomitScene && run.vomitSeconds > 0;
+            if (swaying || vomiting || survivalCameraActive)
+            {
+                var roll = swaying ? Mathf.Sin(Time.time * 2.4f) * 1.4f : 0f;
+                var dip = vomiting ? Mathf.Sin(Mathf.PI * run.vomitSeconds / Survival.VomitDuration) * 12f : 0f;
+                viewCamera.transform.localRotation = Quaternion.Euler(Mathf.Clamp(pitch + dip, -82f, 82f), 0f, roll);
+            }
+            survivalCameraActive = swaying || vomiting;
+            FoodSpeedMultiplier = run.boostSeconds > 0 ? Survival.BoostMultiplier : 1f;
+        }
 
         private void Awake() => controller = GetComponent<CharacterController>();
 
@@ -79,7 +95,7 @@ namespace TrashHunter
             if (pushingCart)
                 velocity *= 0.55f;
             else if (keys?.leftShiftKey.isPressed == true || keys?.rightShiftKey.isPressed == true)
-                velocity *= SprintMultiplier;
+                velocity *= SprintMultiplier * FoodSpeedMultiplier;
             velocity.y = verticalSpeed;
             supports.Clear();
             stableSupport = false;
