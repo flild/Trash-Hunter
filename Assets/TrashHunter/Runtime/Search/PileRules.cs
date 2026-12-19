@@ -140,7 +140,7 @@ namespace TrashHunter
 
         internal ExpeditionEvent RollEvent(int seed, int expedition, SearchYard yard)
         {
-            if (expedition == 1) return ExpeditionEvent.None;
+            if (expedition == 1 || yard == SearchYard.Starter) return ExpeditionEvent.None;
             var random = new Random(unchecked(seed ^ (0x4D2B7931 + (int)yard * 104729)));
             var roll = random.Next(ordinaryEventWeight + events.Sum(item => item.weight));
             if (roll < ordinaryEventWeight) return ExpeditionEvent.None;

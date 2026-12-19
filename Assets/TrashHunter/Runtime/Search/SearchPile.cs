@@ -11,11 +11,16 @@ namespace TrashHunter
     {
         public const int ProfileVersion = 41;
         public const int GeneratorVersion = 43;
+        private static readonly string[] StarterGoods =
+        {
+            "radio-b", "plug-a", "plug-b", "fuse-a", "fuse-b", "dial-a", "dial-b", "bell-a", "bell-b", "tin-b"
+        };
         private const float Gap = .012f;
         private readonly Dictionary<string, SearchItem> views;
         private readonly Dictionary<string, Vector3> sizes;
         private readonly Scene scene;
         private readonly float floorHeight;
+        private readonly Bounds floorBounds;
         private readonly Collider[] hits = new Collider[32];
         private readonly List<Bounds> occupied = new();
         private readonly Dictionary<string, WorldItem> placed = new();
@@ -29,11 +34,13 @@ namespace TrashHunter
             cabinet = views["cabinet-a"].LayoutPose(0);
             scene = floor.gameObject.scene;
             floorHeight = floor.bounds.max.y;
+            floorBounds = floor.bounds;
         }
 
         internal WorldItem[] Generate(RunSnapshot run, PileRules rules, string questFind, string evidence,
             int forcedClass = -1)
         {
+            if (run.starterYard) return GenerateStarter(run);
             var stage = rules.Resolve(run);
             var random = new Random(run.pileSeed);
             if (run.pileSeed < 0) random.Next();
@@ -53,6 +60,47 @@ namespace TrashHunter
                     return placed.Values.ToArray();
             }
             throw new InvalidDataException($"Не удалось безопасно разместить навал {stage.id}.");
+        }
+
+        private WorldItem[] GenerateStarter(RunSnapshot run)
+        {
+            var random = new Random(run.pileSeed);
+            var pool = StarterGoods.OrderBy(id => id, System.StringComparer.Ordinal).Where(id => id != "radio-b")
+                .OrderBy(_ => random.Next()).ToList();
+            if (!run.hasSold) pool.Insert(0, "radio-b");
+            run.pileStage = "starter";
+            run.hasParcel = false;
+            run.pileClass = 0;
+            run.goodsCount = 4;
+            occupied.Clear();
+            placed.Clear();
+            Attempts = 1;
+
+            // Keep the landing clear and place the teaching radio at the front of the pile.
+            var positions = new List<Vector3>();
+            for (float z = floorBounds.min.z + .85f; z < floorBounds.max.z - .28f; z += .2f)
+                for (float x = floorBounds.min.x + .28f; x < floorBounds.max.x - .28f; x += .2f)
+                    if (Mathf.Abs(x) > .5f || z > 1.4f)
+                        positions.Add(new Vector3(x, floorHeight + 1.35f, z));
+
+            foreach (var id in pool.Take(run.goodsCount))
+            {
+                var item = new WorldItem { key = id, rotation = Quaternion.identity, brandId = views[id].Entry.DefaultBrandId };
+                var size = Size(id);
+                var ordered = id == "radio-b" ? positions.OrderBy(p => p.z).ThenBy(p => Mathf.Abs(p.x - .8f)) :
+                    positions.OrderBy(_ => random.Next());
+                foreach (var point in ordered)
+                {
+                    var hit = Physics.RaycastAll(point, Vector3.down, 1.5f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)
+                        .Where(h => h.collider.gameObject.scene == scene && h.collider.attachedRigidbody == null)
+                        .OrderBy(h => h.distance).FirstOrDefault();
+                    if (hit.collider == null || hit.normal.y < .8f || hit.point.y > floorHeight + .5f) continue;
+                    item.position = hit.point + Vector3.up * (size.y * .5f + Gap);
+                    if (Add(item)) break;
+                }
+                if (!placed.ContainsKey(id)) throw new InvalidDataException($"Не удалось разместить {id} в стартовом контейнере.");
+            }
+            return placed.Values.ToArray();
         }
 
         private bool TryPlace(List<WorldItem> goods, bool large, string quest, string evidence, Random random)

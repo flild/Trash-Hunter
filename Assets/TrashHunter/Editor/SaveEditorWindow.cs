@@ -183,6 +183,7 @@ namespace TrashHunter.Authoring
                 {
                     SearchYard.Workshop => "Двор мастерских",
                     SearchYard.Residential => "Жилой двор",
+                    SearchYard.Starter => "Малый контейнер",
                     _ => "Поиск"
                 }
             };

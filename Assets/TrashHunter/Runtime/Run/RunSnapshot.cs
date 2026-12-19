@@ -43,6 +43,11 @@ namespace TrashHunter
         public bool hasSold;
         public bool secondYard;
         public bool residentialYard;
+        public bool starterYard;
+        public bool hasIntroduction;
+        public bool introFoodFound;
+        public bool introRadioInspected;
+        public bool starterMealTaken;
         public bool hasResidentialAccess;
         public int story;
         public QuestProgress[] quests = Array.Empty<QuestProgress>();
@@ -50,7 +55,7 @@ namespace TrashHunter
         public string[] learnedSkills = Array.Empty<string>();
         public TraderLesson readTraderLessons;
 
-        internal SearchYard Yard => residentialYard ? SearchYard.Residential :
+        internal SearchYard Yard => starterYard ? SearchYard.Starter : residentialYard ? SearchYard.Residential :
             secondYard ? SearchYard.Workshop : SearchYard.Service;
 
         public RunSnapshot Copy()

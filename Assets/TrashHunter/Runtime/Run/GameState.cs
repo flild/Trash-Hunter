@@ -1,12 +1,13 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using UnityEngine;
 
 namespace TrashHunter
 {
     public enum RunLocation { Search = 0, Home = 1, Trader = 2 }
-    internal enum SearchYard { Service, Workshop, Residential }
+    internal enum SearchYard { Service, Workshop, Residential, Starter }
 
     public sealed class GameState : IDisposable
     {
@@ -56,6 +57,9 @@ namespace TrashHunter
         public int Expedition => current.expedition;
         public RunLocation Location => current?.location ?? RunLocation.Search;
         public bool AtHome => Location == RunLocation.Home;
+        internal bool BeforeFirstDeparture => HasRun && Expedition == 0;
+        internal bool CanEatStarterFood => HasBag && Yard == SearchYard.Starter && !current.starterMealTaken;
+        internal bool IntroductionActive => current?.hasIntroduction == true && !current.hasSold;
         public long Balance => current.cash;
         public IReadOnlyList<HomeItem> Home => current.home;
         public TradeCounter Trade { get; }
@@ -65,7 +69,18 @@ namespace TrashHunter
         internal PlayerPose Player => current.player;
         internal double LastWriteMs { get; private set; }
 
-        internal JournalState ReadJournal() => new(Quests.ReadRequest(), Story.JournalGoal(current), ReadJournalClues());
+        internal JournalState ReadJournal() => new(Quests.ReadRequest(), IntroductionGoal() ?? Story.JournalGoal(current), ReadJournalClues());
+
+        internal string IntroductionGoal()
+        {
+            if (!IntroductionActive) return null;
+            if (Location != RunLocation.Search && Home.Count > 0)
+                return "intro.sellRadio";
+            if (!current.introFoodFound) return "intro.findFood";
+            if (Location != RunLocation.Search) return "intro.fetchRadio";
+            if (!current.introRadioInspected) return "intro.inspectRadio";
+            return Bag.TryGetPlacement("radio-b", out _) ? "intro.returnRadio" : "intro.packRadio";
+        }
 
         private IReadOnlyList<JournalClue> ReadJournalClues()
         {
@@ -128,7 +143,7 @@ namespace TrashHunter
 
         internal SaveSlot OpenSlot(string folder) => new(folder, Validate);
 
-        internal bool StartNewRun(SearchPile pile, PlayerPose spawn)
+        internal bool StartNewRun()
         {
             if (!SlotLoaded || HasRun)
                 return false;
@@ -137,15 +152,12 @@ namespace TrashHunter
             {
                 format = RunSnapshot.CurrentFormat,
                 runId = Guid.NewGuid().ToString("N"),
-                expedition = 1,
-                player = spawn,
+                location = RunLocation.Home,
+                hasIntroduction = true,
+                world = Array.Empty<WorldItem>(),
                 home = Array.Empty<HomeItem>()
             };
-            if (!TryGeneratePile(snapshot, pile))
-                return false;
-
-            current = snapshot;
-            return true;
+            return Publish(snapshot);
         }
 
         internal void AcknowledgeResume() => ResumePending = false;
@@ -190,6 +202,23 @@ namespace TrashHunter
 
             var next = current.Copy();
             next.hasBag = true;
+            return Publish(next);
+        }
+
+        internal bool EatStarterFood()
+        {
+            if (!CanEatStarterFood) return false;
+            var next = current.Copy();
+            next.starterMealTaken = true;
+            if (IntroductionActive) next.introFoodFound = true;
+            return Publish(next);
+        }
+
+        internal bool InspectIntroRadio()
+        {
+            if (!IntroductionActive || current.introRadioInspected || HeldItemId != "radio-b") return false;
+            var next = current.Copy();
+            next.introRadioInspected = true;
             return Publish(next);
         }
 
@@ -396,6 +425,8 @@ namespace TrashHunter
             next.location = RunLocation.Home;
             next.secondYard = false;
             next.residentialYard = false;
+            next.starterYard = false;
+            next.starterMealTaken = false;
             next.pileEvent = ExpeditionEvent.None;
             next.player = default;
             next.cart = default;
@@ -404,7 +435,7 @@ namespace TrashHunter
 
         internal bool TravelBetweenSettlements(RunLocation destination)
         {
-            if (!((Location == RunLocation.Home && destination == RunLocation.Trader) ||
+            if (!HasBag || !((Location == RunLocation.Home && destination == RunLocation.Trader) ||
                 (Location == RunLocation.Trader && destination == RunLocation.Home)))
                 return false;
 
@@ -583,9 +614,10 @@ namespace TrashHunter
 
         internal bool CanVisitYard(SearchYard yard) => yard switch
         {
-            SearchYard.Service => true,
+            SearchYard.Service => !BeforeFirstDeparture,
             SearchYard.Workshop => CanVisitSecondYard,
             SearchYard.Residential => HasResidentialAccess,
+            SearchYard.Starter => true,
             _ => false
         };
 
@@ -771,6 +803,8 @@ namespace TrashHunter
             next.location = RunLocation.Search;
             next.secondYard = yard == SearchYard.Workshop;
             next.residentialYard = yard == SearchYard.Residential;
+            next.starterYard = yard == SearchYard.Starter;
+            next.starterMealTaken = false;
             if (!TryGeneratePile(next, pile))
                 return null;
             next.player = spawn;
@@ -809,7 +843,7 @@ namespace TrashHunter
                 pendingPaint.CopyTo(next.homePaint, previous.Length);
             }
 
-            next.revision = current.revision + 1;
+            next.revision = (current?.revision ?? 0) + 1;
             next.utcTicks = DateTime.UtcNow.Ticks;
 #if UNITY_EDITOR
             if (!IsItemTest)
@@ -847,13 +881,17 @@ namespace TrashHunter
             if (data.format != RunSnapshot.CurrentFormat || !Guid.TryParseExact(data.runId, "N", out _) ||
                 data.revision <= 0 || data.utcTicks <= 0 || data.utcTicks > DateTime.MaxValue.Ticks ||
                 data.location is not (RunLocation.Search or RunLocation.Home or RunLocation.Trader) ||
-                data.heldQuarterTurns is < 0 or > 3 || data.expedition < 1 || data.cash < 0 || data.home == null || data.world == null ||
+                data.heldQuarterTurns is < 0 or > 3 || data.expedition < 0 || data.cash < 0 || data.home == null || data.world == null ||
                 !CarrierAvailable(data, data.carrier) || !Finite(data.cart.position) || !float.IsFinite(data.cart.yaw) ||
                 (data.location != RunLocation.Search || ResolveCarrier(data) != Carrier.Cart) &&
                     (data.cart.position != Vector3.zero || data.cart.yaw != 0f || data.cart.placed) ||
                 data.pileGeneratorVersion is < 0 or > SearchPile.GeneratorVersion ||
                 data.residentialYard && (data.secondYard || !data.hasResidentialAccess ||
                     data.location != RunLocation.Search || data.pileGeneratorVersion < SearchPile.ProfileVersion) ||
+                data.starterYard && (data.secondYard || data.residentialYard || data.location != RunLocation.Search ||
+                    data.pileGeneratorVersion < SearchPile.ProfileVersion) ||
+                data.starterMealTaken && (!data.starterYard || !data.hasBag) ||
+                (data.introFoodFound || data.introRadioInspected) && !data.hasIntroduction ||
                 !Finite(data.player.position) || !float.IsFinite(data.player.yaw) ||
                 !float.IsFinite(data.player.pitch) || Mathf.Abs(data.player.pitch) > 82f ||
                 data.learnedSkills == null || data.homePaint == null ||
@@ -888,6 +926,12 @@ namespace TrashHunter
                 catalog[item.key].AcceptsBrand(item.brandId) && ValidHomeWork(item, catalog[item.key]);
 
             var hasHand = !string.IsNullOrEmpty(data.held);
+            if (data.expedition == 0)
+                return data.hasIntroduction && data.location == RunLocation.Home && !data.hasBag && !data.hasBackpack && !data.hasCart &&
+                    !data.hasSold && data.cash == 0 && data.home.Length == 0 && data.world.Length == 0 &&
+                    !data.introFoodFound && !data.introRadioInspected && !data.hasResidentialAccess && !data.hasAutoWasher &&
+                    data.story == 0 && data.quests.Length == 0 && data.learnedSkills.Length == 0 && !data.eventLeadChecked &&
+                    !hasHand && data.heldQuarterTurns == 0 && !data.heldInWorld && data.pileGeneratorVersion == 0;
             if (data.location != RunLocation.Search)
                 return data.hasBag && data.world.Length == 0 && !hasHand && data.heldQuarterTurns == 0 && !data.heldInWorld;
             if ((!data.hasBag && (hasHand || data.player.inside || data.hasBackpack || data.hasCart)) ||
@@ -938,6 +982,12 @@ namespace TrashHunter
             }
             if (hasHand && !keys.Contains(data.held))
                 return false;
+            if (data.starterYard)
+                return data.pileStage == "starter" && data.pileClass == 0 && !data.hasParcel &&
+                    data.goodsCount is >= 1 and <= 16 && keys.Count == data.goodsCount &&
+                    keys.All(id => catalog.LayoutKeys.Contains(id) && catalog[id].Definition.Price > 0) &&
+                    (data.hasSold || keys.Contains("radio-b")) &&
+                    data.world.All(item => string.IsNullOrEmpty(item.package) && string.IsNullOrEmpty(item.originalPackage));
             if (data.pileGeneratorVersion >= SearchPile.ProfileVersion)
                 return ValidProfile(data, keys, opened);
             if (hasPackages)
@@ -999,7 +1049,7 @@ namespace TrashHunter
             if (!Enum.IsDefined(typeof(ExpeditionEvent), data.pileEvent) ||
                 !Enum.IsDefined(typeof(ExpeditionEvent), data.eventLead)) return false;
             if (data.pileEvent != ExpeditionEvent.None && (data.location != RunLocation.Search ||
-                data.expedition == 1 || data.pileGeneratorVersion < 43)) return false;
+                data.expedition == 1 || data.starterYard || data.pileGeneratorVersion < 43)) return false;
             if (data.eventLeadChecked && data.location == RunLocation.Search) return false;
             if (data.eventLead == ExpeditionEvent.None) return data.eventLeadYard == SearchYard.Service;
             return data.eventLeadChecked && data.expedition < int.MaxValue && (data.eventLeadYard switch

@@ -115,6 +115,31 @@ python AgentScripts/Verification/ComparePackingEconomy.py
 повторно только при необходимости восстановления связей сцены. Результаты
 и целевой кадр груза хранятся в `Logs/ItemRoutes/`.
 
+## Проверка начала игры GP-060
+
+Новая игра создаёт слот формата 9 в `Home`. E отправляет к малому
+контейнеру, после первого возвращения G снова открывает этот бесплатный
+маршрут. В обучении доступны еда после подбора сумки и сломанное радио
+до первой продажи по C-160. [Правила](design/LOOT_GENERATION.md#стартовый-контейнер-gp-060).
+
+```powershell
+& .\AgentScripts\Verification\RunItemRoute.ps1 -Check CheckGP060Intro -RunTimeoutSeconds 160
+& .\AgentScripts\Verification\RunItemRoute.ps1 -Check CheckGP060Cart -Phases route -RunTimeoutSeconds 100
+& .\AgentScripts\Verification\RunItemRoute.ps1 -Check CheckGP060HomeEnglish -Phases route -RunTimeoutSeconds 75
+& .\AgentScripts\Verification\RunItemRoute.ps1 -Check CheckGP040Move -RunTimeoutSeconds 160
+```
+
+Первый маршрут использует пустой изолированный каталог слота. Проверяет
+старт в убежище, съеденную пищу, пустой возврат, повторный рейс, осмотр и
+укладку радио, холодное продолжение, первую продажу и появление домашней
+метки. Включает выборку воспроизводимых малых партий. `CheckGP060Cart`
+использует прежний слот формата 9, проверяет сохранённую переноску и
+доступ к малому контейнеру. `CheckGP060HomeEnglish` измеряет английские
+подсказки четырёх направлений и текст вступления в существующих границах.
+`CheckGP010Training` использует актуальный
+маршрут обучения. Новая сцена создана через `AuthorGP060Starter.Create`
+и сохранена в проекте. Вызывать создание повторно для имеющейся сцены не нужно.
+
 ## Проверка предметов в ItemTest
 
 [ItemTest.unity](../Assets/TrashHunter/Scenes/ItemTest.unity) — площадка

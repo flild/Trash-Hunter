@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true)]
-    [ValidatePattern('^Check(?:ShapedWaist|ShapedBackpack|ShapedCatalog|ItemTest|ITM\d{3,}(?:[A-Z][A-Za-z]*)?|GP010(?:Yard|Workshop|Training)|GP020(?:Workshop|English)|GP030(?:Residential|Workshop)|GP040(?:Move|Workshop|PickedOver|Lead)|GP050(?:Cart|Yards|Cargo))$')]
+    [ValidatePattern('^Check(?:ShapedWaist|ShapedBackpack|ShapedCatalog|ItemTest|ITM\d{3,}(?:[A-Z][A-Za-z]*)?|GP010(?:Yard|Workshop|Training)|GP020(?:Workshop|English)|GP030(?:Residential|Workshop)|GP040(?:Move|Workshop|PickedOver|Lead)|GP050(?:Cart|Yards|Cargo)|GP060(?:Intro|Cart|HomeEnglish))$')]
     [string] $Check,
 
     [ValidateSet('route', 'resume')]
@@ -50,7 +50,7 @@ function Invoke-Pipeline {
 
 function Invoke-Entry {
     param([Parameter(Mandatory = $true)][string] $Entry, [int] $Timeout = 30)
-    $file = if ($Check -eq 'CheckGP050Cargo') { 'CheckGP050Cargo' } elseif ($Check.StartsWith('CheckGP050')) { 'CheckGP050Cart' } elseif ($Check.StartsWith('CheckShaped')) { 'CheckShapedInventory' } elseif ($Check -eq 'CheckItemTest' -or $Check.StartsWith('CheckGP') -or $Check -in 'CheckITM410','CheckITM420','CheckITM430') { 'CheckPileRoute' } else { 'CheckItemRoute' }
+    $file = if ($Check -eq 'CheckGP050Cargo') { 'CheckGP050Cargo' } elseif ($Check.StartsWith('CheckGP050') -or $Check -in 'CheckGP060Cart','CheckGP060HomeEnglish') { 'CheckGP050Cart' } elseif ($Check.StartsWith('CheckShaped')) { 'CheckShapedInventory' } elseif ($Check -eq 'CheckItemTest' -or $Check.StartsWith('CheckGP') -or $Check -in 'CheckITM410','CheckITM420','CheckITM430') { 'CheckPileRoute' } else { 'CheckItemRoute' }
     Invoke-Pipeline @('script', 'run', '--', '--file', "AgentScripts/Verification/$file.cs", '--entry', "$Check.$Entry", '--timeout', "$Timeout")
 }
 
@@ -108,7 +108,7 @@ try {
             $prepare = Invoke-Entry -Entry 'PrepareRoute'
             $prepareResult = $prepare | ConvertFrom-Json
             if ($prepareResult.diagnostics.Count -gt 0) { throw "PrepareRoute diagnostics: $($prepareResult.diagnostics | ConvertTo-Json -Compress)" }
-            if ($null -eq $prepareResult.result.folder -or ($Check -ne 'CheckGP010Training' -and
+            if ($null -eq $prepareResult.result.folder -or ($Check -notin @('CheckGP010Training', 'CheckGP060Intro') -and
                 -not (Test-Path -LiteralPath (Join-Path $prepareResult.result.folder 'slot.json')))) {
                 throw "PrepareRoute did not create its isolated slot: $prepare"
             }
@@ -126,7 +126,7 @@ try {
             $resultPath = Join-Path $outputDirectory "$Check-$phase.json"
             if ($Check -eq 'CheckGP010Training') {
                 if (-not (Test-Path -LiteralPath (Join-Path $prepareResult.result.folder 'slot.json'))) {
-                    throw 'First pickup did not create the training slot.'
+                    throw 'The new game did not create the training slot.'
                 }
                 $view = if ($phase -eq 'route') { 'approach' } else { 'inside' }
                 Invoke-Pipeline @('capture','game_view','--','--source','camera','--output-path',"$outputDirectory/$view.png") | Out-Null
@@ -136,6 +136,9 @@ try {
             }
             if ($Check -eq 'CheckGP050Cart' -and $phase -eq 'route') {
                 Invoke-Pipeline @('capture','game_view','--','--source','camera','--output-path',"$outputDirectory/cart.png") | Out-Null
+            }
+            if ($Check -eq 'CheckGP060Intro' -and $phase -eq 'route') {
+                Invoke-Pipeline @('capture','game_view','--','--source','camera','--output-path',"$outputDirectory/starter-yard.png") | Out-Null
             }
             if ($Check -eq 'CheckItemTest' -and $phase -eq 'route') {
                 Invoke-Pipeline @('capture','game_view','--','--source','camera','--output-path',"$outputDirectory/item-test.png") | Out-Null

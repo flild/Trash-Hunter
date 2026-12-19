@@ -26,8 +26,10 @@ public static class CheckGP050Cart
 
     public static object PrepareRoute() => Prepare(true);
     public static object PrepareYards() => Prepare(false);
+    public static object PrepareStarter() => Prepare(false, starterOnly: true);
+    public static object PrepareStarterEnglish() => Prepare(false, starterOnly: true, locale: "en");
 
-    private static object Prepare(bool purchase)
+    private static object Prepare(bool purchase, bool starterOnly = false, string locale = "ru")
     {
         if (EditorApplication.isPlayingOrWillChangePlaymode ||
             Environment.GetCommandLineArgs().Any(arg => arg is "-trash-hunter-save-dir" or "-trash-hunter-locale"))
@@ -46,7 +48,7 @@ public static class CheckGP050Cart
         data["world"] = new JArray();
         data["cash"] = 145;
         data["story"] = 7;
-        data["hasResidentialAccess"] = true;
+        data["hasResidentialAccess"] = !starterOnly;
         if (!purchase)
         {
             data["hasCart"] = true;
@@ -62,7 +64,7 @@ public static class CheckGP050Cart
             ["checksum"] = Convert.ToBase64String(sha.ComputeHash(Encoding.UTF8.GetBytes(payload)))
         }.ToString(Formatting.None));
         Environment.SetEnvironmentVariable(SaveDir, folder);
-        Environment.SetEnvironmentVariable(Locale, "ru");
+        Environment.SetEnvironmentVariable(Locale, locale);
         EditorSceneManager.playModeStartScene = AssetDatabase.LoadAssetAtPath<SceneAsset>("Assets/TrashHunter/Scenes/Startup.unity");
         return new { folder };
     }
@@ -83,8 +85,10 @@ public static class CheckGP050Cart
     public static Task<object> RunRoute() => Run("route");
     public static Task<object> RunResume() => Run("resume");
     public static Task<object> RunYards() => Run("route", true);
+    public static Task<object> RunStarter() => Run("route", starterOnly: true);
+    public static Task<object> RunStarterEnglish() => Run("route", starterOnly: true, englishOnly: true);
 
-    private static async Task<object> Run(string phase, bool yardsOnly = false)
+    private static async Task<object> Run(string phase, bool yardsOnly = false, bool starterOnly = false, bool englishOnly = false)
     {
         var folder = Environment.GetEnvironmentVariable(SaveDir);
         if (!Application.isPlaying || folder == null || !folder.StartsWith(Path.GetFullPath("Logs/ItemRoutes/GP050-"), StringComparison.OrdinalIgnoreCase))
@@ -110,6 +114,39 @@ public static class CheckGP050Cart
             keyboard.MakeCurrent(); mouse.MakeCurrent();
 
             GameState state;
+            if (starterOnly)
+            {
+                var home = await Settlement("Home");
+                state = (GameState)Field(home, "state");
+                await Tap(Key.Enter);
+                Check(!Object.FindAnyObjectByType<SearchHud>().GetComponentsInChildren<UnityEngine.UI.Text>().Any(t =>
+                    t.text.Contains(englishOnly ? "I used to be a millionaire" : "Когда-то я был миллионером")),
+                    "Previous format-9 slot has no opening monologue.");
+                Canvas.ForceUpdateCanvases();
+                var actions = (UnityEngine.UI.Text)Field(Object.FindAnyObjectByType<SearchHud>().Expedition, "actions");
+                Check(actions.preferredHeight <= actions.rectTransform.rect.height + 1f,
+                    $"Four yard directions and carrier controls fit: {actions.preferredHeight}/{actions.rectTransform.rect.height}, width={actions.rectTransform.rect.width}, text={actions.text}.");
+                if (englishOnly)
+                {
+                    Check(actions.text.Contains("Small yard (free)") && actions.text.Contains("Residential yard (500 ₽)"),
+                        "English home shows the free recovery direction and current residential price.");
+                    var entries = JObject.Parse(Resources.Load<TextAsset>("Localization/en").text)["entries"]
+                        .ToDictionary(entry => (string)entry["key"], entry => (string)entry["value"]);
+                    var body = (UnityEngine.UI.Text)Field(Object.FindAnyObjectByType<SearchHud>().Expedition, "body");
+                    var textSettings = body.GetGenerationSettings(new Vector2(body.rectTransform.rect.width, 0));
+                    var height = new TextGenerator().GetPreferredHeight(entries["intro.monologue"] + "\n\n" + entries["intro.findFood"], textSettings) / body.pixelsPerUnit;
+                    Check(height <= body.rectTransform.rect.height + 1f,
+                        $"English opening copy fits the same body rect: {height}/{body.rectTransform.rect.height}.");
+                    return new { phase, folder, frames = Time.frameCount - started, passed = checks.Count, checks };
+                }
+                await Tap(Key.G);
+                var starter = await SearchReady();
+                await CheckYardCart(starter, "StarterYard");
+                await ReturnEmpty(starter);
+                Check(state.AtHome && state.Balance == 145 && state.Bag.Width == 10,
+                    "Existing cart returns home without an admission charge.");
+                return new { phase, folder, frames = Time.frameCount - started, passed = checks.Count, checks };
+            }
             if (yardsOnly)
             {
                 var home = await Settlement("Home");
@@ -477,5 +514,19 @@ public static class CheckGP050Yards
 {
     public static object PrepareRoute() => CheckGP050Cart.PrepareYards();
     public static Task<object> RunRoute() => CheckGP050Cart.RunYards();
+    public static void Restore() => CheckGP050Cart.Restore();
+}
+
+public static class CheckGP060Cart
+{
+    public static object PrepareRoute() => CheckGP050Cart.PrepareStarter();
+    public static Task<object> RunRoute() => CheckGP050Cart.RunStarter();
+    public static void Restore() => CheckGP050Cart.Restore();
+}
+
+public static class CheckGP060HomeEnglish
+{
+    public static object PrepareRoute() => CheckGP050Cart.PrepareStarterEnglish();
+    public static Task<object> RunRoute() => CheckGP050Cart.RunStarterEnglish();
     public static void Restore() => CheckGP050Cart.Restore();
 }

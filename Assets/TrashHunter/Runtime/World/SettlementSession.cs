@@ -312,13 +312,18 @@ namespace TrashHunter
                 CycleCarrier();
             else if (AtTrader && keyboard.eKey.wasPressedThisFrame)
                 Travel(RunLocation.Home);
-            else if (!AtTrader && keyboard.tKey.wasPressedThisFrame)
+            else if (!AtTrader && state.HasBag && keyboard.tKey.wasPressedThisFrame)
                 Travel(RunLocation.Trader);
             else if (!AtTrader && keyboard.eKey.wasPressedThisFrame)
-                scenes.Depart();
+            {
+                if (state.BeforeFirstDeparture) scenes.DepartStarter();
+                else scenes.Depart();
+            }
+            else if (!AtTrader && keyboard.gKey.wasPressedThisFrame)
+                scenes.DepartStarter();
             else if (!AtTrader && keyboard.vKey.wasPressedThisFrame && state.CanVisitSecondYard)
                 scenes.Depart(secondYard: true);
-            else if (!AtTrader && keyboard.nKey.wasPressedThisFrame)
+            else if (!AtTrader && !state.BeforeFirstDeparture && keyboard.nKey.wasPressedThisFrame)
             {
                 if (state.HasResidentialAccess)
                     scenes.DepartResidential();
@@ -1130,6 +1135,12 @@ namespace TrashHunter
 
             var details = count == 0 ? strings.Get("home.empty") : rows.ToString().TrimEnd();
             var keys = strings.Get(AtTrader ? "trader.actions" : "home.actions");
+            if (!AtTrader && state.BeforeFirstDeparture)
+            {
+                view.Show(Title, BalanceLabel(), strings.Get("intro.monologue") + "\n\n" + strings.Get("intro.findFood"),
+                    strings.Get("intro.firstDeparture"), error ?? state.Error, error != null || state.Error != null, homeStock: true);
+                return;
+            }
             if (AtTrader && !state.HasBackpack)
                 keys = $"{strings.Get("backpack.open")}     {keys}";
             if (AtTrader && !state.HasCart)
@@ -1142,7 +1153,7 @@ namespace TrashHunter
                     directions.Add(strings.Get("story.yardKey"));
                 directions.Add(state.HasResidentialAccess ? strings.Get("yard.residentialKey") :
                     string.Format(strings.Get("yard.accessKey"), GameState.ResidentialAccessPrice));
-                keys = $"{string.Join("     ", directions)}\n{keys}";
+                keys = $"{string.Join("     ", directions)}\n{strings.Get("intro.starterKey")}   {keys}";
                 if (state.HasBackpack || state.HasCart)
                     keys = $"{string.Format(strings.Get("cart.select"), strings.Get(CarrierName(state.SelectedCarrier)))}\n{keys}";
             }
@@ -1169,6 +1180,8 @@ namespace TrashHunter
                 keys = $"{strings.Get(SelectedFuel != null ? SelectedFuel + ".equip" : SelectedExtinguisher ? "foam.equip" : "paint.equip")}     {keys}";
 
             error ??= state.Error;
+            var introGoal = state.IntroductionGoal();
+            if (introGoal != null) details += "\n" + strings.Get(introGoal);
             view.Show(Title, BalanceLabel(), details, keys,
                 error ?? receipt ?? EventLeadLabel(), error != null, homeStock: workbench != null || counter != null);
         }

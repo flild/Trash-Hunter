@@ -14,6 +14,7 @@ namespace TrashHunter
         private static readonly ProfilerMarker CommitDepartureMarker = new("TrashHunter.CommitDeparture");
         private const string SecondYardPath = "Assets/TrashHunter/Scenes/SecondYard.unity";
         private const string ResidentialYardPath = "Assets/TrashHunter/Scenes/ResidentialYard.unity";
+        private const string StarterYardPath = "Assets/TrashHunter/Scenes/StarterYard.unity";
 
         private readonly Dictionary<RunLocation, string> paths = new()
         {
@@ -58,6 +59,8 @@ namespace TrashHunter
             var start = Time.realtimeSinceStartupAsDouble;
             state.LoadSlot();
             SlotReadMs = Elapsed(start);
+            if (state.SlotLoaded && !state.HasRun)
+                state.StartNewRun();
             if (scene.path == PathFor(state.Location, state.Yard) &&
                 TryGetScope(scene, state.Location, out var scope))
                 Activate(scope);
@@ -90,6 +93,7 @@ namespace TrashHunter
             DepartTo(secondYard ? SearchYard.Workshop : SearchYard.Service);
 
         internal void DepartResidential() => DepartTo(SearchYard.Residential);
+        internal void DepartStarter() => DepartTo(SearchYard.Starter);
 
         private void DepartTo(SearchYard yard)
         {
@@ -99,17 +103,20 @@ namespace TrashHunter
 
         internal bool RetrySlot()
         {
-            if (!state.LoadSlot() || PathFor(state.Location, state.Yard) == active.gameObject.scene.path)
+            if (!OpenRun() || PathFor(state.Location, state.Yard) == active.gameObject.scene.path)
                 return true;
 
             BeginMove(state.Location);
             return false;
         }
 
+        private bool OpenRun() => state.LoadSlot() && (state.HasRun || state.StartNewRun());
+
         private string PathFor(RunLocation location, SearchYard yard) => location == RunLocation.Search ? yard switch
         {
             SearchYard.Workshop => SecondYardPath,
             SearchYard.Residential => ResidentialYardPath,
+            SearchYard.Starter => StarterYardPath,
             _ => paths[location]
         } : paths[location];
 

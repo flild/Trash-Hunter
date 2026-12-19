@@ -17,6 +17,7 @@ namespace TrashHunter
         [SerializeField] private Transform exit;
         [SerializeField] private SearchItem[] items = Array.Empty<SearchItem>();
         [SerializeField] private Collider starterBag;
+        [SerializeField] private Collider starterFood;
         [SerializeField] private GameObject radioInspectionPrefab;
         [SerializeField] private float rimReach = 1.15f;
         [SerializeField] private float itemReach = 3f;
@@ -140,7 +141,7 @@ namespace TrashHunter
 
         private void Open()
         {
-            if (!state.HasRun && (!state.SlotLoaded || !state.StartNewRun(Pile(), entryPose)))
+            if (!state.HasRun)
             {
                 ShowLoadError();
                 return;
@@ -160,6 +161,7 @@ namespace TrashHunter
             {
                 SearchYard.Workshop => strings.Get("story.yard"),
                 SearchYard.Residential => strings.Get("yard.residential"),
+                SearchYard.Starter => strings.Get("yard.starter"),
                 _ => string.Format(strings.Get("continue.expedition"), state.Expedition)
             };
             ShowOverlay(strings.Get("continue.title"), summary, EventLabel,
@@ -174,11 +176,13 @@ namespace TrashHunter
 
         private void ApplySnapshot()
         {
-            if (state.Snapshot.pileGeneratorVersion >= SearchPile.ProfileVersion)
+            if (state.Yard != SearchYard.Starter && state.Snapshot.pileGeneratorVersion >= SearchPile.ProfileVersion)
                 PileSupport.Install(containerFloor, state.Snapshot.hasParcel, state.Snapshot.pileSeed);
             held = null;
             localGrip = null;
             starterBag.gameObject.SetActive(!state.HasBag);
+            if (starterFood != null)
+                starterFood.gameObject.SetActive(!state.Snapshot.starterMealTaken);
             foreach (var item in items)
             {
                 item.Restore(state);
@@ -409,14 +413,22 @@ namespace TrashHunter
                 exitBlockedUntil = Time.unscaledTime + 3f;
             }
 
+            var hit = AimHit();
+            var foodAimed = held == null && !pushing && starterFood != null && hit.collider == starterFood && state.CanEatStarterFood;
+            if (foodAimed && actionPressed)
+            {
+                CaptureWorld();
+                if (state.EatStarterFood()) starterFood.gameObject.SetActive(false);
+                UpdateError();
+                return;
+            }
             var atRim = Near(inContainer ? inside : outside, rimReach);
             if (atRim && actionPressed && !pushing)
             {
                 inContainer = !inContainer;
                 player.Place(inContainer ? inside : outside);
+                hit = AimHit();
             }
-
-            var hit = AimHit();
             var target = !pushing && held == null && hit.collider != null ? hit.collider.GetComponent<SearchItem>() : null;
             var fuseBox = !pushing && held == null && target == null && hit.collider != null
                 ? hit.collider.GetComponentInParent<WorkshopFuseBox>() : null;
@@ -468,6 +480,7 @@ namespace TrashHunter
 
             aimedItem = held == null ? target : null;
             var action = aimedItem != null ? AimLabel(aimedItem, emptyPackage) : string.Empty;
+            if (foodAimed) action = strings.Get("intro.eatFood");
             var television = aimedItem?.GetComponent<VintageCRTDisplay>();
             if (television != null && keyboard?.rKey.wasPressedThisFrame == true)
                 television.Toggle();
@@ -581,6 +594,12 @@ namespace TrashHunter
 
         private void BeginInspection()
         {
+            if (state.IntroductionActive && held.Id == "radio-b" && !state.Snapshot.introRadioInspected)
+            {
+                CaptureWorld();
+                state.InspectIntroRadio();
+                UpdateError();
+            }
             if (state.Quests.HasInspectionStep(state.HeldItemId))
             {
                 CaptureWorld();

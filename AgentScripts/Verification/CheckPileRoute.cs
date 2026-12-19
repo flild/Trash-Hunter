@@ -54,6 +54,14 @@ public static class CheckGP010Training
     public static void Restore() => CheckPileRoute.Restore();
 }
 
+public static class CheckGP060Intro
+{
+    public static object PrepareRoute() => CheckPileRoute.Prepare(null);
+    public static Task<object> RunRoute() => CheckPileRoute.Run("route", true);
+    public static Task<object> RunResume() => CheckPileRoute.Run("resume", true);
+    public static void Restore() => CheckPileRoute.Restore();
+}
+
 public static class CheckGP020Workshop
 {
     public static object PrepareRoute() => CheckPileRoute.Prepare("SecondYard");
@@ -240,6 +248,23 @@ internal static class CheckPileRoute
                 return Report();
             }
 
+            if (training && phase == "route")
+            {
+                var shelter = await WaitSettlement("Home");
+                var initial = (GameState)Field(shelter, "state");
+                Check(initial.AtHome && initial.Expedition == 0 && initial.Balance == 0 && !initial.HasBag && File.Exists(slot),
+                    "Fresh run creates an autoslot in the shelter before the first trip");
+                Check(VisibleText("Когда-то я был миллионером") && VisibleText("Найти еду"), "Opening monologue and food goal are displayed");
+                Canvas.ForceUpdateCanvases();
+                var opening = Object.FindAnyObjectByType<SearchHud>().Expedition;
+                var body = (UnityEngine.UI.Text)Field(opening, "body");
+                var actions = (UnityEngine.UI.Text)Field(opening, "actions");
+                Check(body.preferredHeight <= body.rectTransform.rect.height + 1f && actions.preferredHeight <= actions.rectTransform.rect.height + 1f,
+                    $"Opening text fits: body {body.preferredHeight}/{body.rectTransform.rect.height}, actions {actions.preferredHeight}/{actions.rectTransform.rect.height}");
+                await Tap(Key.T);
+                Check(initial.AtHome, "Trader is unavailable before the first search");
+                await Tap(Key.E);
+            }
             var session = await SearchReady();
             var state = (GameState)Field(session, "state");
             if (training)
@@ -248,28 +273,140 @@ internal static class CheckPileRoute
                 var starter = (Collider)Field(session,"starterBag");
                 if (phase == "route")
                 {
-                    Check(!File.Exists(slot) && !state.HasBag && state.Expedition==1,"Fresh run");
+                    Check(session.gameObject.scene.name == "StarterYard" && !state.HasBag && state.Expedition == 1 &&
+                        (bool)Read(slot)["starterYard"] && (int)Read(slot)["goodsCount"] == 4 && state.TryGetPose("radio-b", out _),
+                        "First trip is the free small dumpster with broken radio and four goods");
+                    CheckStarterSamples();
                     if (Cursor.lockState != CursorLockMode.Locked) await Click(1);
                     await Tap(Key.Tab);
                     Check(!Object.FindAnyObjectByType<SearchHud>().Bag.gameObject.activeSelf, "Bag gated");
+                    hero.Place((Transform)Field(session,"exit"));
+                    await Tap(Key.E);
+                    Check(state.Location == RunLocation.Search && Field(session, "mode").ToString() == "Search", "Exit gated before bag pickup");
+                    hero.Place((Transform)Field(session,"outside"));
+                    await Frames();
                     await AimAt(hero,starter.bounds.center);
                     await Tap(Key.E);
                     Check(state.HasBag && !starter.gameObject.activeSelf && File.Exists(slot),
-                        "Starter bag creates the save"+(state.HasBag?"":DescribeAimFailure(hero,starter)));
-                    hero.Place((Transform)Field(session,"outside"));
-                }
-                else
-                {
-                    Check(state.HasBag && state.Bag.Count==0 && !starter.gameObject.activeSelf,"Restored empty bag");
-                    await Tap(Key.Enter);
+                        "Starter bag has been equipped and saved"+(state.HasBag?"":DescribeAimFailure(hero,starter)));
                     hero.Place((Transform)Field(session,"outside"));
                     await Frames();
                     await Tap(Key.E);
-                    Check(hero.transform.position.z>.5f,"Entered after pickup");
+                    await EatFood();
+                    Check((bool)Read(slot)["introFoodFound"] && VisibleText("Осмотреть сломанное радио"), "Eating advances the introductory goal");
+                    await GoHome();
+                    Check(state.AtHome && state.Home.Count == 0 && state.Balance == 0, "Empty return is permitted without a sale");
+                    await Tap(Key.G);
+                    session = await SearchReady();
+                    hero = (SearchPlayer)Field(session,"player");
+                    Check(session.gameObject.scene.name == "StarterYard" && state.Expedition == 2 && state.HasBag &&
+                        state.Balance == 0 && state.TryGetPose("radio-b", out _) && !(bool)Read(slot)["starterMealTaken"],
+                        "Repeat recovery trip is free, retains bag and has a fresh meal and broken radio");
+                    if (Cursor.lockState != CursorLockMode.Locked) await Click(1);
+                    hero.Place((Transform)Field(session,"outside"));
+                    await Frames();
+                    await Tap(Key.E);
+                    await EatFood();
+                    var radio = ((SearchItem[])Field(session,"items")).Single(item => item.Id == "radio-b");
+                    await AimCollider(radio.GetComponent<Collider>());
+                    InputSystem.QueueStateEvent(mouse, new MouseState { buttons = 1 });
+                    await Frames();
+                    Check(state.HeldItemId == "radio-b", "Grab broken radio");
+                    await Tap(Key.Q);
+                    Check((bool)Read(slot)["introRadioInspected"] && VisibleText("Ручки настройки нет"), "Separate inspection reveals the defect and is saved");
+                    await Tap(Key.Tab);
+                    InputSystem.QueueStateEvent(mouse, new MouseState());
+                    await Frames();
+                    var grid = (RectTransform)Object.FindAnyObjectByType<SearchHud>().Bag.transform.Find("BagPanel/BagGrid");
+                    Canvas.ForceUpdateCanvases();
+                    await Click(1, RectTransformUtility.WorldToScreenPoint(null, grid.TransformPoint(new Vector3(BagView.CellSize * .5f, -BagView.CellSize * .5f))));
+                    Check(state.Bag.TryGetPlacement("radio-b", out _), "Radio packed using the existing grid");
+                    await Tap(Key.Tab);
+                    Check(VisibleText("Отнести радио домой"), "Goal changes after packing");
+                    hero.Place((Transform)Field(session,"exit"));
+                    await Frames();
+                    await AimAt(hero, new Vector3(0, .8f, 1.3f));
                 }
-                await AimAt(hero,new Vector3(.32f,.66f,3.1f));
-                await Frames(15);
+                else
+                {
+                    Check(session.gameObject.scene.name == "StarterYard" && state.Expedition == 2 && state.HasBag &&
+                        state.Bag.TryGetPlacement("radio-b", out _) && !starter.gameObject.activeSelf &&
+                        (bool)Read(slot)["introFoodFound"] && (bool)Read(slot)["introRadioInspected"] &&
+                        (bool)Read(slot)["starterMealTaken"] && !((Collider)Field(session,"starterFood")).gameObject.activeSelf,
+                        "Cold resume restores the meal, inspected radio, bag and second trip");
+                    await Tap(Key.Enter);
+                    await GoHome();
+                    Check(state.Home.Count == 1 && state.Home[0].key == "radio-b", "Returned with exactly the radio");
+                    await Tap(Key.T);
+                    var trader = await WaitSettlement("Trader");
+                    await Tap(Key.Enter);
+                    var offer = (SaleOffer)Field(trader,"offer");
+                    Check(offer.Item.key == "radio-b" && offer.Price > 0, "Trader quotes a positive price for broken radio");
+                    await Tap(Key.Enter);
+                    Check(state.Balance == offer.Price && state.Home.Count == 0 && (bool)Read(slot)["hasSold"], "First sale pays exactly the quoted amount");
+                    await Tap(Key.E);
+                    await WaitSettlement("Home");
+                    Check(!VisibleText("Когда-то я был миллионером"), "Returning home after the first sale does not replay the intro");
+                    await Tap(Key.E);
+                    session = await SearchReady();
+                    Check(session.gameObject.scene.name == "ContainerSearch" && state.TryGetPose("home-tag", out _), "Ordinary yard now supplies the required story clue");
+                }
                 return Report();
+
+                void CheckStarterSamples()
+                {
+                    var pile = Field(session, "pile");
+                    var current = Field(state, "current");
+                    var generate = pile.GetType().GetMethod("Generate", Members);
+                    var slotBefore = File.ReadAllText(slot);
+                    for (int seed = -32; seed < 32; seed++)
+                    {
+                        foreach (var sold in new[] { false, true })
+                        {
+                            var sample = JsonUtility.FromJson(JsonUtility.ToJson(current), current.GetType());
+                            sample.GetType().GetField("pileSeed").SetValue(sample, seed);
+                            sample.GetType().GetField("hasSold").SetValue(sample, sold);
+                            var rows = ((Array)generate.Invoke(pile, new[] { sample, null, null, null, (object)-1 })).Cast<object>().ToArray();
+                            var ids = rows.Select(row => (string)Field(row,"key")).ToArray();
+                            if (ids.Length != 4 || ids.Distinct().Count() != 4 || ids.Contains("radio-b") == sold)
+                                throw new InvalidOperationException($"Invalid starter pile for seed {seed}, sold={sold}: {string.Join(",", ids)}");
+                            var repeated = ((Array)generate.Invoke(pile, new[] { sample, null, null, null, (object)-1 })).Cast<object>();
+                            if (!rows.Select(row => JsonUtility.ToJson(row)).SequenceEqual(repeated.Select(row => JsonUtility.ToJson(row))))
+                                throw new InvalidOperationException($"Starter pile rerolled for seed {seed}, sold={sold}");
+                        }
+                    }
+                    Check(slotBefore == File.ReadAllText(slot), "128 starter piles and their repetitions have four distinct goods, expected radio and identical placement; real slot unchanged");
+                }
+
+                async Task AimCollider(Collider collider)
+                {
+                    var aim = FindAim(hero.ViewCamera.transform.position, collider);
+                    Check(aim.HasValue, "Reachable " + collider.name + (aim.HasValue ? "" : DescribeAimFailure(hero, collider)));
+                    await AimAt(hero, aim.Value);
+                    var camera = hero.ViewCamera.transform;
+                    Check(Physics.Raycast(camera.position, camera.forward, out var hit, 3f, Physics.DefaultRaycastLayers,
+                        QueryTriggerInteraction.Ignore) && hit.collider == collider, "Raycast hits " + collider.name);
+                }
+
+                async Task EatFood()
+                {
+                    var food = (Collider)Field(session,"starterFood");
+                    await AimCollider(food);
+                    Check(VisibleText("Съесть найденные сухари"), "Food action is visible");
+                    await Tap(Key.E);
+                    Check(!food.gameObject.activeSelf && (bool)Read(slot)["starterMealTaken"],
+                        $"Meal taken once and saved (visible={food.gameObject.activeSelf}, error={state.Error}, mode={Field(session, "mode")})" +
+                        (food.gameObject.activeSelf ? DescribeAimFailure(hero, food) : ""));
+                }
+
+                async Task GoHome()
+                {
+                    hero.Place((Transform)Field(session,"exit"));
+                    await Frames();
+                    await Tap(Key.E);
+                    await Tap(Key.Enter);
+                    await WaitSettlement("Home");
+                }
             }
             var player = Object.FindAnyObjectByType<SearchPlayer>();
             var items = ((SearchItem[])Field(session,"items")).ToDictionary(i=>i.Id);
