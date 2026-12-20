@@ -5,7 +5,7 @@ using UnityEngine;
 
 namespace TrashHunter
 {
-    internal enum BenchCheck { None, Working, LampHinge, Specialist, RadioDial }
+    internal enum BenchCheck { None, Working, LampHinge, Specialist, RadioDial, LampPower }
 
     internal sealed class LootCatalog
     {
@@ -25,6 +25,8 @@ namespace TrashHunter
             public int heavyDirtDiscount;
             public BenchCheck benchCheck;
             public string repairPart;
+            public string salvagePart;
+            public int scrapValue;
             public int specialistFee;
             public int specialistSaleValue;
             public string specialistCondition;
@@ -67,6 +69,8 @@ namespace TrashHunter
                     throw new InvalidOperationException($"Invalid default brand on loot '{id}'.");
                 if (specialistSaleValue < 0 || specialistSaleValue > ReferenceValue)
                     throw new InvalidOperationException($"Invalid specialist sale value on loot '{id}'.");
+                if (scrapValue < 0 || scrapValue > ReferenceValue || (scrapValue > 0) != !string.IsNullOrEmpty(salvagePart))
+                    throw new InvalidOperationException($"Invalid salvage data on loot '{id}'.");
             }
 
             public bool AcceptsBrand(string assignedBrandId) => model.AcceptsBrand(assignedBrandId) &&
@@ -222,6 +226,10 @@ namespace TrashHunter
             foreach (var id in InitialPackages.Keys)
                 if (!SecondYardKeys.Contains(id))
                     throw new InvalidOperationException($"Invalid package content in LootCatalog: '{id}'.");
+            foreach (var item in entries.Values)
+                if (!string.IsNullOrEmpty(item.salvagePart) &&
+                    (!entries.ContainsKey(item.salvagePart) || !IsWorkbenchPart(item.salvagePart)))
+                    throw new InvalidOperationException($"Invalid salvage part on loot '{item.id}'.");
         }
 
         public static LootCatalog Load() => Parse(Resources.Load<TextAsset>("LootCatalog")?.text);
@@ -245,6 +253,7 @@ namespace TrashHunter
             !string.IsNullOrEmpty(id) && entries.TryGetValue(id, out var item) ? item.DefaultBrandId : null;
 
         internal static bool IsRadioDial(string id) => id is "dial-a" or "dial-b";
+        internal static bool IsWorkbenchPart(string id) => IsRadioDial(id) || id is "strip-a" or "strip-b" or "plug-a" or "plug-b";
 
         public bool TryGetDefinition(string id, out LootDefinition definition)
         {

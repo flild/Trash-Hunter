@@ -76,6 +76,17 @@ namespace TrashHunter
 
         internal void SetFeedback(SearchFeedback effects) => feedback = effects;
 
+        internal static SearchItem CreatePowerFault(SearchItem source)
+        {
+            var item = Instantiate(source, source.transform.parent, false);
+            item.gameObject.SetActive(false);
+            item.name = "Folding lamp, open power contact";
+            item.itemId = "lamp-power-open";
+            item.bagLabel = source.bagLabel;
+            item.CacheLayout();
+            return item;
+        }
+
         internal static SearchItem CreateSupply(string id, SearchItem tin, Transform parent)
         {
             var view = new GameObject(id);

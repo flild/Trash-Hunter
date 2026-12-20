@@ -12,7 +12,7 @@ namespace TrashHunter
         public const int ProfileVersion = 41;
         public const int SurvivalVersion = 44;
         public const int FoodRiskVersion = 45;
-        public const int GeneratorVersion = FoodRiskVersion;
+        public const int GeneratorVersion = 46;
         private static readonly string[] StarterGoods =
         {
             "radio-b", "plug-a", "plug-b", "fuse-a", "fuse-b", "dial-a", "dial-b", "bell-a", "bell-b", "tin-b"

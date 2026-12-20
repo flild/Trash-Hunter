@@ -31,6 +31,13 @@ public static class CheckItemTest
     public static void Restore() => CheckPileRoute.Restore();
 }
 
+public static class CheckGP140ItemTest
+{
+    public static object PrepareRoute() => CheckItemTest.PrepareRoute();
+    public static Task<object> RunRoute() => CheckPileRoute.Run("route", itemTest: true, powerLampOnly: true);
+    public static void Restore() => CheckItemTest.Restore();
+}
+
 public static class CheckGP010Yard
 {
     public static object PrepareRoute() => CheckPileRoute.Prepare("ContainerSearch");
@@ -397,7 +404,7 @@ internal static class CheckPileRoute
 
     public static async Task<object> Run(string phase, bool training = false, bool physical = false, bool english = false,
         bool shoeBox = false, bool fuseBox = false, bool cameraPan = false, bool itemTest = false,
-        bool residential = false, bool legacyWorkshop = false, int eventKind = 0, bool leadOnly = false, bool survival = false, bool yardProbe = false, bool health = false, bool healthEnglish = false, bool shop = false, bool shopEnglish = false, bool debt = false, bool debtEnglish = false, bool homeRoom = false, bool homeRoomEnglish = false, bool homePaintOnly = false, bool appliances = false, bool appliancesEnglish = false, bool placement = false)
+        bool residential = false, bool legacyWorkshop = false, int eventKind = 0, bool leadOnly = false, bool survival = false, bool yardProbe = false, bool health = false, bool healthEnglish = false, bool shop = false, bool shopEnglish = false, bool debt = false, bool debtEnglish = false, bool homeRoom = false, bool homeRoomEnglish = false, bool homePaintOnly = false, bool appliances = false, bool appliancesEnglish = false, bool placement = false, bool powerLampOnly = false)
     {
         var folder = Environment.GetEnvironmentVariable(SaveDir);
         if (!Application.isPlaying || folder == null || !folder.StartsWith(Path.GetFullPath("Logs/ItemRoutes/GP010-"), StringComparison.OrdinalIgnoreCase))
@@ -2148,6 +2155,35 @@ internal static class CheckPileRoute
                 await Frames(45);
                 Check(ids.SetEquals(items.Keys) && items.Values.All(item => item.gameObject.activeInHierarchy),
                     $"All {ids.Count} items active");
+                if (powerLampOnly)
+                {
+                    var lamp = items["lamp-power-open"];
+                    var collider = (Collider)typeof(SearchItem).GetProperty("Shape", Members).GetValue(lamp);
+                    var origin = new Vector3(collider.bounds.center.x, 1.55f, collider.bounds.center.z - 1.35f);
+                    var point = FindAim(origin, collider);
+                    Check(collider.bounds.min.y >= .76f && point.HasValue,
+                        "The power-fault SV-04 is supported on the table and reachable from the aisle" + DescribeAimFailure(player, collider));
+                    var marker = new GameObject("GP-140 ItemTest aim");
+                    marker.transform.position = new Vector3(origin.x, 0f, origin.z);
+                    marker.transform.rotation = Quaternion.LookRotation(Vector3.forward);
+                    player.Place(marker.transform);
+                    Object.Destroy(marker);
+                    await Frames();
+                    if (Cursor.lockState != CursorLockMode.Locked) await Click(1);
+                    var actualAim = FindAim(player.ViewCamera.transform.position, collider);
+                    Check(actualAim.HasValue, "The teleported player's current camera can reach the lamp" + DescribeAimFailure(player, collider));
+                    await AimAt(player, actualAim.Value);
+                    var hit = (RaycastHit)session.GetType().GetMethod("AimHit", Members).Invoke(session, null);
+                    Check(hit.collider == collider, "The crosshair hits the variant before pickup" + DescribeAimFailure(player, collider));
+                    InputSystem.QueueStateEvent(mouse, new MouseState { buttons = 1 });
+                    await Frames();
+                    Check(state.HeldItemId == "lamp-power-open", "The new lamp can actually be picked up as its own item key");
+                    InputSystem.QueueStateEvent(mouse, new MouseState());
+                    await Frames();
+                    Check(Field(state, "slot") == null && File.ReadAllBytes(slot).SequenceEqual(File.ReadAllBytes("AgentScripts/Fixtures/gp010-ContainerSearch.json")),
+                        "GP-140 ItemTest uses no user save");
+                    return Report();
+                }
                 foreach (var item in items.Values)
                 {
                     var shape = (Collider)typeof(SearchItem).GetProperty("Shape", Members).GetValue(item);

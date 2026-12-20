@@ -30,7 +30,7 @@ namespace TrashHunter
         public int RepairPrice(HomeItem item)
         {
             if (state.Location != RunLocation.Trader || !state.Quests.HasContact(RepairerContact) ||
-                !state.TryGetHomeItem(item, out var stored) || stored.IsRepaired)
+                !state.TryGetHomeItem(item, out var stored) || stored.IsRepaired || stored.IsScrapped)
                 return 0;
 
             return catalog[stored.key].specialistFee;

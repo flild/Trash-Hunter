@@ -155,13 +155,14 @@ namespace TrashHunter
     internal enum TraderLesson { None = 0, Selling = 1, Carrying = 2 }
 
     [Flags]
-    internal enum HomeWork { None = 0, Dirty = 1, Diagnosed = 2, Repaired = 4 }
+    internal enum HomeWork { None = 0, Dirty = 1, Diagnosed = 2, Repaired = 4, Scrapped = 8 }
 
     [Serializable]
     public struct HomeItem : IEquatable<HomeItem>
     {
         public int expedition;
         public string key;
+        [SerializeField] internal string partSource;
         [SerializeField] internal string brandId;
         [SerializeField] internal HomeWork work;
         [SerializeField] internal DirtLevel dirt;
@@ -178,6 +179,7 @@ namespace TrashHunter
         internal bool IsDirty => Dirt != DirtLevel.Clean;
         internal bool IsDiagnosed => (work & HomeWork.Diagnosed) != 0;
         internal bool IsRepaired => (work & HomeWork.Repaired) != 0;
+        internal bool IsScrapped => (work & HomeWork.Scrapped) != 0;
 
         internal HomeItem Washed()
         {
@@ -187,9 +189,10 @@ namespace TrashHunter
             return clean;
         }
 
-        public bool Equals(HomeItem other) => expedition == other.expedition && key == other.key;
+        public bool Equals(HomeItem other) => expedition == other.expedition && key == other.key &&
+            (partSource ?? string.Empty) == (other.partSource ?? string.Empty);
         public override bool Equals(object other) => other is HomeItem item && Equals(item);
-        public override int GetHashCode() => HashCode.Combine(expedition, key);
+        public override int GetHashCode() => HashCode.Combine(expedition, key, partSource ?? string.Empty);
     }
 
     public readonly struct SaleOffer
@@ -223,8 +226,8 @@ namespace TrashHunter
                 }
             }
 
-            Price = Mathf.Max(0, baseValue - conditionDiscount - entry.DirtDiscount(item.Dirt));
-            Condition = condition;
+            Price = item.IsScrapped ? entry.scrapValue : Mathf.Max(0, baseValue - conditionDiscount - entry.DirtDiscount(item.Dirt));
+            Condition = item.IsScrapped ? "Корпус на лом." : condition;
         }
     }
 

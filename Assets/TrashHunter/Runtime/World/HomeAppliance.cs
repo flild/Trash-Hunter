@@ -11,6 +11,7 @@ namespace TrashHunter
         internal const string Lamp = "desk-lamp-a";
         internal const string Fan = "desk-fan-a";
         internal const string Clock = "alarm-clock-a";
+        internal const string FoldingLamp = "lamp-power-open";
 
         [SerializeField] private string key;
         [SerializeField] private GameObject prefab;
@@ -18,6 +19,7 @@ namespace TrashHunter
         private HomeItem? current;
         private bool powered;
         private DeskLamp lamp;
+        private Light foldingLampLight;
         private Transform blades;
         private MeshRenderer hub;
         private GameObject liquid;
@@ -50,15 +52,16 @@ namespace TrashHunter
             }
         }
         internal bool HasLiquid => current?.HasLiquid == true;
-        internal static bool Supports(string item) => item is Kettle or Mug or Lamp or Fan or Clock;
-        internal static bool Working(HomeItem item) => item.key is Mug or Lamp || item.IsRepaired;
+        internal static bool IsFoldingLamp(string item) => item is FoldingLamp or "lamp-intact" or "lamp-cracked" or "lamp-a";
+        internal static bool Supports(string item) => item is Kettle or Mug or Lamp or Fan or Clock || IsFoldingLamp(item);
+        internal static bool Working(HomeItem item) => !item.IsScrapped && (item.key is Mug or Lamp or "lamp-intact" || item.IsRepaired);
         internal static bool Valid(HomeItem item) =>
             (Supports(item.key) || (!item.installed || item.placed) && item.use == ApplianceUse.Idle) &&
             (item.use == ApplianceUse.Idle || Working(item) && (item.key switch
             {
                 Kettle => item.use is ApplianceUse.Water or ApplianceUse.Tea,
                 Mug => item.use == ApplianceUse.Tea,
-                Lamp or Clock => item.installed && item.use == ApplianceUse.On,
+                Lamp or FoldingLamp or "lamp-intact" or "lamp-cracked" or "lamp-a" or Clock => item.installed && item.use == ApplianceUse.On,
                 Fan => item.installed && item.use is ApplianceUse.Low or ApplianceUse.High,
                 _ => false
             }));
@@ -88,7 +91,9 @@ namespace TrashHunter
                 }),
                 Mug => strings.Get(item.HasLiquid ? "appliance.drink" : "appliance.pour"),
                 Lamp or Fan when !powered => strings.Get("appliance.noPower"),
+                _ when IsFoldingLamp(key) && !powered => strings.Get("appliance.noPower"),
                 Lamp => strings.Get(item.use == ApplianceUse.On ? "deskLamp.off" : "deskLamp.on"),
+                _ when IsFoldingLamp(key) => strings.Get(item.use == ApplianceUse.On ? "deskLamp.off" : "deskLamp.on"),
                 Fan => strings.Get(item.use switch
                 {
                     ApplianceUse.Idle => "appliance.fanStart",
@@ -114,9 +119,10 @@ namespace TrashHunter
             if (model == null) CreateModel();
             model.SetActive(true);
             var stored = item.Value;
-            LootVisualState.Show(model, stored.Dirt, stored.IsRepaired);
+            LootVisualState.Show(model, stored.Dirt, stored.IsRepaired && stored.key != FoldingLamp);
             ItemBrandMount.Show(model, stored.brandId, stored.Dirt, catalog[stored.key].brandMarkingUnreadable);
             if (lamp != null) lamp.SetLight(powered && stored.use == ApplianceUse.On);
+            if (foldingLampLight != null) foldingLampLight.enabled = powered && stored.use == ApplianceUse.On;
             if (liquid != null) liquid.SetActive(stored.HasLiquid);
             if (hourHand != null)
             {
@@ -146,7 +152,7 @@ namespace TrashHunter
             if (sourceSize != Vector3.zero)
             {
                 model.transform.localScale = sourceScale;
-                collider ??= model.AddComponent<BoxCollider>();
+                if (collider == null) collider = model.AddComponent<BoxCollider>();
                 collider.center = sourceCenter;
                 collider.size = sourceSize;
                 foreach (var other in model.GetComponentsInChildren<Collider>(true)) other.enabled = other == collider;
@@ -170,6 +176,8 @@ namespace TrashHunter
                 model.transform.localPosition = new Vector3(-center.x, size.y * .5f - center.y + .001f, -center.z);
             }
             lamp = model.GetComponentInChildren<DeskLamp>();
+            if (IsFoldingLamp(key))
+                ConfigureFoldingLamp();
             if (key == Fan)
             {
                 blades = FindPart("CR_Blades").transform;
@@ -177,6 +185,22 @@ namespace TrashHunter
             }
             if (key == Mug) CreateLiquid();
             if (key == Clock) CreateClockHands();
+        }
+
+        private void ConfigureFoldingLamp()
+        {
+            var diffuser = model.GetComponentsInChildren<Renderer>(true).First(renderer =>
+                renderer.name.StartsWith("Ribbed_Diffuser", StringComparison.Ordinal));
+            var lightObject = new GameObject("SV-04 warm light");
+            lightObject.transform.SetParent(model.transform, false);
+            lightObject.transform.position = diffuser.bounds.center;
+            foldingLampLight = lightObject.AddComponent<Light>();
+            foldingLampLight.type = LightType.Point;
+            foldingLampLight.color = new Color(1f, .73f, .42f);
+            foldingLampLight.intensity = 3f;
+            foldingLampLight.range = 4f;
+            foldingLampLight.shadows = LightShadows.None;
+            foldingLampLight.enabled = false;
         }
 
         private MeshRenderer FindPart(string name) => model.GetComponentsInChildren<MeshRenderer>(true).Single(mesh => mesh.name == name);

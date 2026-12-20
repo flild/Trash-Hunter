@@ -89,7 +89,11 @@ namespace TrashHunter
             if (!HasSearchSetup)
                 return;
 
-            if (gameObject.scene.name == "ItemTest") AddSupplyViews(displayOnTable: true);
+            if (gameObject.scene.name == "ItemTest")
+            {
+                AddSupplyViews(displayOnTable: true);
+                AddPowerFaultView(displayOnTable: true);
+            }
             foreach (var item in items)
             {
                 item.CacheLayout();
@@ -157,10 +161,25 @@ namespace TrashHunter
                 return;
 
             if (!items.Any(item => Survival.IsSupply(item.Id))) AddSupplyViews(displayOnTable: false);
+            if (!items.Any(item => item.Id == "lamp-power-open")) AddPowerFaultView(displayOnTable: false);
             var views = items.ToDictionary(item => item.Id, StringComparer.Ordinal);
             foreach (var item in items)
                 item.Bind(catalog[item.Id], views);
             searchPrepared = true;
+        }
+
+        private void AddPowerFaultView(bool displayOnTable)
+        {
+            var lamp = SearchItem.CreatePowerFault(items.First(item => item.Id == "lamp-intact"));
+            if (displayOnTable)
+            {
+                // The 11.25 m worktop has a clear gap between the dial and plug.
+                var dial = items.First(item => item.Id == "dial-a").transform.position;
+                var plug = items.First(item => item.Id == "plug-a").transform.position;
+                var gap = (dial + plug) * .5f;
+                lamp.transform.position = new Vector3(gap.x, lamp.transform.position.y, gap.z);
+            }
+            items = items.Append(lamp).ToArray();
         }
 
         private void Open()

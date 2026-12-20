@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true)]
-    [ValidatePattern('^Check(?:ShapedWaist|ShapedBackpack|ShapedCatalog|ItemTest|ITM\d{3,}(?:[A-Z][A-Za-z]*)?|GP010(?:Yard|Workshop|Training)|GP020(?:Workshop|English)|GP030(?:Residential|Workshop)|GP040(?:Move|Workshop|PickedOver|Lead)|GP050(?:Cart|Yards|Cargo)|GP060(?:Intro|Cart|HomeEnglish)|GP070(?:Survival|Yards)|GP080Health(?:English)?|GP090Shop(?:English)?|GP100Debt(?:English)?|GP110(?:Home(?:English)?|Paint)|GP120Appliances(?:English)?|GP130Placement)$')]
+    [ValidatePattern('^Check(?:ShapedWaist|ShapedBackpack|ShapedCatalog|ItemTest|ITM\d{3,}(?:[A-Z][A-Za-z]*)?|GP010(?:Yard|Workshop|Training)|GP020(?:Workshop|English)|GP030(?:Residential|Workshop)|GP040(?:Move|Workshop|PickedOver|Lead)|GP050(?:Cart|Yards|Cargo)|GP060(?:Intro|Cart|HomeEnglish)|GP070(?:Survival|Yards)|GP080Health(?:English)?|GP090Shop(?:English)?|GP100Debt(?:English)?|GP110(?:Home(?:English)?|Paint)|GP120Appliances(?:English)?|GP130Placement|GP140(?:Workbench|ItemTest)|GP150(?:Salvage|Search))$')]
     [string] $Check,
 
     [ValidateSet('route', 'resume')]
@@ -18,6 +18,7 @@ $consoleAtStart = $null
 $scriptOriginalAutoTick = $null
 $scriptOriginalAutoTickInterval = 16
 $script:startedByRunner = $false
+$script:inputCaptured = $false
 $preparedByRunner = $false
 $cleanupErrors = @()
 $outputDirectory = Join-Path $projectPath ('Logs\ItemRoutes\' + $Check + '-' + [Guid]::NewGuid().ToString('N'))
@@ -50,7 +51,7 @@ function Invoke-Pipeline {
 
 function Invoke-Entry {
     param([Parameter(Mandatory = $true)][string] $Entry, [int] $Timeout = 30)
-    $file = if ($Check -eq 'CheckGP050Cargo') { 'CheckGP050Cargo' } elseif ($Check.StartsWith('CheckGP050') -or $Check -in 'CheckGP060Cart','CheckGP060HomeEnglish') { 'CheckGP050Cart' } elseif ($Check.StartsWith('CheckShaped')) { 'CheckShapedInventory' } elseif ($Check -eq 'CheckItemTest' -or $Check.StartsWith('CheckGP') -or $Check -in 'CheckITM410','CheckITM420','CheckITM430') { 'CheckPileRoute' } else { 'CheckItemRoute' }
+    $file = if ($Check -in 'CheckGP140Workbench','CheckGP150Salvage','CheckGP150Search') { 'VerifyWorkbench' } elseif ($Check -eq 'CheckGP050Cargo') { 'CheckGP050Cargo' } elseif ($Check.StartsWith('CheckGP050') -or $Check -in 'CheckGP060Cart','CheckGP060HomeEnglish') { 'CheckGP050Cart' } elseif ($Check.StartsWith('CheckShaped')) { 'CheckShapedInventory' } elseif ($Check -eq 'CheckItemTest' -or $Check.StartsWith('CheckGP') -or $Check -in 'CheckITM410','CheckITM420','CheckITM430') { 'CheckPileRoute' } else { 'CheckItemRoute' }
     Invoke-Pipeline @('script', 'run', '--', '--file', "AgentScripts/Verification/$file.cs", '--entry', "$Check.$Entry", '--timeout', "$Timeout")
 }
 
@@ -60,20 +61,25 @@ function Wait-Editor {
 }
 
 function Stop-RunnerPlayMode {
-    if (-not $script:startedByRunner) {
-        return
+    if ($script:startedByRunner) {
+        $status = (Invoke-Pipeline @('editor', 'status') | ConvertFrom-Json)
+        if ($status.playMode -ne 'stopped') {
+            Invoke-Pipeline @('editor.playmode', 'stop') | Out-Null
+            Wait-Editor
+        }
+        $script:startedByRunner = $false
     }
-    $status = (Invoke-Pipeline @('editor', 'status') | ConvertFrom-Json)
-    if ($status.playMode -ne 'stopped') {
-        Invoke-Pipeline @('editor.playmode', 'stop') | Out-Null
-        Wait-Editor
+    if ($script:inputCaptured) {
+        Invoke-Pipeline @('script', 'run', '--', '--file', 'AgentScripts/Verification/ReadVerificationState.cs', '--entry', 'ReadVerificationState.RestoreInput') | Out-Null
+        $script:inputCaptured = $false
     }
-    $script:startedByRunner = $false
 }
 
 function Start-RunnerPlayMode {
     Invoke-Pipeline @('editor', 'set_auto_tick', '--', '--enabled', 'true', '--persist', 'false') | Out-Null
     Invoke-Pipeline @('editor.playmode', 'set_run_in_background', '--', '--enabled', 'true') | Out-Null
+    $script:inputCaptured = $true
+    Invoke-Pipeline @('script', 'run', '--', '--file', 'AgentScripts/Verification/ReadVerificationState.cs', '--entry', 'ReadVerificationState.CaptureInput') | Out-Null
     $script:startedByRunner = $true
     Invoke-Pipeline @('editor.playmode', 'start') | Out-Null
     Wait-Editor

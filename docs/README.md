@@ -10,20 +10,24 @@
 [Отчёт этапа 1](sessions/2026-12-18-shaped-inventory-1.md) · [Отчёт этапа 2](sessions/2026-12-18-shaped-inventory-2.md) · [Отчёт этапа 3](sessions/2026-12-18-shaped-inventory-3.md) · [Пересчёт вместимости](design/ECONOMY_BALANCE.md#вместимость-после-c-156).
 [Следующая задача](NEXT_SESSION.md).
 
+[Восстановление ввода в Editor после автотестов](sessions/2026-12-20-editor-input.md).
+
 Эстафета **готовых моделей** ожидает ITM-140.
 [План ITM](relay/item-models/PLAN.md) · [Передача](relay/item-models/HANDOFF.md).
 
-Эстафета **«Поиск, выживание и убежище»** завершила GP-130 — обустройство
-убежища и свободную расстановку. [Отчёт GP-130](sessions/2026-12-20-gp130-home-placement.md) ·
+Эстафета **«Поиск, выживание и убежище»** (GP-010–GP-150) закрыта 20.12.2026.
+[Итоги закрытия](sessions/2026-12-20-gameplay-relay-closure.md) · [Отчёт GP-150](sessions/2026-12-20-gp150-salvage.md) ·
+[Правила разборки](design/ART_DIRECTION.md#разборка-и-запчасти-gp-150) ·
+[Отчёт GP-140](sessions/2026-12-20-gp140-workbench.md).
+Ранее завершён GP-130 — обустройство убежища и свободная расстановка.
+[Отчёт GP-130](sessions/2026-12-20-gp130-home-placement.md) ·
 [Правила](design/ART_DIRECTION.md#обустройство-убежища-gp-130) ·
 [Отчёт GP-120](sessions/2026-12-20-gp120-appliances.md) ·
 [Правила](design/ART_DIRECTION.md#использование-находок-gp-120) · [Отчёт GP-110](sessions/2026-12-20-gp110-living-area.md) ·
 [Правила](design/ART_DIRECTION.md#жилая-зона-gp-110) · [Отчёт GP-100](sessions/2026-12-19-gp100-debt.md) ·
 [Повторная приёмка GP-100](sessions/2026-12-20-gp100-audit-fix.md) ·
 [предыдущий документальный checkpoint](sessions/2026-12-19-gp100-debt-design.md).
-[План GP](relay/gameplay/PLAN.md) ·
-[Контекст](relay/gameplay/CONTEXT.md) · [Передача](relay/gameplay/HANDOFF.md) ·
-[Учёт файлов](relay/gameplay/FILES.md) · [Отчёт о подготовке](sessions/2026-12-12-gameplay-relay.md).
+[Все этапы GP](BACKLOG.md#эстафета-развития-игры) · [Отчёт о подготовке](sessions/2026-12-12-gameplay-relay.md).
 
 [Как проверить все предметы в ItemTest](DEVELOPMENT.md#проверка-предметов-в-itemtest) ·
 [Как игра выбирает и размещает добычу во дворах](design/LOOT_GENERATION.md#как-появляются-вещи-во-дворах).

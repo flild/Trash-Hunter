@@ -76,7 +76,7 @@ namespace TrashHunter
         internal bool TryGetPresentationStep(string id, HomeItem item, out string step)
         {
             TryGetProgress(id, out step);
-            return Match(new QuestProgress { id = id, step = step }, QuestAction.Present, item.key, out _, out _);
+            return !item.IsScrapped && Match(new QuestProgress { id = id, step = step }, QuestAction.Present, item.key, out _, out _);
         }
 
         internal string ExpeditionFind(RunSnapshot next)
@@ -119,7 +119,7 @@ namespace TrashHunter
 
             var itemIndex = Array.IndexOf(state.Snapshot.home, item);
             var questIndex = Find(state.Snapshot, id);
-            if (itemIndex < 0 || questIndex < 0)
+            if (itemIndex < 0 || questIndex < 0 || state.Snapshot.home[itemIndex].IsScrapped)
                 return false;
 
             var progress = state.Snapshot.quests[questIndex];

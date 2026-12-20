@@ -858,6 +858,8 @@
     },
     {
       "id": "lamp-intact",
+      "salvagePart": "strip-b",
+      "scrapValue": 3,
       "modelId": "sv04",
       "firstYardOnly": true,
       "name": "Складная лампа",
@@ -876,6 +878,8 @@
     },
     {
       "id": "lamp-cracked",
+      "salvagePart": "strip-b",
+      "scrapValue": 3,
       "modelId": "sv04",
       "firstYardOnly": true,
       "name": "Складная лампа",
@@ -892,7 +896,31 @@
       "contents": []
     },
     {
+      "id": "lamp-power-open",
+      "salvagePart": "strip-b",
+      "scrapValue": 3,
+      "modelId": "sv04",
+      "firstYardOnly": true,
+      "name": "Складная лампа",
+      "tier": 3,
+      "conditionDiscount": 20,
+      "benchCheck": 5,
+      "specialistFee": 20,
+      "specialistSaleValue": 36,
+      "specialistCondition": "Контакт восстановлен. Лампа включается.",
+      "condition": "Корпус и крепление целы.",
+      "introducedInPile": 46,
+      "size": {
+        "x": 2,
+        "y": 2
+      },
+      "legacyLayoutOnly": false,
+      "contents": []
+    },
+    {
       "id": "radio-a",
+      "salvagePart": "dial-a",
+      "scrapValue": 2,
       "modelId": "sv17",
       "name": "Карманный радиоприёмник",
       "tier": 2,
@@ -1131,6 +1159,8 @@
     },
     {
       "id": "radio-b",
+      "salvagePart": "dial-a",
+      "scrapValue": 2,
       "modelId": "sv17",
       "name": "Карманный радиоприёмник",
       "tier": 2,
@@ -1146,6 +1176,8 @@
     },
     {
       "id": "radio-c",
+      "salvagePart": "dial-a",
+      "scrapValue": 2,
       "modelId": "sv17",
       "firstYardOnly": true,
       "name": "Карманный радиоприёмник",
@@ -1189,6 +1221,8 @@
     },
     {
       "id": "lamp-a",
+      "salvagePart": "strip-b",
+      "scrapValue": 3,
       "modelId": "sv04",
       "name": "Складная лампа",
       "tier": 3,

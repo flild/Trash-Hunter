@@ -1,3 +1,4 @@
+using System.Linq;
 using UnityEngine;
 
 namespace TrashHunter
@@ -29,8 +30,10 @@ namespace TrashHunter
         private GameObject displayed;
         private Quaternion displayRotation;
         private WorkbenchInspection inspection;
+        private LampPowerDiagnosis powerDiagnosis;
         private LampWash lampWash;
         private WorkbenchSurfaces crackedSurfaces;
+        private WorkbenchSurfaces extractionSurfaces;
         private HomeItem washingItem;
         private Transform cameraPose;
         private Vector3 roomPosition;
@@ -49,6 +52,26 @@ namespace TrashHunter
 
         internal bool HasManualWash => lampWash != null;
         internal bool CanTuneRadio => radioTuning != null;
+        internal GameObject RepairedLamp => repairedLamp;
+        internal PowerDiagnosisStep PowerStep => powerDiagnosis.Step;
+
+        internal bool BeginPowerDiagnosis(Camera camera)
+        {
+            if (displayed != intactLamp || !LampPowerDiagnosis.HasParts(displayed) || !BeginInspection(camera))
+                return false;
+            powerDiagnosis = new LampPowerDiagnosis(displayed);
+            return true;
+        }
+
+        internal string DiagnosePower(Camera camera, Vector2 pointer, BenchDiagnosticTool tool) =>
+            powerDiagnosis.Interact(camera, pointer, tool);
+
+        internal void EndPowerDiagnosis()
+        {
+            powerDiagnosis?.Dispose();
+            powerDiagnosis = null;
+            EndInspection();
+        }
 
         internal void TuneRadio(int direction) => radioTuning?.Tune(direction);
 
@@ -110,6 +133,32 @@ namespace TrashHunter
             var surface = crackedSurfaces.Hit(camera.ScreenPointToRay(pointer), camera.farClipPlane, out _);
             return surface != null &&
                 surface.name is "Mount_Upper_Fragment" or "Mount_Lower_Fragment" or "Shade_Pivot.001";
+        }
+
+        internal bool PointsAtExtractablePart(Camera camera, Vector2 pointer, HomeItem item)
+        {
+            if (displayed == null || !camera.pixelRect.Contains(pointer)) return false;
+            extractionSurfaces ??= new WorkbenchSurfaces(displayed);
+            Physics.SyncTransforms();
+            var hit = extractionSurfaces.Hit(camera.ScreenPointToRay(pointer), camera.farClipPlane, out _);
+            if (hit == null) return false;
+            if (RadioInspection.AppliesTo(item.key))
+            {
+                var knob = RadioTuning.FindKnob(displayed);
+                return knob != null && (hit == knob || hit.IsChildOf(knob));
+            }
+            return IsMountPiece(hit);
+        }
+
+        private static bool IsMountPiece(Transform part) => part.name is "Mount_Intact_Eye" or "Replacement_Rail" or "Rail_Fastening_Tab" or "Rail_Fastening_Tab.001" or "Rail_Rivet" or "Rail_Rivet.001";
+
+        internal static void ShowSalvageParts(GameObject model, HomeItem item)
+        {
+            if (HomeAppliance.IsFoldingLamp(item.key))
+                foreach (var part in model.GetComponentsInChildren<Transform>(true))
+                    if (IsMountPiece(part)) part.gameObject.SetActive(!item.IsScrapped);
+            if (RadioInspection.AppliesTo(item.key) && RadioTuning.FindKnob(model) is { } knob)
+                knob.gameObject.SetActive(!item.IsScrapped && (item.key != "radio-b" || item.IsRepaired));
         }
 
         internal void ShowRepairRail(bool visible)
@@ -243,7 +292,8 @@ namespace TrashHunter
             var model = item.key switch
             {
                 "lamp-intact" => intactLamp,
-                "lamp-cracked" or "lamp-a" => item.IsRepaired ? repairedLamp : crackedLamp,
+                "lamp-power-open" => intactLamp,
+                "lamp-cracked" or "lamp-a" => item.IsRepaired || item.IsScrapped ? repairedLamp : crackedLamp,
                 "turntable-rp07" => turntable,
                 _ => FindStockModel(item.key)
             };
@@ -265,14 +315,15 @@ namespace TrashHunter
             if (model != null && RadioInspection.AppliesTo(item.key))
                 ShowRadio(model, item);
 
-            var manualWash = model != null && model == intactLamp && item.IsDirty;
+            var manualWash = model != null && model == intactLamp && item.IsDirty && !item.IsScrapped;
             if (lampWash != null && (!manualWash || !washingItem.Equals(item)))
                 ClearWash();
 
             var alternate = GameState.LayoutIndex(item.expedition) == 1;
             if (model != null)
             {
-                LootVisualState.Show(model, item.Dirt, item.IsRepaired);
+                LootVisualState.Show(model, item.Dirt, item.IsRepaired && item.key != "lamp-power-open");
+                ShowSalvageParts(model, item);
                 ItemBrandMount.Show(model, item.brandId, item.Dirt, brandUnreadable);
             }
             if (model != null && model == intactLamp)
@@ -285,7 +336,7 @@ namespace TrashHunter
                 }
             }
             else if (model != null && (model == repairedLamp || model == crackedLamp))
-                ApplyFinish(item.IsRepaired ? repairedShell : crackedShell,
+                ApplyFinish(item.IsRepaired || item.IsScrapped ? repairedShell : crackedShell,
                     alternate ? lampEnamel : safetyPaint, item.Dirt);
         }
 
@@ -301,11 +352,16 @@ namespace TrashHunter
             if (knob == null)
                 return;
 
-            knob.gameObject.SetActive(item.key != "radio-b" || item.IsRepaired);
+            knob.gameObject.SetActive(!item.IsScrapped && (item.key != "radio-b" || item.IsRepaired));
             dialMount = radio.Find("InteractionPoints/TuningKnobMount");
             installedDial = knob.GetComponentInChildren<MeshRenderer>(true);
             if (knob.gameObject.activeSelf && radioTuning == null)
                 radioTuning = new RadioTuning(radio.gameObject, knob);
+            else if (!knob.gameObject.activeSelf && radioTuning != null)
+            {
+                radioTuning.Dispose();
+                radioTuning = null;
+            }
         }
 
         private static Bounds VisibleBounds(GameObject model)
@@ -331,7 +387,7 @@ namespace TrashHunter
 
         internal void Close()
         {
-            EndInspection();
+            EndPowerDiagnosis();
             ShowRepairRail(false);
             HideModel();
 
@@ -352,6 +408,8 @@ namespace TrashHunter
             ClearWash();
             crackedSurfaces?.Dispose();
             crackedSurfaces = null;
+            extractionSurfaces?.Dispose();
+            extractionSurfaces = null;
             if (displayed == null)
                 return;
 
@@ -371,6 +429,98 @@ namespace TrashHunter
             radioTuning?.Dispose();
             ClearWash();
             crackedSurfaces?.Dispose();
+        }
+    }
+
+    internal enum PowerDiagnosisStep { Switch, Cover, FirstContact, SecondContact, Complete }
+    internal enum BenchDiagnosticTool { None, Screwdriver, Tester }
+
+    // The test uses the real switch and lower shell of the SV-04 model. The exposed
+    // terminals exist only while this particular lamp is being examined.
+    internal sealed class LampPowerDiagnosis : System.IDisposable
+    {
+        private readonly Transform rocker;
+        private readonly Transform cover;
+        private readonly Quaternion switchRotation;
+        private readonly GameObject[] contacts;
+        private readonly WorkbenchSurfaces surfaces;
+        private Transform firstContact;
+        internal PowerDiagnosisStep Step { get; private set; }
+
+        private static Transform Part(GameObject model, string name) =>
+            model.GetComponentsInChildren<Transform>(true).FirstOrDefault(part => part.name == name);
+
+        internal static bool HasParts(GameObject model) =>
+            Part(model, "Rocker_Switch") != null && Part(model, "Base_Lower") != null;
+
+        internal LampPowerDiagnosis(GameObject model)
+        {
+            rocker = Part(model, "Rocker_Switch");
+            cover = Part(model, "Base_Lower");
+            switchRotation = rocker.localRotation;
+            contacts = new[] { CreateContact(-.023f), CreateContact(.023f) };
+            surfaces = new WorkbenchSurfaces(model);
+            foreach (var contact in contacts) contact.SetActive(false);
+        }
+
+        private GameObject CreateContact(float offset)
+        {
+            var contact = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            contact.name = offset < 0f ? "Power contact A" : "Power contact B";
+            contact.transform.SetParent(cover.parent, false);
+            contact.transform.localPosition = cover.localPosition + new Vector3(offset, -.003f, 0f);
+            contact.transform.localScale = new Vector3(.018f, .009f, .024f);
+            contact.GetComponent<Collider>().enabled = false;
+            var renderer = contact.GetComponent<Renderer>();
+            renderer.sharedMaterial = cover.GetComponent<Renderer>().sharedMaterial;
+            var paint = new MaterialPropertyBlock();
+            paint.SetColor("_BaseColor", new Color(.76f, .48f, .20f));
+            renderer.SetPropertyBlock(paint);
+            return contact;
+        }
+
+        internal string Interact(Camera camera, Vector2 pointer, BenchDiagnosticTool tool)
+        {
+            if (!camera.pixelRect.Contains(pointer)) return null;
+            Physics.SyncTransforms();
+            var hit = surfaces.Hit(camera.ScreenPointToRay(pointer), camera.farClipPlane, out _);
+            switch (Step)
+            {
+                case PowerDiagnosisStep.Switch when hit == rocker:
+                    rocker.localRotation = switchRotation * Quaternion.Euler(0f, 0f, -18f);
+                    Step = PowerDiagnosisStep.Cover;
+                    return "bench.powerNoResponse";
+                case PowerDiagnosisStep.Cover when hit == cover:
+                    if (tool != BenchDiagnosticTool.Screwdriver) return "bench.powerWrongTool";
+                    cover.gameObject.SetActive(false);
+                    foreach (var contact in contacts) contact.SetActive(true);
+                    Step = PowerDiagnosisStep.FirstContact;
+                    return null;
+                case PowerDiagnosisStep.FirstContact when contacts.Any(contact => contact.transform == hit):
+                    if (tool != BenchDiagnosticTool.Tester) return "bench.powerWrongTool";
+                    firstContact = hit;
+                    Step = PowerDiagnosisStep.SecondContact;
+                    return null;
+                case PowerDiagnosisStep.SecondContact when contacts.Any(contact => contact.transform == hit):
+                    if (tool != BenchDiagnosticTool.Tester) return "bench.powerWrongTool";
+                    if (hit == firstContact) return "bench.powerOtherContact";
+                    Step = PowerDiagnosisStep.Complete;
+                    return null;
+                default:
+                    return "bench.powerWrongTarget";
+            }
+        }
+
+        public void Dispose()
+        {
+            surfaces.Dispose();
+            rocker.localRotation = switchRotation;
+            cover.gameObject.SetActive(true);
+            foreach (var contact in contacts)
+            {
+                contact.SetActive(false);
+                Object.Destroy(contact);
+            }
         }
     }
 
@@ -398,7 +548,8 @@ namespace TrashHunter
             position = Vector3.zero;
             foreach (var candidate in surfaces)
             {
-                if (candidate.Raycast(ray, out var hit, distance) && (surface == null || hit.distance < distance))
+                if (candidate.gameObject.activeInHierarchy && candidate.Raycast(ray, out var hit, distance) &&
+                    (surface == null || hit.distance < distance))
                 {
                     surface = candidate.transform.parent;
                     position = hit.point;

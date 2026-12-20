@@ -45,9 +45,9 @@ namespace TrashHunter
             displayed.SetActive(true);
             if (item.key == "duct-tape-a")
                 displayed.transform.localScale = stockScale * 2.5f;
-            ShowRadioDial(displayed, item);
             ApplyFinish(model.lampShell, item);
-            LootVisualState.Show(displayed, item.Dirt, item.IsRepaired);
+            LootVisualState.Show(displayed, item.Dirt, item.IsRepaired && item.key != HomeAppliance.FoldingLamp);
+            Workbench.ShowSalvageParts(displayed, item);
             ItemBrandMount.Show(displayed, item.brandId, item.Dirt, brandUnreadable);
         }
 
@@ -78,8 +78,8 @@ namespace TrashHunter
                 var copy = Instantiate(model.view, transform, false);
                 tableModels.Add(copy);
                 copy.SetActive(true);
-                LootVisualState.Show(copy, item.Dirt, item.IsRepaired);
-                ShowRadioDial(copy, item);
+                LootVisualState.Show(copy, item.Dirt, item.IsRepaired && item.key != HomeAppliance.FoldingLamp);
+                Workbench.ShowSalvageParts(copy, item);
                 if (model.lampShell.Length > 0)
                 {
                     var source = model.view.GetComponentsInChildren<Renderer>(true);
@@ -108,8 +108,9 @@ namespace TrashHunter
 
         private bool TryGetModel(HomeItem item, out Model model)
         {
-            var key = item.key == "lamp-a" ? "lamp-cracked" : item.key;
-            if (key == "lamp-cracked" && item.IsRepaired)
+            var key = item.key == "lamp-a" ? "lamp-cracked"
+                : item.key == "lamp-power-open" ? "lamp-intact" : item.key;
+            if (key == "lamp-cracked" && (item.IsRepaired || item.IsScrapped))
                 key = "lamp-repaired";
             foreach (var candidate in models)
             {
@@ -122,12 +123,6 @@ namespace TrashHunter
 
             model = default;
             return false;
-        }
-
-        private static void ShowRadioDial(GameObject model, HomeItem item)
-        {
-            if (item.key == "radio-b" && RadioTuning.FindKnob(model) is { } knob)
-                knob.gameObject.SetActive(item.IsRepaired);
         }
 
         private void ApplyFinish(Renderer[] shell, HomeItem item)

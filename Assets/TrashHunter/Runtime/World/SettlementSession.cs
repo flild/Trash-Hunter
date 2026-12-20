@@ -10,7 +10,7 @@ namespace TrashHunter
         private const int VisibleRows = 5;
         private const string QuestId = QuestCatalog.TraderTurntable;
         private const string TurntableOffer = "trader-turntable-offer";
-        private enum Mode { Home, Trader, Sale, SaleTable, Pause, Continue, Journal, Bench, BenchInspect, BenchParts, Repair, Backpack, Evidence, Dialogue, Washer, Paint, ResidentialAccess, Cart, Departure, Supplies, Shop, Debt, DebtPayment, Defeat, NewGame, HomeWalk, HomePlace, HomeExpansion }
+        private enum Mode { Home, Trader, Sale, SaleTable, Pause, Continue, Journal, Bench, BenchInspect, BenchDiagnosis, BenchParts, Repair, Backpack, Evidence, Dialogue, Washer, Paint, ResidentialAccess, Cart, Departure, Supplies, Shop, Debt, DebtPayment, Defeat, NewGame, HomeWalk, HomePlace, HomeExpansion, BenchExtract, Toolbox }
 
         [SerializeField] private Workbench workbench;
         [SerializeField] private CounterDisplay counter;
@@ -59,6 +59,7 @@ namespace TrashHunter
         private bool quitting;
         private int dialogueClosedFrame = -1;
         private bool waitForBenchClick;
+        private BenchDiagnosticTool diagnosticTool;
         private bool pointingAtMount;
         private bool mountFound;
         private readonly List<HomeItem> partCandidates = new();
@@ -102,6 +103,7 @@ namespace TrashHunter
                 ApplyHomeFixtures();
                 foreach (var root in gameObject.scene.GetRootGameObjects())
                     if (root.GetComponentInChildren<HomePlacement>() is { } placement) homePlacement = placement;
+                homePlacement?.SetRepairedLamp(workbench?.RepairedLamp);
                 homePlacement?.ApplyExpansion(state);
                 paintSurface = gameObject.AddComponent<SprayPaintSurface>();
                 paintSurface.RestoreHome(state, homeFixtures);
@@ -273,6 +275,17 @@ namespace TrashHunter
                     else
                         UpdateBenchInspection(keyboard);
                     break;
+                case Mode.BenchDiagnosis:
+                    if (cancel)
+                    {
+                        workbench.EndPowerDiagnosis();
+                        mode = Mode.Bench;
+                        waitForBenchClick = Mouse.current?.leftButton.isPressed == true;
+                        ShowBench();
+                    }
+                    else
+                        UpdatePowerDiagnosis(keyboard);
+                    break;
                 case Mode.BenchParts:
                     if (cancel)
                     {
@@ -281,6 +294,22 @@ namespace TrashHunter
                     }
                     else
                         UpdatePartSelection(keyboard, confirm);
+                    break;
+                case Mode.BenchExtract:
+                    if (cancel)
+                    {
+                        mode = Mode.Bench;
+                        ShowBench();
+                    }
+                    else UpdateExtraction();
+                    break;
+                case Mode.Toolbox:
+                    if (cancel || keyboard.yKey.wasPressedThisFrame) ShowStock();
+                    else if (keyboard.upArrowKey.wasPressedThisFrame || keyboard.downArrowKey.wasPressedThisFrame)
+                    {
+                        partSelection = Mathf.Clamp(partSelection + (keyboard.upArrowKey.wasPressedThisFrame ? -1 : 1), 0, Mathf.Max(0, partCandidates.Count - 1));
+                        ShowToolbox();
+                    }
                     break;
                 case Mode.Repair:
                     if (cancel)
@@ -453,9 +482,11 @@ namespace TrashHunter
                 OpenWasher();
             else if (!AtTrader && CanUseBench && (keyboard.bKey.wasPressedThisFrame || ClickedBench()))
                 OpenBench();
+            else if (!AtTrader && keyboard.yKey.wasPressedThisFrame)
+                OpenToolbox();
             else if (state.Home.Count > 0)
             {
-                if (!AtTrader && keyboard.iKey.wasPressedThisFrame && homePlacement != null && homePlacement.Supports(state.Home[selection].key))
+                if (!AtTrader && keyboard.iKey.wasPressedThisFrame && homePlacement != null && !state.Home[selection].IsScrapped && homePlacement.Supports(state.Home[selection].key))
                 {
                     BeginHomePlacement();
                     return;
@@ -840,6 +871,13 @@ namespace TrashHunter
                 UpdatePartDrag(Mouse.current);
                 return;
             }
+            if (keyboard.gKey.wasPressedThisFrame && state.CanExtractPart(benchItem))
+            {
+                mode = Mode.BenchExtract;
+                waitForBenchClick = Mouse.current?.leftButton.isPressed == true;
+                ShowExtraction();
+                return;
+            }
             if (keyboard.qKey.wasPressedThisFrame && workbench.BeginInspection(viewCamera))
             {
                 mode = Mode.BenchInspect;
@@ -855,7 +893,16 @@ namespace TrashHunter
             if (benchItem.IsDirty && !workbench.HasManualWash && keyboard.wKey.wasPressedThisFrame)
                 ApplyWork(HomeWork.Dirty);
             else if (CanDiagnose(benchItem, entry) && keyboard.dKey.wasPressedThisFrame)
-                ApplyWork(HomeWork.Diagnosed);
+            {
+                if (entry.benchCheck != BenchCheck.LampPower)
+                    ApplyWork(HomeWork.Diagnosed);
+                else if (workbench.BeginPowerDiagnosis(viewCamera))
+                {
+                    mode = Mode.BenchDiagnosis;
+                    diagnosticTool = BenchDiagnosticTool.None;
+                    ShowPowerDiagnosis();
+                }
+            }
             else if (NeedsRepair(benchItem, entry))
                 UpdateMountSearch(keyboard, entry);
             else if (NeedsDial(benchItem, entry))
@@ -867,6 +914,81 @@ namespace TrashHunter
             }
             else
                 TuneRadio(keyboard);
+        }
+
+        private void ShowExtraction(string feedback = null) => hud.Show(
+            strings.Get(feedback ?? "bench.extractWarning"), strings.Get("bench.extractControls"), false);
+
+        private void UpdateExtraction()
+        {
+            var mouse = Mouse.current;
+            if (mouse == null) return;
+            if (mouse.rightButton.isPressed) workbench.RotateLamp(mouse.delta.ReadValue().x);
+            if (!mouse.leftButton.isPressed) waitForBenchClick = false;
+            if (waitForBenchClick || !mouse.leftButton.wasPressedThisFrame || mouse.rightButton.isPressed) return;
+            if (!workbench.PointsAtExtractablePart(viewCamera, mouse.position.ReadValue(), benchItem))
+            {
+                ShowExtraction("bench.extractMiss");
+                return;
+            }
+            if (!state.ExtractPart(benchItem))
+            {
+                ShowExtraction("bench.saveFailed");
+                return;
+            }
+            ApplyHomeAppliances();
+            mode = Mode.Bench;
+            waitForBenchClick = true;
+            ShowBench("bench.extracted");
+        }
+
+        private void UpdatePowerDiagnosis(Keyboard keyboard)
+        {
+            var mouse = Mouse.current;
+            var delta = mouse?.rightButton.isPressed == true ? mouse.delta.ReadValue() : Vector2.zero;
+            workbench.MoveInspection(delta, keyboard.leftShiftKey.isPressed || keyboard.rightShiftKey.isPressed,
+                mouse?.scroll.ReadValue().y ?? 0f);
+            if (keyboard.digit1Key.wasPressedThisFrame || keyboard.digit2Key.wasPressedThisFrame)
+            {
+                diagnosticTool = keyboard.digit1Key.wasPressedThisFrame
+                    ? BenchDiagnosticTool.Screwdriver : BenchDiagnosticTool.Tester;
+                ShowPowerDiagnosis();
+            }
+            if (mouse?.leftButton.wasPressedThisFrame != true || mouse.rightButton.isPressed)
+                return;
+
+            var feedback = workbench.DiagnosePower(viewCamera, mouse.position.ReadValue(), diagnosticTool);
+            if (workbench.PowerStep == PowerDiagnosisStep.Complete)
+            {
+                workbench.EndPowerDiagnosis();
+                mode = Mode.Bench;
+                waitForBenchClick = true;
+                ApplyWork(HomeWork.Diagnosed);
+            }
+            else
+                ShowPowerDiagnosis(feedback);
+        }
+
+        private void ShowPowerDiagnosis(string feedback = null)
+        {
+            var step = workbench.PowerStep switch
+            {
+                PowerDiagnosisStep.Switch => "bench.powerSwitch",
+                PowerDiagnosisStep.Cover => "bench.powerCover",
+                PowerDiagnosisStep.FirstContact => "bench.powerContact",
+                _ => "bench.powerSecondContact"
+            };
+            var tool = diagnosticTool switch
+            {
+                BenchDiagnosticTool.Screwdriver => "bench.powerScrewdriver",
+                BenchDiagnosticTool.Tester => "bench.powerTester",
+                _ => "bench.powerNoTool"
+            };
+            var controls = strings.Get("bench.powerControls");
+            if (workbench.PowerStep != PowerDiagnosisStep.Switch)
+                controls += "\n" + strings.Get("bench.powerTools") + " · " + strings.Get(tool);
+            hud.Show(strings.Get(step), controls, false);
+            hud.ShowError(feedback == null ? null : strings.Get(feedback));
         }
 
         private void UpdateBenchInspection(Keyboard keyboard)
@@ -1096,13 +1218,14 @@ namespace TrashHunter
             view.Hide();
             hud.Inspection.ShowItem(state, strings, entry, benchItem.brandId, Describe(benchItem, entry, entry.condition, true));
             var keys = new StringBuilder();
+            if (state.CanExtractPart(benchItem)) keys.AppendLine(strings.Get("bench.extract"));
             if (workbench.HasManualWash)
                 keys.AppendLine(strings.Get("bench.manualWash"));
             else if (benchItem.IsDirty)
                 keys.AppendLine(strings.Get("bench.wash"));
             if (CanDiagnose(benchItem, entry))
-                keys.AppendLine(strings.Get("bench.diagnose"));
-            var hint = string.Empty;
+                keys.AppendLine(strings.Get(entry.benchCheck == BenchCheck.LampPower ? "bench.powerDiagnose" : "bench.diagnose"));
+            var hint = notice == null ? string.Empty : strings.Get(notice);
             if (NeedsRepair(benchItem, entry))
             {
                 if (selectedPart.HasValue)
@@ -1149,16 +1272,17 @@ namespace TrashHunter
         }
 
         private static bool CanDiagnose(HomeItem item, LootCatalog.Entry entry) =>
-            !item.IsDiagnosed && entry.benchCheck is BenchCheck.Working or BenchCheck.LampHinge;
+            !item.IsScrapped && !item.IsDiagnosed && entry.benchCheck is BenchCheck.Working or BenchCheck.LampHinge or BenchCheck.LampPower;
 
         private static bool NeedsRepair(HomeItem item, LootCatalog.Entry entry) =>
-            item.IsDiagnosed && !item.IsRepaired && entry.benchCheck == BenchCheck.LampHinge;
+            !item.IsScrapped && item.IsDiagnosed && !item.IsRepaired && entry.benchCheck == BenchCheck.LampHinge;
 
         private static bool NeedsDial(HomeItem item, LootCatalog.Entry entry) =>
-            !item.IsRepaired && entry.benchCheck == BenchCheck.RadioDial;
+            !item.IsScrapped && !item.IsRepaired && entry.benchCheck == BenchCheck.RadioDial;
 
         private string Describe(HomeItem item, LootCatalog.Entry entry, string fallback, bool atBench)
         {
+            if (item.IsScrapped) return strings.Get("bench.scrapCondition");
             if (item.IsRepaired && entry.specialistFee > 0)
                 return strings.Get($"item.{item.key}.repairCondition", entry.specialistCondition);
             if (item.IsRepaired && entry.benchCheck == BenchCheck.RadioDial)
@@ -1168,7 +1292,8 @@ namespace TrashHunter
                 ? ItemInspectionView.VisibleCondition(strings, entry)
                 : strings.Get($"item.{item.key}.saleCondition", fallback);
             var statusKey = item.IsDirty ? (item.IsDiagnosed ? "bench.dirtyWorking" : "bench.dirty")
-                : item.IsDiagnosed ? (NeedsRepair(item, entry) ? "bench.broken" : "bench.working")
+                : item.IsDiagnosed ? (NeedsRepair(item, entry) ? "bench.broken"
+                    : entry.benchCheck == BenchCheck.LampPower && !item.IsRepaired ? "bench.powerBroken" : "bench.working")
                 : atBench && entry.benchCheck == BenchCheck.Specialist ? "bench.specialist" : null;
             if (statusKey == null)
                 return visible;
@@ -1654,7 +1779,8 @@ namespace TrashHunter
                     stockActions.Add(strings.Get("home.browse"));
                 if (CanUseBench)
                     stockActions.Add(strings.Get("bench.open"));
-                if (count > 0 && homePlacement != null && homePlacement.Supports(state.Home[selection].key))
+                stockActions.Add(strings.Get("bench.toolboxOpen"));
+                if (count > 0 && homePlacement != null && !state.Home[selection].IsScrapped && homePlacement.Supports(state.Home[selection].key))
                     stockActions.Add(strings.Get("placement.place"));
                 if (count > 0 && state.Home[selection].installed)
                     stockActions.Add(strings.Get("placement.remove"));
@@ -1689,6 +1815,30 @@ namespace TrashHunter
                 if (item.IsDirty && !item.HasLiquid)
                     washerCandidates.Add(item);
             ShowWasher(message);
+        }
+
+        private void OpenToolbox()
+        {
+            partCandidates.Clear();
+            foreach (var item in state.Home)
+                if (LootCatalog.IsWorkbenchPart(item.key)) partCandidates.Add(item);
+            partSelection = 0;
+            mode = Mode.Toolbox;
+            ShowToolbox();
+        }
+
+        private void ShowToolbox()
+        {
+            var rows = new StringBuilder();
+            var first = Mathf.Clamp(partSelection - VisibleRows / 2, 0, Mathf.Max(0, partCandidates.Count - VisibleRows));
+            for (var i = first; i < Mathf.Min(first + VisibleRows, partCandidates.Count); i++)
+            {
+                var part = partCandidates[i];
+                var label = $"{ItemLabel(part)} · {strings.Get($"item.{part.key}.saleCondition", catalog[part.key].condition)}";
+                rows.AppendLine(i == partSelection ? $"<color=#F0C776>›  {label}</color>" : $"    {label}");
+            }
+            view.Show(strings.Get("bench.toolboxTitle"), BalanceLabel(), partCandidates.Count == 0 ? strings.Get("bench.toolboxEmpty") : rows.ToString().TrimEnd(),
+                strings.Get("home.browse") + "     " + strings.Get("trade.cancel"), homeStock: true);
         }
 
         private void UpdateWasher(Keyboard keyboard, bool confirm)
@@ -1772,12 +1922,13 @@ namespace TrashHunter
         {
             var label = ItemLabel(item);
             var entry = catalog[item.key];
-            var feature = item.IsDirty ? "bench.stockDirty" : item.IsRepaired
+            var feature = item.IsScrapped ? null : item.IsDirty ? "bench.stockDirty" : item.IsRepaired
                 ? (entry.specialistFee > 0 ? $"item.{item.key}.repairStock"
                     : entry.benchCheck == BenchCheck.RadioDial ? "bench.stockDialInstalled" : "bench.stockRepaired")
                 : entry.benchCheck switch
                 {
                     BenchCheck.LampHinge => "bench.stockDamaged",
+                    BenchCheck.LampPower => item.IsDiagnosed ? "bench.stockDiagnosed" : "bench.stockUnknown",
                     BenchCheck.RadioDial => "bench.stockDialMissing",
                     _ => null
                 };
@@ -1792,6 +1943,9 @@ namespace TrashHunter
             var name = strings.ItemName(item.key, catalog[item.key].Definition.Name);
             if (item.IsRepaired)
                 name = strings.Get($"item.{item.key}.repairedName", name);
+            if (item.IsScrapped) name = string.Format(strings.Get("bench.scrapName"), name);
+            if (!string.IsNullOrEmpty(item.partSource))
+                name = string.Format(strings.Get("bench.partOrigin"), name, catalog[item.partSource].ModelCode);
             return string.Format(strings.Get("stock.item"), name, item.expedition);
         }
 
@@ -1956,7 +2110,7 @@ namespace TrashHunter
 
         private void CloseBench()
         {
-            if (mode is not (Mode.Bench or Mode.BenchInspect or Mode.BenchParts))
+            if (mode is not (Mode.Bench or Mode.BenchInspect or Mode.BenchDiagnosis or Mode.BenchParts or Mode.BenchExtract))
                 return;
 
             mountFound = false;

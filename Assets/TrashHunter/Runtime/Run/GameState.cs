@@ -578,13 +578,14 @@ namespace TrashHunter
 
             var stored = current.home[index];
             var entry = catalog[stored.key];
+            if (stored.IsScrapped) return false;
             switch (operation)
             {
                 case HomeWork.Dirty when stored.IsDirty:
                     stored = stored.Washed();
                     break;
                 case HomeWork.Diagnosed when !stored.IsDiagnosed &&
-                    entry.benchCheck is BenchCheck.Working or BenchCheck.LampHinge:
+                    entry.benchCheck is BenchCheck.Working or BenchCheck.LampHinge or BenchCheck.LampPower:
                     stored.work |= HomeWork.Diagnosed;
                     break;
                 default:
@@ -607,7 +608,7 @@ namespace TrashHunter
 
             var stored = current.home[lampIndex];
             var entry = catalog[stored.key];
-            if (!stored.IsDiagnosed || stored.IsRepaired || entry.benchCheck != BenchCheck.LampHinge ||
+            if (stored.IsScrapped || !stored.IsDiagnosed || stored.IsRepaired || entry.benchCheck != BenchCheck.LampHinge ||
                 rail.key != entry.repairPart)
                 return false;
 
@@ -629,8 +630,37 @@ namespace TrashHunter
                 return false;
 
             var stored = current.home[radioIndex];
-            return catalog[stored.key].benchCheck == BenchCheck.RadioDial && !stored.IsRepaired &&
+            return catalog[stored.key].benchCheck == BenchCheck.RadioDial && !stored.IsRepaired && !stored.IsScrapped &&
                 PublishBenchRepair(radioIndex, dialIndex);
+        }
+
+        internal bool CanExtractPart(HomeItem item) => AtHome && !Defeated && TryGetHomeItem(item, out var stored) &&
+            !stored.IsScrapped && !string.IsNullOrEmpty(catalog[stored.key].salvagePart) && Story.Evidence(stored.key) == null &&
+            (catalog[stored.key].benchCheck is not (BenchCheck.LampHinge or BenchCheck.RadioDial) || stored.IsRepaired);
+
+        internal bool ExtractPart(HomeItem donor)
+        {
+            if (!CanExtractPart(donor)) return false;
+            var index = Array.IndexOf(current.home, donor);
+            var stored = current.home[index];
+            var key = catalog[stored.key].salvagePart;
+            var part = new HomeItem
+            {
+                expedition = stored.expedition, key = key, partSource = stored.key,
+                brandId = catalog[key].DefaultBrandId
+            };
+            if (Array.IndexOf(current.home, part) >= 0 || Array.IndexOf(current.washerLoad, part) >= 0) return false;
+            stored.work = HomeWork.Scrapped;
+            stored.dirt = DirtLevel.Clean;
+            stored.placed = stored.installed = false;
+            stored.homePosition = default;
+            stored.homeQuarterTurns = 0;
+            stored.use = ApplianceUse.Idle;
+            var next = current.Copy();
+            next.SetHomeItem(index, stored);
+            Array.Resize(ref next.home, next.home.Length + 1);
+            next.home[^1] = part;
+            return Publish(next);
         }
 
         private bool PublishBenchRepair(int itemIndex, int partIndex)
@@ -645,10 +675,13 @@ namespace TrashHunter
 
         internal bool CompleteRepair(HomeItem item, int price)
         {
-            if (price <= 0 || Balance < price)
+            if (price <= 0 || Balance < price || price != Trade.RepairPrice(item))
                 return false;
 
             var index = Array.IndexOf(current.home, item);
+            if (index < 0)
+                return false;
+
             var repaired = current.home[index];
             repaired.work |= HomeWork.Diagnosed | HomeWork.Repaired;
             var next = current.Copy();
@@ -848,7 +881,7 @@ namespace TrashHunter
                 next.debtRevenue = total > long.MaxValue - next.debtRevenue ? long.MaxValue : next.debtRevenue + total;
             next.hasSold = true;
             foreach (var offer in offers)
-                if (!Quests.ApplyFact(next, QuestAction.Sell, offer.Item.key))
+                if (!offer.Item.IsScrapped && !Quests.ApplyFact(next, QuestAction.Sell, offer.Item.key))
                     return false;
             return Publish(next);
         }
@@ -1059,12 +1092,16 @@ namespace TrashHunter
             foreach (var item in data.washerLoad)
                 if (!item.IsDirty || item.installed || item.placed || item.use != ApplianceUse.Idle || !ValidStoredItem(item))
                     return false;
+            foreach (var item in stored)
+                if (!string.IsNullOrEmpty(item.partSource) &&
+                    stored.TryGetValue(new HomeItem { expedition = item.expedition, key = item.partSource }, out var donor) && !donor.IsScrapped)
+                    return false;
 
             bool ValidStoredItem(HomeItem item) =>
                 !string.IsNullOrEmpty(item.key) && catalog.TryGetDefinition(item.key, out var definition) &&
                 CanStore(item.key) && !Survival.IsSupply(item.key) && item.expedition > 0 && item.expedition <= data.expedition &&
                 (data.location != RunLocation.Search || item.expedition != data.expedition) && stored.Add(item) &&
-                catalog[item.key].AcceptsBrand(item.brandId) && ValidHomeWork(item, catalog[item.key]) && HomeAppliance.Valid(item) && ValidHomePlacement(item, data.homeExpansion);
+                catalog[item.key].AcceptsBrand(item.brandId) && ValidPartSource(item) && ValidHomeWork(item, catalog[item.key]) && HomeAppliance.Valid(item) && ValidHomePlacement(item, data.homeExpansion);
 
             var hasHand = !string.IsNullOrEmpty(data.held);
             if (data.expedition == 0)
@@ -1220,13 +1257,20 @@ namespace TrashHunter
         private static bool ValidDirt(DirtLevel dirt, LootCatalog.Entry entry) =>
             dirt == DirtLevel.Clean || entry.DirtDiscount(dirt) > 0;
 
-        private static bool ValidHomeWork(HomeItem item, LootCatalog.Entry entry) =>
-            (item.work & ~(HomeWork.Dirty | HomeWork.Diagnosed | HomeWork.Repaired)) == 0 &&
-            ValidDirt(item.Dirt, entry) &&
-            (!item.IsDiagnosed || entry.benchCheck is BenchCheck.Working or BenchCheck.LampHinge ||
-                item.IsRepaired && (entry.benchCheck == BenchCheck.RadioDial || entry.specialistFee > 0)) &&
-            (!item.IsRepaired || item.IsDiagnosed &&
-                (entry.benchCheck is BenchCheck.LampHinge or BenchCheck.RadioDial || entry.specialistFee > 0));
+        private bool ValidPartSource(HomeItem item) => string.IsNullOrEmpty(item.partSource) ||
+            catalog.TryGetDefinition(item.partSource, out _) && catalog[item.partSource].salvagePart == item.key;
+
+        private static bool ValidHomeWork(HomeItem item, LootCatalog.Entry entry)
+        {
+            if (item.IsScrapped)
+                return entry.scrapValue > 0 && item.work == HomeWork.Scrapped && !item.IsDirty && !item.installed && !item.placed && item.use == ApplianceUse.Idle;
+            return (item.work & ~(HomeWork.Dirty | HomeWork.Diagnosed | HomeWork.Repaired)) == 0 &&
+                ValidDirt(item.Dirt, entry) &&
+                (!item.IsDiagnosed || entry.benchCheck is BenchCheck.Working or BenchCheck.LampHinge or BenchCheck.LampPower ||
+                    item.IsRepaired && (entry.benchCheck == BenchCheck.RadioDial || entry.specialistFee > 0)) &&
+                (!item.IsRepaired || item.IsDiagnosed &&
+                    (entry.benchCheck is BenchCheck.LampHinge or BenchCheck.RadioDial || entry.specialistFee > 0));
+        }
 
         private bool TryGeneratePile(RunSnapshot snapshot, SearchPile pile)
         {

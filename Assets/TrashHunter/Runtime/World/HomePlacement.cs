@@ -24,12 +24,20 @@ namespace TrashHunter
         [SerializeField] private Light[] sectionLights = Array.Empty<Light>();
         private readonly Dictionary<HomeItem, HomeAppliance> views = new();
         private HomeAppliance preview;
+        private GameObject repairedLamp;
         private HomeItem selected;
         private int quarterTurns;
         private Material ghostMaterial;
         private bool canPlace;
 
-        internal bool Supports(string key) => Array.Exists(sources, source => source.key == key);
+        private static string SourceKey(string key) => key == "lamp-power-open" ? "lamp-intact" : key;
+
+        internal void SetRepairedLamp(GameObject model) => repairedLamp = model;
+
+        private static bool HingeLamp(HomeItem item) => item.key is "lamp-a" or "lamp-cracked";
+
+        internal bool Supports(string key) => Array.Exists(sources,
+            source => source.key == SourceKey(key));
 
         internal void ApplyExpansion(GameState state)
         {
@@ -52,7 +60,14 @@ namespace TrashHunter
             {
                 if (!item.placed || !Supports(item.key)) continue;
                 remaining.Remove(item);
-                if (!views.TryGetValue(item, out var view))
+                if (views.TryGetValue(item, out var view) && HingeLamp(item) && view.Item?.IsRepaired != item.IsRepaired)
+                {
+                    view.gameObject.SetActive(false);
+                    Destroy(view.gameObject);
+                    views.Remove(item);
+                    view = null;
+                }
+                if (view == null)
                 {
                     view = Create(item, catalog, power);
                     views.Add(item, view);
@@ -145,11 +160,17 @@ namespace TrashHunter
 
         private HomeAppliance Create(HomeItem item, LootCatalog catalog, bool power)
         {
-            var source = Array.Find(sources, entry => entry.key == item.key);
+            var source = Array.Find(sources, entry => entry.key == SourceKey(item.key));
             var target = new GameObject(item.key + " home " + item.expedition);
             target.transform.SetParent(transform, false);
             var view = target.AddComponent<HomeAppliance>();
-            view.Configure(item.key, source.prefab, source.scale, source.center, source.size);
+            if (HingeLamp(item) && item.IsRepaired && repairedLamp != null)
+            {
+                var original = source.prefab.GetComponent<BoxCollider>();
+                view.Configure(item.key, repairedLamp, source.prefab.transform.localScale, original.center, original.size);
+            }
+            else
+                view.Configure(item.key, source.prefab, source.scale, source.center, source.size);
             view.Apply(item, power, catalog);
             return view;
         }
