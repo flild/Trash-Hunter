@@ -702,7 +702,7 @@ namespace TrashHunter
             _ => false
         };
 
-        private bool CanStore(string id) => id == CabinetId || Survival.IsSupply(id) || catalog[id].Definition.Price > 0;
+        private bool CanStore(string id) => id is CabinetId or "crate-a" || Survival.IsSupply(id) || catalog[id].Definition.Price > 0;
 
         internal bool CompleteAutoWasherPurchase(int price)
         {
@@ -786,6 +786,9 @@ namespace TrashHunter
                 {
                     var stored = item;
                     stored.installed = false;
+                    stored.placed = false;
+                    stored.homePosition = default;
+                    stored.homeQuarterTurns = 0;
                     stored.use = ApplianceUse.Idle;
                     load.Add(stored);
                 }
@@ -1048,24 +1051,25 @@ namespace TrashHunter
                 return false;
 
             var stored = new HashSet<HomeItem>();
+            if (data.homeExpansion is < 0 or > 2) return false;
             var installed = new HashSet<string>();
             foreach (var item in data.home)
-                if (!ValidStoredItem(item) || item.installed && !installed.Add(item.key))
+                if (!ValidStoredItem(item) || item.installed && !item.placed && !installed.Add(item.key))
                     return false;
             foreach (var item in data.washerLoad)
-                if (!item.IsDirty || item.installed || item.use != ApplianceUse.Idle || !ValidStoredItem(item))
+                if (!item.IsDirty || item.installed || item.placed || item.use != ApplianceUse.Idle || !ValidStoredItem(item))
                     return false;
 
             bool ValidStoredItem(HomeItem item) =>
                 !string.IsNullOrEmpty(item.key) && catalog.TryGetDefinition(item.key, out var definition) &&
                 CanStore(item.key) && !Survival.IsSupply(item.key) && item.expedition > 0 && item.expedition <= data.expedition &&
                 (data.location != RunLocation.Search || item.expedition != data.expedition) && stored.Add(item) &&
-                catalog[item.key].AcceptsBrand(item.brandId) && ValidHomeWork(item, catalog[item.key]) && HomeAppliance.Valid(item);
+                catalog[item.key].AcceptsBrand(item.brandId) && ValidHomeWork(item, catalog[item.key]) && HomeAppliance.Valid(item) && ValidHomePlacement(item, data.homeExpansion);
 
             var hasHand = !string.IsNullOrEmpty(data.held);
             if (data.expedition == 0)
                 return data.hasIntroduction && data.location == RunLocation.Home && !data.hasBag && !data.hasBackpack && !data.hasCart &&
-                    !data.hasSold && data.cash == 0 && data.home.Length == 0 && data.world.Length == 0 &&
+                    !data.hasSold && data.cash == 0 && data.homeExpansion == 0 && data.home.Length == 0 && data.world.Length == 0 &&
                     !data.introFoodFound && !data.introRadioInspected && !data.hasResidentialAccess && !data.hasAutoWasher &&
                     data.story == 0 && data.quests.Length == 0 && data.learnedSkills.Length == 0 && !data.eventLeadChecked &&
                     !hasHand && data.heldQuarterTurns == 0 && !data.heldInWorld && data.pileGeneratorVersion == 0;

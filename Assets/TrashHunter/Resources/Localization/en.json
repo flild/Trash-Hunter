@@ -1,5 +1,15 @@
 {
   "entries": [
+    {"key": "placement.place", "value": "I  Place item"},
+    {"key": "placement.remove", "value": "X  Return to storage"},
+    {"key": "placement.placed", "value": "displayed"},
+    {"key": "placement.fits", "value": "Can place here"},
+    {"key": "placement.blocked", "value": "Choose a clear, suitable surface"},
+    {"key": "placement.controls", "value": "WASD  Move    LMB  Place    R  Rotate    Esc  Cancel"},
+    {"key": "placement.expand", "value": "Shelter expansion"},
+    {"key": "placement.expandKey", "value": "O  Expand ({0} ₽)"},
+    {"key": "placement.firstSection", "value": "An additional room with shelving."},
+    {"key": "placement.secondSection", "value": "An additional room with a worktable."},
     {"key":"debt.open","value":"L  Debt"},
     {"key":"debt.prepaid","value":"This period is paid. The next installment is fixed when the period changes."},
     {"key":"debt.transfer","value":"Notice: the bank sold your debt to collectors. Existing arrears remain due."},

@@ -26,13 +26,34 @@ namespace TrashHunter
         private float clockDirection;
         private Material surfaceMaterial;
         private Material handMaterial;
+        private Vector3 sourceScale = Vector3.one;
+        private Vector3 sourceCenter;
+        private Vector3 sourceSize;
 
         internal string Key => key;
+        internal HomeItem? Item => current;
+        internal void Configure(string itemKey, GameObject source, Vector3 scale, Vector3 center, Vector3 size)
+        {
+            key = itemKey;
+            prefab = source;
+            sourceScale = scale;
+            sourceCenter = center;
+            sourceSize = size;
+        }
+        internal Bounds PlacementBounds
+        {
+            get
+            {
+                var box = model.GetComponent<BoxCollider>();
+                return new Bounds(transform.InverseTransformPoint(box.transform.TransformPoint(box.center)),
+                    Vector3.Scale(box.size, model.transform.localScale));
+            }
+        }
         internal bool HasLiquid => current?.HasLiquid == true;
         internal static bool Supports(string item) => item is Kettle or Mug or Lamp or Fan or Clock;
         internal static bool Working(HomeItem item) => item.key is Mug or Lamp || item.IsRepaired;
         internal static bool Valid(HomeItem item) =>
-            (Supports(item.key) || !item.installed && item.use == ApplianceUse.Idle) &&
+            (Supports(item.key) || (!item.installed || item.placed) && item.use == ApplianceUse.Idle) &&
             (item.use == ApplianceUse.Idle || Working(item) && (item.key switch
             {
                 Kettle => item.use is ApplianceUse.Water or ApplianceUse.Tea,
@@ -55,6 +76,7 @@ namespace TrashHunter
         internal string Prompt(UiStrings strings)
         {
             if (current is not { } item) return string.Empty;
+            if (!Supports(key)) return strings.ItemName(item.key, item.key);
             if (!Working(item)) return strings.Get("appliance.broken");
             return key switch
             {
@@ -109,12 +131,28 @@ namespace TrashHunter
         {
             model = Instantiate(prefab, transform, false);
             model.name = key + " view";
+            if (current?.placed == true)
+            {
+                model.transform.localRotation = Quaternion.identity;
+                foreach (var behaviour in model.GetComponentsInChildren<MonoBehaviour>(true))
+                    if (behaviour is not LootVisualState and not ItemBrandMount and not DeskLamp) behaviour.enabled = false;
+            }
+            model.SetActive(true);
             var body = model.GetComponent<Rigidbody>();
             if (body != null) { body.isKinematic = true; body.useGravity = false; }
             var search = model.GetComponent<SearchItem>();
             if (search != null) search.enabled = false;
             var collider = model.GetComponent<BoxCollider>();
-            if (collider == null)
+            if (sourceSize != Vector3.zero)
+            {
+                model.transform.localScale = sourceScale;
+                collider ??= model.AddComponent<BoxCollider>();
+                collider.center = sourceCenter;
+                collider.size = sourceSize;
+                foreach (var other in model.GetComponentsInChildren<Collider>(true)) other.enabled = other == collider;
+                collider.isTrigger = false;
+            }
+            else if (collider == null)
             {
                 var renderers = model.GetComponentsInChildren<MeshRenderer>();
                 var world = renderers[0].bounds;
@@ -125,6 +163,12 @@ namespace TrashHunter
                 collider.size = new Vector3(Mathf.Abs(localSize.x), Mathf.Abs(localSize.y), Mathf.Abs(localSize.z));
             }
             model.transform.localPosition = Vector3.up * (collider.size.y * .5f - collider.center.y + .001f);
+            if (current?.placed == true)
+            {
+                var center = Vector3.Scale(collider.center, model.transform.localScale);
+                var size = Vector3.Scale(collider.size, model.transform.localScale);
+                model.transform.localPosition = new Vector3(-center.x, size.y * .5f - center.y + .001f, -center.z);
+            }
             lamp = model.GetComponentInChildren<DeskLamp>();
             if (key == Fan)
             {

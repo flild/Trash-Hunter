@@ -9,7 +9,7 @@ namespace TrashHunter
     {
         internal bool ToggleAppliancePlacement(HomeItem item)
         {
-            if (!AtHome || Defeated || !HomeAppliance.Supports(item.key)) return false;
+            if (!AtHome || Defeated || !HomeAppliance.Supports(item.key) || item.placed) return false;
             var index = Array.IndexOf(current.home, item);
             if (index < 0) return false;
             var next = current.Copy();
@@ -19,7 +19,7 @@ namespace TrashHunter
             {
                 for (int i = 0; i < next.home.Length; i++)
                 {
-                    if (next.home[i].key != selected.key || !next.home[i].installed) continue;
+                    if (next.home[i].key != selected.key || !next.home[i].installed || next.home[i].placed) continue;
                     var old = next.home[i];
                     old.installed = false;
                     if (!old.HasLiquid) old.use = ApplianceUse.Idle;
@@ -37,8 +37,22 @@ namespace TrashHunter
             Error = null;
             message = "appliance.notInstalled";
             if (!AtHome || Defeated || !HomeAppliance.Supports(key)) return false;
-            var index = Array.FindIndex(current.home, item => item.installed && item.key == key);
-            if (index < 0) return false;
+            var index = Array.FindIndex(current.home, item => item.installed && !item.placed && item.key == key);
+            return UseApplianceAt(index, discard, out message);
+        }
+
+        internal bool UseAppliance(HomeItem selected, bool discard, out string message)
+        {
+            Error = null;
+            message = "appliance.notInstalled";
+            if (!AtHome || Defeated || !HomeAppliance.Supports(selected.key)) return false;
+            return UseApplianceAt(Array.IndexOf(current.home, selected), discard, out message);
+        }
+
+        private bool UseApplianceAt(int index, bool discard, out string message)
+        {
+            message = "appliance.notInstalled";
+            if (index < 0 || !current.home[index].installed) return false;
             var item = current.home[index];
             var next = current.Copy();
             if (discard)
@@ -67,12 +81,17 @@ namespace TrashHunter
                     item.use = ApplianceUse.Tea;
                     message = "appliance.brewed";
                 }
-                else return PourTea(index, Array.FindIndex(current.home, cup => cup.installed && cup.key == HomeAppliance.Mug), out message);
+                else
+                {
+                    var cup = Array.FindIndex(current.home, candidate => candidate.installed && candidate.key == HomeAppliance.Mug && !candidate.HasLiquid);
+                    if (cup < 0) cup = Array.FindIndex(current.home, candidate => candidate.installed && candidate.key == HomeAppliance.Mug);
+                    return PourTea(index, cup, out message);
+                }
             }
             else if (item.key == HomeAppliance.Mug)
             {
                 if (item.use == ApplianceUse.Idle)
-                    return PourTea(Array.FindIndex(current.home, kettle => kettle.installed && kettle.key == HomeAppliance.Kettle), index, out message);
+                    return PourTea(Array.FindIndex(current.home, kettle => kettle.installed && kettle.key == HomeAppliance.Kettle && kettle.use == ApplianceUse.Tea), index, out message);
                 Survival.Consume(next, Survival.Water);
                 item.use = ApplianceUse.Idle;
                 message = "appliance.drank";

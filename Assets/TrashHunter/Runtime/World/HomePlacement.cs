@@ -1,0 +1,159 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.Rendering;
+
+namespace TrashHunter
+{
+    public sealed class HomePlacement : MonoBehaviour
+    {
+        [Serializable]
+        private struct Source
+        {
+            public string key;
+            public GameObject prefab;
+            public Vector3 scale;
+            public Vector3 center;
+            public Vector3 size;
+        }
+
+        [SerializeField] private Source[] sources = Array.Empty<Source>();
+        [SerializeField] private Collider[] surfaces = Array.Empty<Collider>();
+        [SerializeField] private GameObject[] sections = Array.Empty<GameObject>();
+        [SerializeField] private GameObject[] barriers = Array.Empty<GameObject>();
+        [SerializeField] private Light[] sectionLights = Array.Empty<Light>();
+        private readonly Dictionary<HomeItem, HomeAppliance> views = new();
+        private HomeAppliance preview;
+        private HomeItem selected;
+        private int quarterTurns;
+        private Material ghostMaterial;
+        private bool canPlace;
+
+        internal bool Supports(string key) => Array.Exists(sources, source => source.key == key);
+
+        internal void ApplyExpansion(GameState state)
+        {
+            for (int i = 0; i < sections.Length; i++)
+            {
+                bool open = state.Snapshot.homeExpansion > i;
+                sections[i].SetActive(open);
+                barriers[i].SetActive(!open);
+                sectionLights[i].enabled = open && !state.Snapshot.homeRoom.HasFlag(HomeRoomState.LightOff);
+            }
+            Physics.SyncTransforms();
+        }
+
+        internal void Apply(GameState state, LootCatalog catalog)
+        {
+            ApplyExpansion(state);
+            var remaining = new HashSet<HomeItem>(views.Keys);
+            bool power = !state.Snapshot.homeRoom.HasFlag(HomeRoomState.PowerOff);
+            foreach (var item in state.Home)
+            {
+                if (!item.placed || !Supports(item.key)) continue;
+                remaining.Remove(item);
+                if (!views.TryGetValue(item, out var view))
+                {
+                    view = Create(item, catalog, power);
+                    views.Add(item, view);
+                }
+                view.transform.SetPositionAndRotation(item.homePosition, Rotation(item.homeQuarterTurns));
+                view.Apply(item, power, catalog);
+                view.gameObject.SetActive(preview == null || !item.Equals(selected));
+            }
+            foreach (var item in remaining)
+            {
+                views[item].gameObject.SetActive(false);
+                Destroy(views[item].gameObject);
+                views.Remove(item);
+            }
+            Physics.SyncTransforms();
+        }
+
+        internal void Begin(HomeItem item, LootCatalog catalog)
+        {
+            selected = item;
+            quarterTurns = item.placed ? item.homeQuarterTurns : 0;
+            if (views.TryGetValue(item, out var old)) old.gameObject.SetActive(false);
+            item.placed = item.installed = true;
+            preview = Create(item, catalog, false);
+            foreach (var collider in preview.GetComponentsInChildren<Collider>(true)) collider.enabled = false;
+            foreach (var light in preview.GetComponentsInChildren<Light>(true)) light.enabled = false;
+            preview.enabled = false;
+            ghostMaterial = new Material(Shader.Find("Universal Render Pipeline/Lit"));
+            ghostMaterial.SetFloat("_Surface", 1);
+            ghostMaterial.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
+            ghostMaterial.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
+            ghostMaterial.SetFloat("_ZWrite", 0);
+            ghostMaterial.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            ghostMaterial.renderQueue = (int)RenderQueue.Transparent;
+            foreach (var renderer in preview.GetComponentsInChildren<Renderer>(true))
+            {
+                var materials = renderer.sharedMaterials;
+                for (int i = 0; i < materials.Length; i++) materials[i] = ghostMaterial;
+                renderer.sharedMaterials = materials;
+            }
+            preview.gameObject.SetActive(false);
+            Physics.SyncTransforms();
+        }
+
+        internal bool Aim(Camera camera, bool turn)
+        {
+            if (turn) quarterTurns = (quarterTurns + 1) % 4;
+            canPlace = false;
+            if (!Physics.Raycast(camera.transform.position, camera.transform.forward, out var hit, 3.5f,
+                    Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore) || hit.normal.y < .95f ||
+                Array.IndexOf(surfaces, hit.collider) < 0)
+            {
+                preview.gameObject.SetActive(false);
+                return false;
+            }
+            preview.gameObject.SetActive(true);
+            var rotation = Rotation(quarterTurns);
+            preview.transform.SetPositionAndRotation(hit.point, rotation);
+            var local = preview.PlacementBounds;
+            var center = preview.transform.TransformPoint(local.center);
+            var half = local.extents;
+            var area = hit.collider.bounds;
+            var footprint = quarterTurns % 2 == 0 ? half : new Vector3(half.z, half.y, half.x);
+            if (center.x - footprint.x >= area.min.x && center.x + footprint.x <= area.max.x &&
+                center.z - footprint.z >= area.min.z && center.z + footprint.z <= area.max.z)
+            {
+                const float clearance = .002f;
+                var inset = Vector3.Max(half - Vector3.one * clearance, Vector3.one * .001f);
+                canPlace = Array.TrueForAll(Physics.OverlapBox(center, inset, rotation,
+                    Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore), collider => collider == hit.collider);
+            }
+            ghostMaterial.SetColor("_BaseColor", canPlace ? new Color(.3f, .85f, .5f, .45f) : new Color(.95f, .22f, .2f, .5f));
+            return canPlace;
+        }
+
+        internal bool Commit(GameState state) => canPlace && state.PlaceHomeItem(selected, preview.transform.position, quarterTurns);
+
+        internal void End()
+        {
+            canPlace = false;
+            if (preview != null)
+            {
+                preview.gameObject.SetActive(false);
+                Destroy(preview.gameObject);
+                preview = null;
+            }
+            if (ghostMaterial != null) Destroy(ghostMaterial);
+            if (views.TryGetValue(selected, out var old)) old.gameObject.SetActive(true);
+        }
+
+        private HomeAppliance Create(HomeItem item, LootCatalog catalog, bool power)
+        {
+            var source = Array.Find(sources, entry => entry.key == item.key);
+            var target = new GameObject(item.key + " home " + item.expedition);
+            target.transform.SetParent(transform, false);
+            var view = target.AddComponent<HomeAppliance>();
+            view.Configure(item.key, source.prefab, source.scale, source.center, source.size);
+            view.Apply(item, power, catalog);
+            return view;
+        }
+
+        private static Quaternion Rotation(int quarterTurns) => Quaternion.Euler(0, quarterTurns * 90f, 0);
+    }
+}

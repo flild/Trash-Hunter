@@ -10,7 +10,7 @@ namespace TrashHunter
         private const int VisibleRows = 5;
         private const string QuestId = QuestCatalog.TraderTurntable;
         private const string TurntableOffer = "trader-turntable-offer";
-        private enum Mode { Home, Trader, Sale, SaleTable, Pause, Continue, Journal, Bench, BenchInspect, BenchParts, Repair, Backpack, Evidence, Dialogue, Washer, Paint, ResidentialAccess, Cart, Departure, Supplies, Shop, Debt, DebtPayment, Defeat, NewGame, HomeWalk }
+        private enum Mode { Home, Trader, Sale, SaleTable, Pause, Continue, Journal, Bench, BenchInspect, BenchParts, Repair, Backpack, Evidence, Dialogue, Washer, Paint, ResidentialAccess, Cart, Departure, Supplies, Shop, Debt, DebtPayment, Defeat, NewGame, HomeWalk, HomePlace, HomeExpansion }
 
         [SerializeField] private Workbench workbench;
         [SerializeField] private CounterDisplay counter;
@@ -29,6 +29,7 @@ namespace TrashHunter
         private HomeFixture[] homeFixtures = System.Array.Empty<HomeFixture>();
         private HomeAppliance[] homeAppliances = System.Array.Empty<HomeAppliance>();
         private HomeAppliance aimedAppliance;
+        private HomePlacement homePlacement;
         [SerializeField] private GameObject gasCan;
         [SerializeField] private GameObject lighter;
         private FuelTrail fuel;
@@ -99,6 +100,9 @@ namespace TrashHunter
                 foreach (var root in gameObject.scene.GetRootGameObjects())
                     appliances.AddRange(root.GetComponentsInChildren<HomeAppliance>());
                 ApplyHomeFixtures();
+                foreach (var root in gameObject.scene.GetRootGameObjects())
+                    if (root.GetComponentInChildren<HomePlacement>() is { } placement) homePlacement = placement;
+                homePlacement?.ApplyExpansion(state);
                 paintSurface = gameObject.AddComponent<SprayPaintSurface>();
                 paintSurface.RestoreHome(state, homeFixtures);
                 homeAppliances = appliances.ToArray();
@@ -190,6 +194,14 @@ namespace TrashHunter
                     break;
                 case Mode.HomeWalk:
                     UpdateHomeWalk(keyboard);
+                    break;
+                case Mode.HomePlace:
+                    UpdateHomePlacement(keyboard);
+                    break;
+                case Mode.HomeExpansion:
+                    if (cancel) ShowStock();
+                    else if (confirm && state.BuyHomeExpansion()) ShowStock();
+                    else if (confirm) ShowHomeExpansion();
                     break;
                 case Mode.Continue:
                     if (confirm)
@@ -389,6 +401,8 @@ namespace TrashHunter
                 Pause();
             else if (!AtTrader && keyboard.tabKey.wasPressedThisFrame)
                 BeginHomeWalk();
+            else if (!AtTrader && keyboard.oKey.wasPressedThisFrame && state.HomeExpansionPrice > 0 && homePlacement != null)
+                ShowHomeExpansion();
             else if (keyboard.f5Key.wasPressedThisFrame)
             {
                 if (!scenes.SaveAndTravel(state.Save))
@@ -441,9 +455,14 @@ namespace TrashHunter
                 OpenBench();
             else if (state.Home.Count > 0)
             {
-                if (!AtTrader && keyboard.iKey.wasPressedThisFrame && HomeAppliance.Supports(state.Home[selection].key))
+                if (!AtTrader && keyboard.iKey.wasPressedThisFrame && homePlacement != null && homePlacement.Supports(state.Home[selection].key))
                 {
-                    state.ToggleAppliancePlacement(state.Home[selection]);
+                    BeginHomePlacement();
+                    return;
+                }
+                if (!AtTrader && keyboard.xKey.wasPressedThisFrame && state.Home[selection].installed)
+                {
+                    state.RemoveHomePlacement(state.Home[selection]);
                     ShowStock();
                     return;
                 }
@@ -553,6 +572,62 @@ namespace TrashHunter
             hud.Show(string.Empty, strings.Get("home.walkControls"), true);
         }
 
+        private void BeginHomePlacement()
+        {
+            var item = state.Home[selection];
+            BeginFreeWalk();
+            mode = Mode.HomePlace;
+            homePlacement.Begin(item, catalog);
+            foreach (var appliance in homeAppliances)
+                if (appliance.Item is { } installed && installed.Equals(item)) appliance.Apply(null, false, catalog);
+            Physics.SyncTransforms();
+        }
+
+        private void UpdateHomePlacement(Keyboard keyboard)
+        {
+            if (keyboard.escapeKey.wasPressedThisFrame || keyboard.tabKey.wasPressedThisFrame)
+            {
+                EndHomePlacement();
+                return;
+            }
+            var mouse = Mouse.current;
+            if (Cursor.lockState != CursorLockMode.Locked)
+            {
+                if (mouse?.leftButton.wasPressedThisFrame == true)
+                {
+                    Cursor.lockState = CursorLockMode.Locked;
+                    Cursor.visible = false;
+                }
+                return;
+            }
+            player.Move(keyboard, mouse?.delta.ReadValue() ?? Vector2.zero);
+            bool fits = homePlacement.Aim(viewCamera, keyboard.rKey.wasPressedThisFrame);
+            hud.Show(strings.Get(fits ? "placement.fits" : "placement.blocked"), strings.Get("placement.controls"), true);
+            if (fits && mouse?.leftButton.wasPressedThisFrame == true)
+            {
+                if (homePlacement.Commit(state)) EndHomePlacement();
+                else hud.ShowError(state.Error);
+            }
+        }
+
+        private void EndHomePlacement()
+        {
+            homePlacement.End();
+            EndFreeWalk();
+            ShowStock();
+        }
+
+        private void ShowHomeExpansion()
+        {
+            mode = Mode.HomeExpansion;
+            var price = state.HomeExpansionPrice;
+            view.Show(strings.Get("placement.expand"), $"{price} ₽  ·  {BalanceLabel()}",
+                strings.Get(state.Snapshot.homeExpansion == 0 ? "placement.firstSection" : "placement.secondSection"),
+                strings.Get(state.Balance >= price ? "backpack.actions" : "trade.cancel"),
+                state.Error ?? (state.Balance < price ? strings.Get("trade.insufficient") : null),
+                state.Error != null || state.Balance < price, homeStock: true);
+        }
+
         private void UpdateHomeWalk(Keyboard keyboard)
         {
             if (keyboard.escapeKey.wasPressedThisFrame || keyboard.tabKey.wasPressedThisFrame)
@@ -590,9 +665,10 @@ namespace TrashHunter
             if (appliance != null)
             {
                 hud.Show(appliance.Prompt(strings), strings.Get(appliance.HasLiquid ? "appliance.walkLiquid" : "home.walkControls"), true);
-                if (keyboard.eKey.wasPressedThisFrame || appliance.HasLiquid && keyboard.xKey.wasPressedThisFrame)
+                if (HomeAppliance.Supports(appliance.Key) && appliance.Item is { } item &&
+                    (keyboard.eKey.wasPressedThisFrame || appliance.HasLiquid && keyboard.xKey.wasPressedThisFrame))
                 {
-                    var success = state.UseAppliance(appliance.Key, keyboard.xKey.wasPressedThisFrame, out var message);
+                    var success = state.UseAppliance(item, keyboard.xKey.wasPressedThisFrame, out var message);
                     if (success) ApplyHomeFixtures();
                     hud.ShowFeedback(state.Error ?? strings.Get(message), !success);
                 }
@@ -646,9 +722,10 @@ namespace TrashHunter
             {
                 HomeItem? installed = null;
                 foreach (var item in state.Home)
-                    if (item.installed && item.key == appliance.Key) { installed = item; break; }
+                    if (item.installed && !item.placed && item.key == appliance.Key) { installed = item; break; }
                 appliance.Apply(installed, power, catalog);
             }
+            homePlacement?.Apply(state, catalog);
             Physics.SyncTransforms();
         }
 
@@ -1577,8 +1654,12 @@ namespace TrashHunter
                     stockActions.Add(strings.Get("home.browse"));
                 if (CanUseBench)
                     stockActions.Add(strings.Get("bench.open"));
-                if (count > 0 && HomeAppliance.Supports(state.Home[selection].key))
-                    stockActions.Add(strings.Get(state.Home[selection].installed ? "appliance.remove" : "appliance.install"));
+                if (count > 0 && homePlacement != null && homePlacement.Supports(state.Home[selection].key))
+                    stockActions.Add(strings.Get("placement.place"));
+                if (count > 0 && state.Home[selection].installed)
+                    stockActions.Add(strings.Get("placement.remove"));
+                if (state.HomeExpansionPrice > 0 && homePlacement != null)
+                    stockActions.Add(string.Format(strings.Get("placement.expandKey"), state.HomeExpansionPrice));
                 if (state.HasAutoWasher)
                     stockActions.Add(strings.Get("washer.open"));
                 if (stockActions.Count > 0)
@@ -1701,7 +1782,7 @@ namespace TrashHunter
                     _ => null
                 };
             if (feature != null) label += $" · {strings.Get(feature)}";
-            if (item.installed) label += " · " + strings.Get("appliance.installed");
+            if (item.installed) label += " · " + strings.Get(item.placed ? "placement.placed" : "appliance.installed");
             if (item.HasLiquid) label += " · " + strings.Get(HomeAppliance.StateLabel(item.use));
             return label;
         }
@@ -1933,6 +2014,10 @@ namespace TrashHunter
                 {
                     EndPainting();
                     ShowStock();
+                }
+                else if (mode == Mode.HomePlace)
+                {
+                    EndHomePlacement();
                 }
                 else if (mode == Mode.HomeWalk)
                 {

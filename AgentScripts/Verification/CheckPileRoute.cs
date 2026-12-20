@@ -173,6 +173,34 @@ public static class CheckGP120AppliancesEnglish
     public static void Restore() => CheckPileRoute.Restore();
 }
 
+public static class CheckGP130Placement
+{
+    public static object PrepareRoute()
+    {
+        var fixture = CheckGP120Appliances.Prepare(false);
+        var path = Path.Combine(Environment.GetEnvironmentVariable("TRASH_HUNTER_EDITOR_SAVE_DIR"), "slot.json");
+        var envelope = JObject.Parse(File.ReadAllText(path));
+        var payload = JObject.Parse((string)envelope["payload"]);
+        payload["cash"] = 2100;
+        payload["water"] = 40;
+        payload["home"][3]["installed"] = true;
+        payload["home"][3]["use"] = 3;
+        payload["home"][2]["installed"] = true;
+        payload["home"][2]["use"] = 2;
+        ((JArray)payload["home"]).Add(new JObject { ["key"] = "cabinet-a", ["expedition"] = 3 });
+        ((JArray)payload["home"]).Add(new JObject { ["key"] = "crate-a", ["expedition"] = 3 });
+        var json = payload.ToString(Formatting.None);
+        using var hash = System.Security.Cryptography.SHA256.Create();
+        envelope["payload"] = json;
+        envelope["checksum"] = Convert.ToBase64String(hash.ComputeHash(System.Text.Encoding.UTF8.GetBytes(json)));
+        File.WriteAllText(path, envelope.ToString(Formatting.None));
+        return fixture;
+    }
+    public static Task<object> RunRoute() => CheckPileRoute.Run("route", placement: true);
+    public static Task<object> RunResume() => CheckPileRoute.Run("resume", placement: true);
+    public static void Restore() => CheckPileRoute.Restore();
+}
+
 public static class CheckGP110Home
 {
     public static object PrepareRoute() => Prepare("ru");
@@ -369,7 +397,7 @@ internal static class CheckPileRoute
 
     public static async Task<object> Run(string phase, bool training = false, bool physical = false, bool english = false,
         bool shoeBox = false, bool fuseBox = false, bool cameraPan = false, bool itemTest = false,
-        bool residential = false, bool legacyWorkshop = false, int eventKind = 0, bool leadOnly = false, bool survival = false, bool yardProbe = false, bool health = false, bool healthEnglish = false, bool shop = false, bool shopEnglish = false, bool debt = false, bool debtEnglish = false, bool homeRoom = false, bool homeRoomEnglish = false, bool homePaintOnly = false, bool appliances = false, bool appliancesEnglish = false)
+        bool residential = false, bool legacyWorkshop = false, int eventKind = 0, bool leadOnly = false, bool survival = false, bool yardProbe = false, bool health = false, bool healthEnglish = false, bool shop = false, bool shopEnglish = false, bool debt = false, bool debtEnglish = false, bool homeRoom = false, bool homeRoomEnglish = false, bool homePaintOnly = false, bool appliances = false, bool appliancesEnglish = false, bool placement = false)
     {
         var folder = Environment.GetEnvironmentVariable(SaveDir);
         if (!Application.isPlaying || folder == null || !folder.StartsWith(Path.GetFullPath("Logs/ItemRoutes/GP010-"), StringComparison.OrdinalIgnoreCase))
@@ -403,6 +431,124 @@ internal static class CheckPileRoute
             started = Time.frameCount;
             Check(isolatedDevices.All(device => !device.enabled) && keyboard.enabled && mouse.enabled,
                 $"Virtual input is enabled and {isolatedDevices.Length} existing keyboard/mouse devices are muted in Input System.");
+
+            if (placement)
+            {
+                var shelter = await WaitSettlement("Home");
+                var game = (GameState)Field(shelter, "state");
+                var hero = (SearchPlayer)Field(shelter, "player");
+                var layout = Object.FindAnyObjectByType<HomePlacement>();
+                JObject Item(string key) => Read(slot)["home"].OfType<JObject>().Single(item => (string)item["key"] == key);
+                bool InMode(string mode) => Field(shelter, "mode").ToString() == mode;
+                bool Fits() => (bool)Field(layout, "canPlace");
+                async Task Select(int index)
+                {
+                    while ((int)Field(shelter, "selection") < index) await Tap(Key.DownArrow);
+                    while ((int)Field(shelter, "selection") > index) await Tap(Key.UpArrow);
+                }
+                async Task AimPlacement(Vector3 from, Vector3 target)
+                {
+                    var marker = new GameObject("Placement test pose");
+                    marker.transform.SetPositionAndRotation(from, Quaternion.identity);
+                    hero.Place(marker.transform);
+                    Object.Destroy(marker);
+                    await Frames(3);
+                    await AimAt(hero, target);
+                    await Frames(3);
+                }
+                await Tap(Key.Enter);
+                Check(InMode("Home") && game.Home.Count == (phase == "resume" ? 9 : 10) && layout != null, "Legacy save with two active appliances and furniture loaded");
+                const string lamp = "desk-lamp-a", mug = "ceramic-mug-a", crate = "crate-a", cabinet = "cabinet-a";
+                if (phase == "resume")
+                {
+                    Check((int)Read(slot)["homeExpansion"] == 2 && game.Balance > 100, "Both purchased sections and sale proceeds restored");
+                    Check((bool)Item(lamp)["placed"] && (int)Item(lamp)["use"] == 3, "Lamp location and mode restored");
+                    Check((bool)Item(mug)["placed"] && (int)Item(mug)["use"] == 2, "Tea in relocated mug restored");
+                    Check((bool)Item(crate)["placed"], "Crate remains in room");
+                    Check(game.Home.Count(item => item.key == "alarm-clock-a") == 1, "Sold exhibited clock stays sold");
+                    Check(GameObject.Find("Home section 1") != null && GameObject.Find("Home section 2") != null, "Both rooms active after reload");
+                    return Report();
+                }
+                await Tap(Key.O); Check(InMode("HomeExpansion"), "Expansion opens with O");
+                await Tap(Key.Enter); Check(game.Balance == 1600 && (int)Read(slot)["homeExpansion"] == 1, "First purchase costs 500");
+                await Tap(Key.O); await Tap(Key.Enter); Check(game.Balance == 100 && (int)Read(slot)["homeExpansion"] == 2, "Second purchase costs 1500");
+                await Tap(Key.O); Check(InMode("Home"), "No third purchase");
+                await Tap(Key.Tab);
+                await AimPlacement(new Vector3(0,0,-3.5f), new Vector3(0,hero.ViewCamera.transform.position.y,-14f));
+                for (int attempt = 0; attempt < 160 && hero.transform.position.z > -11f; attempt++)
+                {
+                    var camera = hero.ViewCamera.transform.position;
+                    await AimAt(hero, new Vector3(0,camera.y,-14f));
+                    await MoveKeys(Key.W,8);
+                }
+                Check(hero.transform.position.z <= -11f && Mathf.Abs(hero.transform.position.y) < .20f,
+                    $"Player walks through both opened sections on the floor, position {hero.transform.position:F2}");
+                ScreenCapture.CaptureScreenshot(Path.Combine(folder, "gp130-expanded-room.png"));
+                await Frames(3); await Tap(Key.Tab);
+                await Select(3); await Tap(Key.I); Check(InMode("HomePlace"), "I enters placement for existing lamp");
+                await AimPlacement(new Vector3(0,0,-1), new Vector3(0,0,-2.4f));
+                Check(Fits(), "Lamp fits on empty floor");
+                await Tap(Key.R);
+                var beforePlacement = File.ReadAllText(slot);
+                using (new FileStream(Path.Combine(folder,"slot.pending"), FileMode.Create, FileAccess.ReadWrite, FileShare.None))
+                    await Click(1);
+                Check(InMode("HomePlace") && File.ReadAllText(slot) == beforePlacement, "Rejected placement write preserves old installed instance and position");
+                await Click(1);
+                Check(InMode("Home") && (bool)Item(lamp)["placed"] && (int)Item(lamp)["homeQuarterTurns"] == 1 && (int)Item(lamp)["use"] == 3,
+                    "Click commits rotation and preserves running lamp");
+                await Select(2); await Tap(Key.I);
+                await AimPlacement(new Vector3(0,0,-1), new Vector3(0,0,-2.4f));
+                Check(!Fits(), "Occupied floor refuses second item");
+                await Click(1); Check(InMode("HomePlace"), "Invalid click stays in placement");
+                await AimPlacement(new Vector3(0,0,-1), new Vector3(1,0,-2.4f));
+                Check(Fits(), "Mug fits at another floor point");
+                await Click(1); Check((bool)Item(mug)["placed"] && (int)Item(mug)["use"] == 2, "Tea survives moving mug");
+                await Select(8); await Tap(Key.I);
+                await AimPlacement(new Vector3(2,0,1.25f), new Vector3(3.30f,.58f,1.25f));
+                Check(!Fits(), "Cabinet does not fit on shelving");
+                await Tap(Key.Escape); Check(InMode("Home") && (bool?)Item(cabinet)["placed"] != true, "Cancel preserves cabinet in stock");
+                await Select(9); await Tap(Key.I);
+                await AimPlacement(new Vector3(0,0,-8), new Vector3(0,0,-9.5f));
+                Check(Fits(), "Crate fits in purchased section");
+                await Click(1); Check((bool)Item(crate)["placed"], "Crate placement saved");
+                await Tap(Key.I); await Tap(Key.Escape);
+                Check((bool)Item(crate)["placed"], "Cancelled reposition preserves previous position");
+                var lampView = GameObject.Find(lamp + " home 3");
+                Check(lampView.GetComponentInChildren<Light>(true).enabled, "Relocated working lamp emits light");
+                await Tap(Key.Tab);
+                await AimPlacement(new Vector3(0,0,-1), lampView.GetComponentInChildren<BoxCollider>().bounds.center);
+                await Tap(Key.E);
+                Check((int)Item(lamp)["use"] == 0 && !lampView.GetComponentInChildren<Light>(true).enabled, "E switches relocated lamp off");
+                await Tap(Key.E);
+                Check((int)Item(lamp)["use"] == 3 && lampView.GetComponentInChildren<Light>(true).enabled, "E switches relocated lamp back on");
+                await Tap(Key.Tab);
+                await Select(7); await Tap(Key.I);
+                await AimPlacement(new Vector3(2,0,1.25f), new Vector3(3.30f,1.0075f,1.25f));
+                Check(Fits(), "Clock fits on an empty shelf");
+                ScreenCapture.CaptureScreenshot(Path.Combine(folder, "gp130-shelf-preview.png"));
+                await Frames(3);
+                await Click(1);
+                var clockView = GameObject.Find("alarm-clock-a home 4");
+                Check(clockView != null, "Clock exhibited on shelf");
+                await Select(6); await Tap(Key.I);
+                await AimPlacement(new Vector3(2,0,1.25f), new Vector3(3.30f,1.0075f,1.25f));
+                Check(!Fits(), "Occupied shelf position rejects another clock");
+                await Tap(Key.Escape);
+                await Select(7); await Tap(Key.X);
+                Check(!Read(slot)["home"].OfType<JObject>().Any(item => (string)item["key"] == "alarm-clock-a" && (bool?)item["placed"] == true), "Removing clock keeps both instances in inventory");
+                await Tap(Key.I); await AimPlacement(new Vector3(2,0,1.25f), new Vector3(3.30f,1.0075f,1.25f));
+                Check(Fits(), "Freed shelf accepts replacement"); await Click(1);
+                await Tap(Key.T); Check(InMode("Departure"), "Trader departure is available"); await Tap(Key.Enter);
+                shelter = await WaitSettlement("Trader");
+                await Select(7); await Tap(Key.Enter);
+                var offer = (SaleOffer)Field(shelter, "offer");
+                Check(offer.Item.key == "alarm-clock-a" && offer.Price > 0, "Exhibited clock has normal sale offer");
+                await Tap(Key.Enter);
+                Check(game.Balance == 100 + offer.Price && game.Home.Count == 9, "Sale removes exhibited instance and credits exact amount");
+                await Tap(Key.E); shelter = await WaitSettlement("Home");
+                Check(GameObject.Find("alarm-clock-a home 4") == null && (bool)Item(lamp)["placed"] && (bool)Item(mug)["placed"] && (bool)Item(crate)["placed"], "Returning home removes sold model and preserves other placements");
+                return Report();
+            }
 
             if (appliances)
             {
@@ -447,7 +593,12 @@ internal static class CheckPileRoute
                 {
                     while ((int)Field(shelter, "selection") < index) await Tap(Key.DownArrow);
                     while ((int)Field(shelter, "selection") > index) await Tap(Key.UpArrow);
-                    await Tap(Key.I);
+                    // Prepare a legacy workstation state for the GP-120 device regression.
+                    // GP-130 exercises the current I → aim → click placement entry point.
+                    Check((bool)typeof(GameState).GetMethod("ToggleAppliancePlacement", Members).Invoke(game, new object[] { game.Home[index] }),
+                        "Legacy workstation fixture updated");
+                    typeof(SettlementSession).GetMethod("ShowStock", Members).Invoke(shelter, new object[] { null });
+                    await Frames(3);
                 }
                 async Task Buy(bool tea)
                 {
@@ -474,7 +625,7 @@ internal static class CheckPileRoute
                     Check(PaintVertices() == 25 && Stock() == 1, "Saved countertop mark restores behind placed kettle");
                     if (phase == "route")
                     {
-                        Check(VisibleText("Place at workstation"), "English placement control");
+                        Check(VisibleText("Place item"), "English placement control");
                         FitPanel();
                         await Tap(Key.P);
                         Check(VisibleText("Tea leaves"), "English shop includes brewing ingredient");
@@ -3017,7 +3168,7 @@ internal static class CheckPileRoute
         async Task Tap(Key key)
         {
             await MoveKeys(key, 3);
-            if (survival || training || debt || homeRoom || appliances) return;
+            if (survival || training || debt || homeRoom || appliances || placement) return;
             var settlement = Object.FindAnyObjectByType<SettlementSession>();
             if (settlement != null && Field(settlement,"mode").ToString() == "Departure")
                 await MoveKeys(Key.Enter, 3);

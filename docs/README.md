@@ -13,8 +13,10 @@
 Эстафета **готовых моделей** ожидает ITM-140.
 [План ITM](relay/item-models/PLAN.md) · [Передача](relay/item-models/HANDOFF.md).
 
-Эстафета **«Поиск, выживание и убежище»** продолжает GP-130 после GP-120 —
-использования находок. [Отчёт GP-120](sessions/2026-12-20-gp120-appliances.md) ·
+Эстафета **«Поиск, выживание и убежище»** завершила GP-130 — обустройство
+убежища и свободную расстановку. [Отчёт GP-130](sessions/2026-12-20-gp130-home-placement.md) ·
+[Правила](design/ART_DIRECTION.md#обустройство-убежища-gp-130) ·
+[Отчёт GP-120](sessions/2026-12-20-gp120-appliances.md) ·
 [Правила](design/ART_DIRECTION.md#использование-находок-gp-120) · [Отчёт GP-110](sessions/2026-12-20-gp110-living-area.md) ·
 [Правила](design/ART_DIRECTION.md#жилая-зона-gp-110) · [Отчёт GP-100](sessions/2026-12-19-gp100-debt.md) ·
 [Повторная приёмка GP-100](sessions/2026-12-20-gp100-audit-fix.md) ·

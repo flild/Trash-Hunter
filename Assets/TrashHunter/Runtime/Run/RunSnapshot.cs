@@ -38,6 +38,7 @@ namespace TrashHunter
         public HomeItem[] home;
         public PaintMark[] homePaint = Array.Empty<PaintMark>();
         public HomeRoomState homeRoom;
+        public int homeExpansion;
         public HomeItem[] washerLoad = Array.Empty<HomeItem>();
         public long washerReadyUtcTicks;
         public long cash;
@@ -165,6 +166,9 @@ namespace TrashHunter
         [SerializeField] internal HomeWork work;
         [SerializeField] internal DirtLevel dirt;
         [SerializeField] internal bool installed;
+        [SerializeField] internal bool placed;
+        [SerializeField] internal Vector3 homePosition;
+        [SerializeField] internal int homeQuarterTurns;
         [SerializeField] internal ApplianceUse use;
 
         internal bool HasLiquid => use is ApplianceUse.Water or ApplianceUse.Tea;

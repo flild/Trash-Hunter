@@ -1,5 +1,15 @@
 {
   "entries": [
+    {"key": "placement.place", "value": "I  Расставить"},
+    {"key": "placement.remove", "value": "X  Убрать в хранение"},
+    {"key": "placement.placed", "value": "выставлено"},
+    {"key": "placement.fits", "value": "Можно поставить"},
+    {"key": "placement.blocked", "value": "Выберите свободную подходящую поверхность"},
+    {"key": "placement.controls", "value": "WASD  Движение    ЛКМ  Поставить    R  Повернуть    Esc  Отмена"},
+    {"key": "placement.expand", "value": "Расширение убежища"},
+    {"key": "placement.expandKey", "value": "O  Расширить ({0} ₽)"},
+    {"key": "placement.firstSection", "value": "Дополнительная секция со стеллажом."},
+    {"key": "placement.secondSection", "value": "Дополнительная секция с рабочим столом."},
     {"key":"debt.open","value":"L  Долг"},
     {"key":"debt.prepaid","value":"Взнос этого периода уже оплачен. Следующий зафиксируется при смене периода."},
     {"key":"debt.transfer","value":"Уведомление: банк продал ваш долг коллекторам. Накопленная просрочка сохранена."},
