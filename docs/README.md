@@ -6,6 +6,13 @@
 
 ## Порядок чтения
 
+21.12.2026 · Подготовлена эстафета **«Первые дни»**.
+[Начало сессии](NEXT_SESSION.md) · [План](relay/first-days/PLAN.md) ·
+[Контекст](relay/first-days/CONTEXT.md) · [Передача](relay/first-days/HANDOFF.md) ·
+[Учёт](relay/first-days/FILES.md) · [Отчёт](sessions/2026-12-21-first-days.md).
+[Решения владельца](DECISIONS.md#первые-дни) ·
+[Направления следующих эстафет](design/FUTURE_RELAYS.md#после-первых-дней).
+
 Завершена техническая часть [фигурной укладки C-156](design/LOOT_AND_INVENTORY.md#фигурная-укладка-c-156).
 [Отчёт этапа 1](sessions/2026-12-18-shaped-inventory-1.md) · [Отчёт этапа 2](sessions/2026-12-18-shaped-inventory-2.md) · [Отчёт этапа 3](sessions/2026-12-18-shaped-inventory-3.md) · [Пересчёт вместимости](design/ECONOMY_BALANCE.md#вместимость-после-c-156).
 [Следующая задача](NEXT_SESSION.md).
