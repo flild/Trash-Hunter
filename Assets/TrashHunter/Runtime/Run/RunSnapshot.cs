@@ -164,6 +164,10 @@ namespace TrashHunter
         [SerializeField] internal string brandId;
         [SerializeField] internal HomeWork work;
         [SerializeField] internal DirtLevel dirt;
+        [SerializeField] internal bool installed;
+        [SerializeField] internal ApplianceUse use;
+
+        internal bool HasLiquid => use is ApplianceUse.Water or ApplianceUse.Tea;
 
         // Older stock used a single dirty flag and the heavy tint.
         internal DirtLevel Dirt => dirt == DirtLevel.Clean && (work & HomeWork.Dirty) != 0 ? DirtLevel.Heavy : dirt;

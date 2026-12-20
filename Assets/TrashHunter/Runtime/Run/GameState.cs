@@ -9,7 +9,7 @@ namespace TrashHunter
     public enum RunLocation { Search = 0, Home = 1, Trader = 2 }
     internal enum SearchYard { Service, Workshop, Residential, Starter }
 
-    public sealed class GameState : IDisposable
+    public sealed partial class GameState : IDisposable
     {
         private const string CabinetId = "cabinet-a";
         internal const int ResidentialAccessPrice = 500;
@@ -296,7 +296,8 @@ namespace TrashHunter
 
         internal bool ResolveSupply(int index, bool consume, bool store = false)
         {
-            if (!AtHome || index < 0 || index >= current.supplies.Length) return false;
+            if (!AtHome || index < 0 || index >= current.supplies.Length ||
+                consume && current.supplies[index].id == Survival.Tea) return false;
             var next = current.Copy();
             var portion = next.supplies[index];
             if (store)
@@ -781,8 +782,13 @@ namespace TrashHunter
             var remaining = new List<HomeItem>(current.home.Length);
             foreach (var item in current.home)
             {
-                if (item.IsDirty && selection.Contains(item))
-                    load.Add(item);
+                if (item.IsDirty && !item.HasLiquid && selection.Contains(item))
+                {
+                    var stored = item;
+                    stored.installed = false;
+                    stored.use = ApplianceUse.Idle;
+                    load.Add(stored);
+                }
                 else
                     remaining.Add(item);
             }
@@ -844,7 +850,8 @@ namespace TrashHunter
             return Publish(next);
         }
 
-        internal string SaleBlock(HomeItem item) => Story.SaleBlock(current, item.key);
+        internal string SaleBlock(HomeItem item) => TryGetHomeItem(item, out var stored) && stored.HasLiquid
+            ? "appliance.emptyBeforeSale" : Story.SaleBlock(current, item.key);
 
         internal bool ReadHeldEvidence(bool reverse) => HasRun && Location == RunLocation.Search &&
             SaveStoryFact(Story.Evidence(HeldItemId)?.FactOn(reverse), HeldItemQuarterTurns);
@@ -1041,18 +1048,19 @@ namespace TrashHunter
                 return false;
 
             var stored = new HashSet<HomeItem>();
+            var installed = new HashSet<string>();
             foreach (var item in data.home)
-                if (!ValidStoredItem(item))
+                if (!ValidStoredItem(item) || item.installed && !installed.Add(item.key))
                     return false;
             foreach (var item in data.washerLoad)
-                if (!item.IsDirty || !ValidStoredItem(item))
+                if (!item.IsDirty || item.installed || item.use != ApplianceUse.Idle || !ValidStoredItem(item))
                     return false;
 
             bool ValidStoredItem(HomeItem item) =>
                 !string.IsNullOrEmpty(item.key) && catalog.TryGetDefinition(item.key, out var definition) &&
                 CanStore(item.key) && !Survival.IsSupply(item.key) && item.expedition > 0 && item.expedition <= data.expedition &&
                 (data.location != RunLocation.Search || item.expedition != data.expedition) && stored.Add(item) &&
-                catalog[item.key].AcceptsBrand(item.brandId) && ValidHomeWork(item, catalog[item.key]);
+                catalog[item.key].AcceptsBrand(item.brandId) && ValidHomeWork(item, catalog[item.key]) && HomeAppliance.Valid(item);
 
             var hasHand = !string.IsNullOrEmpty(data.held);
             if (data.expedition == 0)

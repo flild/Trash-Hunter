@@ -39,7 +39,9 @@ namespace TrashHunter
         internal const string Crackers = "supply-crackers";
         internal const string CannedFood = "supply-can";
         internal const string Water = "supply-water";
+        internal const string Tea = "supply-tea";
         internal static readonly string[] Ids = { Crackers, CannedFood, Water };
+        internal static readonly string[] ShopIds = { Crackers, CannedFood, Water, Tea };
 
         internal static int Refill(string id) => id switch
         {
@@ -54,6 +56,7 @@ namespace TrashHunter
         {
             Crackers => 10,
             CannedFood or Water => 8,
+            Tea => 2,
             _ => 0
         };
 
@@ -69,7 +72,8 @@ namespace TrashHunter
             run.cash -= ShopPrice(id);
         }
         internal static bool NeedsRecovery(RunSnapshot run) => run.food == 0 || run.water == 0;
-        internal static int StockCount(RunSnapshot run) => run.supplies.Count(p => !p.inCarrier);
+        internal static int StockCount(RunSnapshot run) => run.supplies.Count(p => !p.inCarrier) +
+            run.home.Count(item => item.HasLiquid);
         internal static bool HasOverflow(RunSnapshot run) => Array.Exists(run.supplies, p => p.inCarrier);
 
         internal static void InitializeLegacy(RunSnapshot run)
@@ -236,7 +240,7 @@ namespace TrashHunter
             var carrier = new BagInventory(GameState.ResolveCarrier(run));
             foreach (var portion in run.supplies)
             {
-                if (!IsSupply(portion.id) || portion.expedition <= 0 || portion.expedition > run.expedition ||
+                if ((!IsSupply(portion.id) && (portion.id != Tea || portion.purchase == 0)) || portion.expedition <= 0 || portion.expedition > run.expedition ||
                     portion.purchase is < 0 or > StockLimit ||
                     portion.purchase != 0 && (portion.inCarrier || portion.risk != FoodRisk.Safe ||
                         portion.effect != FoodEffect.None || !purchases.Add(portion.purchase)) ||

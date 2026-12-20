@@ -27,6 +27,8 @@ namespace TrashHunter
         private SearchPlayer player;
         private SprayPaintSurface paintSurface;
         private HomeFixture[] homeFixtures = System.Array.Empty<HomeFixture>();
+        private HomeAppliance[] homeAppliances = System.Array.Empty<HomeAppliance>();
+        private HomeAppliance aimedAppliance;
         [SerializeField] private GameObject gasCan;
         [SerializeField] private GameObject lighter;
         private FuelTrail fuel;
@@ -93,9 +95,14 @@ namespace TrashHunter
                 foreach (var root in gameObject.scene.GetRootGameObjects())
                     fixtures.AddRange(root.GetComponentsInChildren<HomeFixture>());
                 homeFixtures = fixtures.ToArray();
+                var appliances = new List<HomeAppliance>();
+                foreach (var root in gameObject.scene.GetRootGameObjects())
+                    appliances.AddRange(root.GetComponentsInChildren<HomeAppliance>());
                 ApplyHomeFixtures();
                 paintSurface = gameObject.AddComponent<SprayPaintSurface>();
                 paintSurface.RestoreHome(state, homeFixtures);
+                homeAppliances = appliances.ToArray();
+                ApplyHomeAppliances();
             }
             strings = new UiStrings();
             player.Restore(spawn);
@@ -434,6 +441,12 @@ namespace TrashHunter
                 OpenBench();
             else if (state.Home.Count > 0)
             {
+                if (!AtTrader && keyboard.iKey.wasPressedThisFrame && HomeAppliance.Supports(state.Home[selection].key))
+                {
+                    state.ToggleAppliancePlacement(state.Home[selection]);
+                    ShowStock();
+                    return;
+                }
                 if (keyboard.rKey.wasPressedThisFrame && (SelectedPaint != SprayColor.None || SelectedExtinguisher || SelectedFuel != null))
                 {
                     BeginPainting();
@@ -535,6 +548,8 @@ namespace TrashHunter
         {
             BeginFreeWalk();
             mode = Mode.HomeWalk;
+            aimedAppliance = null;
+            hud.ShowError(null);
             hud.Show(string.Empty, strings.Get("home.walkControls"), true);
         }
 
@@ -564,9 +579,26 @@ namespace TrashHunter
                 return;
             }
             player.Move(keyboard, mouse?.delta.ReadValue() ?? Vector2.zero);
-            var fixture = Physics.Raycast(viewCamera.transform.position, viewCamera.transform.forward, out var hit,
-                2.5f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)
-                ? hit.collider.GetComponentInParent<HomeFixture>() : null;
+            var hasHit = Physics.Raycast(viewCamera.transform.position, viewCamera.transform.forward, out var hit,
+                2.5f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            var appliance = hasHit ? hit.collider.GetComponentInParent<HomeAppliance>() : null;
+            if (aimedAppliance != appliance)
+            {
+                aimedAppliance = appliance;
+                hud.ShowError(null);
+            }
+            if (appliance != null)
+            {
+                hud.Show(appliance.Prompt(strings), strings.Get(appliance.HasLiquid ? "appliance.walkLiquid" : "home.walkControls"), true);
+                if (keyboard.eKey.wasPressedThisFrame || appliance.HasLiquid && keyboard.xKey.wasPressedThisFrame)
+                {
+                    var success = state.UseAppliance(appliance.Key, keyboard.xKey.wasPressedThisFrame, out var message);
+                    if (success) ApplyHomeFixtures();
+                    hud.ShowFeedback(state.Error ?? strings.Get(message), !success);
+                }
+                return;
+            }
+            var fixture = hasHit ? hit.collider.GetComponentInParent<HomeFixture>() : null;
             var prompt = fixture != null ? strings.Get(fixture.Prompt(state.Snapshot.homeRoom)) : string.Empty;
             hud.Show(prompt, strings.Get("home.walkControls"), true);
             if (fixture == null || !keyboard.eKey.wasPressedThisFrame) return;
@@ -602,6 +634,21 @@ namespace TrashHunter
         {
             if (!state.HasRun) return;
             foreach (var fixture in homeFixtures) fixture.Apply(state.Snapshot.homeRoom);
+            ApplyHomeAppliances();
+            Physics.SyncTransforms();
+        }
+
+        private void ApplyHomeAppliances()
+        {
+            if (!state.HasRun || !state.AtHome) return;
+            bool power = !state.Snapshot.homeRoom.HasFlag(HomeRoomState.PowerOff);
+            foreach (var appliance in homeAppliances)
+            {
+                HomeItem? installed = null;
+                foreach (var item in state.Home)
+                    if (item.installed && item.key == appliance.Key) { installed = item; break; }
+                appliance.Apply(installed, power, catalog);
+            }
             Physics.SyncTransforms();
         }
 
@@ -1375,15 +1422,20 @@ namespace TrashHunter
             for (int i = 0; i < state.Supplies.Count; i++)
             {
                 var portion = state.Supplies[i];
-                var label = string.Format(strings.Get("survival.portionRow"), strings.ItemName(portion.id, catalog[portion.id].name),
-                    Survival.Refill(portion.id), strings.Get(portion.inCarrier ? "survival.carrier" : "survival.stock"));
+                var label = portion.id == Survival.Tea
+                    ? strings.Get("appliance.teaStock")
+                    : string.Format(strings.Get("survival.portionRow"), strings.ItemName(portion.id, catalog[portion.id].name),
+                        Survival.Refill(portion.id), strings.Get(portion.inCarrier ? "survival.carrier" : "survival.stock"));
                 label += " · " + strings.Get(Survival.RiskKey(portion.risk));
                 rows.AppendLine(i == supplySelection ? $"<color=#F0C776>›  {label}</color>" : $"    {label}");
             }
             var summary = $"{NeedsLabel()} · {string.Format(strings.Get("survival.stockCount"), state.SupplyCount, Survival.StockLimit)}";
-            var actions = state.Supplies.Count == 0 ? strings.Get("survival.closeSupplies") : strings.Get("survival.supplyActions");
+            foreach (var item in state.Home)
+                if (item.HasLiquid) rows.AppendLine("    " + strings.ItemName(item.key, catalog[item.key].name) + " · " + strings.Get(HomeAppliance.StateLabel(item.use)));
+            var actions = state.Supplies.Count == 0 ? strings.Get("survival.closeSupplies") :
+                strings.Get(state.Supplies[supplySelection].id == Survival.Tea ? "appliance.teaActions" : "survival.supplyActions");
             view.Show(strings.Get("survival.supplies"), summary,
-                state.Supplies.Count == 0 ? strings.Get("survival.empty") : rows.ToString().TrimEnd(), actions,
+                rows.Length == 0 ? strings.Get("survival.empty") : rows.ToString().TrimEnd(), actions,
                 message ?? state.Error, message != null || state.Error != null, homeStock: false);
         }
 
@@ -1392,7 +1444,11 @@ namespace TrashHunter
             if (state.Supplies.Count == 0) return;
             if (keyboard.upArrowKey.wasPressedThisFrame) supplySelection = Mathf.Max(0, supplySelection - 1);
             else if (keyboard.downArrowKey.wasPressedThisFrame) supplySelection = Mathf.Min(state.Supplies.Count - 1, supplySelection + 1);
-            else if (confirm) state.ResolveSupply(supplySelection, consume: true);
+            else if (confirm)
+            {
+                if (state.Supplies[supplySelection].id == Survival.Tea) { ShowSupplies(strings.Get("appliance.needBrewing")); return; }
+                state.ResolveSupply(supplySelection, consume: true);
+            }
             else if (keyboard.deleteKey.wasPressedThisFrame) state.ResolveSupply(supplySelection, consume: false);
             else if (keyboard.spaceKey.wasPressedThisFrame)
             {
@@ -1417,15 +1473,17 @@ namespace TrashHunter
         {
             mode = Mode.Shop;
             var rows = new StringBuilder();
-            for (var i = 0; i < Survival.Ids.Length; i++)
+            for (var i = 0; i < Survival.ShopIds.Length; i++)
             {
-                var id = Survival.Ids[i];
-                var label = string.Format(strings.Get("shop.row"), strings.ItemName(id, catalog[id].name),
-                    Survival.Refill(id), Survival.ShopPrice(id));
+                var id = Survival.ShopIds[i];
+                var label = id == Survival.Tea
+                    ? string.Format(strings.Get("appliance.teaShop"), Survival.ShopPrice(id))
+                    : string.Format(strings.Get("shop.row"), strings.ItemName(id, catalog[id].name),
+                        Survival.Refill(id), Survival.ShopPrice(id));
                 rows.AppendLine(i == shopSelection ? $"<color=#F0C776>›  {label}</color>" : $"    {label}");
             }
             var summary = $"{BalanceLabel()} · {string.Format(strings.Get("survival.stockCount"), state.SupplyCount, Survival.StockLimit)}";
-            var unavailable = ShopUnavailable(Survival.Ids[shopSelection]);
+            var unavailable = ShopUnavailable(Survival.ShopIds[shopSelection]);
             view.Show(strings.Get("shop.title"), summary, rows.ToString().TrimEnd(),
                 strings.Get(unavailable == null ? "shop.actions" : "shop.browse"),
                 message ?? unavailable, warning || message == null && unavailable != null);
@@ -1434,10 +1492,10 @@ namespace TrashHunter
         private void UpdateShop(Keyboard keyboard, bool confirm)
         {
             if (keyboard.upArrowKey.wasPressedThisFrame) shopSelection = Mathf.Max(0, shopSelection - 1);
-            else if (keyboard.downArrowKey.wasPressedThisFrame) shopSelection = Mathf.Min(Survival.Ids.Length - 1, shopSelection + 1);
+            else if (keyboard.downArrowKey.wasPressedThisFrame) shopSelection = Mathf.Min(Survival.ShopIds.Length - 1, shopSelection + 1);
             else if (confirm)
             {
-                var id = Survival.Ids[shopSelection];
+                var id = Survival.ShopIds[shopSelection];
                 var unavailable = ShopUnavailable(id);
                 if (unavailable != null) ShowShop(unavailable, true);
                 else if (state.BuySupply(id)) ShowShop(strings.Get("shop.bought"));
@@ -1468,6 +1526,7 @@ namespace TrashHunter
                 hud.Show(string.Empty, string.Empty, false);
             }
             counter?.Hide();
+            ApplyHomeAppliances();
             mode = AtTrader ? Mode.Trader : Mode.Home;
             var count = state.Home.Count;
             selection = Mathf.Clamp(selection, 0, Mathf.Max(0, count - 1));
@@ -1518,6 +1577,8 @@ namespace TrashHunter
                     stockActions.Add(strings.Get("home.browse"));
                 if (CanUseBench)
                     stockActions.Add(strings.Get("bench.open"));
+                if (count > 0 && HomeAppliance.Supports(state.Home[selection].key))
+                    stockActions.Add(strings.Get(state.Home[selection].installed ? "appliance.remove" : "appliance.install"));
                 if (state.HasAutoWasher)
                     stockActions.Add(strings.Get("washer.open"));
                 if (stockActions.Count > 0)
@@ -1544,7 +1605,7 @@ namespace TrashHunter
             washerSelection.Clear();
             washerCandidates.Clear();
             foreach (var item in state.Home)
-                if (item.IsDirty)
+                if (item.IsDirty && !item.HasLiquid)
                     washerCandidates.Add(item);
             ShowWasher(message);
         }
@@ -1639,7 +1700,10 @@ namespace TrashHunter
                     BenchCheck.RadioDial => "bench.stockDialMissing",
                     _ => null
                 };
-            return feature == null ? label : $"{label} · {strings.Get(feature)}";
+            if (feature != null) label += $" · {strings.Get(feature)}";
+            if (item.installed) label += " · " + strings.Get("appliance.installed");
+            if (item.HasLiquid) label += " · " + strings.Get(HomeAppliance.StateLabel(item.use));
+            return label;
         }
 
         private string ItemLabel(HomeItem item)

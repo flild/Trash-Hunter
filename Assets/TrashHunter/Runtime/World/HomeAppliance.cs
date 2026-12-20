@@ -1,0 +1,215 @@
+using System;
+using System.Linq;
+using UnityEngine;
+
+namespace TrashHunter
+{
+    public sealed class HomeAppliance : MonoBehaviour
+    {
+        internal const string Kettle = "electric-kettle-a";
+        internal const string Mug = "ceramic-mug-a";
+        internal const string Lamp = "desk-lamp-a";
+        internal const string Fan = "desk-fan-a";
+        internal const string Clock = "alarm-clock-a";
+
+        [SerializeField] private string key;
+        [SerializeField] private GameObject prefab;
+        private GameObject model;
+        private HomeItem? current;
+        private bool powered;
+        private DeskLamp lamp;
+        private Transform blades;
+        private MeshRenderer hub;
+        private GameObject liquid;
+        private GameObject hourHand;
+        private GameObject minuteHand;
+        private float clockDirection;
+        private Material surfaceMaterial;
+        private Material handMaterial;
+
+        internal string Key => key;
+        internal bool HasLiquid => current?.HasLiquid == true;
+        internal static bool Supports(string item) => item is Kettle or Mug or Lamp or Fan or Clock;
+        internal static bool Working(HomeItem item) => item.key is Mug or Lamp || item.IsRepaired;
+        internal static bool Valid(HomeItem item) =>
+            (Supports(item.key) || !item.installed && item.use == ApplianceUse.Idle) &&
+            (item.use == ApplianceUse.Idle || Working(item) && (item.key switch
+            {
+                Kettle => item.use is ApplianceUse.Water or ApplianceUse.Tea,
+                Mug => item.use == ApplianceUse.Tea,
+                Lamp or Clock => item.installed && item.use == ApplianceUse.On,
+                Fan => item.installed && item.use is ApplianceUse.Low or ApplianceUse.High,
+                _ => false
+            }));
+
+        internal static string StateLabel(ApplianceUse use) => use switch
+        {
+            ApplianceUse.Water => "appliance.water",
+            ApplianceUse.Tea => "appliance.tea",
+            ApplianceUse.On => "appliance.on",
+            ApplianceUse.Low => "appliance.low",
+            ApplianceUse.High => "appliance.high",
+            _ => "appliance.off"
+        };
+
+        internal string Prompt(UiStrings strings)
+        {
+            if (current is not { } item) return string.Empty;
+            if (!Working(item)) return strings.Get("appliance.broken");
+            return key switch
+            {
+                Kettle => strings.Get(item.use switch
+                {
+                    ApplianceUse.Idle => "appliance.fill",
+                    ApplianceUse.Water => powered ? "appliance.brew" : "appliance.noPower",
+                    _ => "appliance.pour"
+                }),
+                Mug => strings.Get(item.HasLiquid ? "appliance.drink" : "appliance.pour"),
+                Lamp or Fan when !powered => strings.Get("appliance.noPower"),
+                Lamp => strings.Get(item.use == ApplianceUse.On ? "deskLamp.off" : "deskLamp.on"),
+                Fan => strings.Get(item.use switch
+                {
+                    ApplianceUse.Idle => "appliance.fanStart",
+                    ApplianceUse.Low => "appliance.fanFaster",
+                    _ => "appliance.fanStop"
+                }),
+                Clock => item.use == ApplianceUse.On
+                    ? string.Format(strings.Get("appliance.clockTime"), DateTime.Now.ToString("HH:mm"))
+                    : strings.Get("appliance.clockStart"),
+                _ => string.Empty
+            };
+        }
+
+        internal void Apply(HomeItem? item, bool power, LootCatalog catalog)
+        {
+            current = item;
+            powered = power;
+            if (item == null)
+            {
+                if (model != null) model.SetActive(false);
+                return;
+            }
+            if (model == null) CreateModel();
+            model.SetActive(true);
+            var stored = item.Value;
+            LootVisualState.Show(model, stored.Dirt, stored.IsRepaired);
+            ItemBrandMount.Show(model, stored.brandId, stored.Dirt, catalog[stored.key].brandMarkingUnreadable);
+            if (lamp != null) lamp.SetLight(powered && stored.use == ApplianceUse.On);
+            if (liquid != null) liquid.SetActive(stored.HasLiquid);
+            if (hourHand != null)
+            {
+                bool running = stored.use == ApplianceUse.On;
+                hourHand.SetActive(running);
+                minuteHand.SetActive(running);
+                if (running) UpdateClock();
+            }
+        }
+
+        private void CreateModel()
+        {
+            model = Instantiate(prefab, transform, false);
+            model.name = key + " view";
+            var body = model.GetComponent<Rigidbody>();
+            if (body != null) { body.isKinematic = true; body.useGravity = false; }
+            var search = model.GetComponent<SearchItem>();
+            if (search != null) search.enabled = false;
+            var collider = model.GetComponent<BoxCollider>();
+            if (collider == null)
+            {
+                var renderers = model.GetComponentsInChildren<MeshRenderer>();
+                var world = renderers[0].bounds;
+                foreach (var renderer in renderers) world.Encapsulate(renderer.bounds);
+                collider = model.AddComponent<BoxCollider>();
+                collider.center = model.transform.InverseTransformPoint(world.center);
+                var localSize = model.transform.InverseTransformVector(world.size);
+                collider.size = new Vector3(Mathf.Abs(localSize.x), Mathf.Abs(localSize.y), Mathf.Abs(localSize.z));
+            }
+            model.transform.localPosition = Vector3.up * (collider.size.y * .5f - collider.center.y + .001f);
+            lamp = model.GetComponentInChildren<DeskLamp>();
+            if (key == Fan)
+            {
+                blades = FindPart("CR_Blades").transform;
+                hub = FindPart("CR_Hub");
+            }
+            if (key == Mug) CreateLiquid();
+            if (key == Clock) CreateClockHands();
+        }
+
+        private MeshRenderer FindPart(string name) => model.GetComponentsInChildren<MeshRenderer>(true).Single(mesh => mesh.name == name);
+
+        private Material CreateMaterial(Color color)
+        {
+            var material = new Material(Shader.Find("Universal Render Pipeline/Lit"));
+            material.SetColor("_BaseColor", color);
+            return material;
+        }
+
+        private GameObject Part(string name, PrimitiveType type, Transform parent, Vector3 position, Vector3 scale, Material material)
+        {
+            var part = GameObject.CreatePrimitive(type);
+            part.name = name;
+            part.transform.SetParent(parent, false);
+            part.transform.localPosition = position;
+            part.transform.localScale = scale;
+            part.GetComponent<Collider>().enabled = false;
+            Destroy(part.GetComponent<Collider>());
+            part.GetComponent<Renderer>().sharedMaterial = material;
+            return part;
+        }
+
+        private void CreateLiquid()
+        {
+            var cup = FindPart("CupBody");
+            var center = model.transform.InverseTransformPoint(cup.bounds.center);
+            center.y = .076f;
+            surfaceMaterial = CreateMaterial(new Color(.29f, .115f, .033f));
+            liquid = Part("Tea surface", PrimitiveType.Cylinder, model.transform, center,
+                new Vector3(.067f, .001f, .067f), surfaceMaterial);
+        }
+
+        private void CreateClockHands()
+        {
+            var dial = FindPart("AC_Dial");
+            var center = model.transform.InverseTransformPoint(dial.bounds.center);
+            clockDirection = center.z < 0 ? -1 : 1;
+            center.z += clockDirection * .0025f;
+            float reach = dial.bounds.size.y * .41f;
+            handMaterial = CreateMaterial(new Color(.085f, .08f, .07f));
+            hourHand = ClockHand("Hour hand", center, reach * .64f, .003f);
+            center.z += clockDirection * .001f;
+            minuteHand = ClockHand("Minute hand", center, reach, .002f);
+        }
+
+        private GameObject ClockHand(string name, Vector3 center, float length, float width)
+        {
+            var pivot = new GameObject(name);
+            pivot.transform.SetParent(model.transform, false);
+            pivot.transform.localPosition = center;
+            Part(name + " pointer", PrimitiveType.Cube, pivot.transform, Vector3.up * length * .5f,
+                new Vector3(width, length, .0008f), handMaterial);
+            return pivot;
+        }
+
+        private void UpdateClock()
+        {
+            var now = DateTime.Now;
+            hourHand.transform.localRotation = Quaternion.Euler(0, 0, clockDirection * (now.Hour % 12 + now.Minute / 60f) * 30f);
+            minuteHand.transform.localRotation = Quaternion.Euler(0, 0, clockDirection * (now.Minute + now.Second / 60f) * 6f);
+        }
+
+        private void Update()
+        {
+            if (current is not { } item) return;
+            if (key == Fan && powered && item.use is ApplianceUse.Low or ApplianceUse.High)
+                blades.RotateAround(hub.bounds.center, model.transform.forward,
+                    Time.deltaTime * (item.use == ApplianceUse.Low ? 220f : 620f));
+            if (key == Clock && item.use == ApplianceUse.On) UpdateClock();
+        }
+
+        private void OnDestroy()
+        {
+            if (surfaceMaterial != null) Destroy(surfaceMaterial);
+            if (handMaterial != null) Destroy(handMaterial);
+        }
+    }
+}

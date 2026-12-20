@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true)]
-    [ValidatePattern('^Check(?:ShapedWaist|ShapedBackpack|ShapedCatalog|ItemTest|ITM\d{3,}(?:[A-Z][A-Za-z]*)?|GP010(?:Yard|Workshop|Training)|GP020(?:Workshop|English)|GP030(?:Residential|Workshop)|GP040(?:Move|Workshop|PickedOver|Lead)|GP050(?:Cart|Yards|Cargo)|GP060(?:Intro|Cart|HomeEnglish)|GP070(?:Survival|Yards)|GP080Health(?:English)?|GP090Shop(?:English)?|GP100Debt(?:English)?|GP110(?:Home(?:English)?|Paint))$')]
+    [ValidatePattern('^Check(?:ShapedWaist|ShapedBackpack|ShapedCatalog|ItemTest|ITM\d{3,}(?:[A-Z][A-Za-z]*)?|GP010(?:Yard|Workshop|Training)|GP020(?:Workshop|English)|GP030(?:Residential|Workshop)|GP040(?:Move|Workshop|PickedOver|Lead)|GP050(?:Cart|Yards|Cargo)|GP060(?:Intro|Cart|HomeEnglish)|GP070(?:Survival|Yards)|GP080Health(?:English)?|GP090Shop(?:English)?|GP100Debt(?:English)?|GP110(?:Home(?:English)?|Paint)|GP120Appliances(?:English)?)$')]
     [string] $Check,
 
     [ValidateSet('route', 'resume')]
@@ -148,6 +148,10 @@ try {
             }
             if ($Check -eq 'CheckGP080Health' -and $phase -eq 'route') {
                 Invoke-Pipeline @('capture','game_view','--','--source','camera','--output-path',"$outputDirectory/health-pause.png") | Out-Null
+            }
+            if ($Check -eq 'CheckGP120AppliancesEnglish') {
+                $view = if ($phase -eq 'route') { 'kitchen' } else { 'desk' }
+                Invoke-Pipeline @('capture','game_view','--','--source','camera','--output-path',"$outputDirectory/$view.png") | Out-Null
             }
             if ($Check -eq 'CheckGP090Shop' -and $phase -eq 'resume') {
                 Invoke-Pipeline @('capture','game_view','--','--source','camera','--output-path',"$outputDirectory/shop.png") | Out-Null

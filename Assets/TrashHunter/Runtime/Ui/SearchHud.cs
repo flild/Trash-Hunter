@@ -26,6 +26,7 @@ namespace TrashHunter
         private static readonly Color IdleTint = new Color32(255, 246, 222, 255);
         private static readonly Color TargetTint = new Color32(240, 199, 118, 255);
         private bool? previousHasTarget;
+        private Color? feedbackErrorTint;
         private RunSnapshot goalSnapshot;
         private Text needs;
         private RunSnapshot needsSnapshot;
@@ -101,7 +102,14 @@ namespace TrashHunter
         internal TraderDialogueView TraderDialogue => traderDialogue;
         internal SaleTableView SaleTable => saleTable;
         internal JournalView Journal => journal;
-        public void ShowError(string error) => feedback.text = error ?? string.Empty;
+        public void ShowError(string error) => ShowFeedback(error, true);
+
+        internal void ShowFeedback(string message, bool error)
+        {
+            feedbackErrorTint ??= feedback.color;
+            feedback.color = error ? feedbackErrorTint.Value : IdleTint;
+            feedback.text = message ?? string.Empty;
+        }
 
         internal void ToggleControls() => controls.enabled = !controls.enabled;
 

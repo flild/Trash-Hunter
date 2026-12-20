@@ -116,6 +116,63 @@ public static class CheckGP100DebtEnglish
     public static void Restore() => CheckPileRoute.Restore();
 }
 
+public static class CheckGP120Appliances
+{
+    public static object PrepareRoute() => Prepare(false);
+    internal static object Prepare(bool english)
+    {
+        var fixture = CheckPileRoute.Prepare("GP070Departure", english ? "en" : "ru");
+        var path = Path.Combine(Environment.GetEnvironmentVariable("TRASH_HUNTER_EDITOR_SAVE_DIR"), "slot.json");
+        var envelope = JObject.Parse(File.ReadAllText(path));
+        var payload = JObject.Parse((string)envelope["payload"]);
+        JObject Item(string key, int expedition, string brand, bool repaired = false) => new JObject
+        {
+            ["key"] = key, ["expedition"] = expedition, ["brandId"] = brand, ["work"] = repaired ? 6 : 0
+        };
+        payload["home"] = new JArray(
+            Item("electric-kettle-a", 2, "samsunduk"), Item("electric-kettle-a", 3, "samsunduk", true),
+            Item("ceramic-mug-a", 3, ""), Item("desk-lamp-a", 3, "lampochkin"),
+            Item("desk-fan-a", 3, "shurup"), Item("desk-fan-a", 4, "shurup", true),
+            Item("alarm-clock-a", 3, "budil"), Item("alarm-clock-a", 4, "budil", true));
+        payload["supplies"] = new JArray();
+        payload["water"] = 0;
+        payload["cash"] = 50;
+        if (english)
+        {
+            var items = (JArray)payload["home"];
+            foreach (var index in new[] { 1, 2, 3, 5, 7 }) items[index]["installed"] = true;
+            items[2]["use"] = 2;
+            items[3]["use"] = 3;
+            items[5]["use"] = 5;
+            items[7]["use"] = 3;
+            items.Add(Item("spray-paint-blue", 3, ""));
+            payload["homePaint"] = new JArray(new JObject
+            {
+                ["point"] = new JObject { ["x"] = -3.22f, ["y"] = .945f, ["z"] = -1.04f },
+                ["normal"] = new JObject { ["x"] = 0, ["y"] = 1, ["z"] = 0 },
+                ["radius"] = .05f, ["color"] = 1
+            });
+        }
+        var json = payload.ToString(Formatting.None);
+        using var hash = System.Security.Cryptography.SHA256.Create();
+        envelope["payload"] = json;
+        envelope["checksum"] = Convert.ToBase64String(hash.ComputeHash(System.Text.Encoding.UTF8.GetBytes(json)));
+        File.WriteAllText(path, envelope.ToString(Formatting.None));
+        return fixture;
+    }
+    public static Task<object> RunRoute() => CheckPileRoute.Run("route", appliances: true);
+    public static Task<object> RunResume() => CheckPileRoute.Run("resume", appliances: true);
+    public static void Restore() => CheckPileRoute.Restore();
+}
+
+public static class CheckGP120AppliancesEnglish
+{
+    public static object PrepareRoute() => CheckGP120Appliances.Prepare(true);
+    public static Task<object> RunRoute() => CheckPileRoute.Run("route", appliances: true, appliancesEnglish: true);
+    public static Task<object> RunResume() => CheckPileRoute.Run("resume", appliances: true, appliancesEnglish: true);
+    public static void Restore() => CheckPileRoute.Restore();
+}
+
 public static class CheckGP110Home
 {
     public static object PrepareRoute() => Prepare("ru");
@@ -312,7 +369,7 @@ internal static class CheckPileRoute
 
     public static async Task<object> Run(string phase, bool training = false, bool physical = false, bool english = false,
         bool shoeBox = false, bool fuseBox = false, bool cameraPan = false, bool itemTest = false,
-        bool residential = false, bool legacyWorkshop = false, int eventKind = 0, bool leadOnly = false, bool survival = false, bool yardProbe = false, bool health = false, bool healthEnglish = false, bool shop = false, bool shopEnglish = false, bool debt = false, bool debtEnglish = false, bool homeRoom = false, bool homeRoomEnglish = false, bool homePaintOnly = false)
+        bool residential = false, bool legacyWorkshop = false, int eventKind = 0, bool leadOnly = false, bool survival = false, bool yardProbe = false, bool health = false, bool healthEnglish = false, bool shop = false, bool shopEnglish = false, bool debt = false, bool debtEnglish = false, bool homeRoom = false, bool homeRoomEnglish = false, bool homePaintOnly = false, bool appliances = false, bool appliancesEnglish = false)
     {
         var folder = Environment.GetEnvironmentVariable(SaveDir);
         if (!Application.isPlaying || folder == null || !folder.StartsWith(Path.GetFullPath("Logs/ItemRoutes/GP010-"), StringComparison.OrdinalIgnoreCase))
@@ -346,6 +403,202 @@ internal static class CheckPileRoute
             started = Time.frameCount;
             Check(isolatedDevices.All(device => !device.enabled) && keyboard.enabled && mouse.enabled,
                 $"Virtual input is enabled and {isolatedDevices.Length} existing keyboard/mouse devices are muted in Input System.");
+
+            if (appliances)
+            {
+                var shelter = await WaitSettlement("Home");
+                var game = (GameState)Field(shelter, "state");
+                var hero = (SearchPlayer)Field(shelter, "player");
+                var stations = Object.FindObjectsByType<HomeAppliance>().ToDictionary(station => (string)Field(station, "key"));
+                var power = GameObject.Find("Power Switch").GetComponent<Collider>();
+                const string kettle = "electric-kettle-a", mug = "ceramic-mug-a", lamp = "desk-lamp-a", fan = "desk-fan-a", clock = "alarm-clock-a";
+                JObject Installed(string key) => Read(slot)["home"].OfType<JObject>().SingleOrDefault(item => (string)item["key"] == key && (bool?)item["installed"] == true);
+                int UseState(string key) => (int?)Installed(key)?["use"] ?? 0;
+                int Stock() => (int)game.GetType().GetProperty("SupplyCount", Members).GetValue(game);
+                int Water() => (int)game.GetType().GetProperty("Water", Members).GetValue(game);
+                GameObject Model(string key) => (GameObject)Field(stations[key], "model");
+                Collider ApplianceCollider(string key) => Model(key).GetComponent<Collider>();
+                bool InMode(string mode) => Field(shelter, "mode").ToString() == mode;
+                async Task WalkTo(Vector3 point)
+                {
+                    for (int attempt = 0; attempt < 110; attempt++)
+                    {
+                        var remaining = Vector3.ProjectOnPlane(point - hero.transform.position, Vector3.up);
+                        if (remaining.magnitude < .36f) break;
+                        await AimAt(hero, hero.ViewCamera.transform.position + remaining);
+                        await MoveKeys(Key.W, 8);
+                    }
+                    Check(Vector3.ProjectOnPlane(point-hero.transform.position, Vector3.up).magnitude < .40f,
+                        $"Walk reached {point:F2}, player={hero.transform.position:F2}");
+                }
+                async Task AimAppliance(Collider target)
+                {
+                    var aim = FindAim(hero.ViewCamera.transform.position, target);
+                    Check(aim.HasValue, "Target visible: " + target.name + DescribeAimFailure(hero, target));
+                    await AimAt(hero, aim.Value);
+                    Check(Physics.Raycast(hero.ViewCamera.transform.position, hero.ViewCamera.transform.forward, out var hit, 2.5f,
+                        Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore) && hit.collider == target,
+                        "Crosshair hits " + target.name + DescribeAimFailure(hero, target));
+                }
+                async Task Use(Collider target, Key key = Key.E) { await AimAppliance(target); await Tap(key); }
+                async Task Kitchen() { await Tap(Key.Tab); await WalkTo(new Vector3(0,0,-.35f)); await WalkTo(new Vector3(-1.9f,0,-.35f)); }
+                async Task Desk() { await WalkTo(new Vector3(0,0,-.35f)); await WalkTo(new Vector3(2.1f,0,-2f)); }
+                async Task Select(int index)
+                {
+                    while ((int)Field(shelter, "selection") < index) await Tap(Key.DownArrow);
+                    while ((int)Field(shelter, "selection") > index) await Tap(Key.UpArrow);
+                    await Tap(Key.I);
+                }
+                async Task Buy(bool tea)
+                {
+                    await Tap(Key.P);
+                    for (var i = 0; i < (tea ? 3 : 2); i++) await Tap(Key.DownArrow);
+                    await Tap(Key.Enter);
+                    await Tap(Key.Escape);
+                }
+                await Tap(Key.Enter);
+                Check(InMode("Home") && game.Home.Count == (appliancesEnglish ? 9 : 8) && stations.Count == 5, "Legacy format-10 fixture and all stations loaded");
+                if (appliancesEnglish)
+                {
+                    void FitPanel()
+                    {
+                        Canvas.ForceUpdateCanvases();
+                        var hud = Object.FindAnyObjectByType<SearchHud>();
+                        foreach (var name in new[] { "heading", "subtitle", "body", "actions", "feedback" })
+                        {
+                            var text = (UnityEngine.UI.Text)Field(hud.Expedition, name);
+                            Check(text.preferredHeight <= text.rectTransform.rect.height + 1, "English panel fits " + name);
+                        }
+                    }
+                    int PaintVertices() => Object.FindObjectsByType<MeshFilter>().Where(m => m.name == "Spray paint").Sum(m => m.sharedMesh.vertexCount);
+                    Check(PaintVertices() == 25 && Stock() == 1, "Saved countertop mark restores behind placed kettle");
+                    if (phase == "route")
+                    {
+                        Check(VisibleText("Place at workstation"), "English placement control");
+                        FitPanel();
+                        await Tap(Key.P);
+                        Check(VisibleText("Tea leaves"), "English shop includes brewing ingredient");
+                        FitPanel(); await Tap(Key.Escape);
+                        await Tap(Key.U);
+                        Check(VisibleText("brewed tea"), "English supplies shows prepared portion");
+                        FitPanel(); await Tap(Key.Escape);
+                        await Select(2);
+                        Check(Installed(mug) == null && !Model(mug).activeSelf && Stock() == 1, "Moving a filled mug to storage preserves its portion");
+                        await Select(2);
+                        Check(UseState(mug) == 2 && Model(mug).activeSelf, "Selected mug and contents return to workstation");
+                        var block = game.GetType().GetMethod("SaleBlock", Members).Invoke(game, new object[] { game.Home[2] });
+                        Check((string)block == "appliance.emptyBeforeSale", "Filled vessel blocks sale");
+                        for (var i = 2; i < 8; i++) await Tap(Key.DownArrow);
+                        await Tap(Key.R);
+                        Check(InMode("Paint"), "Existing spray equip path works with appliances installed");
+                        await WalkTo(new Vector3(0,0,-.35f)); await WalkTo(new Vector3(-1.9f,0,-.35f));
+                        await AimAppliance(ApplianceCollider(kettle)); await Click(1); await Tap(Key.R);
+                        Check(Read(slot)["homePaint"].Count() == 1 && PaintVertices() == 25, "Spray on movable appliance creates no unattached paint mark");
+                        await Kitchen(); await AimAppliance(ApplianceCollider(mug));
+                        Check(VisibleText("Drink tea"), "English mug action appears under crosshair");
+                        return Report();
+                    }
+                    await Tap(Key.Tab); await WalkTo(new Vector3(0,0,-.35f)); await Desk();
+                    await Use(ApplianceCollider(lamp)); Check(!Model(lamp).GetComponentInChildren<Light>().enabled, "Lamp can be turned off");
+                    await Use(ApplianceCollider(lamp)); Check(Model(lamp).GetComponentInChildren<Light>().enabled, "Lamp can be started again");
+                    await Use(ApplianceCollider(fan)); Check(UseState(fan) == 0, "High fan speed cycles to off");
+                    await Use(ApplianceCollider(fan)); Check(UseState(fan) == 4, "Fan restarts at low speed");
+                    await Use(ApplianceCollider(clock)); Check(UseState(clock) == 0, "Clock can be stopped");
+                    await Use(ApplianceCollider(clock)); Check(UseState(clock) == 3 && VisibleText("Stop clock"), "Clock restarts with English time prompt");
+                    var feedback = (UnityEngine.UI.Text)Field(Object.FindAnyObjectByType<SearchHud>(), "feedback");
+                    Check(((Color32)feedback.color).Equals(new Color32(255, 246, 222, 255)), "Successful action uses neutral HUD feedback");
+                    return Report();
+                }
+                if (phase == "resume")
+                {
+                    Check(UseState(mug) == 2 && Stock() == 1 && Water() == 0, "Cold resume retains exactly one portion in mug");
+                    Check(UseState(lamp) == 3 && UseState(fan) == 5 && UseState(clock) == 3, "Powered appliance settings and clock persisted");
+                    Check(!Model(lamp).GetComponentInChildren<Light>().enabled && ((GameObject)Field(stations[mug], "liquid")).activeSelf,
+                        "Power off and tea surface restored in world");
+                    await Kitchen();
+                    await Use(power);
+                    Check(Model(lamp).GetComponentInChildren<Light>().enabled, "Restored power activates saved lamp setting");
+                    await Use(ApplianceCollider(mug));
+                    Check(Water() == 50 && Stock() == 0 && UseState(mug) == 0, "Tea consumed once after cold resume");
+                    var before = File.ReadAllText(slot);
+                    await Use(ApplianceCollider(mug));
+                    Check(File.ReadAllText(slot) == before && Water() == 50, "Empty mug cannot duplicate hydration");
+                    await Tap(Key.Tab);
+                    await Buy(false); await Buy(true);
+                    Check(Stock() == 2 && game.Balance == 30, "Second batch costs exactly 10 rubles");
+                    await Kitchen(); await Use(ApplianceCollider(kettle)); await Use(ApplianceCollider(kettle));
+                    await Use(ApplianceCollider(mug));
+                    Check(UseState(mug) == 2 && Stock() == 1 && Water() == 50, "Second batch transfers without hydration or duplication");
+                    await Use(ApplianceCollider(mug), Key.X);
+                    Check(UseState(mug) == 0 && Stock() == 0 && Water() == 50, "Discard clears the portion without hydration");
+                    return Report();
+                }
+                await Select(0);
+                Check((int)Installed(kettle)["expedition"] == 2, "Selected broken kettle placed");
+                await Kitchen();
+                var unchanged = File.ReadAllText(slot);
+                await Use(ApplianceCollider(kettle));
+                Check(File.ReadAllText(slot) == unchanged && UseState(kettle) == 0, "Broken kettle cannot operate");
+                await Tap(Key.Tab);
+                await Select(1);
+                Check((int)Installed(kettle)["expedition"] == 3 && game.Home.Count == 8, "Repaired instance replaces broken one without deleting it");
+                await Kitchen();
+                unchanged = File.ReadAllText(slot);
+                await Use(ApplianceCollider(kettle));
+                Check(File.ReadAllText(slot) == unchanged, "Empty stock cannot fill kettle");
+                await Tap(Key.Tab); await Buy(false);
+                Check(Stock() == 1 && game.Balance == 42, "Water bought through shop");
+                await Kitchen(); await Use(ApplianceCollider(kettle));
+                Check(UseState(kettle) == 1 && Stock() == 1 && Water() == 0, "Bottle becomes one portion in kettle");
+                unchanged = File.ReadAllText(slot);
+                await Use(ApplianceCollider(kettle));
+                Check(File.ReadAllText(slot) == unchanged, "No tea leaves means no brew");
+                await Tap(Key.Tab); await Buy(true);
+                Check(Stock() == 2 && game.Balance == 40, "Tea leaves bought through shop and count towards stock");
+                await Tap(Key.U);
+                unchanged = File.ReadAllText(slot);
+                await Tap(Key.Enter);
+                Check(File.ReadAllText(slot) == unchanged, "Tea leaf portion cannot be eaten directly");
+                await Tap(Key.Escape);
+                await Kitchen(); await Use(power);
+                unchanged = File.ReadAllText(slot);
+                await Use(ApplianceCollider(kettle));
+                Check(File.ReadAllText(slot) == unchanged && UseState(kettle) == 1 && Stock() == 2, "Power off blocks brew without consuming tea");
+                await Use(power); await AimAppliance(ApplianceCollider(kettle));
+                unchanged = File.ReadAllText(slot);
+                using (new FileStream(Path.Combine(folder,"slot.pending"),FileMode.Create,FileAccess.ReadWrite,FileShare.None)) await Tap(Key.E);
+                Check(File.ReadAllText(slot) == unchanged && UseState(kettle) == 1 && Stock() == 2, "Failed autosave leaves ingredients and kettle unchanged");
+                await Tap(Key.E);
+                Check(UseState(kettle) == 2 && Stock() == 1 && Water() == 0, "Brew consumes tea leaves exactly once");
+                unchanged = File.ReadAllText(slot); await Tap(Key.E);
+                Check(File.ReadAllText(slot) == unchanged, "Cannot pour without installed mug");
+                await Tap(Key.Tab); await Select(2); await Select(3); await Select(4); await Select(6);
+                await Kitchen(); await Use(ApplianceCollider(mug));
+                Check(UseState(mug) == 2 && UseState(kettle) == 0 && Stock() == 1 && ((GameObject)Field(stations[mug], "liquid")).activeSelf,
+                    "Tea moved into selected mug and visible surface appears");
+                await Desk(); await Use(ApplianceCollider(lamp));
+                Check(UseState(lamp) == 3 && Model(lamp).GetComponentInChildren<Light>().enabled, "Working lamp turns on light");
+                unchanged = File.ReadAllText(slot); await Use(ApplianceCollider(fan)); await Use(ApplianceCollider(clock));
+                Check(File.ReadAllText(slot) == unchanged && UseState(fan) == 0 && UseState(clock) == 0, "Broken fan and clock refuse operation");
+                await Tap(Key.Tab); await Select(5); await Select(7);
+                await Tap(Key.Tab); await WalkTo(new Vector3(0,0,-.35f)); await Desk();
+                await Use(ApplianceCollider(fan));
+                var blades = (Transform)Field(stations[fan], "blades");
+                var rotation = blades.rotation; await Frames(12);
+                Check(UseState(fan) == 4 && Quaternion.Angle(rotation, blades.rotation) > .1f, "Repaired fan turns at low speed");
+                await Use(ApplianceCollider(fan));
+                Check(UseState(fan) == 5, "Second speed selected");
+                await Use(ApplianceCollider(clock));
+                Check(UseState(clock) == 3 && ((GameObject)Field(stations[clock], "hourHand")).activeSelf &&
+                    ((GameObject)Field(stations[clock], "minuteHand")).activeSelf, "Repaired alarm clock displays moving hands");
+                await WalkTo(new Vector3(0,0,-.35f)); await WalkTo(new Vector3(-1.9f,0,-.35f)); await Use(power);
+                rotation = blades.rotation; await Frames(12);
+                Check(!Model(lamp).GetComponentInChildren<Light>().enabled && Quaternion.Angle(rotation, blades.rotation) < .1f,
+                    "Disabled outlets stop light and fan without losing settings");
+                Check(UseState(clock) == 3 && UseState(mug) == 2 && Water() == 0 && Stock() == 1, "Clock and brewed tea unaffected by power cut");
+                await AimAppliance(ApplianceCollider(mug));
+                return Report();
+            }
 
             if (homeRoom)
             {
@@ -2764,7 +3017,7 @@ internal static class CheckPileRoute
         async Task Tap(Key key)
         {
             await MoveKeys(key, 3);
-            if (survival || training || debt || homeRoom) return;
+            if (survival || training || debt || homeRoom || appliances) return;
             var settlement = Object.FindAnyObjectByType<SettlementSession>();
             if (settlement != null && Field(settlement,"mode").ToString() == "Departure")
                 await MoveKeys(Key.Enter, 3);

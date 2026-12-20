@@ -157,7 +157,7 @@ namespace TrashHunter
         }
 
         private bool IsSurface(Collider collider) => collider.gameObject.scene == gameObject.scene &&
-            collider is not CharacterController;
+            collider is not CharacterController && (home == null || collider.GetComponentInParent<HomeAppliance>() == null);
 
         private bool AddMark(Collider surface, PaintMark mark)
         {
