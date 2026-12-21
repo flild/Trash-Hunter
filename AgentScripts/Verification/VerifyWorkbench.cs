@@ -111,12 +111,13 @@ public static class VerifyWorkbench
     }
 
     public static Task<object> RunRoute() => Run("route");
+    public static Task<object> RunInspection() => Run("route", fdInspection: true);
     public static Task<object> RunResume() => Run("resume");
     public static Task<object> RunSalvageRoute() => Run("route", salvage: true);
     public static Task<object> RunSalvageResume() => Run("resume", salvage: true);
     public static Task<object> RunSalvageSearch() => Run("route", salvage: true, search: true);
 
-    private static async Task<object> Run(string phase, bool salvage = false, bool search = false)
+    private static async Task<object> Run(string phase, bool salvage = false, bool search = false, bool fdInspection = false)
     {
         var folder = Environment.GetEnvironmentVariable(SaveDir);
         if (!Application.isPlaying || folder == null ||
@@ -188,6 +189,86 @@ public static class VerifyWorkbench
             await Tap(Key.Enter);
             Check(state.Location == RunLocation.Home && state.Home.Count == 12 && state.Error == null,
                 "The current-format isolated slot loads twelve distinct fixtures.");
+
+            if (fdInspection)
+            {
+                var initialSave = File.ReadAllText(slot);
+                foreach (var item in new[] { HomeRecord(8, "radio-b"), HomeRecord(10, "dial-a") })
+                {
+                    await Select(item);
+                    await Tap(Key.B);
+                    var displayed = (GameObject)Field(bench, "displayed");
+                    Check(displayed != null, "Workbench displays " + item.key);
+                    var position = displayed.transform.localPosition;
+                    var rotation = displayed.transform.localRotation;
+                    var scale = displayed.transform.localScale;
+                    await Tap(Key.Q);
+                    Check(Field(home, "mode").ToString() == "BenchInspect", "Q opens bench inspection");
+                    var initialScale = displayed.transform.localScale.magnitude;
+                    for (int i = 0; i < 14; i++)
+                    {
+                        InputSystem.QueueDeltaStateEvent(mouse.scroll, new Vector2(0, 120));
+                        await Frames();
+                    }
+                    Check(displayed.transform.localScale.magnitude > initialScale * 1.7f, "Bench wheel gives close detail " + item.key);
+                    ScreenCapture.CaptureScreenshot(Path.Combine(Path.GetDirectoryName(slot), "bench-" + item.key + "-close.png"));
+                    await Frames();
+                    var before = displayed.transform.rotation;
+                    InputSystem.QueueStateEvent(mouse, new MouseState { buttons = 2, delta = new Vector2(100, 25) });
+                    await Frames();
+                    InputSystem.QueueStateEvent(mouse, new MouseState());
+                    await Frames();
+                    Check(Quaternion.Angle(displayed.transform.rotation, before) > 10f, "Bench rotates " + item.key);
+                    for (int i = 0; i < 20; i++)
+                    {
+                        InputSystem.QueueDeltaStateEvent(mouse.scroll, new Vector2(0, -120));
+                        await Frames();
+                    }
+                    Check(displayed.transform.localScale.magnitude < initialScale, "Bench wheel zooms out " + item.key);
+                    await Tap(Key.Q);
+                    Check(Field(home, "mode").ToString() == "Bench" &&
+                        Vector3.Distance(displayed.transform.localPosition, position) < .001f &&
+                        Quaternion.Angle(displayed.transform.localRotation, rotation) < .1f &&
+                        Vector3.Distance(displayed.transform.localScale, scale) < .001f,
+                        "Bench restores work pose and scale " + item.key);
+                    await Tap(Key.Escape);
+                }
+                Check(File.ReadAllText(slot) == initialSave, "Bench inspection does not modify stock or saves");
+                await Tap(Key.T);
+                await Tap(Key.Enter);
+                home = await WaitSettlement("Trader");
+                state = (GameState)Field(home, "state");
+                await Select(Find(state, 7, "batch-recorder"));
+                await Tap(Key.Q);
+                Check(Field(home, "mode").ToString() == "Evidence", "Q opens stock evidence inspection");
+                var counter = (CounterDisplay)Field(home, "counter");
+                var evidenceView = (GameObject)Field(counter, "displayed");
+                var evidenceStart = evidenceView.transform.localScale.magnitude;
+                var evidenceSave = File.ReadAllText(slot);
+                for (int i = 0; i < 10; i++)
+                {
+                    InputSystem.QueueDeltaStateEvent(mouse.scroll, new Vector2(0, 120));
+                    await Frames();
+                }
+                Check(evidenceView.transform.localScale.magnitude > evidenceStart * 1.7f, "Stock evidence wheel zooms in");
+                var evidenceRotation = evidenceView.transform.rotation;
+                InputSystem.QueueStateEvent(mouse, new MouseState { buttons = 2, delta = new Vector2(100, 25) });
+                await Frames();
+                InputSystem.QueueStateEvent(mouse, new MouseState());
+                await Frames();
+                Check(Quaternion.Angle(evidenceView.transform.rotation, evidenceRotation) > 10f, "Stock evidence rotates with RMB");
+                for (int i = 0; i < 20; i++)
+                {
+                    InputSystem.QueueDeltaStateEvent(mouse.scroll, new Vector2(0, -120));
+                    await Frames();
+                }
+                Check(evidenceView.transform.localScale.magnitude < evidenceStart, "Stock evidence wheel zooms out");
+                await Tap(Key.Q);
+                Check(Field(home, "mode").ToString() == "Trader" && !evidenceView.activeSelf &&
+                    Field(counter, "inspection") == null && File.ReadAllText(slot) == evidenceSave,
+                    "Closing evidence restores the counter without extra writes");
+                return new { phase, language = "ru", passed = checks.Count, checks };
+            }
 
             var hinge = HomeRecord(1, "lamp-cracked");
             var power = HomeRecord(2, "lamp-power-open");
@@ -927,6 +1008,13 @@ public static class VerifyWorkbench
         var target = Time.frameCount + 3;
         await Wait.Until(() => Time.frameCount >= target, because: "advancing isolated input frames");
     }
+}
+
+public static class CheckFD040Workbench
+{
+    public static object PrepareRoute() => VerifyWorkbench.PrepareRoute();
+    public static Task<object> RunRoute() => VerifyWorkbench.RunInspection();
+    public static void Restore() => VerifyWorkbench.Restore();
 }
 
 public static class CheckGP140Workbench

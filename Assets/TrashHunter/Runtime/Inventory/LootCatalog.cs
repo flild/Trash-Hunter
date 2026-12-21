@@ -34,6 +34,7 @@ namespace TrashHunter
             public int introducedInStoryPile;
             public Vector2Int size;
             public string[] packingShape;
+            public Vector3 packingEuler;
             public Vector3 inspectionEuler;
             public bool legacyLayoutOnly;
             public bool optionalLayout;

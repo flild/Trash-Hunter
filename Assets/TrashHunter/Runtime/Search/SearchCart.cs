@@ -247,7 +247,7 @@ namespace TrashHunter
             if (visual.childCount == 0)
                 return;
             visual.localRotation = Quaternion.Euler(0, placement.QuarterTurns * 90f, 0) *
-                (item.Id == "cabinet-a" ? Quaternion.Euler(90f, 0, 0) : Quaternion.identity);
+                Quaternion.Euler(item.Entry.packingEuler);
             var bounds = CargoBounds(visual);
             var width = placement.Width * DeckWidth / BagInventory.CartColumns;
             var depth = placement.Height * DeckLength / BagInventory.CartRows;

@@ -3481,6 +3481,13 @@ internal static class CheckItemRoute
         async Task Tap(Key key)
         {
             await MoveKeys(key, 3);
+            if (key is Key.Q or Key.Escape)
+            {
+                var search = Object.FindAnyObjectByType<SearchSession>();
+                if (search != null && (float)Field(search, "inspectionExitStarted") >= 0f)
+                    await Wait.Until(() => (float)Field(search, "inspectionExitStarted") < 0f,
+                        because: "return from inspection to physical grip");
+            }
             var settlement = Object.FindAnyObjectByType<SettlementSession>();
             if (settlement != null && Field(settlement,"mode").ToString() == "Departure")
                 await MoveKeys(Key.Enter, 3);

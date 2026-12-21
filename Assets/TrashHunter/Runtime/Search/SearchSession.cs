@@ -58,6 +58,15 @@ namespace TrashHunter
         private string rejectedDrop;
         private UiStrings strings;
         private Quaternion inspectRotation;
+        private InspectionFraming inspectionFraming;
+        private Vector3 inspectionRestPosition;
+        private Quaternion inspectionRestRotation;
+        private Vector3 inspectionRestScale;
+        private Vector3 inspectionExitPosition;
+        private Quaternion inspectionExitRotation;
+        private Vector3 inspectionExitScale;
+        private const float InspectionExitDuration = .18f;
+        private float inspectionExitStarted = -1f;
         private RadioInspection radioInspection;
         private StoryEvidence inspectedEvidence;
         private StoryFact visibleEvidence;
@@ -304,6 +313,17 @@ namespace TrashHunter
                 return;
             }
 
+            if (inspectionExitStarted >= 0f)
+            {
+                var interrupt = keyboard?.anyKey.wasPressedThisFrame == true || keyboard?.eKey.wasPressedThisFrame == true ||
+                    keyboard?.tabKey.wasPressedThisFrame == true || mouse?.leftButton.wasPressedThisFrame == true ||
+                    mouse?.rightButton.wasPressedThisFrame == true || (mouse?.scroll.ReadValue().y ?? 0f) != 0f;
+                if (Time.unscaledTime - inspectionExitStarted >= InspectionExitDuration || interrupt)
+                    EndInspection();
+                else
+                    return;
+            }
+
             var cancel = keyboard?.escapeKey.wasPressedThisFrame == true;
             if (!bagOpen && keyboard?.hKey.wasPressedThisFrame == true)
                 hud.ToggleControls();
@@ -336,12 +356,10 @@ namespace TrashHunter
             {
                 CancelHandPress();
                 if (inspecting)
-                    EndInspection();
+                    BeginInspectionExit();
                 else
-                {
                     Pause();
-                    return;
-                }
+                return;
             }
             if (Cursor.lockState != CursorLockMode.Locked)
             {
@@ -376,9 +394,11 @@ namespace TrashHunter
             {
                 CancelHandPress();
                 if (inspecting)
-                    EndInspection();
-                else
-                    BeginInspection();
+                {
+                    BeginInspectionExit();
+                    return;
+                }
+                BeginInspection();
                 delta = Vector2.zero;
             }
             if (inspecting)
@@ -389,6 +409,7 @@ namespace TrashHunter
                     return;
                 }
                 inspectRotation = Quaternion.Euler(delta.y * 0.55f, -delta.x * 0.55f, 0f) * inspectRotation;
+                inspectionFraming.Zoom(mouse?.scroll.ReadValue().y ?? 0f);
                 if (radioInspection != null && keyboard != null)
                     radioInspection.Tune((keyboard.rightArrowKey.wasPressedThisFrame ? 1 : 0) -
                         (keyboard.leftArrowKey.wasPressedThisFrame ? 1 : 0));
@@ -942,6 +963,11 @@ namespace TrashHunter
             inspectedEvidence = state.Story.Evidence(held.Id);
             visibleEvidence = null;
             inspectRotation = inspectedEvidence != null ? Quaternion.identity : held.InspectionStartRotation();
+            var view = player.ViewCamera.transform;
+            inspectionRestPosition = held.HeldInWorld ? held.BodyPosition : view.TransformPoint(new Vector3(.37f, -.27f, .82f));
+            inspectionRestRotation = held.HeldInWorld ? held.BodyRotation : view.rotation;
+            inspectionRestScale = held.transform.localScale;
+            inspectionExitStarted = -1f;
             held.BeginInspection();
             inspectedSqueeze = held.GetComponent<SqueezableLoot>();
             inspectedAntenna = held.GetComponent<RetroMobileAntenna>();
@@ -950,6 +976,7 @@ namespace TrashHunter
                 radioInspection = new RadioInspection(radioInspectionPrefab, held);
                 inspectRotation = Quaternion.identity;
             }
+            inspectionFraming = new InspectionFraming(held.transform, player.ViewCamera, .46f);
             ShowInspection(null);
             ShowInspectionControls();
             InspectEvidence();
@@ -1004,12 +1031,24 @@ namespace TrashHunter
             hud.Inspection.ShowEvidence(state, strings, entry, item.brandId, face, condition);
         }
 
+        private void BeginInspectionExit()
+        {
+            CancelHandPress();
+            inspectionExitPosition = held.transform.position;
+            inspectionExitRotation = held.transform.rotation;
+            inspectionExitScale = held.transform.localScale;
+            inspectionExitStarted = Time.unscaledTime;
+        }
+
         private void EndInspection()
         {
             if (!inspecting)
                 return;
             CancelHandPress();
             inspecting = false;
+            inspectionExitStarted = -1f;
+            inspectionFraming?.RestoreScale();
+            inspectionFraming = null;
             CloseRadioInspection();
             inspectedSqueeze?.ResetCompression();
             inspectedSqueeze = null;
@@ -1651,6 +1690,7 @@ namespace TrashHunter
         private void OnDisable()
         {
             CancelHandPress();
+            inspectionFraming?.RestoreScale();
             CloseRadioInspection();
             SetAimHighlight(null);
         }
@@ -1679,17 +1719,23 @@ namespace TrashHunter
             }
             if (held.HeldInWorld && !inspecting)
                 return;
-            var inspectionDepth = inspectedSqueeze != null || held.Id is "duct-tape-a" or "spring-toy-crushed"
-                ? Mathf.Max(0.46f, 2f * held.HalfSize.magnitude)
-                : Mathf.Max(0.88f, 2f * held.HalfSize.magnitude);
-            if (inspectedAntenna != null)
-                inspectionDepth = .32f;
-            var offset = inspecting ? new Vector3(0f, -0.035f, inspectionDepth) :
-                new Vector3(0.37f, -0.27f, 0.82f);
-            if (radioInspection != null)
-                offset = new Vector3(0f, -0.02f, 0.30f);
-            var rotation = inspecting ? ItemInspectionView.EvidenceRotation(inspectedEvidence, inspectRotation) : Quaternion.identity;
-            held.Present(view.TransformPoint(offset), view.rotation * rotation);
+            if (inspecting)
+            {
+                if (inspectionExitStarted >= 0f)
+                {
+                    var t = Mathf.SmoothStep(0f, 1f, (Time.unscaledTime - inspectionExitStarted) / InspectionExitDuration);
+                    held.transform.localScale = Vector3.Lerp(inspectionExitScale, inspectionRestScale, t);
+                    held.Present(Vector3.Lerp(inspectionExitPosition, inspectionRestPosition, t),
+                        Quaternion.Slerp(inspectionExitRotation, inspectionRestRotation, t));
+                }
+                else
+                {
+                    held.transform.rotation = view.rotation * ItemInspectionView.EvidenceRotation(inspectedEvidence, inspectRotation);
+                    inspectionFraming.Frame();
+                }
+                return;
+            }
+            held.Present(view.TransformPoint(new Vector3(.37f, -.27f, .82f)), view.rotation);
         }
 
         private bool Near(Transform marker, float reach) =>

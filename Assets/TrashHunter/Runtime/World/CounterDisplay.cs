@@ -25,6 +25,7 @@ namespace TrashHunter
         private Vector3 stockPosition;
         private Quaternion stockRotation;
         private Vector3 stockScale;
+        private WorkbenchInspection inspection;
 
         internal bool IsPointedAt(Camera camera, Vector2 pointer) =>
             surface.Raycast(camera.ScreenPointToRay(pointer), out _, camera.farClipPlane);
@@ -147,14 +148,18 @@ namespace TrashHunter
             if (displayed == null)
                 return;
 
-            var view = camera.transform;
+            inspection ??= new WorkbenchInspection(displayed.transform, camera);
             var rotation = reverse ? Quaternion.Euler(0f, 180f, 0f) : Quaternion.identity;
-            displayed.transform.SetPositionAndRotation(view.TransformPoint(new Vector3(0f, -0.035f, 0.88f)),
-                view.rotation * ItemInspectionView.EvidenceRotation(evidence, rotation));
+            inspection.SetRotation(ItemInspectionView.EvidenceRotation(evidence, rotation));
         }
+
+        internal void MoveInspection(Vector2 delta, bool roll, float scroll) =>
+            inspection?.Move(delta, roll, scroll);
 
         internal void Hide()
         {
+            inspection?.Restore();
+            inspection = null;
             foreach (var model in tableModels)
             {
                 model.SetActive(false);

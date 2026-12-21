@@ -44,6 +44,7 @@ public static class CheckGP050Cargo
         var quests = Call(Runtime("QuestCatalog"), "Load", loot);
         GameState NewState() => (GameState)Activator.CreateInstance(typeof(GameState), Members, null, new[] { loot, quests, story }, null);
         var template = Read("AgentScripts/Fixtures/gp010-ContainerSearch.json");
+        template["format"] = (int)Runtime("RunSnapshot").GetField("CurrentFormat").GetRawConstantValue();
         template["story"] = 7; template["hasSold"] = true; template["secondYard"] = true;
         template["pileGeneratorVersion"] = 43; template["pileEvent"] = 1;
         template["hasCart"] = true; template["carrier"] = 3;
@@ -92,10 +93,11 @@ public static class CheckGP050Cargo
             BagPlacement placement;
             using (var state = NewState())
             {
-                Require((bool)Call(state, "LoadSlot") && state.Bag.Width == 10 && state.Bag.Height == 8, $"{id} loads the cart slot");
+                Require((bool)Call(state, "LoadSlot") && state.Bag.Width == BagInventory.CartColumns && state.Bag.Height == BagInventory.CartRows, $"{id} loads the cart slot");
                 var entry = loot.GetType().GetProperty("Item", Members).GetValue(loot, new object[] { id });
                 var footprint = (BagFootprint)Property(Property(entry, "Definition"), "PackingFootprint");
-                placement = new BagPlacement(0, 0, footprint, 0);
+                placement = Enumerable.Range(0, 4).Select(turn => new BagPlacement(0, 0, footprint, turn))
+                    .First(candidate => state.Bag.Check(candidate) == BagFit.Fits);
                 Require(new BagInventory().Check(placement) == BagFit.Outside && new BagInventory(true).Check(placement) == BagFit.Outside, $"{id} needs the cart");
                 Require((bool)Call(state, "Take", id) && (bool)Call(state, "Pack", placement) && state.Bag.Count == 1, $"{id} packs into the cart");
             }

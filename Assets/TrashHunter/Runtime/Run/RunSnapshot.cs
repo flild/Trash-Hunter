@@ -6,7 +6,7 @@ namespace TrashHunter
     [Serializable]
     internal sealed class RunSnapshot
     {
-        public const int CurrentFormat = 10;
+        public const int CurrentFormat = 11;
 
         public int format;
         public string runId;

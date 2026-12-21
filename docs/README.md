@@ -6,11 +6,11 @@
 
 ## Порядок чтения
 
-21.12.2026 · Эстафета **«Первые дни»**, FD-030 завершён, следующий FD-040.
+21.12.2026 · Эстафета **«Первые дни»**, FD-050 завершён, следующий FD-060.
 [Начало сессии](NEXT_SESSION.md) · [План](relay/first-days/PLAN.md) ·
 [Контекст](relay/first-days/CONTEXT.md) · [Передача](relay/first-days/HANDOFF.md) ·
 [Учёт](relay/first-days/FILES.md) · [Отчёт](sessions/2026-12-21-first-days.md).
-[Отчёт FD-010](sessions/2026-12-21-fd010.md) · [Отчёт FD-020](sessions/2026-12-21-fd020.md) · [Отчёт FD-030](sessions/2026-12-21-fd030.md).
+[Отчёт FD-010](sessions/2026-12-21-fd010.md) · [Отчёт FD-020](sessions/2026-12-21-fd020.md) · [Отчёт FD-030](sessions/2026-12-21-fd030.md) · [Отчёт FD-040](sessions/2026-12-21-fd040.md) · [Отчёт FD-050](sessions/2026-12-21-fd050.md).
 [Решения владельца](DECISIONS.md#первые-дни) ·
 [Направления следующих эстафет](design/FUTURE_RELAYS.md#после-первых-дней).
 

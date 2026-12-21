@@ -7,18 +7,102 @@ using UnityEngine;
 var checks = 0;
 void Check(bool condition, string message)
 {
-    if (!condition)
-        throw new InvalidOperationException(message);
+    if (!condition) throw new InvalidOperationException(message);
     checks++;
 }
 
-void CheckShape(BagPlacement placement, params string[] expected)
+var catalogType = typeof(GameState).Assembly.GetType("TrashHunter.LootCatalog", true);
+var catalog = catalogType.GetMethod("Load").Invoke(null, null);
+var indexer = catalogType.GetProperty("Item");
+var entries = (JArray)JObject.Parse(Resources.Load<TextAsset>("LootCatalog").text)["items"];
+BagFootprint Footprint(string id)
 {
-    Check(placement.Width == expected[0].Length && placement.Height == expected.Length, "Rotated bounds");
-    for (var y = 0; y < placement.Height; y++)
-        for (var x = 0; x < placement.Width; x++)
-            Check(placement.Contains(placement.Column + x, placement.Row + y) == (expected[y][x] == '#'),
-                $"Turn {placement.QuarterTurns}: cell ({x}, {y})");
+    var entry = indexer.GetValue(catalog, new object[] { id });
+    var definition = entry.GetType().GetProperty("Definition").GetValue(entry);
+    return (BagFootprint)definition.GetType().GetProperty("PackingFootprint").GetValue(definition);
+}
+BagPlacement Placement(string id, int x, int y, int turn = 0) => new(x, y, Footprint(id), turn);
+int Area(BagPlacement p) => Enumerable.Range(0, p.Height).Sum(y =>
+    Enumerable.Range(0, p.Width).Count(x => p.Contains(p.Column + x, p.Row + y)));
+
+var waist = new BagInventory();
+var backpack = new BagInventory(true);
+var cart = new BagInventory(BagInventory.CartColumns, BagInventory.CartRows);
+Check(waist.Width == 12 && waist.Height == 8 && backpack.Width == 12 && backpack.Height == 12 &&
+    cart.Width == 34 && cart.Height == 26 && BagInventory.CellMeters == .05f, "Confirmed grid sizes");
+var carryable = 0;
+var shaped = 0;
+var waistFits = 0;
+var backpackFits = 0;
+var cartFits = 0;
+foreach (var entry in entries)
+{
+    var id = (string)entry["id"];
+    var footprint = Footprint(id);
+    if ((int)entry["size"]["x"] == 0)
+    {
+        Check(footprint.Width == 0 && footprint.Height == 0 && entry["packingShape"] == null, $"Non-packable container {id}");
+        continue;
+    }
+    carryable++;
+    var rows = entry["packingShape"].ToObject<string[]>();
+    if (rows.Any(row => row.Contains('.'))) shaped++;
+    var fitsWaist = false;
+    var fitsBackpack = false;
+    var fitsCart = false;
+    var area = rows.Sum(row => row.Count(c => c == '#'));
+    for (var turn = 0; turn < 4; turn++)
+    {
+        var p = Placement(id, 1, 2, turn);
+        Check(p.Width == rows[0].Length && p.Height == rows.Length, $"Rotated bounds {id}/{turn}");
+        for (var y = 0; y < p.Height; y++)
+            for (var x = 0; x < p.Width; x++)
+                Check(p.Contains(x + 1, y + 2) == (rows[y][x] == '#'), $"Rotated cell {id}/{turn}/{x}/{y}");
+        Check(Area(p) == area, $"Occupied area invariant {id}/{turn}");
+        p = Placement(id, 0, 0, turn);
+        fitsWaist |= waist.Check(p) == BagFit.Fits;
+        fitsBackpack |= backpack.Check(p) == BagFit.Fits;
+        fitsCart |= cart.Check(p) == BagFit.Fits;
+        rows = Enumerable.Range(0, rows[0].Length)
+            .Select(x => new string(rows.Reverse().Select(row => row[x]).ToArray())).ToArray();
+    }
+    if (fitsWaist) waistFits++;
+    if (fitsBackpack) backpackFits++;
+    if (fitsCart) cartFits++;
+    Check(fitsCart, $"{id} fits the cart in at least one orientation");
+}
+
+foreach (var radioId in new[] { "radio-a", "radio-b", "radio-c" })
+    foreach (var dialId in new[] { "dial-a", "dial-b" })
+        for (var turn = 0; turn < 4; turn++)
+        {
+            var radio = Placement(radioId, 0, 0, turn);
+            var dial = Placement(dialId, 0, 0, turn);
+            Check(Area(dial) == 9 && Area(radio) == 35 && dial.Width < radio.Width && dial.Height < radio.Height,
+                "A detached dial is smaller than every radio variant in all orientations");
+        }
+
+foreach (var id in new[] { "radio-b", "home-tag", "batch-recorder", "dial-a", "dial-b" })
+    Check(waist.Check(Placement(id, 0, 0)) == BagFit.Fits, $"Required story/repair item fits waist: {id}");
+Check(waist.TryPack("radio-b", Placement("radio-b", 0, 0)) &&
+    waist.TryPack("supply-water", Placement("supply-water", 0, 5, 1)) &&
+    waist.TryPack("supply-crackers", Placement("supply-crackers", 7, 0)) &&
+    waist.TryPack("supply-can", Placement("supply-can", 10, 0)), "Radio and starter food/water share the waist bag");
+Check(waist.Check(Placement("dial-a", 1, 1)) == BagFit.Occupied, "Collision rejects overlapping dial");
+Check(waist.Check(Placement("radio-b", 8, 0)) == BagFit.Outside, "Edges reject oversized placement");
+Check(waist.Check(Placement("radio-b", 0, 0), "radio-b") == BagFit.Fits, "Rearrangement ignores source");
+var hammer = Placement("wooden-hammer-a", 0, 0);
+var notch = new BagPlacement(2, 2, new BagFootprint(1, 1), 0);
+var handle = new BagPlacement(1, 2, new BagFootprint(1, 1), 0);
+Check(!hammer.Overlaps(notch) && hammer.Overlaps(handle), "Hammer has a usable silhouette notch");
+Check(cart.TryPack("fridge", Placement("fridge-a", 0, 0, 1)), "Refrigerator fits sideways");
+Check(!backpack.TryPack("fridge", Placement("fridge-a", 0, 0, 1)), "Refrigerator requires cart");
+foreach (var id in new[] { "strip-a", "strip-b", "lamp-a", "lamp-cracked", "lamp-intact", "lamp-power-open", "cabinet-a" })
+{
+    var p = Placement(id, 0, 0);
+    var rotated = Placement(id, 0, 0, 1);
+    Check(backpack.Check(p) == BagFit.Outside && backpack.Check(rotated) == BagFit.Outside &&
+        new BagInventory(BagInventory.CartColumns, BagInventory.CartRows).Check(p) == BagFit.Fits, $"Long cargo requires cart: {id}");
 }
 
 void RejectShape(params string[] rows)
@@ -27,135 +111,18 @@ void RejectShape(params string[] rows)
     catch (ArgumentException) { checks++; return; }
     throw new InvalidOperationException("Malformed shape was accepted.");
 }
-
-// Test the authored data after the real catalog parser and definition binding.
-var catalogType = typeof(GameState).Assembly.GetType("TrashHunter.LootCatalog", true);
-var catalog = catalogType.GetMethod("Load").Invoke(null, null);
-var indexer = catalogType.GetProperty("Item");
-var entries = (JArray)JObject.Parse(Resources.Load<TextAsset>("LootCatalog").text)["items"];
-
-BagFootprint Footprint(string id)
-{
-    var entry = indexer.GetValue(catalog, new object[] { id });
-    var definition = entry.GetType().GetProperty("Definition").GetValue(entry);
-    return (BagFootprint)definition.GetType().GetProperty("PackingFootprint").GetValue(definition);
-}
-
-var shaped = 0;
-var waistFits = 0;
-var backpackFits = 0;
-var cartFits = 0;
-foreach (var entry in entries)
-{
-    var footprint = Footprint((string)entry["id"]);
-    var size = entry["size"];
-    if (entry["packingShape"] == null)
-        Check(footprint.Width == (int)size["x"] * 2 && footprint.Height == (int)size["y"] * 2,
-            $"Scaled fallback for {entry["id"]}");
-    if (footprint.Width == 0 || footprint.Height == 0)
-        continue;
-    var rows = entry["packingShape"]?.ToObject<string[]>() ??
-        System.Linq.Enumerable.Repeat(new string('#', footprint.Width), footprint.Height).ToArray();
-    if (entry["packingShape"] != null) shaped++;
-    var fitsWaist = false;
-    var fitsBackpack = false;
-    var fitsCart = false;
-    for (var turn = 0; turn < 4; turn++)
-    {
-        var placement = new BagPlacement(0, 0, footprint, turn);
-        CheckShape(placement, rows);
-        fitsWaist |= new BagInventory().Check(placement) == BagFit.Fits;
-        fitsBackpack |= new BagInventory(true).Check(placement) == BagFit.Fits;
-        fitsCart |= new BagInventory(10, 8).Check(placement) == BagFit.Fits;
-        var rotated = new string[rows[0].Length];
-        for (var x = 0; x < rotated.Length; x++)
-        {
-            var column = new char[rows.Length];
-            for (var y = 0; y < rows.Length; y++) column[rows.Length - y - 1] = rows[y][x];
-            rotated[x] = new string(column);
-        }
-        rows = rotated;
-    }
-    if (fitsWaist) waistFits++;
-    if (fitsBackpack) backpackFits++;
-    if (fitsCart) cartFits++;
-}
-
-var hammer = Footprint("wooden-hammer-a");
-CheckShape(new BagPlacement(2, 1, hammer, 0), "###", ".#.", ".#.", ".#.");
-CheckShape(new BagPlacement(2, 1, hammer, 1), "...#", "####", "...#");
-CheckShape(new BagPlacement(2, 1, hammer, 2), ".#.", ".#.", ".#.", "###");
-CheckShape(new BagPlacement(2, 1, hammer, 3), "#...", "####", "#...");
-CheckShape(new BagPlacement(0, 0, Footprint("power-drill-a"), 0), "##..", "####", "##..", "##..");
-
-var bag = new BagInventory(6, 4);
-var tool = new BagPlacement(0, 0, hammer, 0);
-var little = new BagPlacement(2, 1, Footprint("ceramic-mug-a"), 0);
-var collision = new BagPlacement(1, 1, Footprint("ceramic-mug-a"), 0);
-Check(!tool.Contains(0, 1) && tool.Contains(1, 1), "Clicking the empty notch does not select the tool");
-Check(!tool.Overlaps(little) && !little.Overlaps(tool), "Intersecting bounds with disjoint occupied cells");
-Check(tool.Overlaps(collision) && collision.Overlaps(tool), "Real cell intersection in both directions");
-Check(bag.TryPack("hammer", tool) && bag.TryPack("mug", little), "Fit the mug beside the handle");
-Check(bag.Count == 2 && bag.Check(collision) == BagFit.Occupied, "Occupied cells reject subsequent cargo");
-Check(bag.Check(tool, "hammer") == BagFit.Fits, "Moving a packed item ignores itself");
-Check(bag.Check(new BagPlacement(-1, 0, hammer, 0)) == BagFit.Outside, "Negative anchor rejected");
-Check(bag.Check(new BagPlacement(4, 0, hammer, 0)) == BagFit.Outside, "Right edge rejected");
-Check(bag.Check(new BagPlacement(0, 2, hammer, 1)) == BagFit.Outside, "Rotated bottom edge rejected");
-Check(bag.Check(default) == BagFit.Outside, "Empty placement rejected");
-bag.Remove("hammer");
-bag.Remove("mug");
-Check(bag.Count == 0 && bag.TryPack("hammer", new BagPlacement(2, 1, hammer, 1)), "Removal frees cells for a rotated placement");
-Check(!bag.TryPack("hammer", new BagPlacement(0, 0, new BagFootprint(1, 1), 0)) && bag.Count == 1,
-    "A duplicate ID is rejected");
-
-var fridge = Footprint("fridge-a");
-Check(new BagInventory(6, 6).Check(new BagPlacement(0, 0, fridge, 1)) == BagFit.Outside,
-    "Fridge is too long for the backpack");
-Check(new BagInventory(8, 6).TryPack("fridge", new BagPlacement(0, 0, fridge, 1)), "Rotated fridge fits the proposed cart");
-
-// Live grids use the same scaled rectangle geometry as the catalog.
-var waist = new BagInventory();
-var backpack = new BagInventory(true);
-Check(waist.Width == 6 && waist.Height == 4 && backpack.Width == 6 && backpack.Height == 6,
-    "Active grid dimensions");
-var rectangle = new BagPlacement(2, 0, new BagFootprint(2, 4), 1);
-Check(rectangle.QuarterTurns == 1 && rectangle.Width == 4 && rectangle.Height == 2 && rectangle.Contains(5, 0),
-    "Scaled rectangular rotation");
-Check(waist.TryPack("rectangle", rectangle) && waist.Check(new BagPlacement(4, 0, new BagFootprint(2, 2), 0)) == BagFit.Occupied &&
-    waist.Check(new BagPlacement(4, 2, new BagFootprint(2, 2), 0)) == BagFit.Fits, "Rectangular collisions");
-Check(waist.Check(new BagPlacement(6, 0, new BagFootprint(2, 2), 0)) == BagFit.Outside &&
-    waist.Check(new BagPlacement(0, 0, new BagFootprint(0, 2), 0)) == BagFit.Outside, "Invalid placement checks");
-
-// Both December control hauls retain their exact packing at the new scale.
-CheckControlHaul(("toaster-a", 0, 0, 0), ("tv-remote-a", 4, 0, 0),
-    ("portable-cassette-player-a", 0, 4, 1), ("radio-a", 4, 4, 0));
-CheckControlHaul(("pack-a", 0, 0, 0), ("radio-b", 0, 4, 0),
-    ("dial-b", 2, 4, 0), ("fuse-a", 4, 4, 0));
-
-void CheckControlHaul(params (string id, int x, int y, int turns)[] cargo)
-{
-    var inventory = new BagInventory(true);
-    foreach (var item in cargo)
-        Check(inventory.TryPack(item.id, new BagPlacement(item.x, item.y, Footprint(item.id), item.turns)),
-            $"Control haul fits {item.id}");
-    for (var y = 0; y < inventory.Height; y++)
-        for (var x = 0; x < inventory.Width; x++)
-            Check(inventory.Check(new BagPlacement(x, y, new BagFootprint(1, 1), 0)) == BagFit.Occupied,
-                $"Control haul fills ({x}, {y})");
-}
-
-// New silhouettes leave usable space even when their bounding rectangles overlap.
-var drillBag = new BagInventory();
-Check(drillBag.TryPack("drill", new BagPlacement(0, 0, Footprint("power-drill-a"), 0)) &&
-    drillBag.TryPack("mug", new BagPlacement(2, 2, Footprint("ceramic-mug-a"), 0)),
-    "Mug occupies the drill's two-by-two notch");
-Check(drillBag.TryPack("spray", new BagPlacement(2, 0, Footprint("spray-paint-red"), 1)) &&
-    drillBag.TryPack("adapter", new BagPlacement(4, 0, Footprint("adapter-a"), 1)),
-    "Four-item cargo fills the waist bag using both drill notches");
-for (var y = 0; y < drillBag.Height; y++)
-    for (var x = 0; x < drillBag.Width; x++)
-        Check(drillBag.Check(new BagPlacement(x, y, new BagFootprint(1, 1), 0)) == BagFit.Occupied,
-            "The four-item catalog cargo occupies every fine cell");
+RejectShape();
+RejectShape("##", "#");
+RejectShape("#?", "##");
+RejectShape("..", "##");
+RejectShape(".#", ".#");
+RejectShape("..");
+var editable = new[] { "##", ".#" };
+var immutable = new BagFootprint(editable);
+editable[0] = "..";
+Check(new BagPlacement(0, 0, immutable, 0).Contains(0, 0), "Mask owns its rows.");
+Check(!waist.TryPack("radio-b", new BagPlacement(11, 7, new BagFootprint(1, 1), 0)), "Duplicate identity rejected.");
+Check(waist.Check(default) == BagFit.Outside, "Empty placement rejected.");
 
 int Price(string id, int dirt, bool repaired = false)
 {
@@ -165,10 +132,9 @@ int Price(string id, int dirt, bool repaired = false)
     {
         ["key"] = id, ["brandId"] = brand, ["dirt"] = dirt, ["work"] = repaired ? 4 : 0
     }.ToString());
-    var offer = (SaleOffer)Activator.CreateInstance(typeof(SaleOffer),
+    return ((SaleOffer)Activator.CreateInstance(typeof(SaleOffer),
         System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic,
-        null, new object[] { home, entry }, null);
-    return offer.Price;
+        null, new object[] { home, entry }, null)).Price;
 }
 var catalogCargo = new[] { "power-drill-a", "ceramic-mug-a", "spray-paint-red", "adapter-a" };
 Check(catalogCargo.Sum(id => Price(id, id == "power-drill-a" ? 2 : 0)) == 55 &&
@@ -180,32 +146,4 @@ Check(Price("pack-a", 0) + Price("radio-b", 0) + Price("dial-b", 0) + Price("fus
     Price("pack-a", 0) + Price("radio-b", 0, true) + Price("fuse-a", 0) == 68,
     "December repair haul prices are unchanged, including the consumed dial");
 
-var lampBag = new BagInventory();
-Check(lampBag.TryPack("lamp", new BagPlacement(0, 0, Footprint("desk-lamp-a"), 0)) &&
-    lampBag.TryPack("spray", new BagPlacement(2, 0, Footprint("spray-paint-red"), 0)),
-    "A spray can fits inside the desk lamp's bounds");
-var writerBag = new BagInventory(true);
-Check(writerBag.TryPack("writer", new BagPlacement(0, 0, Footprint("typewriter-a"), 0)) &&
-    writerBag.TryPack("mug", new BagPlacement(4, 0, Footprint("ceramic-mug-a"), 0)),
-    "Typewriter leaves space beside the paper in the backpack");
-var cabinet = Footprint("cabinet-a");
-Check(new BagInventory(8, 6).Check(new BagPlacement(0, 0, cabinet, 0)) == BagFit.Outside &&
-    new BagInventory(8, 6).Check(new BagPlacement(0, 0, cabinet, 1)) == BagFit.Outside,
-    "Cabinet does not fit the preliminary cart in either orientation");
-Check(new BagInventory(10, 8).TryPack("cabinet", new BagPlacement(0, 0, cabinet, 0)),
-    "Cabinet fits the enlarged cart");
-foreach (var id in new[] { "fridge-a", "oven-a", "washer-a", "generator-a", "vintage-crt-a", "crate-a" })
-    Check(new BagInventory(10, 8).TryPack(id, new BagPlacement(0, 0, Footprint(id), 0)), $"Cart fits {id}");
-
-RejectShape();
-RejectShape("##", "#");
-RejectShape("#?", "##");
-RejectShape("..", "##");
-RejectShape(".#", ".#");
-RejectShape("..");
-var editable = new[] { "##", ".#" };
-var immutable = new BagFootprint(editable);
-editable[0] = "..";
-CheckShape(new BagPlacement(0, 0, immutable, 0), "##", ".#");
-
-return new { checks, entries = entries.Count, shaped, waistFits, backpackFits, cartFits, status = "passed" };
+return new { checks, entries = entries.Count, carryable, shaped, waistFits, backpackFits, cartFits, status = "passed" };

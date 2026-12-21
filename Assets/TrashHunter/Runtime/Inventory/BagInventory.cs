@@ -51,7 +51,7 @@ namespace TrashHunter
             if (!touchesLeft || !touchesRight || rows[0].IndexOf('#') < 0 || rows[Height - 1].IndexOf('#') < 0)
                 throw new ArgumentException("Footprint must touch all four bounds.", nameof(rows));
 
-            this.rows = (string[])rows.Clone();
+            this.rows = Array.Exists(rows, row => row.IndexOf('.') >= 0) ? (string[])rows.Clone() : null;
         }
 
         internal bool Contains(int column, int row) =>
@@ -128,11 +128,12 @@ namespace TrashHunter
 
     public sealed class BagInventory
     {
-        public const int Columns = 6;
-        public const int Rows = 4;
-        public const int BackpackRows = 6;
-        public const int CartColumns = 10;
-        public const int CartRows = 8;
+        public const int Columns = 12;
+        public const int Rows = 8;
+        public const int BackpackRows = 12;
+        public const int CartColumns = 34;
+        public const int CartRows = 26;
+        public const float CellMeters = .05f;
         public const int CellSubdivision = 2;
 
         private readonly Dictionary<string, BagPlacement> items = new();

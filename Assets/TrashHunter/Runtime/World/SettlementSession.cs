@@ -249,6 +249,13 @@ namespace TrashHunter
                         reverseEvidence = !reverseEvidence;
                         ShowEvidence();
                     }
+                    else
+                    {
+                        var inspectionMouse = Mouse.current;
+                        var delta = inspectionMouse?.rightButton.isPressed == true ? inspectionMouse.delta.ReadValue() : Vector2.zero;
+                        var roll = keyboard.leftShiftKey.isPressed || keyboard.rightShiftKey.isPressed;
+                        counter?.MoveInspection(delta, roll, inspectionMouse?.scroll.ReadValue().y ?? 0f);
+                    }
                     break;
                 case Mode.Bench:
                     if (cancel && selectedPart.HasValue && NeedsDial(benchItem, catalog[benchItem.key]))

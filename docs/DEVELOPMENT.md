@@ -43,7 +43,7 @@ unity command script run --caller plugin --skill unity-pipeline --project-path $
 
 ## Проверка событий на вылазках
 
-С GP-040 генератор v43 сохраняет событие и наводку в автослоте. С GP-070 новые партии v44 включают реальные припасы. Текущий формат слота — 10, см. [GP-100](#проверка-долга-gp-100).
+С GP-040 генератор v43 сохраняет событие и наводку в автослоте. С GP-070 новые партии v44 включают реальные припасы. Текущий формат слота — 11, см. [FD-050](#проверка-фигурной-укладки).
 [Правила](design/LOOT_GENERATION.md#события-на-вылазках-gp-040).
 В Edit Mode `InspectEvents` сравнивает обычные партии и все события на
 трёх рубежах прохождения во всех дворах. В Play Mode изолированные
@@ -65,34 +65,54 @@ GP-020 и GP-030, которым нужна исходная партия, вы�
 
 ## Проверка фигурной укладки
 
-С C-156 действуют поясная сумка 6×4, рюкзак 6×6 и текущий автослот формата 10.
+С FD-050 действуют поясная сумка 12×8, рюкзак 12×12, тачка 34×26,
+клетка 5 см и автослот формата 11.
 Для ручной новой игры в Editor используйте **Tools → Trash Hunter → Start From Scratch**.
-Форматы 1–9 не поддерживаются по решению владельца. Ниже приведены исторические
-процедуры, в том числе проверки этих форматов и прежней крупной сетки.
+По C-171 обратная совместимость форматов 1–10 не требуется. Ниже сохранены
+исторические процедуры, их фикстуры и координаты нуждаются в адаптации к FD-050.
 Актуальная проверка укладки выполняется так:
 
 ```powershell
 unity command script eval --caller plugin --skill unity-pipeline --project-path 'F:\UnityProjects\Trash-Hunter' --format json -- --file AgentScripts/Verification/VerifyBagFootprints.cs --timeout 45
-& .\AgentScripts\Verification\RunItemRoute.ps1 -Check CheckShapedWaist -RunTimeoutSeconds 75
-& .\AgentScripts\Verification\RunItemRoute.ps1 -Check CheckShapedBackpack -RunTimeoutSeconds 75
-& .\AgentScripts\Verification\RunItemRoute.ps1 -Check CheckShapedCatalog -RunTimeoutSeconds 75
-python AgentScripts/Verification/ComparePackingEconomy.py
+& .\AgentScripts\Verification\RunItemRoute.ps1 -Check CheckFD050Waist -RunTimeoutSeconds 75
+& .\AgentScripts\Verification\RunItemRoute.ps1 -Check CheckFD050Backpack -RunTimeoutSeconds 75
+& .\AgentScripts\Verification\RunItemRoute.ps1 -Check CheckFD050Cart -RunTimeoutSeconds 90
+python AgentScripts/Verification/ComparePackingEconomy.py --fd050-before Logs/FD050/LootCatalog-before.json
 ```
 
 [VerifyBagFootprints](../AgentScripts/Verification/VerifyBagFootprints.cs) сверяет
 все записи каталога в четырёх ориентациях, совместные укладки, контрольные
 грузы, размеры тачки и реальные предложения старьёвщика.
 [CheckShapedInventory](../AgentScripts/Verification/CheckShapedInventory.cs)
-создаёт изолированный слот текущего формата с молотком и кружкой на основе
-контрольной геометрии двора, управляет HUD виртуальной мышью и клавиатурой,
-продолжает новую Play-сессию и возвращает вещи домой. Runner восстанавливает
-настройки Editor. `CheckShapedCatalog` проверяет новую маску дрели с кружкой
-и повёрнутым баллончиком в её свободных клетках, продолжение и возвращение
-трёх вещей домой. Кадры и JSON-результаты остаются в `Logs/ItemRoutes/`.
-Общие текущие маршруты `CheckItemRoute` и `CheckPileRoute` используют новую
-сетку. Исторические отдельные `VerifyBagSelection`, `VerifyBagRearrangement`
-и `VerifyInventoryInspection` заменены для C-156 этим прогоном.
+создаёт изолированные слоты формата 11 с радио, ручкой и шкафом на тачке,
+управляет HUD виртуальной мышью и клавиатурой, проверяет положение, поворот
+и холодное продолжение. Runner восстанавливает настройки Editor. Кадры и
+JSON-результаты остаются в `Logs/ItemRoutes/`.
+[MeasurePackingModels.cs](../AgentScripts/Diagnostics/MeasurePackingModels.cs)
+в Edit Mode измеряет модели из Preview Scene ItemTest, проецирует меши
+на широкую сторону и возвращает маски и углы укладки. Для воспроизведения
+экономики исходный каталог доступен также в `git show 4113b3b:Assets/TrashHunter/Resources/LootCatalog.json`.
+Старые маршруты `CheckShapedWaist`, `CheckShapedBackpack`, `CheckShapedCatalog`,
+отдельные `VerifyBagSelection`, `VerifyBagRearrangement` и `VerifyInventoryInspection`
+сохраняют сценарии прежней геометрии.
 [Отчёт этапа 2](sessions/2026-12-18-shaped-inventory-2.md) · [Отчёт этапа 3](sessions/2026-12-18-shaped-inventory-3.md).
+
+## Проверка близкого осмотра FD-040
+
+Целевой поиск проверяется в ItemTest, верстак и улика — на изолированном
+домашнем слоте с обычным переходом к торговцу. Проверяются приближение,
+вращение, отдаление, масштаб и поза после выхода, независимость колеса
+физического хвата, чтение маркировки и отсутствие лишней записи.
+
+```powershell
+& .\AgentScripts\Verification\RunItemRoute.ps1 -Check CheckFD040 -Phases route -RunTimeoutSeconds 125
+& .\AgentScripts\Verification\RunItemRoute.ps1 -Check CheckFD040Workbench -Phases route -RunTimeoutSeconds 125
+```
+
+[CheckPileRoute.cs](../AgentScripts/Verification/CheckPileRoute.cs) и
+[VerifyWorkbench.cs](../AgentScripts/Verification/VerifyWorkbench.cs).
+Кадры поиска остаются в `Logs/ItemRoutes/GP010-*`, верстака — в `Logs/GP140/`.
+[Отчёт FD-040](sessions/2026-12-21-fd040.md).
 
 ## Проверка выбрасывания из переноски FD-030
 
@@ -114,7 +134,7 @@ python AgentScripts/Verification/ComparePackingEconomy.py
 
 ## Проверка тачки GP-050
 
-Сетка 10×8, покупка за 100 ₽ и выбор переноски по C-159.
+Сетка 34×26 по FD-050, покупка за 100 ₽ и выбор переноски по C-159.
 [Правила](design/LOOT_AND_INVENTORY.md#тачка-gp-050).
 Основной маршрут проверяет покупку, отказ записи, переноску груза, положение
 тачки после холодного продолжения, полный шкаф, несовместимую ориентацию,

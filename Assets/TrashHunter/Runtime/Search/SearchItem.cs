@@ -133,7 +133,10 @@ namespace TrashHunter
                 part.transform.localScale = scale;
                 var collider = part.GetComponent<Collider>();
                 collider.enabled = false;
-                Destroy(collider);
+                if (Application.isPlaying)
+                    Destroy(collider);
+                else
+                    DestroyImmediate(collider);
                 part.GetComponent<Renderer>().sharedMaterial = material;
             }
         }

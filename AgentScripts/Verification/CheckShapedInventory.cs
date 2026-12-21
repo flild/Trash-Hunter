@@ -58,6 +58,30 @@ public static class CheckFD030Cart
     public static void Restore() => CheckShapedInventory.Restore();
 }
 
+public static class CheckFD050Waist
+{
+    public static object PrepareRoute() => CheckShapedInventory.Prepare(false, proportions: true);
+    public static Task<object> RunRoute() => CheckShapedInventory.Run(false, "route", proportions: true);
+    public static Task<object> RunResume() => CheckShapedInventory.Run(false, "resume", proportions: true);
+    public static void Restore() => CheckShapedInventory.Restore();
+}
+
+public static class CheckFD050Backpack
+{
+    public static object PrepareRoute() => CheckShapedInventory.Prepare(true, proportions: true);
+    public static Task<object> RunRoute() => CheckShapedInventory.Run(true, "route", proportions: true);
+    public static Task<object> RunResume() => CheckShapedInventory.Run(true, "resume", proportions: true);
+    public static void Restore() => CheckShapedInventory.Restore();
+}
+
+public static class CheckFD050Cart
+{
+    public static object PrepareRoute() => CheckShapedInventory.Prepare(true, cart: true, proportions: true);
+    public static Task<object> RunRoute() => CheckShapedInventory.Run(true, "route", cart: true, proportions: true);
+    public static Task<object> RunResume() => CheckShapedInventory.Run(true, "resume", cart: true, proportions: true);
+    public static void Restore() => CheckShapedInventory.Restore();
+}
+
 internal static class CheckShapedInventory
 {
     private const string SaveDir = "TRASH_HUNTER_EDITOR_SAVE_DIR";
@@ -69,7 +93,7 @@ internal static class CheckShapedInventory
     private const string Spray = "spray-paint-red";
     private const BindingFlags Members = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
 
-    public static object Prepare(bool backpack, bool catalog = false, bool dropMode = false, bool cart = false)
+    public static object Prepare(bool backpack, bool catalog = false, bool dropMode = false, bool cart = false, bool proportions = false)
     {
         if (EditorApplication.isPlayingOrWillChangePlaymode ||
             Environment.GetCommandLineArgs().Any(arg => arg is "-trash-hunter-save-dir" or "-trash-hunter-locale"))
@@ -84,6 +108,7 @@ internal static class CheckShapedInventory
         // Reuse the known yard layout to isolate inventory interactions from pile sampling.
         // Construct a fresh checkpoint with explicit shaped coordinates.
         var data = Read("AgentScripts/Fixtures/gp010-ContainerSearch.json");
+        data["format"] = CurrentFormat;
         data["runId"] = Guid.NewGuid().ToString("N");
         data["revision"] = 1;
         data["utcTicks"] = DateTime.UtcNow.Ticks;
@@ -103,8 +128,15 @@ internal static class CheckShapedInventory
             item["column"] = catalog ? id == Mug ? 2 : id == Spray ? 4 : 0 : id == Mug ? 4 : 0;
             item["row"] = catalog && id == Mug ? 2 : 0;
             item["quarterTurns"] = 0;
+            if (proportions)
+            {
+                item["packed"] = id is "radio-b" or "dial-a" || cart && id == "cabinet-a";
+                item["column"] = id == "radio-b" ? (cart ? 16 : 0) : id == "dial-a" ? (cart ? 24 : 8) : 0;
+                item["row"] = 0;
+            }
         }
-        var fixture = dropMode ? cart ? "FD030-cart" : "FD030-backpack" : backpack ? "backpack" : "waist";
+        var fixture = proportions ? cart ? "FD050-cart" : backpack ? "FD050-backpack" : "FD050-waist" :
+            dropMode ? cart ? "FD030-cart" : "FD030-backpack" : backpack ? "backpack" : "waist";
         var folder = Path.GetFullPath($"Logs/ItemRoutes/Shaped-{fixture}-{Guid.NewGuid():N}");
         Directory.CreateDirectory(folder);
         var payload = data.ToString(Formatting.None);
@@ -133,7 +165,7 @@ internal static class CheckShapedInventory
         SessionState.EraseString(RestoreKey);
     }
 
-    public static async Task<object> Run(bool backpack, string phase, bool catalog = false, bool dropMode = false, bool cart = false)
+    public static async Task<object> Run(bool backpack, string phase, bool catalog = false, bool dropMode = false, bool cart = false, bool proportions = false)
     {
         var folder = Environment.GetEnvironmentVariable(SaveDir);
         if (!Application.isPlaying || folder == null || !folder.StartsWith(Path.GetFullPath("Logs/ItemRoutes/Shaped-"), StringComparison.OrdinalIgnoreCase))
@@ -163,7 +195,7 @@ internal static class CheckShapedInventory
             var bag = Object.FindAnyObjectByType<SearchHud>().Bag;
             var player = (SearchPlayer)Field(session, "player");
             var items = ((SearchItem[])Field(session, "items")).ToDictionary(i => i.Id);
-            Check(state.Error == null && state.RecoveryNotice == null && state.HasBackpack == backpack && state.Bag.Count == (dropMode && phase == "resume" ? 0 : catalog ? 3 : 2),
+            Check(state.Error == null && state.RecoveryNotice == null && state.HasBackpack == backpack && state.Bag.Count == (proportions && cart ? 3 : dropMode && phase == "resume" ? 0 : catalog ? 3 : 2),
                 "Fresh current-format checkpoint loads normally.");
             await Tap(Key.Enter);
             if (dropMode)
@@ -175,6 +207,56 @@ internal static class CheckShapedInventory
             Canvas.ForceUpdateCanvases();
             var grid = (RectTransform)bag.transform.Find("BagPanel/BagGrid");
             var preview = grid.Find("FitPreview");
+            if (proportions)
+            {
+                var width = cart ? BagInventory.CartColumns : BagInventory.Columns;
+                var height = cart ? BagInventory.CartRows : backpack ? BagInventory.BackpackRows : BagInventory.Rows;
+                Check(bag.gameObject.activeInHierarchy && grid.rect.size == new Vector2(width, height) * BagView.CellSize &&
+                    state.Bag.Width == width && state.Bag.Height == height, "Inventory and UI share the new grid.");
+                Check(grid.Cast<Transform>().Count(t => t.name == "FineCell" && t.gameObject.activeSelf) == width * height,
+                    "All grid cells are present.");
+                var panel = (RectTransform)grid.parent;
+                var hand = ((ItemTileView)Field(bag, "handSlot")).Rect;
+                var gridCorners = new Vector3[4];
+                var handCorners = new Vector3[4];
+                grid.GetWorldCorners(gridCorners);
+                hand.GetWorldCorners(handCorners);
+                var gridMin = panel.InverseTransformPoint(gridCorners[0]);
+                var gridMax = panel.InverseTransformPoint(gridCorners[2]);
+                var handMin = panel.InverseTransformPoint(handCorners[0]);
+                var handMax = panel.InverseTransformPoint(handCorners[2]);
+                Check(gridMin.x >= panel.rect.xMin && gridMax.x < handMin.x &&
+                    handMax.x <= panel.rect.xMax && gridMin.y >= panel.rect.yMin,
+                    "Grid and hand slot fit inside the panel without overlap.");
+                var radioColumn = cart ? 16 : 0;
+                var dialColumn = cart ? 24 : 8;
+                Check(state.Bag.TryGetPlacement("radio-b", out var radio) && state.Bag.TryGetPlacement("dial-a", out var dial) &&
+                    radio.Width * radio.Height == 35 && dial.Width * dial.Height == 9, "Radio and dial have 7x5 and 3x3 physical bounds.");
+                Check(At("radio-b", radioColumn, 0, phase == "route" ? 0 : 1) && At("dial-a", dialColumn, 0, 0), "Both items retain their positions.");
+                Check(grid.GetComponentsInChildren<Image>().Count(i => i.name == "OccupiedCell") == (cart ? 352 : 44), "HUD matches occupied cells.");
+                if (cart)
+                {
+                    var vehicle = (Component)Field(session, "cart");
+                    Check(At("cabinet-a", 0, 0, 0) && vehicle.transform.Find("Packed cargo").childCount == 3, "Cart shows all three packed objects.");
+                }
+                if (phase == "route")
+                {
+                    await Point(radioColumn + 1, 1, 1);
+                    await Tap(Key.R);
+                    await Point(radioColumn + 3, 1, 1);
+                    Check(PreviewMatches(items["radio-b"].Placement(radioColumn, 0, 1)) && PreviewColors() == 0, "Rotated radio fits the same anchor.");
+                    await Point(radioColumn + 3, 1);
+                    Check(At("radio-b", radioColumn, 0, 1) && (int)Entry(Read(slot), "radio-b")["quarterTurns"] == 1, "Rotated radio is saved.");
+                    await Point(dialColumn, 0);
+                    Check(Selection().Length > 0, "Small dial is independently selectable.");
+                }
+                else
+                {
+                    Check(!items["radio-b"].gameObject.activeSelf && !items["dial-a"].gameObject.activeSelf, "Cold resume restores packed instances without world duplicates.");
+                    Check((int)Read(slot)["format"] == CurrentFormat, "Current format retained.");
+                }
+                return new { phase, backpack, cart, folder, frames = Time.frameCount - started, passed = checks.Count, checks };
+            }
             Check(bag.gameObject.activeInHierarchy && grid.rect.size == new Vector2(6, backpack ? 6 : 4) * BagView.CellSize &&
                 state.Bag.Width == 6 && state.Bag.Height == (backpack ? 6 : 4), "Active grid and HUD have matching dimensions.");
             Check(grid.Cast<Transform>().Count(t => t.name == "FineCell" && t.gameObject.activeSelf) == state.Bag.Width * state.Bag.Height,
@@ -394,7 +476,8 @@ internal static class CheckShapedInventory
                 StandClear(hammer);
                 await Tap(Key.Tab);
                 Canvas.ForceUpdateCanvases();
-                Check(bag.gameObject.activeSelf && state.Bag.Width == (cart ? 10 : 6) && state.Bag.Height == (cart ? 8 : 6), "Correct carrier is accessible.");
+                Check(bag.gameObject.activeSelf && state.Bag.Width == (cart ? BagInventory.CartColumns : BagInventory.Columns) &&
+                    state.Bag.Height == (cart ? BagInventory.CartRows : BagInventory.BackpackRows), "Correct carrier is accessible.");
                 var handPoint = RectTransformUtility.WorldToScreenPoint(null, hand.Rect.TransformPoint(hand.Rect.rect.center));
                 var margin = RectTransformUtility.WorldToScreenPoint(null, panel.TransformPoint(new Vector3(panel.rect.xMin + 4, panel.rect.yMax - 4)));
                 var outside = new Vector2(2, 2);

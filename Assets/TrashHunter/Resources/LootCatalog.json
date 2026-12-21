@@ -103,9 +103,15 @@
     {"id": "home-tag", "baseValue": 5, "outsideTiers": true}
   ],
   "items": [
-    {"id": "supply-crackers", "modelId": "supply", "name": "Сухари", "tier": 0, "condition": "Порция еды", "size": {"x": 1, "y": 1}, "optionalLayout": true, "introducedInPile": 44},
-    {"id": "supply-can", "modelId": "supply", "name": "Консервы", "tier": 0, "condition": "Порция еды", "size": {"x": 1, "y": 1}, "optionalLayout": true, "introducedInPile": 44},
-    {"id": "supply-water", "modelId": "supply", "name": "Бутылка воды", "tier": 0, "condition": "Питьевая вода", "size": {"x": 1, "y": 1}, "optionalLayout": true, "introducedInPile": 44},
+    {"id": "supply-crackers", "modelId": "supply", "name": "Сухари", "tier": 0, "condition": "Порция еды", "size": {"x": 1, "y": 1},
+      "packingShape": ["###", "###"],
+      "packingEuler": {"x": 0, "y": 0, "z": 0}, "optionalLayout": true, "introducedInPile": 44},
+    {"id": "supply-can", "modelId": "supply", "name": "Консервы", "tier": 0, "condition": "Порция еды", "size": {"x": 1, "y": 1},
+      "packingShape": ["##", "##"],
+      "packingEuler": {"x": 0, "y": 0, "z": 0}, "optionalLayout": true, "introducedInPile": 44},
+    {"id": "supply-water", "modelId": "supply", "name": "Бутылка воды", "tier": 0, "condition": "Питьевая вода", "size": {"x": 1, "y": 1},
+      "packingShape": ["##", "##", "##", "##", "##"],
+      "packingEuler": {"x": 90, "y": 0, "z": 0}, "optionalLayout": true, "introducedInPile": 44},
     {
       "id": "flashlight-a",
       "modelId": "flashlight",
@@ -123,7 +129,9 @@
       "size": {
         "x": 2,
         "y": 1
-      }
+      },
+      "packingShape": ["######", "######"],
+      "packingEuler": {"x": 0, "y": 0, "z": 0}
     },
     {
       "id": "handheld-radio-a",
@@ -142,7 +150,9 @@
       "size": {
         "x": 1,
         "y": 2
-      }
+      },
+      "packingShape": ["#.", "#.", "##", "##", "##", "##"],
+      "packingEuler": {"x": 90, "y": 0, "z": 0}
     },
     {
       "id": "vhs-camcorder-a",
@@ -161,7 +171,9 @@
       "size": {
         "x": 2,
         "y": 2
-      }
+      },
+      "packingShape": ["######", "######", "######"],
+      "packingEuler": {"x": 0, "y": 90, "z": 90}
     },
     {
       "id": "microwave-a",
@@ -177,7 +189,9 @@
       "specialistSaleValue": 90,
       "specialistCondition": "Поворотная тарелка установлена.",
       "condition": "Нет поворотной тарелки.",
-      "size": { "x": 3, "y": 3 }
+      "size": { "x": 3, "y": 3 },
+      "packingShape": ["#########", "#########", "#########", "#########", "#########", "#########", "#########"],
+      "packingEuler": {"x": 0, "y": 0, "z": 0}
     },
     {
       "id": "power-drill-a",
@@ -194,7 +208,8 @@
       "specialistCondition": "Патрон снова вращается.",
       "condition": "Патрон заклинило.",
       "size": { "x": 2, "y": 2 },
-      "packingShape": ["##..", "####", "##..", "##.."]
+      "packingShape": ["..#####", "#######", "....###", "....###", "....###"],
+      "packingEuler": {"x": 90, "y": 0, "z": 0}
     },
     {
       "id": "portable-cassette-player-a",
@@ -210,7 +225,9 @@
       "specialistSaleValue": 29,
       "specialistCondition": "Защёлка заменена.",
       "condition": "Защёлка кассетной крышки сломана.",
-      "size": { "x": 1, "y": 2 }
+      "size": { "x": 1, "y": 2 },
+      "packingShape": ["##", "##", "##"],
+      "packingEuler": {"x": 90, "y": 0, "z": 0}
     },
     {
       "id": "rotary-phone-a",
@@ -226,7 +243,9 @@
       "specialistSaleValue": 39,
       "specialistCondition": "Шнур трубки заменён.",
       "condition": "Шнур трубки оборван.",
-      "size": { "x": 2, "y": 2 }
+      "size": { "x": 2, "y": 2 },
+      "packingShape": ["######", "######", "######", "######", "#####."],
+      "packingEuler": {"x": 0, "y": 0, "z": 0}
     },
     {
       "id": "vhs-tape-a",
@@ -238,7 +257,9 @@
       "conditionDiscount": 2,
       "condition": "Корпус потёрт.",
       "inspectionEuler": { "x": 72, "y": 0, "z": 180 },
-      "size": { "x": 2, "y": 1 }
+      "size": { "x": 2, "y": 1 },
+      "packingShape": ["####", "####", "####"],
+      "packingEuler": {"x": 0, "y": 0, "z": 0}
     },
     {
       "id": "vcr-a",
@@ -255,7 +276,9 @@
       "specialistCondition": "Заслонка кассетоприёмника заменена.",
       "condition": "Заслонка кассетоприёмника сломана.",
       "inspectionEuler": { "x": 16, "y": 166, "z": 0 },
-      "size": { "x": 3, "y": 3 }
+      "size": { "x": 3, "y": 3 },
+      "packingShape": ["#########", "#########", "#########", "#########", "#########", "#########", "#########"],
+      "packingEuler": {"x": 0, "y": 0, "z": 0}
     },
     {
       "id": "crt-monitor-a",
@@ -272,7 +295,9 @@
       "specialistCondition": "Крышка разъёмов заменена.",
       "condition": "Крышка разъёмов сломана.",
       "inspectionEuler": { "x": 12, "y": 167, "z": 0 },
-      "size": { "x": 3, "y": 3 }
+      "size": { "x": 3, "y": 3 },
+      "packingShape": ["....######", "##########", "##########", "##########", "##########", "##########", "##########", "##########", "....######", "...######.", "...######."],
+      "packingEuler": {"x": 0, "y": 90, "z": 90}
     },
     {
       "id": "desktop-computer-a",
@@ -289,7 +314,9 @@
       "specialistCondition": "Боковая крышка заменена.",
       "condition": "Боковая крышка сломана.",
       "inspectionEuler": { "x": 12, "y": 193, "z": 0 },
-      "size": { "x": 3, "y": 3 }
+      "size": { "x": 3, "y": 3 },
+      "packingShape": ["##########", "##########", "##########", "##########", "##########", "##########", "##########", "##########", "##########"],
+      "packingEuler": {"x": 0, "y": 0, "z": 0}
     },
     {
       "id": "boombox-a",
@@ -306,7 +333,9 @@
       "specialistCondition": "Антенна заменена.",
       "condition": "Антенна сломана.",
       "inspectionEuler": { "x": 17, "y": 188, "z": 0 },
-      "size": { "x": 3, "y": 3 }
+      "size": { "x": 3, "y": 3 },
+      "packingShape": [".###########.", "#############", "#############", "#############", "#############", "#############", "#############", "#############"],
+      "packingEuler": {"x": 90, "y": 0, "z": 0}
     },
     {
       "id": "typewriter-a",
@@ -324,7 +353,8 @@
       "condition": "Рычаг каретки сломан.",
       "inspectionEuler": { "x": 18, "y": 192, "z": 0 },
       "size": { "x": 3, "y": 3 },
-      "packingShape": [".###..", ".###..", ".####.", "#####.", ".#####", ".####."]
+      "packingShape": [".######..", ".######..", ".######..", ".########", "#########", "#########", "########.", ".#######."],
+      "packingEuler": {"x": 90, "y": 0, "z": 0}
     },
     {
       "id": "speaker-a",
@@ -341,7 +371,9 @@
       "specialistCondition": "Тканевая решётка заменена.",
       "condition": "Ткань на решётке порвана.",
       "inspectionEuler": { "x": 5, "y": 188, "z": 0 },
-      "size": { "x": 3, "y": 3 }
+      "size": { "x": 3, "y": 3 },
+      "packingShape": ["########", "########", "########", "########", "########", "########", "########", "########"],
+      "packingEuler": {"x": 90, "y": 0, "z": 0}
     },
     {
       "id": "tv-remote-a",
@@ -358,7 +390,9 @@
       "specialistCondition": "Крышка отсека установлена.",
       "condition": "Нет крышки батарейного отсека.",
       "inspectionEuler": { "x": 78, "y": 0, "z": 180 },
-      "size": { "x": 1, "y": 2 }
+      "size": { "x": 1, "y": 2 },
+      "packingShape": ["##", "##", "##", "##"],
+      "packingEuler": {"x": 0, "y": 0, "z": 0}
     },
     {
       "id": "alarm-clock-a",
@@ -375,7 +409,9 @@
       "specialistCondition": "Второй звонок установлен.",
       "condition": "Второй звонок отломан.",
       "inspectionEuler": { "x": 5, "y": 188, "z": 0 },
-      "size": { "x": 2, "y": 2 }
+      "size": { "x": 2, "y": 2 },
+      "packingShape": ["###", "###", "###", "###"],
+      "packingEuler": {"x": 90, "y": 0, "z": 0}
     },
     {
       "id": "wall-clock-a",
@@ -393,7 +429,8 @@
       "condition": "Стекло треснуло.",
       "inspectionEuler": { "x": 5, "y": 188, "z": 0 },
       "size": { "x": 3, "y": 3 },
-      "packingShape": ["..##..", ".####.", "######", "######", ".####.", "..##.."]
+      "packingShape": [".#####.", "#######", "#######", "#######", "#######", "#######", ".#####."],
+      "packingEuler": {"x": 90, "y": 0, "z": 0}
     },
     {
       "id": "desk-fan-a",
@@ -410,7 +447,9 @@
       "specialistCondition": "Крепление решётки заменено.",
       "condition": "Верхнее крепление решётки сломано.",
       "inspectionEuler": { "x": 17, "y": 192, "z": 0 },
-      "size": { "x": 3, "y": 3 }
+      "size": { "x": 3, "y": 3 },
+      "packingShape": [".####.", "######", "######", "######", "#.##.#", "######", "######"],
+      "packingEuler": {"x": 90, "y": 0, "z": 0}
     },
     {
       "id": "electric-kettle-a",
@@ -427,7 +466,9 @@
       "specialistCondition": "Крышка установлена.",
       "condition": "Нет крышки.",
       "inspectionEuler": { "x": 24, "y": 188, "z": 0 },
-      "size": { "x": 2, "y": 2 }
+      "size": { "x": 2, "y": 2 },
+      "packingShape": ["#####", "#####", "#####", "#####", ".####"],
+      "packingEuler": {"x": 90, "y": 0, "z": 0}
     },
     {
       "id": "toaster-a",
@@ -444,7 +485,9 @@
       "specialistCondition": "Рычаг заменён.",
       "condition": "Рычаг сломан.",
       "inspectionEuler": { "x": 22, "y": 192, "z": 0 },
-      "size": { "x": 2, "y": 2 }
+      "size": { "x": 2, "y": 2 },
+      "packingShape": ["######", "######", "######", "######"],
+      "packingEuler": {"x": 0, "y": 90, "z": 90}
     },
     {
       "id": "table-blender-a",
@@ -462,7 +505,8 @@
       "condition": "На чаше нет крышки.",
       "inspectionEuler": { "x": 24, "y": 188, "z": 0 },
       "size": { "x": 2, "y": 2 },
-      "packingShape": ["##", "##", "##", "##"]
+      "packingShape": [".###", "####", "####", "####", "####", ".###", ".###"],
+      "packingEuler": {"x": 90, "y": 0, "z": 0}
     },
     {
       "id": "espresso-machine-a",
@@ -479,7 +523,9 @@
       "specialistCondition": "Поддон установлен.",
       "condition": "Не хватает поддона для капель.",
       "inspectionEuler": { "x": 22, "y": 191, "z": 0 },
-      "size": { "x": 3, "y": 3 }
+      "size": { "x": 3, "y": 3 },
+      "packingShape": ["##########.", "##########.", "##########.", "###########", "###########", "#######.#..", "#######.##.", "###########", "##########."],
+      "packingEuler": {"x": 0, "y": 90, "z": 90}
     },
     {
       "id": "lava-lamp-a",
@@ -497,7 +543,8 @@
       "condition": "Нет верхнего колпака.",
       "inspectionEuler": { "x": 9, "y": 190, "z": 0 },
       "size": { "x": 3, "y": 1 },
-      "packingShape": ["##", "##", "##", "##", "##", "##"]
+      "packingShape": [".#.", "###", "###", "###", "###", "###", "###", "###", "###"],
+      "packingEuler": {"x": 90, "y": 0, "z": 0}
     },
     {
       "id": "toolbox-a",
@@ -514,7 +561,9 @@
       "specialistCondition": "Защёлка заменена.",
       "condition": "Защёлка крышки сломана.",
       "inspectionEuler": { "x": 12, "y": 190, "z": 0 },
-      "size": { "x": 2, "y": 1 }
+      "size": { "x": 2, "y": 1 },
+      "packingShape": ["...#####..", "##########", "##########", "##########", "##########", "##########"],
+      "packingEuler": {"x": 90, "y": 0, "z": 0}
     },
     {
       "id": "wrench-a",
@@ -532,7 +581,8 @@
       "condition": "Губки ключа погнуты.",
       "inspectionEuler": { "x": 12, "y": 190, "z": 0 },
       "size": { "x": 1, "y": 2 },
-      "packingShape": ["#", "#", "#", "#"]
+      "packingShape": ["#", "#", "#", "#", "#"],
+      "packingEuler": {"x": 90, "y": 0, "z": 0}
     },
     {
       "id": "tire-wrench-a",
@@ -544,7 +594,8 @@
       "conditionDiscount": 0,
       "condition": "",
       "size": { "x": 1, "y": 2 },
-      "packingShape": ["#...", "####"]
+      "packingShape": ["#######", "......#"],
+      "packingEuler": {"x": 0, "y": 0, "z": 0}
     },
     {
       "id": "wooden-hammer-a",
@@ -556,7 +607,8 @@
       "conditionDiscount": 0,
       "condition": "",
       "size": { "x": 1, "y": 2 },
-      "packingShape": ["###", ".#.", ".#.", ".#."]
+      "packingShape": ["###", "##.", ".#.", ".#.", ".#.", ".#."],
+      "packingEuler": {"x": 90, "y": 0, "z": 0}
     },
     {
       "id": "fridge-a",
@@ -568,7 +620,9 @@
       "conditionDiscount": 0,
       "condition": "",
       "inspectionEuler": { "x": 3, "y": 167, "z": 0 },
-      "size": { "x": 2, "y": 4 }
+      "size": { "x": 2, "y": 4 },
+      "packingShape": ["###############", "###############", "###############", "###############", "###############", "###############", "###############", "###############", "###############", "###############", "###############", "###############", "###############", "###############", "###############", "###############", "###############", "###############", "###############", "###############", "###############", "###############", "###############", "###############", "###############", "###############", "###############", "###############", "###############", "###############", "###############", "###############", "###############"],
+      "packingEuler": {"x": 90, "y": 0, "z": 0}
     },
     {
       "id": "oven-a",
@@ -580,7 +634,9 @@
       "conditionDiscount": 0,
       "condition": "",
       "inspectionEuler": { "x": 3, "y": 167, "z": 0 },
-      "size": { "x": 3, "y": 4 }
+      "size": { "x": 3, "y": 4 },
+      "packingShape": ["#################", "#################", "#################", "#################", "#################", "#################", "#################", "#################", "#################", "#################", "#################", "#################", "#################", "#################", "#################", "#################"],
+      "packingEuler": {"x": 90, "y": 0, "z": 0}
     },
     {
       "id": "washer-a",
@@ -592,7 +648,9 @@
       "conditionDiscount": 0,
       "condition": "",
       "inspectionEuler": { "x": 3, "y": 167, "z": 0 },
-      "size": { "x": 3, "y": 4 }
+      "size": { "x": 3, "y": 4 },
+      "packingShape": ["##############.", "###############", "###############", "##############.", "###############", "###############", "###############", "###############", "###############", "###############", "###############", "###############", "###############", "###############", "###############", "##############.", "##############.", "##############."],
+      "packingEuler": {"x": 0, "y": 90, "z": 90}
     },
     {
       "id": "vintage-crt-a",
@@ -606,7 +664,9 @@
       "brandId": "nasvyasi",
       "fixedBrand": true,
       "inspectionEuler": { "x": 5, "y": 167, "z": 0 },
-      "size": { "x": 4, "y": 3 }
+      "size": { "x": 4, "y": 3 },
+      "packingShape": ["..#....#..", "..##..##..", "...#..#...", "...####...", "....##....", "##########", "##########", "##########", "##########", "##########", "##########", "##########", "##########"],
+      "packingEuler": {"x": 90, "y": 0, "z": 0}
     },
     {
       "id": "desk-lamp-a",
@@ -619,7 +679,8 @@
       "condition": "",
       "inspectionEuler": { "x": 8, "y": 145, "z": 0 },
       "size": { "x": 2, "y": 2 },
-      "packingShape": ["##.", "##.", ".#.", ".##"]
+      "packingShape": ["....###..", "...######", "...######", "..#####..", "..##.....", "..##.....", "...#.....", "..###....", "######..."],
+      "packingEuler": {"x": 0, "y": 90, "z": 90}
     },
     {
       "id": "retro-mobile-a",
@@ -630,7 +691,9 @@
       "tier": 2,
       "condition": "Телефон обесточен.",
       "inspectionEuler": { "x": 5, "y": 167, "z": 0 },
-      "size": { "x": 1, "y": 2 }
+      "size": { "x": 1, "y": 2 },
+      "packingShape": ["#.", "##", "##", "##", "##", "##"],
+      "packingEuler": {"x": 0, "y": 90, "z": 90}
     },
     {
       "id": "generator-a",
@@ -642,7 +705,9 @@
       "conditionDiscount": 0,
       "condition": "",
       "inspectionEuler": { "x": 3, "y": 167, "z": 0 },
-      "size": { "x": 4, "y": 3 }
+      "size": { "x": 4, "y": 3 },
+      "packingShape": [".##...........##.", "#################", "#################", "#################", "#################", "#################", "#################", "#################", "#################", "#################", "#################", "...###.....###..."],
+      "packingEuler": {"x": 90, "y": 0, "z": 0}
     },
     {
       "id": "gas-can-a",
@@ -654,7 +719,9 @@
       "conditionDiscount": 0,
       "condition": "",
       "inspectionEuler": { "x": 9, "y": 154, "z": 0 },
-      "size": { "x": 2, "y": 2 }
+      "size": { "x": 2, "y": 2 },
+      "packingShape": ["#######", "#######", "#######", "#######", "#######", "#######", "#######", "#######", "#######", "#######"],
+      "packingEuler": {"x": 90, "y": 0, "z": 0}
     },
     {
       "id": "lighter-a",
@@ -666,7 +733,9 @@
       "conditionDiscount": 0,
       "condition": "",
       "inspectionEuler": { "x": 15, "y": 25, "z": 0 },
-      "size": { "x": 1, "y": 1 }
+      "size": { "x": 1, "y": 1 },
+      "packingShape": ["##", "##"],
+      "packingEuler": {"x": 0, "y": 0, "z": 0}
     },
     {
       "id": "fire-extinguisher-a",
@@ -678,7 +747,9 @@
       "conditionDiscount": 0,
       "condition": "",
       "inspectionEuler": { "x": 7, "y": 168, "z": 0 },
-      "size": { "x": 1, "y": 2 }
+      "size": { "x": 1, "y": 2 },
+      "packingShape": ["###.#", "#####", "####.", ".###.", ".###.", ".###.", ".###.", ".###.", ".###.", ".###."],
+      "packingEuler": {"x": 90, "y": 0, "z": 0}
     },
     {
       "id": "bow-saw-a",
@@ -689,7 +760,9 @@
       "tier": 1,
       "conditionDiscount": 0,
       "condition": "",
-      "size": { "x": 1, "y": 2 }
+      "size": { "x": 1, "y": 2 },
+      "packingShape": ["....####", ".#######", "######..", "###....."],
+      "packingEuler": {"x": 90, "y": 0, "z": 0}
     },
     {
       "id": "scissors-a",
@@ -702,7 +775,8 @@
       "condition": "Перекошен шарнир.",
       "inspectionEuler": { "x": 68, "y": 0, "z": 155 },
       "size": { "x": 1, "y": 2 },
-      "packingShape": ["..##", "####", "##.."]
+      "packingShape": ["####", "####", "..##"],
+      "packingEuler": {"x": 0, "y": 0, "z": 0}
     },
     {
       "id": "padlock-a",
@@ -714,7 +788,9 @@
       "conditionDiscount": 0,
       "condition": "Дужка не входит в гнездо.",
       "inspectionEuler": { "x": -14, "y": 25, "z": 0 },
-      "size": { "x": 1, "y": 1 }
+      "size": { "x": 1, "y": 1 },
+      "packingShape": ["#", "#"],
+      "packingEuler": {"x": 90, "y": 0, "z": 0}
     },
     {
       "id": "duct-tape-a",
@@ -726,7 +802,9 @@
       "conditionDiscount": 2,
       "condition": "Край рулона потёрт.",
       "inspectionEuler": { "x": -52, "y": 0, "z": 0 },
-      "size": { "x": 1, "y": 1 }
+      "size": { "x": 1, "y": 1 },
+      "packingShape": ["##", "##"],
+      "packingEuler": {"x": 0, "y": 0, "z": 0}
     },
     {
       "id": "coffee-tin-a",
@@ -738,7 +816,9 @@
       "conditionDiscount": 2,
       "condition": "На крышке вмятина.",
       "inspectionEuler": { "x": 32, "y": 180, "z": 0 },
-      "size": { "x": 1, "y": 1 }
+      "size": { "x": 1, "y": 1 },
+      "packingShape": ["##", "##", "##"],
+      "packingEuler": {"x": 90, "y": 0, "z": 0}
     },
     {
       "id": "teddy-bear-a",
@@ -750,7 +830,9 @@
       "conditionDiscount": 2,
       "condition": "Шов на спине, лапы испачканы.",
       "inspectionEuler": { "x": 7, "y": 180, "z": 0 },
-      "size": { "x": 1, "y": 1 }
+      "size": { "x": 1, "y": 1 },
+      "packingShape": ["####", "####", "####", "####", "####"],
+      "packingEuler": {"x": 90, "y": 0, "z": 0}
     },
     {
       "id": "spring-toy-a",
@@ -762,7 +844,9 @@
       "conditionDiscount": 0,
       "condition": "Витки расправляются.",
       "inspectionEuler": { "x": 12, "y": 17, "z": 0 },
-      "size": { "x": 1, "y": 1 }
+      "size": { "x": 1, "y": 1 },
+      "packingShape": ["####", "####", "####"],
+      "packingEuler": {"x": 90, "y": 0, "z": 0}
     },
     {
       "id": "spring-toy-crushed",
@@ -774,7 +858,9 @@
       "conditionDiscount": 3,
       "condition": "Несколько витков смяты.",
       "inspectionEuler": { "x": 12, "y": 17, "z": 0 },
-      "size": { "x": 1, "y": 1 }
+      "size": { "x": 1, "y": 1 },
+      "packingShape": ["#####", "#####", "#####"],
+      "packingEuler": {"x": 90, "y": 0, "z": 0}
     },
     {
       "id": "roly-poly-doll-a",
@@ -786,7 +872,9 @@
       "conditionDiscount": 2,
       "condition": "Краска на корпусе потёрлась.",
       "inspectionEuler": { "x": 10, "y": 180, "z": 0 },
-      "size": { "x": 1, "y": 1 }
+      "size": { "x": 1, "y": 1 },
+      "packingShape": ["###", "###", "###", "###", "###"],
+      "packingEuler": {"x": 90, "y": 0, "z": 0}
     },
     {
       "id": "ceramic-mug-a",
@@ -798,7 +886,9 @@
       "conditionDiscount": 2,
       "condition": "На ободке скол.",
       "inspectionEuler": { "x": 32, "y": 180, "z": 0 },
-      "size": { "x": 1, "y": 1 }
+      "size": { "x": 1, "y": 1 },
+      "packingShape": ["###", "###"],
+      "packingEuler": {"x": 90, "y": 0, "z": 0}
     },
     {
       "id": "spray-paint-ochre",
@@ -812,7 +902,8 @@
       "condition": "Колпачок потёрт.",
       "inspectionEuler": { "x": -8, "y": 165, "z": 0 },
       "size": { "x": 1, "y": 1 },
-      "packingShape": ["#", "#"]
+      "packingShape": ["##", "##", "##", "##", "##"],
+      "packingEuler": {"x": 0, "y": 90, "z": 90}
     },
     {
       "id": "spray-paint-blue",
@@ -826,7 +917,8 @@
       "condition": "Колпачок потёрт.",
       "inspectionEuler": { "x": -8, "y": 165, "z": 0 },
       "size": { "x": 1, "y": 1 },
-      "packingShape": ["#", "#"]
+      "packingShape": ["##", "##", "##", "##", "##"],
+      "packingEuler": {"x": 0, "y": 90, "z": 90}
     },
     {
       "id": "spray-paint-red",
@@ -840,7 +932,8 @@
       "condition": "Колпачок потёрт.",
       "inspectionEuler": { "x": -8, "y": 165, "z": 0 },
       "size": { "x": 1, "y": 1 },
-      "packingShape": ["#", "#"]
+      "packingShape": ["##", "##", "##", "##", "##"],
+      "packingEuler": {"x": 0, "y": 90, "z": 90}
     },
     {
       "id": "crate-a",
@@ -853,6 +946,8 @@
         "x": 4,
         "y": 2
       },
+      "packingShape": ["#################", "#################", "#################", "#################", "#################", "#################", "#################", "#################", "#################", "#################", "#################", "#################"],
+      "packingEuler": {"x": 0, "y": 0, "z": 0},
       "legacyLayoutOnly": false,
       "contents": []
     },
@@ -873,6 +968,8 @@
         "x": 2,
         "y": 2
       },
+      "packingShape": ["#############", "#############", "#############", "#############", "#############", "#############", "#############"],
+      "packingEuler": {"x": 0, "y": 0, "z": 0},
       "legacyLayoutOnly": false,
       "contents": []
     },
@@ -892,6 +989,8 @@
         "x": 2,
         "y": 2
       },
+      "packingShape": ["#############", "#############", "#############", "#############", "#############", "#############", "#############"],
+      "packingEuler": {"x": 0, "y": 0, "z": 0},
       "legacyLayoutOnly": false,
       "contents": []
     },
@@ -914,6 +1013,8 @@
         "x": 2,
         "y": 2
       },
+      "packingShape": ["#############", "#############", "#############", "#############", "#############", "#############", "#############"],
+      "packingEuler": {"x": 0, "y": 0, "z": 0},
       "legacyLayoutOnly": false,
       "contents": []
     },
@@ -930,6 +1031,8 @@
         "x": 1,
         "y": 1
       },
+      "packingShape": ["#######", "#######", "#######", "#######", "#######"],
+      "packingEuler": {"x": 90, "y": 0, "z": 0},
       "legacyLayoutOnly": false,
       "contents": []
     },
@@ -944,6 +1047,8 @@
         "x": 1,
         "y": 3
       },
+      "packingShape": ["###############", "###############", "###############"],
+      "packingEuler": {"x": 0, "y": 0, "z": 0},
       "legacyLayoutOnly": false,
       "contents": []
     },
@@ -958,6 +1063,8 @@
         "x": 1,
         "y": 1
       },
+      "packingShape": ["###", "###", "###"],
+      "packingEuler": {"x": 0, "y": 0, "z": 0},
       "legacyLayoutOnly": false,
       "contents": []
     },
@@ -972,6 +1079,8 @@
         "x": 1,
         "y": 1
       },
+      "packingShape": ["#####", "#####", "#####", "#####"],
+      "packingEuler": {"x": 0, "y": 0, "z": 0},
       "legacyLayoutOnly": false,
       "contents": []
     },
@@ -986,6 +1095,8 @@
         "x": 1,
         "y": 1
       },
+      "packingShape": ["#####", "#####", "#####", "#####"],
+      "packingEuler": {"x": 0, "y": 0, "z": 0},
       "legacyLayoutOnly": false,
       "contents": []
     },
@@ -1000,6 +1111,8 @@
         "x": 2,
         "y": 1
       },
+      "packingShape": ["########.", "#########", "#########", "#########", "########."],
+      "packingEuler": {"x": 0, "y": 0, "z": 0},
       "legacyLayoutOnly": false,
       "contents": []
     },
@@ -1014,6 +1127,8 @@
         "x": 2,
         "y": 1
       },
+      "packingShape": ["########.", "#########", "#########", "#########", "########."],
+      "packingEuler": {"x": 0, "y": 0, "z": 0},
       "legacyLayoutOnly": false,
       "contents": []
     },
@@ -1028,6 +1143,8 @@
         "x": 2,
         "y": 1
       },
+      "packingShape": ["######", "######", "######", "######", "######"],
+      "packingEuler": {"x": 0, "y": 0, "z": 0},
       "legacyLayoutOnly": false,
       "contents": []
     },
@@ -1042,6 +1159,8 @@
         "x": 2,
         "y": 1
       },
+      "packingShape": ["######", "######", "######", "######", "######"],
+      "packingEuler": {"x": 0, "y": 0, "z": 0},
       "legacyLayoutOnly": false,
       "contents": []
     },
@@ -1056,6 +1175,8 @@
         "x": 1,
         "y": 1
       },
+      "packingShape": ["####", "####", "####"],
+      "packingEuler": {"x": 0, "y": 0, "z": 0},
       "legacyLayoutOnly": false,
       "contents": []
     },
@@ -1070,6 +1191,8 @@
         "x": 1,
         "y": 1
       },
+      "packingShape": ["####", "####", "####"],
+      "packingEuler": {"x": 0, "y": 0, "z": 0},
       "legacyLayoutOnly": false,
       "contents": []
     },
@@ -1084,6 +1207,8 @@
         "x": 2,
         "y": 1
       },
+      "packingShape": ["#########", "#########", "#########", "#########", "#########"],
+      "packingEuler": {"x": 0, "y": 0, "z": 0},
       "legacyLayoutOnly": false,
       "contents": []
     },
@@ -1098,6 +1223,8 @@
         "x": 2,
         "y": 1
       },
+      "packingShape": ["......###", "....####.", "#########", "#########", "#########", "#########"],
+      "packingEuler": {"x": 90, "y": 0, "z": 0},
       "legacyLayoutOnly": false,
       "contents": []
     },
@@ -1112,6 +1239,8 @@
         "x": 1,
         "y": 1
       },
+      "packingShape": ["######", "######", "######", "######", "######"],
+      "packingEuler": {"x": 0, "y": 0, "z": 0},
       "legacyLayoutOnly": false,
       "contents": []
     },
@@ -1126,6 +1255,8 @@
         "x": 1,
         "y": 1
       },
+      "packingShape": ["######", "######", "######", "######", "######"],
+      "packingEuler": {"x": 0, "y": 0, "z": 0},
       "legacyLayoutOnly": false,
       "contents": []
     },
@@ -1140,6 +1271,8 @@
         "x": 3,
         "y": 2
       },
+      "packingShape": ["#########", "#########", "#########", "#########", "#########", "#########"],
+      "packingEuler": {"x": 0, "y": 0, "z": 0},
       "legacyLayoutOnly": false,
       "contents": []
     },
@@ -1154,6 +1287,8 @@
         "x": 3,
         "y": 2
       },
+      "packingShape": ["#########", "#########", "#########", "#########", "#########", "#########"],
+      "packingEuler": {"x": 0, "y": 0, "z": 0},
       "legacyLayoutOnly": false,
       "contents": []
     },
@@ -1171,6 +1306,8 @@
         "x": 1,
         "y": 1
       },
+      "packingShape": ["#######", "#######", "#######", "#######", "#######"],
+      "packingEuler": {"x": 90, "y": 0, "z": 0},
       "legacyLayoutOnly": false,
       "contents": []
     },
@@ -1188,6 +1325,8 @@
         "x": 1,
         "y": 1
       },
+      "packingShape": ["#######", "#######", "#######", "#######", "#######"],
+      "packingEuler": {"x": 90, "y": 0, "z": 0},
       "legacyLayoutOnly": false,
       "contents": []
     },
@@ -1202,6 +1341,8 @@
         "x": 1,
         "y": 3
       },
+      "packingShape": ["###############", "###############", "###############"],
+      "packingEuler": {"x": 0, "y": 0, "z": 0},
       "legacyLayoutOnly": false,
       "contents": []
     },
@@ -1216,6 +1357,8 @@
         "x": 1,
         "y": 1
       },
+      "packingShape": ["###", "###", "###"],
+      "packingEuler": {"x": 0, "y": 0, "z": 0},
       "legacyLayoutOnly": false,
       "contents": []
     },
@@ -1234,6 +1377,8 @@
         "x": 1,
         "y": 2
       },
+      "packingShape": ["#############", "#############", "#############", "#############", "#############", "#############", "#############"],
+      "packingEuler": {"x": 0, "y": 0, "z": 0},
       "legacyLayoutOnly": true,
       "contents": []
     },
@@ -1248,6 +1393,8 @@
         "x": 5,
         "y": 4
       },
+      "packingShape": ["##############", "##############", "##############", "##############", "##############", "##############", "##############", "##############", "##############", "##############", "##############", "##############", "##############", "##############", "##############", "##############", "##############", "##############", "##############", "##############", "##############", "##############"],
+      "packingEuler": {"x": 90, "y": 0, "z": 0},
       "legacyLayoutOnly": false,
       "contents": []
     },
@@ -1264,6 +1411,8 @@
       "specialistCondition": "Мотор вращает диск. Один режим скорости не работает.",
       "condition": "Диск не вращается.",
       "size": { "x": 2, "y": 2 },
+      "packingShape": ["#########", "#########", "#########", "#########", "#########", "#########", "#########"],
+      "packingEuler": {"x": 0, "y": 0, "z": 0},
       "optionalLayout": true,
       "contents": []
     },
@@ -1274,6 +1423,8 @@
       "tier": 1,
       "condition": "",
       "size": { "x": 1, "y": 1 },
+      "packingShape": ["#####", "#####", "#####", "#####"],
+      "packingEuler": {"x": 0, "y": 0, "z": 0},
       "optionalLayout": true
     },
     {
@@ -1286,6 +1437,8 @@
       "specialistCondition": "Кассетник снова воспроизводит запись.",
       "condition": "Кассета за заклинившей крышкой.",
       "size": { "x": 2, "y": 1 },
+      "packingShape": ["######", "######", "######"],
+      "packingEuler": {"x": 0, "y": 0, "z": 0},
       "optionalLayout": true
     },
     {

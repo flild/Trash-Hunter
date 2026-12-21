@@ -6,7 +6,7 @@ namespace TrashHunter
 {
     public sealed class BagView : MonoBehaviour
     {
-        public const int CellSize = 49;
+        public const int CellSize = 25;
 
         [SerializeField] private RectTransform grid;
         [SerializeField] private RectTransform itemTile;
@@ -42,7 +42,7 @@ namespace TrashHunter
                 edge.gameObject.SetActive(false);
             preview.color = Color.clear;
             preview.transform.SetAsLastSibling();
-            BuildCells();
+            ResizeGrid(columns, rows);
             OnRectTransformDimensionsChange();
         }
 
@@ -51,11 +51,14 @@ namespace TrashHunter
             if (title == null)
                 return;
 
-            var bounds = ((RectTransform)transform).rect.size - Vector2.one * 32f;
+            // The needs HUD remains visible above the large cart panel.
+            var topClearance = columns == BagInventory.CartColumns ? 86f : 0f;
+            var bounds = ((RectTransform)transform).rect.size - Vector2.one * 32f - Vector2.up * topClearance;
             var panel = (RectTransform)title.transform.parent;
             var size = panel.rect.size;
             var scale = Mathf.Clamp(Mathf.Min(bounds.x / size.x, bounds.y / size.y), 0.01f, 1f);
             panel.localScale = Vector3.one * scale;
+            panel.anchoredPosition = new Vector2(panel.anchoredPosition.x, -topClearance / 2f);
         }
 
         internal void SetStrings(UiStrings uiStrings)
@@ -71,17 +74,25 @@ namespace TrashHunter
             if (bag.Width == columns && bag.Height == rows)
                 return;
 
-            var delta = new Vector2((bag.Width - columns) * CellSize, (bag.Height - rows) * CellSize);
-            columns = bag.Width;
-            rows = bag.Height;
+            ResizeGrid(bag.Width, bag.Height);
+            title.text = strings.Get(columns == BagInventory.CartColumns ? "bag.cart" :
+                rows == BagInventory.BackpackRows ? "bag.backpack" : "bag.title");
+        }
+
+        private void ResizeGrid(int width, int height)
+        {
+            var delta = new Vector2(width * CellSize, height * CellSize) - grid.rect.size;
+            columns = width;
+            rows = height;
             grid.sizeDelta += delta;
-            grid.anchoredPosition -= Vector2.right * delta.x / 2f;
+            // Preserve the grid's left margin and the hand slot's right margin.
+            grid.anchoredPosition -= Vector2.right * (delta.x * grid.anchorMin.x);
+            handSlot.Rect.anchoredPosition += Vector2.right * (delta.x * (1f - handSlot.Rect.anchorMin.x));
+            handTitle.rectTransform.anchoredPosition += Vector2.right * (delta.x * (1f - handTitle.rectTransform.anchorMin.x));
             ((RectTransform)title.transform.parent).sizeDelta += delta;
             selection.rectTransform.anchoredPosition -= Vector2.up * delta.y;
             feedback.rectTransform.anchoredPosition -= Vector2.up * delta.y;
             controls.rectTransform.anchoredPosition -= Vector2.up * delta.y;
-            title.text = strings.Get(columns == BagInventory.CartColumns ? "bag.cart" :
-                rows == BagInventory.BackpackRows ? "bag.backpack" : "bag.title");
             BuildCells();
             OnRectTransformDimensionsChange();
         }
@@ -95,7 +106,6 @@ namespace TrashHunter
                 cell.transform.SetAsFirstSibling();
                 cell.color = new Color32(62, 71, 62, 255);
                 cells.Add(cell);
-                tiles.Add(Instantiate(itemTile.GetComponent<ItemTileView>(), itemTile.parent));
                 previewCells.Add(CreateCell(preview.rectTransform, "PreviewCell"));
             }
             for (var i = 0; i < cells.Count; i++)
@@ -150,6 +160,8 @@ namespace TrashHunter
                 if (!bag.TryGetPlacement(item.Id, out var placement))
                     continue;
 
+                if (used == tiles.Count)
+                    tiles.Add(Instantiate(itemTile.GetComponent<ItemTileView>(), itemTile.parent));
                 var tile = tiles[used++];
                 Position(tile.Rect, placement, 0);
                 tile.ShowPacked(BagLabel(item), item.Id, placement, item == moving);

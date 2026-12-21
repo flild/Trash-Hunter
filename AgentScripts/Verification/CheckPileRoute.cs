@@ -31,6 +31,13 @@ public static class CheckItemTest
     public static void Restore() => CheckPileRoute.Restore();
 }
 
+public static class CheckFD040
+{
+    public static object PrepareRoute() => CheckItemTest.PrepareRoute();
+    public static Task<object> RunRoute() => CheckPileRoute.Run("route", itemTest: true, fdInspection: true);
+    public static void Restore() => CheckItemTest.Restore();
+}
+
 public static class CheckFD020
 {
     public static object PrepareRoute() => CheckItemTest.PrepareRoute();
@@ -468,7 +475,7 @@ internal static class CheckPileRoute
 
     public static async Task<object> Run(string phase, bool training = false, bool physical = false, bool english = false,
         bool shoeBox = false, bool fuseBox = false, bool cameraPan = false, bool itemTest = false,
-        bool residential = false, bool legacyWorkshop = false, int eventKind = 0, bool leadOnly = false, bool survival = false, bool yardProbe = false, bool health = false, bool healthEnglish = false, bool shop = false, bool shopEnglish = false, bool debt = false, bool debtEnglish = false, bool homeRoom = false, bool homeRoomEnglish = false, bool homePaintOnly = false, bool appliances = false, bool appliancesEnglish = false, bool placement = false, bool powerLampOnly = false, bool fdInteraction = false, bool fdUse = false, bool fdUseSave = false)
+        bool residential = false, bool legacyWorkshop = false, int eventKind = 0, bool leadOnly = false, bool survival = false, bool yardProbe = false, bool health = false, bool healthEnglish = false, bool shop = false, bool shopEnglish = false, bool debt = false, bool debtEnglish = false, bool homeRoom = false, bool homeRoomEnglish = false, bool homePaintOnly = false, bool appliances = false, bool appliancesEnglish = false, bool placement = false, bool powerLampOnly = false, bool fdInteraction = false, bool fdUse = false, bool fdUseSave = false, bool fdInspection = false)
     {
         var folder = Environment.GetEnvironmentVariable(SaveDir);
         if (!Application.isPlaying || folder == null || !folder.StartsWith(Path.GetFullPath("Logs/ItemRoutes/GP010-"), StringComparison.OrdinalIgnoreCase))
@@ -2248,6 +2255,14 @@ internal static class CheckPileRoute
                         "GP-140 ItemTest uses no user save");
                     return Report();
                 }
+                if (fdInspection)
+                {
+                    if (Cursor.lockState != CursorLockMode.Locked) await Click(1);
+                    await VerifyFDInspection();
+                    Check(File.ReadAllBytes(slot).SequenceEqual(File.ReadAllBytes("AgentScripts/Fixtures/gp010-ContainerSearch.json")),
+                        "Inspection leaves the isolated fixture untouched");
+                    return Report();
+                }
                 if (fdUse)
                 {
                     if (Cursor.lockState != CursorLockMode.Locked) await Click(1);
@@ -3043,6 +3058,95 @@ internal static class CheckPileRoute
                 else await Tap(Key.R);
             }
 
+            async Task VerifyFDInspection()
+            {
+                async Task Scroll(float direction, int count)
+                {
+                    for (int i = 0; i < count; i++)
+                    {
+                        InputSystem.QueueDeltaStateEvent(mouse.scroll, new Vector2(0, direction * 120));
+                        await Frames();
+                    }
+                }
+
+                void CheckFrustum(SearchItem item, bool fullyVisible)
+                {
+                    var camera = player.ViewCamera;
+                    var corners = item.GetComponentsInChildren<Renderer>()
+                        .Where(r => r.enabled && r is MeshRenderer or SkinnedMeshRenderer)
+                        .SelectMany(r => Enumerable.Range(0, 8).Select(i => r.transform.TransformPoint(r.localBounds.center + Vector3.Scale(r.localBounds.extents,
+                            new Vector3((i & 1) == 0 ? -1 : 1, (i & 2) == 0 ? -1 : 1, (i & 4) == 0 ? -1 : 1)))))
+                        .Select(camera.WorldToViewportPoint).ToArray();
+                    Check(corners.Length > 0 && corners.Min(p => p.z) > camera.nearClipPlane,
+                        item.Id + " stays ahead of the near clipping plane");
+                    if (fullyVisible)
+                        Check(corners.All(p => p.x >= 0 && p.x <= 1 && p.y >= 0 && p.y <= 1),
+                            item.Id + " fits completely in the viewport");
+                }
+
+                foreach (var id in new[] { "radio-a", "dial-a", "home-tag", "fridge-a" })
+                {
+                    var item = items[id];
+                    var shape = item.GetComponent<Collider>();
+                    var center = shape.bounds.center;
+                    var marker = new GameObject("FD-040 aim position");
+                    marker.transform.position = new Vector3(center.x, .035f, center.z - 1.35f);
+                    player.Place(marker.transform);
+                    Object.Destroy(marker);
+                    await Frames();
+                    await Aim(id);
+                    await Tap(Key.E);
+                    Check(state.HeldItemId == id, "E takes " + id);
+                    var scale = item.transform.localScale;
+                    var distance = (float)Field(session, "holdDistance");
+                    await Tap(Key.Q);
+                    Check((bool)Field(session, "inspecting") && !shape.enabled, "Q isolates " + id + " for inspection");
+                    var initial = item.transform.localScale.magnitude;
+                    CheckFrustum(item, true);
+                    var controls = (UnityEngine.UI.Text)Field(Object.FindAnyObjectByType<SearchHud>(), "controls");
+                    Check(controls.preferredWidth <= controls.rectTransform.rect.width + 2f &&
+                        controls.preferredHeight <= controls.rectTransform.rect.height + 2f, id + " inspection controls fit in HUD");
+                    await Scroll(1, 14);
+                    Check(item.transform.localScale.magnitude > initial * 1.7f, id + " wheel gives substantially closer detail");
+                    CheckFrustum(item, false);
+                    if (id != "fridge-a")
+                    {
+                        ScreenCapture.CaptureScreenshot(Path.Combine(folder, id + "-close.png"));
+                        await Frames(5);
+                    }
+                    var orientation = item.transform.rotation;
+                    InputSystem.QueueDeltaStateEvent(mouse.delta, new Vector2(110, 30));
+                    await Frames();
+                    Check(Quaternion.Angle(item.transform.rotation, orientation) > 10f, id + " rotates at close range");
+                    CheckFrustum(item, false);
+                    await Scroll(-1, 20);
+                    Check(item.transform.localScale.magnitude < initial, id + " wheel zooms out");
+                    CheckFrustum(item, true);
+                    if (id == "fridge-a")
+                    {
+                        ScreenCapture.CaptureScreenshot(Path.Combine(folder, id + "-far.png"));
+                        await Frames(5);
+                    }
+                    InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.Q));
+                    await Wait.Until(() => (float)Field(session, "inspectionExitStarted") >= 0f,
+                        because: "inspection return started");
+                    Check(!shape.enabled && (bool)Field(session, "inspecting"), id + " keeps physics suspended during the return animation");
+                    InputSystem.QueueStateEvent(keyboard, new KeyboardState());
+                    await Wait.Until(() => (float)Field(session, "inspectionExitStarted") < 0f,
+                        because: "inspection return finished");
+                    await Frames();
+                    Check(!(bool)Field(session, "inspecting") && shape.enabled && state.HeldItemId == id &&
+                        Vector3.Distance(item.transform.localScale, scale) < .001f &&
+                        Mathf.Abs((float)Field(session, "holdDistance") - distance) < .001f,
+                        id + " returns to the physical grip and original scale/distance");
+                    await Scroll(1, 1);
+                    if (Mathf.Abs((float)Field(session, "holdDistance") - distance) < .001f) await Scroll(-1, 1);
+                    Check(Mathf.Abs((float)Field(session, "holdDistance") - distance) > .001f, id + " wheel outside inspection adjusts physical grip");
+                    await Tap(Key.E);
+                    Check(state.HeldItemId == null, id + " releases normally after inspection");
+                }
+            }
+
             async Task VerifyFDUses()
             {
                 async Task Approach(string id)
@@ -3691,6 +3795,13 @@ internal static class CheckPileRoute
         async Task Tap(Key key)
         {
             await MoveKeys(key, 3);
+            if (key is Key.Q or Key.Escape)
+            {
+                var search = Object.FindAnyObjectByType<SearchSession>();
+                if (search != null && (float)Field(search, "inspectionExitStarted") >= 0f)
+                    await Wait.Until(() => (float)Field(search, "inspectionExitStarted") < 0f,
+                        because: "return from inspection to physical grip");
+            }
             if (survival || training || debt || homeRoom || appliances || placement) return;
             var settlement = Object.FindAnyObjectByType<SettlementSession>();
             if (settlement != null && Field(settlement,"mode").ToString() == "Departure")

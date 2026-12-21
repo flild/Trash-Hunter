@@ -1,6 +1,7 @@
 ﻿"""Recalculate D-091/D-094 paper parties with C-156 catalog footprints."""
 from functools import lru_cache
 from itertools import combinations
+import argparse
 import json
 from pathlib import Path
 
@@ -95,7 +96,60 @@ def compare(name, dimensions, mandatory=()):
     return f'{name:17} {dimensions[0]}x{dimensions[1]} {"+".join(label for label, _ in mandatory) or "none":5}  {before} -> {after}'
 
 
+def compare_fd050(before_path):
+    """Use the same deterministic price-first strategy on the old and new grids.
+
+    The parties have fixed paper prices. Omit paper-only goods that have no model,
+    so every compared footprint exists in both catalogs.
+    """
+    before = {entry['id']: entry for entry in json.loads(before_path.read_text(encoding='utf-8-sig'))['items']}
+
+    def pack(entries, dimensions, goods, required):
+        width, height = dimensions
+        used = 0
+        packed = []
+        for id, price in required + sorted(goods, key=lambda item: (-item[1], item[0])):
+            entry = entries[id]
+            rows = entry.get('packingShape') or ['#' * (2 * entry['size']['x'])] * (2 * entry['size']['y'])
+            mask = next((mask for mask in placements(tuple(rows), width, height) if not used & mask), None)
+            if mask is None:
+                if (id, price) in required:
+                    return None
+                continue
+            used |= mask
+            packed.append((id, price))
+        return {'count': len(packed) - len(required), 'value': sum(price for _, price in packed)}
+
+    grids = [((6, 4), (12, 8)), ((6, 6), (12, 12)), ((10, 8), (34, 26))]
+
+    def best_known(entries, grid, goods, required, sizes):
+        # A load fitted to a smaller rectangle is also a valid load in the larger carrier.
+        candidates = [pack(entries, size, goods, required) for size in sizes
+                      if size[0] <= grid[0] and size[1] <= grid[1]]
+        return max((result for result in candidates if result is not None),
+                   key=lambda result: (result['value'], result['count']), default=None)
+
+    for name, (items, prices) in PARTIES.items():
+        goods = [(item, price) for item, price in zip(items, prices) if isinstance(item, str) and price is not None]
+        for old_grid, new_grid in grids:
+            original = best_known(before, old_grid, goods, [], [old for old, _ in grids])
+            updated = best_known(ENTRIES, new_grid, goods, [], [new for _, new in grids])
+            print(f'{name:17} {old_grid} -> {new_grid}: {original} -> {updated}')
+    goods = [(item, price) for item, price in zip(*PARTIES['Start ordinary']) if isinstance(item, str) and price is not None]
+    required = [('home-tag', 0), ('supply-water', 0), ('supply-crackers', 0)]
+    for old_grid, new_grid in grids:
+        print(f'Start + clue/supplies {old_grid} -> {new_grid}: '
+              f'{best_known(before, old_grid, goods, required, [old for old, _ in grids])} -> '
+              f'{best_known(ENTRIES, new_grid, goods, required, [new for _, new in grids])}')
+
+
 if __name__ == '__main__':
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--fd050-before', type=Path, help='Catalog snapshot taken before FD-050')
+    args = parser.parse_args()
+    if args.fd050_before:
+        compare_fd050(args.fd050_before)
+        raise SystemExit(0)
     for name in PARTIES:
         for dimensions in ((6, 4), (6, 6)):
             print(compare(name, dimensions), flush=True)

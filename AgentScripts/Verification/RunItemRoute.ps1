@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true)]
-    [ValidatePattern('^Check(?:FD010(?:Cart)?|FD020(?:Save)?|FD030(?:Backpack|Cart)|ShapedWaist|ShapedBackpack|ShapedCatalog|ItemTest|ITM\d{3,}(?:[A-Z][A-Za-z]*)?|GP010(?:Yard|Workshop|Training)|GP020(?:Workshop|English)|GP030(?:Residential|Workshop)|GP040(?:Move|Workshop|PickedOver|Lead)|GP050(?:Cart|Yards|Cargo)|GP060(?:Intro|Cart|HomeEnglish)|GP070(?:Survival|Yards)|GP080Health(?:English)?|GP090Shop(?:English)?|GP100Debt(?:English)?|GP110(?:Home(?:English)?|Paint)|GP120Appliances(?:English)?|GP130Placement|GP140(?:Workbench|ItemTest)|GP150(?:Salvage|Search))$')]
+    [ValidatePattern('^Check(?:FD010(?:Cart)?|FD020(?:Save)?|FD030(?:Backpack|Cart)|FD040(?:Workbench)?|FD050(?:Waist|Backpack|Cart)|ShapedWaist|ShapedBackpack|ShapedCatalog|ItemTest|ITM\d{3,}(?:[A-Z][A-Za-z]*)?|GP010(?:Yard|Workshop|Training)|GP020(?:Workshop|English)|GP030(?:Residential|Workshop)|GP040(?:Move|Workshop|PickedOver|Lead)|GP050(?:Cart|Yards|Cargo)|GP060(?:Intro|Cart|HomeEnglish)|GP070(?:Survival|Yards)|GP080Health(?:English)?|GP090Shop(?:English)?|GP100Debt(?:English)?|GP110(?:Home(?:English)?|Paint)|GP120Appliances(?:English)?|GP130Placement|GP140(?:Workbench|ItemTest)|GP150(?:Salvage|Search))$')]
     [string] $Check,
 
     [ValidateSet('route', 'resume')]
@@ -51,7 +51,7 @@ function Invoke-Pipeline {
 
 function Invoke-Entry {
     param([Parameter(Mandatory = $true)][string] $Entry, [int] $Timeout = 30)
-    $file = if ($Check -in 'CheckGP140Workbench','CheckGP150Salvage','CheckGP150Search') { 'VerifyWorkbench' } elseif ($Check -eq 'CheckGP050Cargo') { 'CheckGP050Cargo' } elseif ($Check.StartsWith('CheckGP050') -or $Check -in 'CheckGP060Cart','CheckGP060HomeEnglish','CheckFD010Cart') { 'CheckGP050Cart' } elseif ($Check.StartsWith('CheckShaped') -or $Check.StartsWith('CheckFD030')) { 'CheckShapedInventory' } elseif ($Check -eq 'CheckItemTest' -or $Check.StartsWith('CheckFD') -or $Check.StartsWith('CheckGP') -or $Check -in 'CheckITM410','CheckITM420','CheckITM430') { 'CheckPileRoute' } else { 'CheckItemRoute' }
+    $file = if ($Check -in 'CheckGP140Workbench','CheckGP150Salvage','CheckGP150Search','CheckFD040Workbench') { 'VerifyWorkbench' } elseif ($Check -eq 'CheckGP050Cargo') { 'CheckGP050Cargo' } elseif ($Check.StartsWith('CheckGP050') -or $Check -in 'CheckGP060Cart','CheckGP060HomeEnglish','CheckFD010Cart') { 'CheckGP050Cart' } elseif ($Check.StartsWith('CheckShaped') -or $Check.StartsWith('CheckFD030') -or $Check.StartsWith('CheckFD050')) { 'CheckShapedInventory' } elseif ($Check -eq 'CheckItemTest' -or $Check.StartsWith('CheckFD') -or $Check.StartsWith('CheckGP') -or $Check -in 'CheckITM410','CheckITM420','CheckITM430') { 'CheckPileRoute' } else { 'CheckItemRoute' }
     Invoke-Pipeline @('script', 'run', '--', '--file', "AgentScripts/Verification/$file.cs", '--entry', "$Check.$Entry", '--timeout', "$Timeout")
 }
 
@@ -137,7 +137,7 @@ try {
                 $view = if ($phase -eq 'route') { 'approach' } else { 'inside' }
                 Invoke-Pipeline @('capture','game_view','--','--source','camera','--output-path',"$outputDirectory/$view.png") | Out-Null
             }
-            if ($Check.StartsWith('CheckShaped') -and $phase -eq 'route') {
+            if (($Check.StartsWith('CheckShaped') -or $Check.StartsWith('CheckFD050')) -and $phase -eq 'route') {
                 Invoke-Pipeline @('capture','game_view','--','--source','camera','--output-path',"$outputDirectory/shaped-grid.png") | Out-Null
             }
             if ($Check -eq 'CheckGP050Cart' -and $phase -eq 'route') {
