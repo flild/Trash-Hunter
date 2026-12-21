@@ -126,6 +126,9 @@ namespace TrashHunter
         internal bool IsOverHand(Vector2 screenPosition) =>
             RectTransformUtility.RectangleContainsScreenPoint(handSlot.Rect, screenPosition);
 
+        internal bool IsOverPanel(Vector2 screenPosition) =>
+            RectTransformUtility.RectangleContainsScreenPoint((RectTransform)title.transform.parent, screenPosition);
+
         public Vector2Int CellAt(Vector2 screenPosition)
         {
             if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(grid, screenPosition, null, out var local))
@@ -158,7 +161,7 @@ namespace TrashHunter
         }
 
         internal void ShowSelection(BagInventory bag, int heldQuarterTurns, SearchItem held, SearchItem hovered, SearchItem moving, BagPlacement placement,
-            BagFit fit, bool overGrid, bool overHand, Vector2 pointer, bool dragging, string rejectedDrop)
+            BagFit fit, bool overGrid, bool overHand, bool outsidePanel, Vector2 pointer, bool dragging, string rejectedDrop)
         {
             var item = moving != null ? moving : held;
             var overHandDrop = dragging && overHand && moving != held;
@@ -214,21 +217,23 @@ namespace TrashHunter
                 message = "bag.handOccupied";
             if (message == null && item != null && overGrid)
                 message = fit != BagFit.Fits ? FitMessage(fit) : dragging ? "bag.dropHere" : moving != null ? "bag.move" : "bag.pack";
+            if (message == null && dragging && !overGrid && !overHand)
+                message = outsidePanel ? "bag.dropOutside" : "bag.invalidDropTarget";
             if (message == null && item == null && hovered != null)
                 message = "bag.take";
 
             feedback.text = message == null ? string.Empty : strings.Get(message);
-            feedback.color = rejectedDrop != null || message == "bag.handOccupied" || (overGrid && fit != BagFit.Fits)
+            feedback.color = rejectedDrop != null || message is "bag.handOccupied" or "bag.invalidDropTarget" || (overGrid && fit != BagFit.Fits)
                 ? Error : message == null ? Neutral : Accent;
             controls.text = strings.Get(moving == null ? "bag.dragControls" : "bag.moveControls");
-            var selected = moving != null ? moving : hovered;
+            var selected = moving != null ? moving : overHand ? held : hovered;
             var supply = selected ?? held;
             if (moving == null && supply != null && Survival.IsSupply(supply.Id))
             {
                 controls.text = strings.Get("survival.bagControls");
                 selection.text += " · " + strings.Get(Survival.SignsKey(supply.SupplyRisk));
             }
-            else if (selected != null && selected != held)
+            else if (selected != null)
                 controls.text = strings.Get("bag.placeOutside") + (moving == null ? "    " : "\n") + controls.text;
         }
 

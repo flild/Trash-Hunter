@@ -402,11 +402,11 @@ namespace TrashHunter
             body.angularVelocity = Vector3.Cross(Vector3.up, direction) * 3f;
         }
 
-        internal void Throw(Vector3 direction)
+        internal void Throw(Vector3 direction, float strength = 1f)
         {
             Release();
             body.linearVelocity = Vector3.zero;
-            body.AddForce(direction * Mathf.Min(MaximumThrowImpulse, body.mass * 8f), ForceMode.Impulse);
+            body.AddForce(direction * (strength * Mathf.Min(MaximumThrowImpulse, body.mass * 8f)), ForceMode.Impulse);
         }
 
         internal void Release()

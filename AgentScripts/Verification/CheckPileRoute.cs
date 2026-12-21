@@ -2447,9 +2447,19 @@ internal static class CheckPileRoute
                 Check(VisibleText("E  Отпустить") && (bool)Field(session, "latchedGrip"), "E latches physical grip without LMB");
                 target.GetComponent<Rigidbody>().isKinematic = false;
                 var beforePull = target.transform.position;
-                await MoveKeys(Key.S, 15);
+                var pullStarted = Time.fixedTime;
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.S));
+                await Frames(15);
+                var movingBack = keyboard.sKey.isPressed;
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState());
+                await Frames();
+                var pullHit = Physics.Raycast(view.position, view.forward, out var pullRay, 3f,
+                    Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
                 Check(Vector3.Distance(before, player.transform.position) > .05f && state.HeldItemId == target.Id &&
-                    Vector3.Distance(beforePull, target.transform.position) > .05f, "Latched find moves with player without LMB");
+                    Vector3.Distance(beforePull, target.transform.position) > .05f,
+                    $"Latched find moves with player without LMB: player={before}->{player.transform.position}, " +
+                    $"camera={view.position}, S={movingBack}, LMB={mouse.leftButton.isPressed}, fixedTime={Time.fixedTime - pullStarted:F3}, " +
+                    $"target={beforePull}->{target.transform.position}, bounds={shape.bounds}, hit={(pullHit ? pullRay.collider.name : "none")}");
                 InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.E));
                 await Frames();
                 until = Time.unscaledTime + .55f;

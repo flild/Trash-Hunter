@@ -42,6 +42,22 @@ public static class CheckShapedCatalog
     public static void Restore() => CheckShapedInventory.Restore();
 }
 
+public static class CheckFD030Backpack
+{
+    public static object PrepareRoute() => CheckShapedInventory.Prepare(true, dropMode: true);
+    public static Task<object> RunRoute() => CheckShapedInventory.Run(true, "route", dropMode: true);
+    public static Task<object> RunResume() => CheckShapedInventory.Run(true, "resume", dropMode: true);
+    public static void Restore() => CheckShapedInventory.Restore();
+}
+
+public static class CheckFD030Cart
+{
+    public static object PrepareRoute() => CheckShapedInventory.Prepare(true, dropMode: true, cart: true);
+    public static Task<object> RunRoute() => CheckShapedInventory.Run(true, "route", dropMode: true, cart: true);
+    public static Task<object> RunResume() => CheckShapedInventory.Run(true, "resume", dropMode: true, cart: true);
+    public static void Restore() => CheckShapedInventory.Restore();
+}
+
 internal static class CheckShapedInventory
 {
     private const string SaveDir = "TRASH_HUNTER_EDITOR_SAVE_DIR";
@@ -53,7 +69,7 @@ internal static class CheckShapedInventory
     private const string Spray = "spray-paint-red";
     private const BindingFlags Members = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
 
-    public static object Prepare(bool backpack, bool catalog = false)
+    public static object Prepare(bool backpack, bool catalog = false, bool dropMode = false, bool cart = false)
     {
         if (EditorApplication.isPlayingOrWillChangePlaymode ||
             Environment.GetCommandLineArgs().Any(arg => arg is "-trash-hunter-save-dir" or "-trash-hunter-locale"))
@@ -72,6 +88,13 @@ internal static class CheckShapedInventory
         data["revision"] = 1;
         data["utcTicks"] = DateTime.UtcNow.Ticks;
         data["hasBackpack"] = backpack;
+        if (cart)
+        {
+            data["hasCart"] = true;
+            data["carrier"] = 3;
+            data["player"] = new JObject { ["position"] = new JObject { ["x"] = 0, ["y"] = 0, ["z"] = -3.82 }, ["yaw"] = 0, ["pitch"] = 0, ["inside"] = false };
+            data["cart"] = new JObject { ["placed"] = false, ["yaw"] = 0, ["position"] = new JObject { ["x"] = 0, ["y"] = 0, ["z"] = 0 } };
+        }
         data["heldQuarterTurns"] = 0;
         foreach (JObject item in data["world"])
         {
@@ -81,7 +104,8 @@ internal static class CheckShapedInventory
             item["row"] = catalog && id == Mug ? 2 : 0;
             item["quarterTurns"] = 0;
         }
-        var folder = Path.GetFullPath($"Logs/ItemRoutes/Shaped-{(backpack ? "backpack" : "waist")}-{Guid.NewGuid():N}");
+        var fixture = dropMode ? cart ? "FD030-cart" : "FD030-backpack" : backpack ? "backpack" : "waist";
+        var folder = Path.GetFullPath($"Logs/ItemRoutes/Shaped-{fixture}-{Guid.NewGuid():N}");
         Directory.CreateDirectory(folder);
         var payload = data.ToString(Formatting.None);
         using var sha = SHA256.Create();
@@ -109,7 +133,7 @@ internal static class CheckShapedInventory
         SessionState.EraseString(RestoreKey);
     }
 
-    public static async Task<object> Run(bool backpack, string phase, bool catalog = false)
+    public static async Task<object> Run(bool backpack, string phase, bool catalog = false, bool dropMode = false, bool cart = false)
     {
         var folder = Environment.GetEnvironmentVariable(SaveDir);
         if (!Application.isPlaying || folder == null || !folder.StartsWith(Path.GetFullPath("Logs/ItemRoutes/Shaped-"), StringComparison.OrdinalIgnoreCase))
@@ -139,9 +163,14 @@ internal static class CheckShapedInventory
             var bag = Object.FindAnyObjectByType<SearchHud>().Bag;
             var player = (SearchPlayer)Field(session, "player");
             var items = ((SearchItem[])Field(session, "items")).ToDictionary(i => i.Id);
-            Check(state.Error == null && state.RecoveryNotice == null && state.HasBackpack == backpack && state.Bag.Count == (catalog ? 3 : 2),
+            Check(state.Error == null && state.RecoveryNotice == null && state.HasBackpack == backpack && state.Bag.Count == (dropMode && phase == "resume" ? 0 : catalog ? 3 : 2),
                 "Fresh current-format checkpoint loads normally.");
             await Tap(Key.Enter);
+            if (dropMode)
+            {
+                await VerifyDrop();
+                return new { phase, backpack, cart, folder, frames = Time.frameCount - started, passed = checks.Count, checks };
+            }
             await Tap(Key.Tab);
             Canvas.ForceUpdateCanvases();
             var grid = (RectTransform)bag.transform.Find("BagPanel/BagGrid");
@@ -340,6 +369,181 @@ internal static class CheckShapedInventory
             async Task Drag(int x, int y, int toX, int toY)
             {
                 await Point(x, y, 1); await Point(toX, toY, 1); await Point(toX, toY);
+            }
+
+            async Task VerifyDrop()
+            {
+                var ids = Read(slot)["world"].Select(e => (string)e["key"]).OrderBy(id => id).ToArray();
+                var panel = (RectTransform)bag.transform.Find("BagPanel");
+                var dropGrid = (RectTransform)panel.Find("BagGrid");
+                var hand = (ItemTileView)Field(bag, "handSlot");
+                var feedback = panel.Find("BagFeedback").GetComponent<Text>();
+                var controls = panel.Find("BagControls").GetComponent<Text>();
+                var hammer = items[Hammer];
+                var mug = items[Mug];
+                var vehicle = Field(session, "cart") as Component;
+                var view = player.ViewCamera.transform;
+                if (phase == "resume")
+                {
+                    Check(state.HeldItemId == null && state.Bag.Count == 0 && WorldItem(hammer) && WorldItem(mug), "Both thrown instances resume in the world with empty hands and carrier.");
+                Check((int)Entry(Read(slot), Mug)["dirt"] == 0 && SameIds(), "Cold resume preserves item condition and all instance identities.");
+                    Check(!cart || vehicle.transform.Find("Packed cargo").childCount == 0, "No duplicate cart cargo after resume.");
+                    return;
+                }
+
+                StandClear(hammer);
+                await Tap(Key.Tab);
+                Canvas.ForceUpdateCanvases();
+                Check(bag.gameObject.activeSelf && state.Bag.Width == (cart ? 10 : 6) && state.Bag.Height == (cart ? 8 : 6), "Correct carrier is accessible.");
+                var handPoint = RectTransformUtility.WorldToScreenPoint(null, hand.Rect.TransformPoint(hand.Rect.rect.center));
+                var margin = RectTransformUtility.WorldToScreenPoint(null, panel.TransformPoint(new Vector3(panel.rect.xMin + 4, panel.rect.yMax - 4)));
+                var outside = new Vector2(2, 2);
+                var original = File.ReadAllText(slot);
+                await Cell(1, 1, 1); await Cell(0, 0, 1); await Cell(0, 0);
+                Check(At(Hammer, 0, 0, 0) && File.ReadAllText(slot) == original && feedback.text.Contains("край"), "Partially outside shape does not leave inventory.");
+                await Cell(1, 1, 1); await Pointer(margin, 1); await Pointer(margin);
+                Check(At(Hammer, 0, 0, 0) && File.ReadAllText(slot) == original && feedback.text.Contains("сетк"), "Panel margin rejects a drop.");
+                await Cell(1, 1, 1); await Tap(Key.R); await Pointer(outside, 1);
+                Check(feedback.text.Contains("выбросить") && feedback.preferredWidth <= feedback.rectTransform.rect.width + 1, "Outside release hint fits and is distinct from invalid packing.");
+                await Tap(Key.Escape); await Pointer(outside);
+                Check(At(Hammer, 0, 0, 0) && File.ReadAllText(slot) == original && bag.gameObject.activeSelf, "Escape cancels rotated outside drag.");
+
+                // Intentionally block the proposed spawn point without changing the source collider.
+                var blocker = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                blocker.transform.position = Target(hammer);
+                blocker.transform.localScale = Vector3.one * .5f;
+                Physics.SyncTransforms();
+                try
+                {
+                    await Cell(1, 1); await Tap(Key.G);
+                    Check(At(Hammer, 0, 0, 0) && File.ReadAllText(slot) == original && feedback.text.Contains("свободное"), "Blocked G keeps packed item and displays rejection.");
+                    await Cell(1, 1, 1); await Pointer(outside, 1); await Pointer(outside);
+                    Check(At(Hammer, 0, 0, 0) && File.ReadAllText(slot) == original && bag.gameObject.activeSelf && feedback.text.Contains("свободное"), "Blocked outside drag has same rejection.");
+                }
+                finally { Object.Destroy(blocker); }
+                await Frames();
+                var pending = Path.Combine(folder, "slot.pending");
+                Directory.CreateDirectory(pending);
+                try
+                {
+                    await Cell(1, 1, 1); await Pointer(outside, 1); await Pointer(outside);
+                    Check(At(Hammer, 0, 0, 0) && !hammer.gameObject.activeSelf && File.ReadAllText(slot) == original && bag.gameObject.activeSelf && state.Error != null, "Failed write leaves the original packed item and window.");
+                }
+                finally { Directory.Delete(pending); }
+                await Cell(1, 1, 1); await Tap(Key.R); await Pointer(outside, 1); await Pointer(outside);
+                await Thrown(hammer, "Packed outside drag");
+                Check(!state.Bag.TryGetPlacement(Hammer, out _) && At(Mug, 4, 0, 0) && SameIds(), "Unloads only the dragged instance.");
+
+                await Pick(hammer);
+                await Tap(Key.Tab);
+                Check(HeldInWorld(hammer) && state.HeldItemId == Hammer && bag.gameObject.activeSelf, "Physical held item is shown in hand slot.");
+                await Pointer(handPoint);
+                Check(controls.text.Contains("G  Выбросить"), "G is offered over physical hand slot.");
+                if (cart)
+                {
+                    await Pointer(handPoint, 1); await Pointer(outside, 1); await Pointer(outside);
+                }
+                else
+                    await Tap(Key.G);
+                await Thrown(hammer, cart ? "Outside drag from physical hand" : "G on physical hand");
+                Check(state.HeldItemId == null && At(Mug, 4, 0, 0), "Physical hand unload clears only the hand.");
+                await Wait.Until(() => hammer.GetComponent<Rigidbody>().IsSleeping() || hammer.GetComponent<Rigidbody>().linearVelocity.sqrMagnitude < .01f);
+                StandClear(mug);
+                await Tap(Key.Tab);
+                if (cart)
+                    await Cell(4, 0);
+                else
+                {
+                    await Cell(4, 0, 2); await Cell(4, 0); await Pointer(outside);
+                }
+                Check(controls.text.Contains("G  Выбросить"), "G action is offered for the selected packed item.");
+                await Tap(Key.G);
+                await Thrown(mug, cart ? "G on hovered packed item" : "G on packed move selection");
+                Check(state.Bag.Count == 0 && SameIds() && (int)Entry(Read(slot), Mug)["dirt"] == 0, "Second packed item retains identity and dirt.");
+                await Pick(mug);
+                await Tap(Key.Tab); await Cell(4, 0, 1); await Cell(4, 0);
+                Check(At(Mug, 4, 0, 0) && state.HeldItemId == null, "Thrown mug can be packed again.");
+                await Cell(4, 0, 1); await Pointer(handPoint, 1); await Pointer(handPoint);
+                Check(state.HeldItemId == Mug && !HeldInWorld(mug) && state.Bag.Count == 0, "Drag to hand slot extracts without throwing.");
+                if (cart)
+                {
+                    await Pointer(handPoint); await Tap(Key.G);
+                }
+                else
+                {
+                    await Pointer(handPoint, 1); await Pointer(outside, 1); await Pointer(outside);
+                }
+                await Thrown(mug, cart ? "G on bag-extracted hand" : "Outside drag from bag-extracted hand");
+                Check(state.HeldItemId == null && SameIds() && (int)Entry(Read(slot), Mug)["dirt"] == 0, "Final save has the same world identities and condition.");
+                await Frames();
+                Check(!cart || vehicle.transform.Find("Packed cargo").childCount == 0, "Unloading removes cart cargo render copies.");
+                await Wait.Until(() => mug.GetComponent<Rigidbody>().IsSleeping() || mug.GetComponent<Rigidbody>().linearVelocity.sqrMagnitude < .01f);
+                await Tap(Key.F5);
+
+                bool SameIds() => Read(slot)["world"].Select(e => (string)e["key"]).OrderBy(id => id).SequenceEqual(ids);
+                bool HeldInWorld(SearchItem item) => (bool)item.GetType().GetProperty("HeldInWorld", Members).GetValue(item);
+                bool WorldItem(SearchItem item) => item.gameObject.activeInHierarchy && item.GetComponent<Collider>().enabled && !item.IsHeld &&
+                    !item.GetComponent<Rigidbody>().isKinematic && !(bool)Entry(Read(slot), item.Id)["packed"];
+                Vector3 Target(SearchItem item) => view.TransformPoint(new Vector3(.24f, -.12f, .85f + new Vector2(item.HalfSize.x, item.HalfSize.z).magnitude));
+                async Task Thrown(SearchItem item, string label)
+                {
+                    Check(WorldItem(item) && !bag.gameObject.activeSelf, $"{label}: materialized as a dynamic world item and closed window.");
+                    var body = item.GetComponent<Rigidbody>();
+                    await Wait.Until(() => Vector3.Dot(body.linearVelocity, view.forward) > .05f);
+                    Check(Vector3.Dot(body.linearVelocity, view.forward) <= 2.2f, $"{label}: short physical impulse ({body.linearVelocity}).");
+                }
+                async Task Pick(SearchItem item)
+                {
+                    var body = item.GetComponent<Rigidbody>();
+                    await Wait.Until(() => body.IsSleeping() || body.linearVelocity.sqrMagnitude < .01f);
+                    var shape = item.GetComponent<Collider>();
+                    SetPose(player.transform.position, Quaternion.LookRotation(shape.bounds.center - view.position));
+                    await Frames();
+                    var ray = Physics.Raycast(view.position, view.forward, out var hit, 3f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+                    Check(ray && hit.collider == shape, $"Pickup aim: player={player.transform.position}, camera={view.position}, target={shape.bounds}, hit={(ray ? hit.collider.name : "none")}");
+                    await Tap(Key.E);
+                    Check(state.HeldItemId == item.Id && HeldInWorld(item), "E picks up the same physical instance.");
+                    // Keep the test's hand release direction clear of the ground and cart.
+                    StandClear(item);
+                    await Frames();
+                }
+                void StandClear(SearchItem item)
+                {
+                    var origin = cart ? vehicle.transform.position : GameObject.Find("Yard Exit").transform.position;
+                    for (var side = 0; side < (cart ? 8 : 1); side++)
+                    {
+                        var feet = origin + (cart ? Quaternion.Euler(0, side * 45, 0) * Vector3.forward * 1.65f : Vector3.zero);
+                        if (Physics.OverlapCapsule(feet + Vector3.up * .32f, feet + Vector3.up * 1.35f, .28f,
+                            Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore).Any(c => c != player.GetComponent<CharacterController>()))
+                            continue;
+                        for (var turn = 0; turn < 8; turn++)
+                        {
+                            SetPose(feet, Quaternion.Euler(0, turn * 45, 0));
+                            var target = Target(item);
+                            if (Physics.RaycastAll(view.position, (target - view.position).normalized, (target - view.position).magnitude, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore).Any(h => h.collider != item.GetComponent<Collider>()) ||
+                                Physics.OverlapBox(target, item.HalfSize, view.rotation, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore).Any(c => c != item.GetComponent<Collider>()))
+                                continue;
+                            return;
+                        }
+                    }
+                    throw new InvalidOperationException("No clear staging pose for " + item.Id);
+                }
+                void SetPose(Vector3 feet, Quaternion rotation)
+                {
+                    var marker = new GameObject("FD030 pose").transform;
+                    marker.SetPositionAndRotation(feet, rotation);
+                    player.Place(marker);
+                    Object.Destroy(marker.gameObject);
+                    Physics.SyncTransforms();
+                }
+                async Task Cell(int x, int y, ushort buttons = 0) => await Pointer(RectTransformUtility.WorldToScreenPoint(null,
+                    dropGrid.TransformPoint(new Vector3((x + .5f) * BagView.CellSize, -(y + .5f) * BagView.CellSize))), buttons);
+                async Task Pointer(Vector2 position, ushort buttons = 0)
+                {
+                    mouse.MakeCurrent();
+                    InputSystem.QueueStateEvent(mouse, new MouseState { position = position, buttons = buttons });
+                    await Frames();
+                }
             }
         }
         finally

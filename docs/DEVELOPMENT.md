@@ -94,6 +94,24 @@ python AgentScripts/Verification/ComparePackingEconomy.py
 и `VerifyInventoryInspection` заменены для C-156 этим прогоном.
 [Отчёт этапа 2](sessions/2026-12-18-shaped-inventory-2.md) · [Отчёт этапа 3](sessions/2026-12-18-shaped-inventory-3.md).
 
+## Проверка выбрасывания из переноски FD-030
+
+По C-187 обычный G и отпускание за окном используют общий путь
+`PlaceFromBag` для содержимого сетки и руки. Два маршрута проверяют
+условия C-156, попытку выбросить в препятствие, отказ записи, короткий
+импульс, повторный подбор и холодное продолжение. В тачке дополнительно
+проверяются исчезновение визуального груза и обе операции с рукой.
+
+```powershell
+& .\AgentScripts\Verification\RunItemRoute.ps1 -Check CheckFD030Backpack -RunTimeoutSeconds 125
+& .\AgentScripts\Verification\RunItemRoute.ps1 -Check CheckFD030Cart -RunTimeoutSeconds 125
+```
+
+Сценарии находятся в [CheckShapedInventory.cs](../AgentScripts/Verification/CheckShapedInventory.cs).
+Отказ записи воспроизводится в отдельном слоте через временный каталог
+`slot.pending`, тест убирает его в `finally`. Runner сохраняет результаты
+в `Logs/ItemRoutes/` и восстанавливает Editor. [Отчёт FD-030](sessions/2026-12-21-fd030.md).
+
 ## Проверка тачки GP-050
 
 Сетка 10×8, покупка за 100 ₽ и выбор переноски по C-159.

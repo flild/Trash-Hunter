@@ -1281,8 +1281,9 @@ namespace TrashHunter
             var cell = mouse == null ? new Vector2Int(-1, -1) : hud.Bag.CellAt(pointer);
             var overGrid = cell.x >= 0;
             var overHand = mouse != null && hud.Bag.IsOverHand(pointer);
+            var outsidePanel = mouse != null && !hud.Bag.IsOverPanel(pointer);
             var hovered = PackedAt(cell, out var hoveredPlacement);
-            var selected = movingInBag != null ? movingInBag : hovered;
+            var selected = movingInBag != null ? movingInBag : overHand ? held : hovered;
             if (keyboard?.uKey.wasPressedThisFrame == true && movingInBag == null)
             {
                 var portion = overHand ? held : selected ?? held;
@@ -1292,11 +1293,16 @@ namespace TrashHunter
                     return;
                 }
             }
-            if (selected != null && selected != held && keyboard?.gKey.wasPressedThisFrame == true &&
-                PlaceFromBag(selected))
+            if (selected != null && keyboard?.gKey.wasPressedThisFrame == true)
             {
-                CloseBag();
-                return;
+                if (PlaceFromBag(selected))
+                {
+                    CloseBag();
+                    return;
+                }
+                var rejection = rejectedDrop;
+                CancelBagMove();
+                rejectedDrop = rejection;
             }
 
             var left = mouse?.leftButton;
@@ -1344,7 +1350,18 @@ namespace TrashHunter
                 crossedDragThreshold |= (pointer - dragStart).sqrMagnitude >= 25f;
                 if (left?.wasReleasedThisFrame == true)
                 {
-                    var rejection = DropInBag(overGrid, overHand, hovered, placement, fit);
+                    string rejection;
+                    if (outsidePanel && !overGrid && !overHand && crossedDragThreshold)
+                    {
+                        if (PlaceFromBag(movingInBag))
+                        {
+                            CloseBag();
+                            return;
+                        }
+                        rejection = rejectedDrop;
+                    }
+                    else
+                        rejection = DropInBag(overGrid, overHand, hovered, placement, fit);
                     CancelBagMove();
                     rejectedDrop = rejection;
                     hovered = PackedAt(cell, out _);
@@ -1359,7 +1376,7 @@ namespace TrashHunter
                     CancelBagMove();
             }
 
-            hud.Bag.ShowSelection(state.Bag, state.HeldItemQuarterTurns, held, hovered, movingInBag, placement, fit, overGrid, overHand, pointer,
+            hud.Bag.ShowSelection(state.Bag, state.HeldItemQuarterTurns, held, hovered, movingInBag, placement, fit, overGrid, overHand, outsidePanel, pointer,
                 draggingInBag, rejectedDrop);
         }
 
@@ -1421,8 +1438,10 @@ namespace TrashHunter
                 return null;
             }
 
-            if (!overGrid || fit != BagFit.Fits)
-                return BagView.FitMessage(overGrid ? fit : BagFit.Outside);
+            if (!overGrid)
+                return "bag.invalidDropTarget";
+            if (fit != BagFit.Fits)
+                return BagView.FitMessage(fit);
             ApplyBagPlacement(placement);
             return null;
         }
@@ -1465,10 +1484,16 @@ namespace TrashHunter
 
             rejectedDrop = null;
             CaptureWorld();
-            if (!state.PlacePacked(item.Id, position, view.rotation))
+            if (!(item == held ? state.Place(position, view.rotation) : state.PlacePacked(item.Id, position, view.rotation)))
+            {
+                rejectedDrop = "bag.dropFailed";
                 return false;
+            }
 
             item.Place(position, view.rotation);
+            item.Throw(view.forward, .25f);
+            if (item == held)
+                ClearHand();
             return true;
         }
 
@@ -1569,9 +1594,16 @@ namespace TrashHunter
         private bool CanMaterialize(SearchItem item, Transform view, Vector3 position)
         {
             var offset = position - view.position;
-            if (Physics.Raycast(view.position, offset.normalized, offset.magnitude, Physics.DefaultRaycastLayers,
+            if (Physics.Raycast(view.position, offset.normalized, out var hit, offset.magnitude, Physics.DefaultRaycastLayers,
                 QueryTriggerInteraction.Ignore))
-                return false;
+            {
+                if (hit.collider != item.Shape)
+                    return false;
+                foreach (var blocker in Physics.RaycastAll(view.position, offset.normalized, offset.magnitude,
+                    Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+                    if (blocker.collider != item.Shape)
+                        return false;
+            }
 
             var count = Physics.OverlapBoxNonAlloc(position, item.HalfSize, placementHits, view.rotation,
                 Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
