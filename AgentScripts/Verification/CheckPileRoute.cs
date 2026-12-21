@@ -279,6 +279,14 @@ public static class CheckGP020Workshop
     public static void Restore() => CheckPileRoute.Restore();
 }
 
+public static class CheckFD010
+{
+    public static object PrepareRoute() => CheckPileRoute.Prepare("SecondYard");
+    public static Task<object> RunRoute() => CheckPileRoute.Run("route", fdInteraction: true);
+    public static Task<object> RunResume() => CheckPileRoute.Run("resume", fdInteraction: true);
+    public static void Restore() => CheckPileRoute.Restore();
+}
+
 public static class CheckGP020English
 {
     public static object PrepareRoute() => CheckPileRoute.Prepare("SecondYard", "en");
@@ -404,7 +412,7 @@ internal static class CheckPileRoute
 
     public static async Task<object> Run(string phase, bool training = false, bool physical = false, bool english = false,
         bool shoeBox = false, bool fuseBox = false, bool cameraPan = false, bool itemTest = false,
-        bool residential = false, bool legacyWorkshop = false, int eventKind = 0, bool leadOnly = false, bool survival = false, bool yardProbe = false, bool health = false, bool healthEnglish = false, bool shop = false, bool shopEnglish = false, bool debt = false, bool debtEnglish = false, bool homeRoom = false, bool homeRoomEnglish = false, bool homePaintOnly = false, bool appliances = false, bool appliancesEnglish = false, bool placement = false, bool powerLampOnly = false)
+        bool residential = false, bool legacyWorkshop = false, int eventKind = 0, bool leadOnly = false, bool survival = false, bool yardProbe = false, bool health = false, bool healthEnglish = false, bool shop = false, bool shopEnglish = false, bool debt = false, bool debtEnglish = false, bool homeRoom = false, bool homeRoomEnglish = false, bool homePaintOnly = false, bool appliances = false, bool appliancesEnglish = false, bool placement = false, bool powerLampOnly = false, bool fdInteraction = false)
     {
         var folder = Environment.GetEnvironmentVariable(SaveDir);
         if (!Application.isPlaying || folder == null || !folder.StartsWith(Path.GetFullPath("Logs/ItemRoutes/GP010-"), StringComparison.OrdinalIgnoreCase))
@@ -2234,6 +2242,189 @@ internal static class CheckPileRoute
             await Tap(Key.Enter);
             await Frames(15);
             if (Cursor.lockState != CursorLockMode.Locked) await Click(1);
+            if (fdInteraction)
+            {
+                if (phase == "resume")
+                {
+                    Check(rows.Single(row => (string)row["key"] == "parcel-a")["opened"].Value<bool>() &&
+                        rows.All(row => (string)row["package"] != "parcel-a") &&
+                        rows.Select(row => (string)row["key"]).Distinct().Count() == rows.Length,
+                        "Cold resume restores the opened shell and unique released items");
+                    Check(state.HeldItemId == (string)saved["held"] && state.HeldItemId != null &&
+                        VisibleText("E  Взять для переноса"), "Saved held find can be resumed with E");
+                    await Tap(Key.E);
+                    Check((bool)Field(session, "latchedGrip") && VisibleText("E  Отпустить"), "E resumes grip after cold load");
+                    await Tap(Key.E);
+                    Check(state.HeldItemId == null && string.IsNullOrEmpty((string)Read(slot)["held"]),
+                        "E releases restored find exactly once");
+                    return Report();
+                }
+                player.Place((Transform)Field(session, "outside"));
+                await Frames();
+                var target = items.Values.First(item => item.gameObject.activeSelf &&
+                    !(bool)typeof(SearchItem).GetProperty("IsPackage", Members).GetValue(item) &&
+                    item.Id != state.HeldItemId && item.HalfSize.magnitude < .3f);
+                var shape = target.GetComponent<Collider>();
+                var view = player.ViewCamera.transform;
+                target.Place(view.position + view.forward * 1.1f, Quaternion.identity);
+                target.GetComponent<Rigidbody>().isKinematic = true;
+                Physics.SyncTransforms();
+                await Aim(target.Id);
+                var before = player.transform.position;
+                var hints = Object.FindAnyObjectByType<SearchHud>().GetComponentsInChildren<UnityEngine.UI.Text>()
+                    .Where(label => label.gameObject.activeInHierarchy && !string.IsNullOrEmpty(label.text))
+                    .Select(label => label.text).ToArray();
+                Check(VisibleText("E  Взять") && !VisibleText("E  Залезть"), "Find has a single E action at rim");
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.E));
+                await Frames();
+                var until = Time.unscaledTime + .55f;
+                await Wait.Until(() => Time.unscaledTime >= until);
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState());
+                await Frames();
+                Check(state.HeldItemId == null && Vector3.Distance(before, player.transform.position) < .15f,
+                    "Long E does not grab or climb");
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.E));
+                await Frames(1);
+                await AimAt(player, view.position + Vector3.up * 3f + view.forward);
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState());
+                await Frames();
+                Check(state.HeldItemId == null && Vector3.Distance(before, player.transform.position) < .15f,
+                    "Changing aim during E cancels pickup without another action");
+                await Aim(target.Id);
+                var beforeTake = File.ReadAllText(slot);
+                using (new FileStream(Path.Combine(folder, "slot.pending"), FileMode.Create, FileAccess.Write, FileShare.None))
+                    await Tap(Key.E);
+                Check(state.HeldItemId == null && File.ReadAllText(slot) == beforeTake,
+                    "Failed E pickup write leaves the hand and slot unchanged");
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.E));
+                await Frames(1);
+                Check(keyboard.eKey.isPressed && state.HeldItemId == null, "Short E waits for release");
+                await Frames();
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState());
+                await Frames();
+                Check(state.HeldItemId == target.Id && Vector3.Distance(before, player.transform.position) < .15f,
+                    $"E aimed at find does not climb: {before} -> {player.transform.position}; " +
+                    $"camera={view.position}, target={target.Id}, bounds={shape.bounds}, hints={string.Join(" | ", hints)}");
+                Check(!hints.Any(hint => hint.Contains("E  Залезть")), "No competing climb hint over find");
+                Check(VisibleText("E  Отпустить") && (bool)Field(session, "latchedGrip"), "E latches physical grip without LMB");
+                target.GetComponent<Rigidbody>().isKinematic = false;
+                var beforePull = target.transform.position;
+                await MoveKeys(Key.S, 15);
+                Check(Vector3.Distance(before, player.transform.position) > .05f && state.HeldItemId == target.Id &&
+                    Vector3.Distance(beforePull, target.transform.position) > .05f, "Latched find moves with player without LMB");
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.E));
+                await Frames();
+                until = Time.unscaledTime + .55f;
+                await Wait.Until(() => Time.unscaledTime >= until);
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState());
+                await Frames();
+                Check(state.HeldItemId == target.Id, "Long E does not drop the held item");
+                var beforeDrop = File.ReadAllText(slot);
+                using (new FileStream(Path.Combine(folder, "slot.pending"), FileMode.Create, FileAccess.Write, FileShare.None))
+                    await Tap(Key.E);
+                Check(state.HeldItemId == target.Id && (bool)Field(session, "latchedGrip") && File.ReadAllText(slot) == beforeDrop,
+                    "Failed E drop write preserves the latched find and slot");
+                await Tap(Key.E);
+                Check(state.HeldItemId == null, "Short E releases the latched find");
+                player.Place((Transform)Field(session, "outside"));
+                await Frames();
+                before = player.transform.position;
+                target.Place(view.position + view.forward * 1.1f, Quaternion.identity);
+                target.GetComponent<Rigidbody>().isKinematic = true;
+                Physics.SyncTransforms();
+                await Aim(target.Id);
+                InputSystem.QueueStateEvent(mouse, new MouseState { buttons = 1 });
+                await Frames();
+                Check(state.HeldItemId == target.Id && !(bool)Field(session, "latchedGrip"), "Direct LMB still grips the find");
+                target.GetComponent<Rigidbody>().isKinematic = false;
+                Check(VisibleText("E  Залезть"), "While dragging, E offers climbing at the rim");
+                await Tap(Key.E);
+                Check(Vector3.Distance(before, player.transform.position) > .5f && state.HeldItemId == target.Id,
+                    "E crosses the rim with physical LMB grip intact");
+                InputSystem.QueueStateEvent(mouse, new MouseState());
+                await Frames();
+                Check(state.HeldItemId == null, "Release LMB after crossing");
+                player.Place((Transform)Field(session, "outside"));
+                await Frames();
+                before = player.transform.position;
+                target.Place(view.position + view.right * 2f, Quaternion.identity);
+                var parcel = items["parcel-a"];
+                parcel.Place(view.position + view.forward * 1.2f, Quaternion.identity);
+                parcel.GetComponent<Rigidbody>().isKinematic = true;
+                Physics.SyncTransforms();
+                await Aim(parcel.Id);
+                Check(VisibleText("E  Открыть") && !VisibleText("E  Залезть"), "Only package action at rim");
+                await Tap(Key.E);
+                Check((bool)Read(slot)["world"].Single(row => (string)row["key"] == parcel.Id)["opened"] &&
+                    Vector3.Distance(before, player.transform.position) < .15f, "E opens package without climbing");
+                await Aim(parcel.Id);
+                Check(VisibleText("E  Взять"), "Opened shell offers a pickup instead of a second spill");
+                await Tap(Key.E);
+                Check(state.HeldItemId == parcel.Id && (bool)Field(session, "latchedGrip"), "E takes the empty package");
+                parcel.GetComponent<Rigidbody>().isKinematic = false;
+                await Tap(Key.E);
+                Check(state.HeldItemId == null && Read(slot)["world"].All(row => (string)row["package"] != parcel.Id),
+                    "E releases empty shell without duplicating contents");
+                await AimAt(player, view.position + Vector3.up * 3f + view.forward);
+                Check(VisibleText("E  Залезть"), "Rim action returns when clear of loot");
+                await Tap(Key.E);
+                Check(Vector3.Distance(before, player.transform.position) > .5f, "E climbs only after clearing aim");
+                player.Place((Transform)Field(session, "exit"));
+                await Frames();
+                before = player.transform.position;
+                target.Place(view.position + view.forward * 1.1f, Quaternion.identity);
+                target.GetComponent<Rigidbody>().isKinematic = true;
+                Physics.SyncTransforms();
+                await Aim(target.Id);
+                Check(!VisibleText("E  Перелезть через забор"), "No competing gate hint over find");
+                await Tap(Key.E);
+                Check(state.HeldItemId == target.Id && Field(session, "mode").ToString() == "Search", "E takes find instead of opening return overlay");
+                InputSystem.QueueStateEvent(mouse, new MouseState { buttons = 1 });
+                await Frames();
+                Check(state.HeldItemId == target.Id && !(bool)Field(session, "latchedGrip"), "LMB transfers the E-held find to physical grip");
+                target.GetComponent<Rigidbody>().isKinematic = false;
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.W));
+                await Frames(15);
+                Check(Vector3.Distance(before, player.transform.position) > .05f && state.HeldItemId == target.Id,
+                    "Grip remains while moving");
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState());
+                InputSystem.QueueStateEvent(mouse, new MouseState());
+                await Frames();
+                Check(state.HeldItemId == null, "Releasing LMB drops the find");
+                player.Place((Transform)Field(session, "exit"));
+                await Frames();
+                target.Place(view.position + view.forward * 1.1f, Quaternion.identity);
+                target.GetComponent<Rigidbody>().isKinematic = true;
+                Physics.SyncTransforms();
+                await Aim(target.Id);
+                await Tap(Key.E);
+                Check(state.HeldItemId == target.Id, "E grips again before throw");
+                target.GetComponent<Rigidbody>().isKinematic = false;
+                InputSystem.QueueStateEvent(mouse, new MouseState { buttons = 2 });
+                await Frames(1);
+                Check(state.HeldItemId == null && Vector3.Dot(target.GetComponent<Rigidbody>().linearVelocity, view.forward) > .3f,
+                    "RMB releases and accelerates the same find in view direction");
+                InputSystem.QueueStateEvent(mouse, new MouseState());
+                await Frames();
+                await AimAt(player, view.position + Vector3.up * 3f + view.forward);
+                Check(VisibleText("E  Перелезть через забор"), "Return action available when aim is clear");
+                await Tap(Key.E);
+                Check(Field(session, "mode").ToString() == "Return", "E opens return overlay");
+                await Tap(Key.Escape);
+                Check(Field(session, "mode").ToString() == "Search", "Return can be cancelled");
+                player.Place((Transform)Field(session, "exit"));
+                await Frames();
+                target.Place(view.position + view.forward * 1.1f, Quaternion.identity);
+                target.GetComponent<Rigidbody>().isKinematic = true;
+                Physics.SyncTransforms();
+                await Aim(target.Id);
+                await Tap(Key.E);
+                target.GetComponent<Rigidbody>().isKinematic = false;
+                Check(state.HeldItemId == target.Id, "E-held item prepared for continuation");
+                await Tap(Key.F5);
+                Check(state.Error == null && (string)Read(slot)["held"] == target.Id, "Save retains the same held instance");
+                return Report();
+            }
             if (legacyWorkshop)
             {
                 Check(second && session.gameObject.scene.name == "SecondYard" && (int)saved["pileGeneratorVersion"] == 8 &&
@@ -2296,13 +2487,13 @@ internal static class CheckPileRoute
             if (english)
             {
                 await Aim("parcel-a");
-                Check(VisibleText("LMB  Open"), "EN full carton action");
+                Check(VisibleText("E  Open"), "EN full carton action");
                 await Click(1);
                 await Frames(20);
                 await Aim("parcel-a");
                 Check(VisibleText("R  Crush"), "EN empty carton action");
                 await Tap(Key.R);
-                Check(VisibleText("LMB  Drag") && !VisibleText("R  Crush"), "EN flattened carton action");
+                Check(VisibleText("E  Take") && !VisibleText("R  Crush"), "EN flattened carton action");
                 return Report();
             }
             await Tap(Key.E);
@@ -2346,7 +2537,7 @@ internal static class CheckPileRoute
                     var fullSlot = File.ReadAllText(slot);
                     await Aim(shell);
                     await Tap(Key.R);
-                    Check(File.ReadAllText(slot) == fullSlot && VisibleText("ЛКМ  Открыть"),
+                    Check(File.ReadAllText(slot) == fullSlot && VisibleText("E  Открыть"),
                         "Full carton offers opening and ignores crush");
                     var bounds = carton.GetComponent<Collider>().bounds;
                     var lid = new GameObject("GP020 blocked spill");
@@ -2935,7 +3126,7 @@ internal static class CheckPileRoute
                 if (phase == "route")
                 {
                     await Aim("parcel-a");
-                    Check(VisibleText("ЛКМ  Открыть") && !VisibleText("Открыть щиток"),
+                    Check(VisibleText("E  Открыть") && !VisibleText("Открыть щиток"),
                         "A nearby carton still has its package action");
                 }
                 var before = File.ReadAllText(slot);
@@ -2945,7 +3136,7 @@ internal static class CheckPileRoute
                 player.Place((Transform)Field(session, "yardEntry"));
                 await Frames();
                 await WalkTo(-2.55f);
-                await Face(door, "ЛКМ  Открыть щиток");
+                await Face(door, "E  Открыть щиток");
                 if (phase == "resume")
                 {
                     Check(!items["fuse-a"].gameObject.activeSelf && !box.IsOpen,
@@ -2954,13 +3145,13 @@ internal static class CheckPileRoute
                 }
 
                 await Toggle(true);
-                await Face(body, "ЛКМ  Закрыть щиток");
+                await Face(body, "E  Закрыть щиток");
                 await Toggle(false);
-                await Face(door, "ЛКМ  Открыть щиток");
+                await Face(door, "E  Открыть щиток");
                 await Toggle(true);
-                await Face(door, "ЛКМ  Закрыть щиток");
+                await Face(door, "E  Закрыть щиток");
                 await Toggle(false);
-                await Face(door, "ЛКМ  Открыть щиток");
+                await Face(door, "E  Открыть щиток");
                 await Toggle(true);
                 Check(File.ReadAllText(slot) == before && state.Bag.Count == bag && Field(session, "held") == null &&
                     active == items.Values.Count(i => i.gameObject.activeInHierarchy) && !items["fuse-a"].gameObject.activeSelf,
@@ -2994,7 +3185,7 @@ internal static class CheckPileRoute
 
                 async Task Toggle(bool open)
                 {
-                    await Click(1);
+                    await Tap(Key.E);
                     var until = Time.time + .55f;
                     await Wait.Until(() => Time.time >= until);
                     var angle = Quaternion.Angle(closed, door.transform.localRotation);
@@ -3002,7 +3193,7 @@ internal static class CheckPileRoute
                         !Physics.ComputePenetration(body, body.transform.position, body.transform.rotation,
                             door, door.transform.position, door.transform.rotation, out _, out _);
                     Check(ok, $"Lid at {angle:F1} degrees" + (ok ? "" : DescribeAimFailure(player, door)
-                        + $" LMB={mouse.leftButton.isPressed}"));
+                        + $" E={keyboard.eKey.isPressed}"));
                 }
             }
 
@@ -3025,7 +3216,7 @@ internal static class CheckPileRoute
                     Check(closed.activeInHierarchy && !opened.activeSelf && contents.All(id => !items[id].gameObject.activeSelf),
                         "Closed lid and two nested finds restored");
                     await Aim(shell);
-                    Check(VisibleText("ЛКМ  Открыть"), "The standard carton interaction is available");
+                    Check(VisibleText("E  Открыть"), "The standard carton interaction is available");
                     await Click(1);
                     await Frames(20);
                     Check(!closed.activeSelf && opened.activeInHierarchy && contents.All(id => items[id].gameObject.activeSelf),

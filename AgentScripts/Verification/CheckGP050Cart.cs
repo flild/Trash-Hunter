@@ -87,8 +87,9 @@ public static class CheckGP050Cart
     public static Task<object> RunYards() => Run("route", true);
     public static Task<object> RunStarter() => Run("route", starterOnly: true);
     public static Task<object> RunStarterEnglish() => Run("route", starterOnly: true, englishOnly: true);
+    public static Task<object> RunFD010() => Run("route", starterOnly: true, fdCart: true);
 
-    private static async Task<object> Run(string phase, bool yardsOnly = false, bool starterOnly = false, bool englishOnly = false)
+    private static async Task<object> Run(string phase, bool yardsOnly = false, bool starterOnly = false, bool englishOnly = false, bool fdCart = false)
     {
         var folder = Environment.GetEnvironmentVariable(SaveDir);
         if (!Application.isPlaying || folder == null || !folder.StartsWith(Path.GetFullPath("Logs/ItemRoutes/GP050-"), StringComparison.OrdinalIgnoreCase))
@@ -143,6 +144,8 @@ public static class CheckGP050Cart
                 await Tap(Key.G);
                 var starter = await SearchReady();
                 await CheckYardCart(starter, "StarterYard");
+                if (fdCart)
+                    return new { phase, folder, frames = Time.frameCount - started, passed = checks.Count, checks };
                 await ReturnEmpty(starter);
                 Check(state.AtHome && state.Balance == 145 && state.Bag.Width == 10,
                     "Existing cart returns home without an admission charge.");
@@ -408,6 +411,7 @@ public static class CheckGP050Cart
 
             async Task CheckYardCart(SearchSession current, string yard)
             {
+                var gripKey = fdCart ? Key.E : Key.F;
                 var hero = (SearchPlayer)Field(current, "player");
                 var vehicle = (Component)Field(current, "cart");
                 Check(current.gameObject.scene.name == yard && vehicle != null && state.Bag.Width == 10,
@@ -417,7 +421,46 @@ public static class CheckGP050Cart
                     vehicle.transform.rotation, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore).Where(c => c != body).ToArray();
                 Check(collisions.Length == 0, $"{yard} cart starts in free space: {vehicle.transform.position}; overlaps {string.Join(",", collisions.Select(c => c.name))}.");
                 PlacePlayer(hero, vehicle.transform.TransformPoint(new Vector3(0, 0, -1.35f)), vehicle.transform.rotation);
-                await Frames(); await Tap(Key.F);
+                await Frames();
+                if (fdCart)
+                {
+                    var find = ((SearchItem[])Field(current, "items")).First(item => item.gameObject.activeSelf &&
+                        item.Id is "supply-crackers" or "supply-can");
+                    var view = hero.ViewCamera.transform;
+                    find.Place(view.position + view.forward * 1.1f, Quaternion.identity);
+                    find.GetComponent<Rigidbody>().isKinematic = true;
+                    Physics.SyncTransforms();
+                    await Frames();
+                    var ray = Physics.Raycast(view.position, view.forward, out var first, 3f,
+                        Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+                    Check(ray && first.collider == find.GetComponent<Collider>() &&
+                        ReferenceEquals(Field(current, "aimedItem"), find),
+                        $"Find wins over nearby handle: player={hero.transform.position}, camera={view.position}, target={find.GetComponent<Collider>().bounds}, hit={(ray ? first.collider.name : "none")}");
+                    var hud = Object.FindAnyObjectByType<SearchHud>();
+                    var prompt = (UnityEngine.UI.Text)Field(hud, "prompt");
+                    var controls = (UnityEngine.UI.Text)Field(hud, "controls");
+                    var signs = prompt.text.Contains("Следы порчи упаковки") ? "Следы порчи упаковки" : "Упаковка цела";
+                    Canvas.ForceUpdateCanvases();
+                    Check(prompt.text.Contains("E  Взять") && prompt.text.Contains(signs) && prompt.text.Contains("U  Употребить") &&
+                        prompt.preferredWidth <= prompt.rectTransform.rect.width + 1f &&
+                        prompt.preferredHeight <= prompt.rectTransform.rect.height + 1f,
+                        $"Aimed food prompt fits and shows the external signs: {prompt.text}");
+                    await Tap(Key.E);
+                    Check(state.HeldItemId == find.Id && !(bool)Property(vehicle, "Pushing"), "E takes the find instead of nearby cart");
+                    Canvas.ForceUpdateCanvases();
+                    Check(prompt.text.Contains("E  Отпустить") && prompt.text.Contains(signs) && prompt.text.Contains("U  Употребить") &&
+                        prompt.preferredWidth <= prompt.rectTransform.rect.width + 1f &&
+                        prompt.preferredHeight <= prompt.rectTransform.rect.height + 1f &&
+                        controls.preferredHeight <= controls.rectTransform.rect.height + 1f,
+                        $"Held food prompt and controls fit with signs and drop action: {prompt.text}");
+                    await Tap(Key.E);
+                    Check(state.HeldItemId == null && !(bool)Property(vehicle, "Pushing"), "E releases the find without gripping cart");
+                    find.Place(view.position + view.right * 2f, Quaternion.identity);
+                    await Frames();
+                    Check(Object.FindAnyObjectByType<SearchHud>().GetComponentsInChildren<UnityEngine.UI.Text>()
+                        .Any(t => t.enabled && t.text.Contains("E  Взяться за ручку")), "HUD offers cart grip through E");
+                }
+                await Tap(gripKey);
                 Check((bool)Property(vehicle, "Pushing"), $"Handle can be gripped in {yard}.");
                 var initial = vehicle.transform.position;
                 var probes = new List<string>();
@@ -440,7 +483,12 @@ public static class CheckGP050Cart
                     if (Vector3.Distance(initial, vehicle.transform.position) > .12f) break;
                 }
                 Check(Vector3.Distance(initial, vehicle.transform.position) > .12f, $"Cart moves in {yard}: {initial} to {vehicle.transform.position}. {string.Join("; ", probes)}");
-                await Tap(Key.F);
+                await Tap(gripKey);
+                if (fdCart)
+                {
+                    Check(!(bool)Property(vehicle, "Pushing"), "E releases cart after movement");
+                    return;
+                }
                 // Bring it near the exit before leaving for the next yard.
                 var gate = (Transform)Field(current, "exit");
                 PlacePlayer(hero, vehicle.transform.TransformPoint(new Vector3(0, 0, -1.35f)), vehicle.transform.rotation);
@@ -528,6 +576,13 @@ public static class CheckGP060Cart
 {
     public static object PrepareRoute() => CheckGP050Cart.PrepareStarter();
     public static Task<object> RunRoute() => CheckGP050Cart.RunStarter();
+    public static void Restore() => CheckGP050Cart.Restore();
+}
+
+public static class CheckFD010Cart
+{
+    public static object PrepareRoute() => CheckGP050Cart.PrepareStarter();
+    public static Task<object> RunRoute() => CheckGP050Cart.RunFD010();
     public static void Restore() => CheckGP050Cart.Restore();
 }
 

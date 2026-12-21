@@ -9,7 +9,9 @@ namespace TrashHunter
     public sealed class SearchSession : MonoBehaviour
     {
         private enum Mode { Search, Paint, Return, Pause, Continue, LoadError, Journal, DebtImpact, DebtEncounter }
+        private enum YardAction { None, Food, Item, OpenPackage, ResumeGrip, DropItem, FuseBox, GripCart, ReleaseCart, Exit, CartMissing, HandsBusy, Climb }
         private const float DebtImpactDuration = 2.2f;
+        private const float HandTapDuration = .4f;
 
         [SerializeField] private Transform outside;
         [SerializeField] private Transform yardEntry;
@@ -62,12 +64,15 @@ namespace TrashHunter
         private bool inspecting;
         private bool bagOpen;
         private bool awaitingGrip;
+        private bool latchedGrip;
+        private YardAction pendingHandAction;
+        private SearchItem pendingHandItem;
+        private float handPressStarted;
         private SceneCoordinator scenes;
         private PlayerPose entryPose;
         private bool searchPrepared;
         private bool quitting;
         private float blockedUntil;
-        private float exitBlockedUntil;
         private float cartHintUntil;
         private float holdDistance;
         private Vector3? localGrip;
@@ -129,7 +134,7 @@ namespace TrashHunter
                 item.SetFeedback(feedback);
                 var name = ItemName(item);
                 aimLabels.Add(item, item.IsPackage ? string.Format(strings.Get("package.openAim"), name)
-                    : strings.Get($"item.{item.Id}.aim", name));
+                    : string.Format(strings.Get("search.takeAim"), strings.Get($"item.{item.Id}.aim", name)));
             }
             player.Restore(entryPose);
             Application.wantsToQuit += SaveBeforeQuit;
@@ -239,6 +244,8 @@ namespace TrashHunter
                     held = item;
             }
             awaitingGrip = held != null;
+            latchedGrip = false;
+            CancelHandPress();
             player.Restore(state.Player);
             if (state.UsingCart)
             {
@@ -261,13 +268,19 @@ namespace TrashHunter
         {
             aimedItem = null;
             if (player == null || !scenes.HasControl)
+            {
+                CancelHandPress();
                 return;
+            }
 
             if (mode is Mode.Search or Mode.Paint or Mode.Return or Mode.Journal)
                 state.TickSurvival(Time.deltaTime);
 
             var keyboard = Keyboard.current;
             var mouse = Mouse.current;
+            if (mode != Mode.Search || bagOpen || inspecting || Cursor.lockState != CursorLockMode.Locked ||
+                keyboard == null || !keyboard.eKey.isPressed && !keyboard.eKey.wasReleasedThisFrame)
+                CancelHandPress();
             if (mode == Mode.Paint)
             {
                 UpdatePainting(keyboard, mouse);
@@ -281,6 +294,7 @@ namespace TrashHunter
 
             if (keyboard?.f5Key.wasPressedThisFrame == true)
             {
+                CancelHandPress();
                 if (!scenes.SaveAndTravel(SaveWorld))
                     UpdateError();
                 return;
@@ -309,12 +323,14 @@ namespace TrashHunter
 
             if (keyboard?.jKey.wasPressedThisFrame == true)
             {
+                CancelHandPress();
                 ShowJournal();
                 return;
             }
 
             if (cancel)
             {
+                CancelHandPress();
                 if (inspecting)
                     EndInspection();
                 else
@@ -337,6 +353,7 @@ namespace TrashHunter
                 cartHintUntil = Time.unscaledTime + 2f;
             if (toggleBag && canAccessCart && state.HasBag && held?.IsPackage != true)
             {
+                CancelHandPress();
                 cart?.Release();
                 EndInspection();
                 bagOpen = true;
@@ -352,6 +369,7 @@ namespace TrashHunter
             Vector2 delta = mouse == null ? Vector2.zero : mouse.delta.ReadValue();
             if (keyboard?.qKey.wasPressedThisFrame == true && held != null && !held.IsPackage)
             {
+                CancelHandPress();
                 if (inspecting)
                     EndInspection();
                 else
@@ -396,6 +414,7 @@ namespace TrashHunter
             var canUseFuel = FuelTrail.Supports(fuelModel);
             if ((canPaint || canFoam || canUseFuel) && keyboard?.rKey.wasPressedThisFrame == true)
             {
+                CancelHandPress();
                 held.TakeInHand(false);
                 if (canUseFuel)
                 {
@@ -417,30 +436,23 @@ namespace TrashHunter
                 return;
             }
 
-            if (cart != null && keyboard?.fKey.wasPressedThisFrame == true)
-            {
-                if (cart.Pushing)
-                    cart.Release();
-                else if (held == null && !IsInContainer() && cart.CanGrip(player.transform.position))
-                    cart.Grip(player);
-            }
-
             var pushing = cart?.Pushing == true;
             var beforeMove = pushing ? player.Capture(false) : default;
             player.Move(keyboard, delta, pushing);
             if (pushing && !cart.FollowGrip(player))
                 player.Restore(beforeMove);
             var actionPressed = keyboard?.eKey.wasPressedThisFrame == true;
+            var hit = AimHit();
             if (!state.HasBag)
             {
-                var canPickUp = AimHit().collider == starterBag;
+                var canPickUp = hit.collider == starterBag;
                 if (canPickUp && actionPressed)
                 {
                     CaptureWorld();
                     if (state.EquipBag())
                     {
                         starterBag.gameObject.SetActive(false);
-                        hud.Show(strings.Get("search.climbIn"), strings.Get("search.controlsWithBag"), true);
+                        hud.Show(string.Empty, strings.Get("search.controlsWithBag"), true);
                         UpdateError();
                         return;
                     }
@@ -453,45 +465,58 @@ namespace TrashHunter
             }
 
             var inContainer = IsInContainer();
-            var atExit = !inContainer && Near(exit, 1.1f);
-            var cartAtExit = cart == null || cart.WithinReach(exit.position);
-            if (!atExit || held == null)
-                exitBlockedUntil = 0f;
-            if (atExit && actionPressed)
-            {
-                if (held == null && cartAtExit)
-                {
-                    cart?.Release();
-                    returnExpedition = state.Expedition;
-                    mode = Mode.Return;
-                    ShowReturn();
-                    return;
-                }
-                exitBlockedUntil = Time.unscaledTime + 3f;
-            }
-
-            var hit = AimHit();
             var foodAimed = held == null && !pushing && starterFood != null && hit.collider == starterFood && state.CanEatStarterFood;
-            if (foodAimed && actionPressed)
-            {
-                CaptureWorld();
-                if (state.EatStarterFood()) starterFood.gameObject.SetActive(false);
-                UpdateError();
-                return;
-            }
-            var atRim = Near(inContainer ? inside : outside, rimReach);
-            if (atRim && actionPressed && !pushing)
-            {
-                inContainer = !inContainer;
-                player.Place(inContainer ? inside : outside);
-                hit = AimHit();
-            }
             var target = !pushing && held == null && hit.collider != null ? hit.collider.GetComponent<SearchItem>() : null;
             var fuseBox = !pushing && held == null && target == null && hit.collider != null
                 ? hit.collider.GetComponentInParent<WorkshopFuseBox>() : null;
             var emptyPackage = target != null && target.IsPackage && state.IsPackageEmpty(target.Id);
             if (target != null && (!target.IsPackage || emptyPackage) && player.IsSupportedBy(hit.collider))
                 target = null;
+            if (held != null && mouse?.leftButton.wasPressedThisFrame == true)
+            {
+                latchedGrip = false;
+                awaitingGrip = false;
+            }
+            var yardAction = ResolveYardAction(hit, target, emptyPackage, foodAimed, fuseBox, inContainer, pushing);
+            if (UpdateHandPress(keyboard, yardAction, target, hit))
+            {
+                UpdateError();
+                return;
+            }
+            var legacyCart = keyboard?.fKey.wasPressedThisFrame == true &&
+                yardAction is YardAction.GripCart or YardAction.ReleaseCart;
+            if (actionPressed || legacyCart)
+            {
+                switch (yardAction)
+                {
+                    case YardAction.Food:
+                        CaptureWorld();
+                        if (state.EatStarterFood()) starterFood.gameObject.SetActive(false);
+                        UpdateError();
+                        return;
+                    case YardAction.FuseBox:
+                        fuseBox.Toggle();
+                        return;
+                    case YardAction.GripCart:
+                        cart.Grip(player);
+                        return;
+                    case YardAction.ReleaseCart:
+                        cart.Release();
+                        return;
+                    case YardAction.Exit:
+                        returnExpedition = state.Expedition;
+                        mode = Mode.Return;
+                        ShowReturn();
+                        return;
+                    case YardAction.Climb:
+                        player.Place(inContainer ? outside : inside);
+                        return;
+                    case YardAction.OpenPackage:
+                        SpillPackage(target);
+                        UpdateError();
+                        return;
+                }
+            }
             var doors = target != null ? target.GetComponent<ApplianceDoors>() : null;
             var supply = held ?? target;
             if (supply != null && Survival.IsSupply(supply.Id) && keyboard?.uKey.wasPressedThisFrame == true)
@@ -513,7 +538,7 @@ namespace TrashHunter
                     ReleaseHand(true);
                 else if (mouse?.leftButton.isPressed == true)
                     awaitingGrip = false;
-                else if (!awaitingGrip && held.HeldInWorld && Time.unscaledTime >= blockedUntil)
+                else if (!latchedGrip && !awaitingGrip && held.HeldInWorld && Time.unscaledTime >= blockedUntil)
                     ReleaseHand(false);
             }
             else if (target != null)
@@ -531,12 +556,8 @@ namespace TrashHunter
                 {
                     if (target.IsPackage && !emptyPackage)
                         SpillPackage(target);
-                    else if (TakeInHand(target))
-                    {
-                        doors?.CloseForPickup();
-                        localGrip = target.transform.InverseTransformPoint(hit.point);
-                        holdDistance = Mathf.Clamp(hit.distance, target.MinimumHoldDistance, itemReach);
-                    }
+                    else
+                        GrabWorldItem(target, hit, false);
                 }
             }
             else if (fuseBox != null && mouse?.leftButton.wasPressedThisFrame == true)
@@ -544,12 +565,7 @@ namespace TrashHunter
 
             aimedItem = held == null ? target : null;
             var action = aimedItem != null ? AimLabel(aimedItem, emptyPackage) : string.Empty;
-            if (foodAimed) action = strings.Get("intro.eatFood");
-            if (supply != null && Survival.IsSupply(supply.Id))
-            {
-                state.TryGetWorldItem(supply.Id, out var portion);
-                action = $"{ItemName(supply)} · {strings.Get(Survival.SignsKey(portion.foodRisk))} · {strings.Get("survival.consumeKey")}";
-            }
+            if (yardAction == YardAction.Food) action = strings.Get("intro.eatFood");
             var television = aimedItem?.GetComponent<VintageCRTDisplay>();
             if (television != null && keyboard?.rKey.wasPressedThisFrame == true)
                 television.Toggle();
@@ -562,28 +578,20 @@ namespace TrashHunter
                 ToggleLamp(lamp);
             if (lamp != null && held == null)
                 action += "  ·  " + strings.Get(lamp.Hint);
-            if (fuseBox != null)
+            if (yardAction == YardAction.FuseBox)
                 action = strings.Get(fuseBox.IsOpen ? "search.closeFuseBox" : "search.openFuseBox");
-            if (Time.unscaledTime < blockedUntil)
-                action = strings.Get("search.blockedPlacement");
-            var nearby = atExit
-                ? strings.Get(!cartAtExit ? "cart.bringToExit" : Time.unscaledTime < exitBlockedUntil ? "search.exitHandsBusy" : "search.goHome")
-                : atRim ? strings.Get(inContainer ? "search.climbOut" : "search.climbIn") : string.Empty;
-            if (cart != null)
-            {
-                if (Time.unscaledTime < cartHintUntil)
-                    action = strings.Get("cart.approach");
-                else if (pushing)
-                    action = strings.Get("cart.release");
-                else if (held == null && !inContainer && cart.CanGrip(player.transform.position))
-                    action = strings.Get("cart.grip");
-            }
             if (action.Length == 0)
+                action = YardActionLabel(yardAction, inContainer);
+            var visibleSupply = held ?? aimedItem;
+            if (visibleSupply != null && Survival.IsSupply(visibleSupply.Id))
             {
-                action = nearby;
-                nearby = string.Empty;
+                state.TryGetWorldItem(visibleSupply.Id, out var portion);
+                if (held != null)
+                    action += $" · {ItemName(held)}";
+                action += $" · {strings.Get(Survival.SignsKey(portion.foodRisk))} · {strings.Get("survival.consumeKey")}";
             }
-            if (nearby.Length == 0) nearby = EventLabel;
+            var nearby = Time.unscaledTime < blockedUntil ? strings.Get("search.blockedPlacement") :
+                Time.unscaledTime < cartHintUntil ? strings.Get("cart.approach") : EventLabel;
             var controlsKey = "search.controlsWithBag";
             if (held != null)
                 controlsKey = held.IsPackage
@@ -592,6 +600,9 @@ namespace TrashHunter
             if (cart != null && held?.IsPackage != true)
                 controlsKey = pushing ? "cart.pushControls" : held == null ? "cart.searchControls" :
                     awaitingGrip ? "cart.storedHandControls" : "cart.holdControls";
+            if (held != null && latchedGrip)
+                controlsKey = held.IsPackage ? "package.latchedGripControls" :
+                    cart != null ? "cart.latchedHandControls" : "search.latchedHandControls";
             var controls = strings.Get(controlsKey);
             if ((canPaint || canFoam || canUseFuel) && held != null)
                 controls += "\n" + strings.Get(canUseFuel ? fuelModel + ".equip" : canFoam ? "foam.equip" : "paint.equip");
@@ -599,6 +610,93 @@ namespace TrashHunter
                 controls += "\n" + strings.Get(lamp.Hint);
             hud.Show(action, controls, true, aimedItem, nearby);
             UpdateError();
+        }
+
+        private YardAction ResolveYardAction(RaycastHit hit, SearchItem target, bool emptyPackage, bool foodAimed,
+            WorkshopFuseBox fuseBox, bool inContainer, bool pushing)
+        {
+            if (pushing) return YardAction.ReleaseCart;
+            if (held != null && awaitingGrip) return YardAction.ResumeGrip;
+            if (held != null && latchedGrip) return YardAction.DropItem;
+            if (foodAimed) return YardAction.Food;
+            if (target != null) return target.IsPackage && !emptyPackage ? YardAction.OpenPackage : YardAction.Item;
+            if (fuseBox != null) return YardAction.FuseBox;
+
+            var canGripCart = held == null && !inContainer && cart != null && cart.CanGrip(player.transform.position);
+            if (canGripCart && hit.collider != null && hit.collider.GetComponentInParent<SearchCart>() == cart)
+                return YardAction.GripCart;
+            if (!inContainer && Near(exit, 1.1f))
+                return held != null ? YardAction.HandsBusy :
+                    cart != null && !cart.WithinReach(exit.position) ? YardAction.CartMissing : YardAction.Exit;
+            if (Near(inContainer ? inside : outside, rimReach)) return YardAction.Climb;
+            if (held != null) return YardAction.DropItem;
+            return canGripCart ? YardAction.GripCart : YardAction.None;
+        }
+
+        private string YardActionLabel(YardAction action, bool inContainer) => action switch
+        {
+            YardAction.GripCart => strings.Get("cart.grip"),
+            YardAction.ReleaseCart => strings.Get("cart.release"),
+            YardAction.ResumeGrip => strings.Get("search.resumeGrip"),
+            YardAction.DropItem => strings.Get("search.dropAim"),
+            YardAction.Exit => strings.Get("search.goHome"),
+            YardAction.CartMissing => strings.Get("cart.bringToExit"),
+            YardAction.HandsBusy => strings.Get("search.exitHandsBusy"),
+            YardAction.Climb => strings.Get(inContainer ? "search.climbOut" : "search.climbIn"),
+            _ => string.Empty
+        };
+
+        private bool UpdateHandPress(Keyboard keyboard, YardAction action, SearchItem target, RaycastHit hit)
+        {
+            var item = action == YardAction.Item ? target : held;
+            if (keyboard?.eKey.wasPressedThisFrame == true &&
+                action is YardAction.Item or YardAction.ResumeGrip or YardAction.DropItem)
+            {
+                pendingHandAction = action;
+                pendingHandItem = item;
+                handPressStarted = Time.unscaledTime;
+            }
+
+            if (pendingHandAction == YardAction.None)
+                return false;
+            if (pendingHandAction != action || pendingHandItem != item || Time.unscaledTime - handPressStarted >= HandTapDuration)
+            {
+                CancelHandPress();
+                return false;
+            }
+            if (keyboard?.eKey.wasReleasedThisFrame != true)
+                return false;
+
+            CancelHandPress();
+            switch (action)
+            {
+                case YardAction.Item:
+                    GrabWorldItem(target, hit, true);
+                    break;
+                case YardAction.ResumeGrip:
+                    awaitingGrip = false;
+                    latchedGrip = true;
+                    break;
+                case YardAction.DropItem:
+                    ReleaseHand(false);
+                    break;
+            }
+            return true;
+        }
+
+        private void CancelHandPress()
+        {
+            pendingHandAction = YardAction.None;
+            pendingHandItem = null;
+        }
+
+        private void GrabWorldItem(SearchItem target, RaycastHit hit, bool latch)
+        {
+            if (!TakeInHand(target)) return;
+            target.GetComponent<ApplianceDoors>()?.CloseForPickup();
+            localGrip = target.transform.InverseTransformPoint(hit.point);
+            holdDistance = Mathf.Clamp(hit.distance, target.MinimumHoldDistance, itemReach);
+            latchedGrip = latch;
         }
 
         private void UpdatePainting(Keyboard keyboard, Mouse mouse)
@@ -618,6 +716,7 @@ namespace TrashHunter
                     SprayPaintSurface.OpenCan(held.gameObject, false);
                 foamOutlet = null;
                 awaitingGrip = true;
+                latchedGrip = false;
                 mode = Mode.Search;
                 return;
             }
@@ -1239,6 +1338,7 @@ namespace TrashHunter
             held = item;
             localGrip = null;
             awaitingGrip = !held.HeldInWorld;
+            latchedGrip = false;
             holdDistance = item.MinimumHoldDistance;
             blockedUntil = 0f;
             return true;
@@ -1249,6 +1349,8 @@ namespace TrashHunter
             held = null;
             localGrip = null;
             awaitingGrip = false;
+            latchedGrip = false;
+            CancelHandPress();
             blockedUntil = 0f;
         }
 
@@ -1296,7 +1398,7 @@ namespace TrashHunter
         {
             if (held == null || awaitingGrip || mode != Mode.Search || inspecting || bagOpen || !scenes.HasControl ||
                 Cursor.lockState != CursorLockMode.Locked ||
-                (!held.HeldInWorld && Mouse.current?.leftButton.isPressed != true))
+                (!held.HeldInWorld && !latchedGrip && Mouse.current?.leftButton.isPressed != true))
                 return;
 
             var view = player.ViewCamera.transform;
