@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true)]
-    [ValidatePattern('^Check(?:FD010(?:Cart)?|ShapedWaist|ShapedBackpack|ShapedCatalog|ItemTest|ITM\d{3,}(?:[A-Z][A-Za-z]*)?|GP010(?:Yard|Workshop|Training)|GP020(?:Workshop|English)|GP030(?:Residential|Workshop)|GP040(?:Move|Workshop|PickedOver|Lead)|GP050(?:Cart|Yards|Cargo)|GP060(?:Intro|Cart|HomeEnglish)|GP070(?:Survival|Yards)|GP080Health(?:English)?|GP090Shop(?:English)?|GP100Debt(?:English)?|GP110(?:Home(?:English)?|Paint)|GP120Appliances(?:English)?|GP130Placement|GP140(?:Workbench|ItemTest)|GP150(?:Salvage|Search))$')]
+    [ValidatePattern('^Check(?:FD010(?:Cart)?|FD020(?:Save)?|ShapedWaist|ShapedBackpack|ShapedCatalog|ItemTest|ITM\d{3,}(?:[A-Z][A-Za-z]*)?|GP010(?:Yard|Workshop|Training)|GP020(?:Workshop|English)|GP030(?:Residential|Workshop)|GP040(?:Move|Workshop|PickedOver|Lead)|GP050(?:Cart|Yards|Cargo)|GP060(?:Intro|Cart|HomeEnglish)|GP070(?:Survival|Yards)|GP080Health(?:English)?|GP090Shop(?:English)?|GP100Debt(?:English)?|GP110(?:Home(?:English)?|Paint)|GP120Appliances(?:English)?|GP130Placement|GP140(?:Workbench|ItemTest)|GP150(?:Salvage|Search))$')]
     [string] $Check,
 
     [ValidateSet('route', 'resume')]

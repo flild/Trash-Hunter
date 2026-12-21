@@ -9,7 +9,8 @@ namespace TrashHunter
     public sealed class SearchSession : MonoBehaviour
     {
         private enum Mode { Search, Paint, Return, Pause, Continue, LoadError, Journal, DebtImpact, DebtEncounter }
-        private enum YardAction { None, Food, Item, OpenPackage, ResumeGrip, DropItem, FuseBox, GripCart, ReleaseCart, Exit, CartMissing, HandsBusy, Climb }
+        private enum YardAction { None, Food, Item, OpenPackage, ResumeGrip, DropItem, FuseBox, GripCart, ReleaseCart, Exit, CartMissing, HandsBusy, Climb, InspectItem }
+        private enum ItemUse { None, Consume, Television, Lamp, Door, Antenna, Squeeze, Crush, Inspect, TuneRadio, FlipEvidence, Tool }
         private const float DebtImpactDuration = 2.2f;
         private const float HandTapDuration = .4f;
 
@@ -38,8 +39,8 @@ namespace TrashHunter
         private FoamSpray foamSpray;
         private Transform foamOutlet;
         private FuelTrail fuel;
-        private string SprayControls => strings.Get(fuel?.Tool != null ? fuel.Tool + ".controls" :
-            foamOutlet != null ? "foam.controls" : "paint.searchControls");
+        private string SprayControls => strings.Get(fuel?.Tool != null ? "search." + fuel.Tool + "Controls" :
+            foamOutlet != null ? "search.foamControls" : "paint.searchControls");
         private SqueezableLoot inspectedSqueeze;
         private RetroMobileAntenna inspectedAntenna;
         private SearchItem aimedItem;
@@ -68,6 +69,9 @@ namespace TrashHunter
         private YardAction pendingHandAction;
         private SearchItem pendingHandItem;
         private float handPressStarted;
+        private string pendingUseHint;
+        private bool handUseTriggered;
+        private SqueezableLoot activeSqueeze;
         private SceneCoordinator scenes;
         private PlayerPose entryPose;
         private bool searchPrepared;
@@ -278,7 +282,7 @@ namespace TrashHunter
 
             var keyboard = Keyboard.current;
             var mouse = Mouse.current;
-            if (mode != Mode.Search || bagOpen || inspecting || Cursor.lockState != CursorLockMode.Locked ||
+            if (mode != Mode.Search || bagOpen || Cursor.lockState != CursorLockMode.Locked ||
                 keyboard == null || !keyboard.eKey.isPressed && !keyboard.eKey.wasReleasedThisFrame)
                 CancelHandPress();
             if (mode == Mode.Paint)
@@ -341,6 +345,7 @@ namespace TrashHunter
             }
             if (Cursor.lockState != CursorLockMode.Locked)
             {
+                CancelHandPress();
                 inspectedSqueeze?.Hold(false);
                 hud.Show(strings.Get("search.returnFocus"), strings.Get("search.pauseControls"), false);
                 if (mouse?.leftButton.wasPressedThisFrame == true)
@@ -403,7 +408,15 @@ namespace TrashHunter
                         inspectedAntenna.SetFolded(folded);
                     UpdateError();
                 }
-                inspectedSqueeze?.Hold(keyboard?.rKey.isPressed == true);
+                var inspectionPoint = ItemUsePoint(held, default);
+                var inspectionUse = ResolveItemUse(held, inspectionPoint);
+                if (UpdateHandPress(keyboard, YardAction.InspectItem, held, default, inspectionUse, inspectionPoint))
+                {
+                    UpdateError();
+                    return;
+                }
+                inspectedSqueeze?.Hold(keyboard?.rKey.isPressed == true || activeSqueeze == inspectedSqueeze);
+                ShowInspectionControls();
                 InspectEvidence();
                 return;
             }
@@ -415,24 +428,7 @@ namespace TrashHunter
             if ((canPaint || canFoam || canUseFuel) && keyboard?.rKey.wasPressedThisFrame == true)
             {
                 CancelHandPress();
-                held.TakeInHand(false);
-                if (canUseFuel)
-                {
-                    fuel ??= gameObject.AddComponent<FuelTrail>();
-                    fuel.Equip(held.transform.Find(FuelTrail.ModelName(fuelModel)), fuelModel);
-                }
-                else if (canFoam)
-                {
-                    foamSpray ??= gameObject.AddComponent<FoamSpray>();
-                    foamOutlet = held.transform.Find(FoamSpray.ModelName + "/Outlet");
-                }
-                else
-                {
-                    paintSurface ??= gameObject.AddComponent<SprayPaintSurface>();
-                    SprayPaintSurface.OpenCan(held.gameObject, true);
-                }
-                mode = Mode.Paint;
-                hud.Show(string.Empty, SprayControls, true);
+                BeginToolUse();
                 return;
             }
 
@@ -477,8 +473,12 @@ namespace TrashHunter
                 latchedGrip = false;
                 awaitingGrip = false;
             }
-            var yardAction = ResolveYardAction(hit, target, emptyPackage, foodAimed, fuseBox, inContainer, pushing);
-            if (UpdateHandPress(keyboard, yardAction, target, hit))
+            var useItem = held ?? target;
+            var usePoint = ItemUsePoint(useItem, hit);
+            var itemUse = ResolveItemUse(useItem, usePoint);
+            var yardAction = ResolveYardAction(hit, target, emptyPackage, foodAimed, fuseBox, inContainer, pushing,
+                itemUse.Kind != ItemUse.None);
+            if (UpdateHandPress(keyboard, yardAction, useItem, hit, itemUse, usePoint))
             {
                 UpdateError();
                 return;
@@ -569,15 +569,11 @@ namespace TrashHunter
             var television = aimedItem?.GetComponent<VintageCRTDisplay>();
             if (television != null && keyboard?.rKey.wasPressedThisFrame == true)
                 television.Toggle();
-            if (television != null)
-                action += "  ·  " + strings.Get(television.IsPlaying ? "search.stopFilm" : "search.playFilm");
-            if (aimedItem != null && doors != null)
-                action += "  ·  " + strings.Get(doors.Interact(hit.point, keyboard?.rKey.wasPressedThisFrame == true));
+            if (aimedItem != null && doors != null && keyboard?.rKey.wasPressedThisFrame == true)
+                doors.Interact(hit.point, true);
             var lamp = (held != null ? held : aimedItem)?.GetComponent<DeskLamp>();
             if (lamp != null && keyboard?.rKey.wasPressedThisFrame == true)
                 ToggleLamp(lamp);
-            if (lamp != null && held == null)
-                action += "  ·  " + strings.Get(lamp.Hint);
             if (yardAction == YardAction.FuseBox)
                 action = strings.Get(fuseBox.IsOpen ? "search.closeFuseBox" : "search.openFuseBox");
             if (action.Length == 0)
@@ -588,7 +584,7 @@ namespace TrashHunter
                 state.TryGetWorldItem(visibleSupply.Id, out var portion);
                 if (held != null)
                     action += $" · {ItemName(held)}";
-                action += $" · {strings.Get(Survival.SignsKey(portion.foodRisk))} · {strings.Get("survival.consumeKey")}";
+                action += $" · {strings.Get(Survival.SignsKey(portion.foodRisk))}";
             }
             var nearby = Time.unscaledTime < blockedUntil ? strings.Get("search.blockedPlacement") :
                 Time.unscaledTime < cartHintUntil ? strings.Get("cart.approach") : EventLabel;
@@ -604,16 +600,16 @@ namespace TrashHunter
                 controlsKey = held.IsPackage ? "package.latchedGripControls" :
                     cart != null ? "cart.latchedHandControls" : "search.latchedHandControls";
             var controls = strings.Get(controlsKey);
-            if ((canPaint || canFoam || canUseFuel) && held != null)
-                controls += "\n" + strings.Get(canUseFuel ? fuelModel + ".equip" : canFoam ? "foam.equip" : "paint.equip");
-            if (lamp != null && held != null)
-                controls += "\n" + strings.Get(lamp.Hint);
+            var visibleItem = held ?? aimedItem;
+            var visibleUse = ResolveItemUse(visibleItem, ItemUsePoint(visibleItem, hit));
+            if (visibleUse.Kind != ItemUse.None)
+                action = string.IsNullOrEmpty(action) ? UseLabel(visibleUse.Hint) : action + "  ·  " + UseLabel(visibleUse.Hint);
             hud.Show(action, controls, true, aimedItem, nearby);
             UpdateError();
         }
 
         private YardAction ResolveYardAction(RaycastHit hit, SearchItem target, bool emptyPackage, bool foodAimed,
-            WorkshopFuseBox fuseBox, bool inContainer, bool pushing)
+            WorkshopFuseBox fuseBox, bool inContainer, bool pushing, bool heldCanUse)
         {
             if (pushing) return YardAction.ReleaseCart;
             if (held != null && awaitingGrip) return YardAction.ResumeGrip;
@@ -626,7 +622,7 @@ namespace TrashHunter
             if (canGripCart && hit.collider != null && hit.collider.GetComponentInParent<SearchCart>() == cart)
                 return YardAction.GripCart;
             if (!inContainer && Near(exit, 1.1f))
-                return held != null ? YardAction.HandsBusy :
+                return held != null ? (heldCanUse ? YardAction.DropItem : YardAction.HandsBusy) :
                     cart != null && !cart.WithinReach(exit.position) ? YardAction.CartMissing : YardAction.Exit;
             if (Near(inContainer ? inside : outside, rimReach)) return YardAction.Climb;
             if (held != null) return YardAction.DropItem;
@@ -646,32 +642,48 @@ namespace TrashHunter
             _ => string.Empty
         };
 
-        private bool UpdateHandPress(Keyboard keyboard, YardAction action, SearchItem target, RaycastHit hit)
+        private bool UpdateHandPress(Keyboard keyboard, YardAction action, SearchItem item, RaycastHit hit,
+            (ItemUse Kind, string Hint) use, Vector3 usePoint)
         {
-            var item = action == YardAction.Item ? target : held;
+            var deferredClimb = action == YardAction.Climb && held != null && use.Kind != ItemUse.None;
             if (keyboard?.eKey.wasPressedThisFrame == true &&
-                action is YardAction.Item or YardAction.ResumeGrip or YardAction.DropItem)
+                (deferredClimb || action is YardAction.Item or YardAction.ResumeGrip or YardAction.DropItem or YardAction.InspectItem))
             {
+                CancelHandPress();
                 pendingHandAction = action;
                 pendingHandItem = item;
+                pendingUseHint = use.Hint;
                 handPressStarted = Time.unscaledTime;
             }
 
             if (pendingHandAction == YardAction.None)
                 return false;
-            if (pendingHandAction != action || pendingHandItem != item || Time.unscaledTime - handPressStarted >= HandTapDuration)
+            if (pendingHandAction != action || pendingHandItem != item ||
+                !handUseTriggered && use.Kind == ItemUse.Door && pendingUseHint != use.Hint)
             {
                 CancelHandPress();
                 return false;
             }
-            if (keyboard?.eKey.wasReleasedThisFrame != true)
+            if (Time.unscaledTime - handPressStarted >= HandTapDuration)
+            {
+                if (!handUseTriggered && keyboard?.eKey.isPressed == true)
+                {
+                    handUseTriggered = true;
+                    UseItem(item, use.Kind, usePoint, hit);
+                    return use.Kind != ItemUse.None;
+                }
+                if (keyboard?.eKey.wasReleasedThisFrame == true)
+                    CancelHandPress();
                 return false;
+            }
+            if (keyboard?.eKey.wasReleasedThisFrame != true)
+                return deferredClimb && keyboard?.eKey.wasPressedThisFrame == true;
 
             CancelHandPress();
             switch (action)
             {
                 case YardAction.Item:
-                    GrabWorldItem(target, hit, true);
+                    GrabWorldItem(item, hit, true);
                     break;
                 case YardAction.ResumeGrip:
                     awaitingGrip = false;
@@ -680,14 +692,146 @@ namespace TrashHunter
                 case YardAction.DropItem:
                     ReleaseHand(false);
                     break;
+                case YardAction.Climb:
+                    player.Place(IsInContainer() ? outside : inside);
+                    break;
             }
             return true;
         }
 
         private void CancelHandPress()
         {
+            activeSqueeze?.Hold(false);
+            activeSqueeze = null;
             pendingHandAction = YardAction.None;
             pendingHandItem = null;
+            pendingUseHint = null;
+            handUseTriggered = false;
+        }
+
+        // A held or inspected appliance chooses its compartment using the same local box as its world collider.
+        private Vector3 ItemUsePoint(SearchItem item, RaycastHit hit)
+        {
+            if (item == null || item != held)
+                return hit.point;
+            if (item.Shape is not BoxCollider box)
+                return item.transform.position;
+            var view = player.ViewCamera.transform;
+            var ray = new Ray(box.transform.InverseTransformPoint(view.position),
+                box.transform.InverseTransformVector(view.forward));
+            var bounds = new Bounds(box.center, box.size);
+            return box.transform.TransformPoint(bounds.IntersectRay(ray, out var distance)
+                ? ray.GetPoint(distance) : box.center);
+        }
+
+        private (ItemUse Kind, string Hint) ResolveItemUse(SearchItem item, Vector3 point)
+        {
+            if (item == null) return default;
+            if (Survival.IsSupply(item.Id)) return (ItemUse.Consume, "search.useConsume");
+            if (item.TryGetComponent<VintageCRTDisplay>(out var tv))
+                return (ItemUse.Television, tv.IsPlaying ? "search.useStopFilm" : "search.usePlayFilm");
+            if (item.TryGetComponent<DeskLamp>(out var lamp))
+                return (ItemUse.Lamp, lamp.IsOn ? "search.useLampOff" : "search.useLampOn");
+            if (item.TryGetComponent<ApplianceDoors>(out var doors))
+                return (ItemUse.Door, doors.Interact(point, false));
+            if (item.TryGetComponent<RetroMobileAntenna>(out _))
+                return (ItemUse.Antenna, "search.useAntenna");
+            if (item.TryGetComponent<SqueezableLoot>(out var squeeze))
+                return (ItemUse.Squeeze, squeeze.ControlsKey);
+            if (item.IsCarton && !item.IsCrushed && state.IsPackageEmpty(item.Id))
+                return (ItemUse.Crush, "search.useCrush");
+            if (inspecting)
+            {
+                if (radioInspection?.CanTune == true) return (ItemUse.TuneRadio, "search.useTune");
+                if (inspectedEvidence?.Back != null) return (ItemUse.FlipEvidence, "search.useFlip");
+            }
+            else if (RadioInspection.AppliesTo(item.Id) || state.Story.Evidence(item.Id)?.Back != null)
+                return (ItemUse.Inspect, "search.useInspect");
+            var entry = catalog[item.Id];
+            if (FuelTrail.Supports(entry.modelId)) return (ItemUse.Tool, "search.use." + entry.modelId);
+            if (entry.modelId == FoamSpray.ModelId) return (ItemUse.Tool, "search.useFoam");
+            if (entry.sprayColor != SprayColor.None) return (ItemUse.Tool, "search.usePaint");
+            return default;
+        }
+
+        private string UseLabel(string hint) => string.Format(strings.Get("search.holdUse"), strings.Get(hint));
+
+        private void UseItem(SearchItem item, ItemUse use, Vector3 point, RaycastHit hit)
+        {
+            switch (use)
+            {
+                case ItemUse.Consume:
+                    EatSupply(item);
+                    break;
+                case ItemUse.Television:
+                    item.GetComponent<VintageCRTDisplay>().Toggle();
+                    break;
+                case ItemUse.Lamp:
+                    ToggleLamp(item.GetComponent<DeskLamp>());
+                    break;
+                case ItemUse.Door:
+                    item.GetComponent<ApplianceDoors>().Interact(point, true);
+                    break;
+                case ItemUse.Antenna:
+                    var antenna = item.GetComponent<RetroMobileAntenna>();
+                    CaptureWorld();
+                    if (state.SetWorldAntenna(item.Id, !antenna.IsFolded))
+                        antenna.SetFolded(!antenna.IsFolded);
+                    break;
+                case ItemUse.Squeeze:
+                    activeSqueeze = item.GetComponent<SqueezableLoot>();
+                    activeSqueeze.Hold(true);
+                    break;
+                case ItemUse.Crush:
+                    CaptureWorld();
+                    if (state.CrushCarton(item.Id))
+                    {
+                        item.SetCrushed(true);
+                        feedback.Impact(item, point, hit.normal, 2f);
+                    }
+                    break;
+                case ItemUse.Inspect:
+                case ItemUse.Tool:
+                    if (held == null)
+                        GrabWorldItem(item, hit, true);
+                    if (held != item) break;
+                    if (use == ItemUse.Inspect)
+                        BeginInspection();
+                    else
+                        BeginToolUse();
+                    break;
+                case ItemUse.TuneRadio:
+                    radioInspection.Step();
+                    break;
+                case ItemUse.FlipEvidence:
+                    inspectRotation = Vector3.Dot(inspectRotation * Vector3.forward, Vector3.forward) >= 0
+                        ? Quaternion.Euler(0f, 180f, 0f) : Quaternion.identity;
+                    break;
+            }
+        }
+
+        private void BeginToolUse()
+        {
+            EndInspection();
+            var entry = catalog[held.Id];
+            held.TakeInHand(false);
+            if (FuelTrail.Supports(entry.modelId))
+            {
+                fuel ??= gameObject.AddComponent<FuelTrail>();
+                fuel.Equip(held.transform.Find(FuelTrail.ModelName(entry.modelId)), entry.modelId);
+            }
+            else if (entry.modelId == FoamSpray.ModelId)
+            {
+                foamSpray ??= gameObject.AddComponent<FoamSpray>();
+                foamOutlet = held.transform.Find(FoamSpray.ModelName + "/Outlet");
+            }
+            else
+            {
+                paintSurface ??= gameObject.AddComponent<SprayPaintSurface>();
+                SprayPaintSurface.OpenCan(held.gameObject, true);
+            }
+            mode = Mode.Paint;
+            hud.Show(string.Empty, SprayControls, true);
         }
 
         private void GrabWorldItem(SearchItem target, RaycastHit hit, bool latch)
@@ -707,7 +851,8 @@ namespace TrashHunter
                     UpdateError();
                 return;
             }
-            if (keyboard?.escapeKey.wasPressedThisFrame == true || keyboard?.rKey.wasPressedThisFrame == true)
+            if (keyboard?.escapeKey.wasPressedThisFrame == true || keyboard?.rKey.wasPressedThisFrame == true ||
+                keyboard?.eKey.wasPressedThisFrame == true)
             {
                 paintSurface?.BreakStroke();
                 if (fuel?.Tool != null)
@@ -815,12 +960,9 @@ namespace TrashHunter
             var controls = radioInspection?.CanTune == true ? "search.radioControls" :
                 inspectedEvidence?.Back != null ? "story.tagControls" : "search.inspectControls";
             var hints = strings.Get(controls);
-            if (inspectedSqueeze != null)
-                hints += "\n" + strings.Get(inspectedSqueeze.ControlsKey);
-            if (inspectedAntenna != null)
-                hints += "\n" + strings.Get("search.retroMobileAntenna");
-            if (held.TryGetComponent<DeskLamp>(out var lamp))
-                hints += "\n" + strings.Get(lamp.Hint);
+            var use = ResolveItemUse(held, ItemUsePoint(held, default));
+            if (use.Kind != ItemUse.None)
+                hints += "\n" + UseLabel(use.Hint);
             hud.Show(string.Empty, hints, false);
         }
 
@@ -866,6 +1008,7 @@ namespace TrashHunter
         {
             if (!inspecting)
                 return;
+            CancelHandPress();
             inspecting = false;
             CloseRadioInspection();
             inspectedSqueeze?.ResetCompression();
@@ -1475,6 +1618,7 @@ namespace TrashHunter
 
         private void OnDisable()
         {
+            CancelHandPress();
             CloseRadioInspection();
             SetAimHighlight(null);
         }

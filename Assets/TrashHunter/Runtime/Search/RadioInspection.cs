@@ -32,6 +32,7 @@ namespace TrashHunter
         }
 
         internal void Tune(int direction) => tuning?.Tune(direction);
+        internal void Step() => tuning?.Step();
 
         internal void Close()
         {
@@ -67,6 +68,8 @@ namespace TrashHunter
             audio.playOnAwake = false;
             audio.clip = CreateSignal();
         }
+
+        internal void Step() => Tune(setting == 6 ? -12 : 1);
 
         internal void Tune(int direction)
         {

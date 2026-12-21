@@ -31,6 +31,62 @@ public static class CheckItemTest
     public static void Restore() => CheckPileRoute.Restore();
 }
 
+public static class CheckFD020
+{
+    public static object PrepareRoute() => CheckItemTest.PrepareRoute();
+    public static Task<object> RunRoute() => CheckPileRoute.Run("route", itemTest: true, fdUse: true);
+    public static void Restore() => CheckItemTest.Restore();
+}
+
+public static class CheckFD020Save
+{
+    public static object PrepareRoute()
+    {
+        var fixture = CheckPileRoute.Prepare("SecondYard");
+        var path = Path.Combine(Environment.GetEnvironmentVariable("TRASH_HUNTER_EDITOR_SAVE_DIR"), "slot.json");
+        var envelope = JObject.Parse(File.ReadAllText(path));
+        var payload = JObject.Parse((string)envelope["payload"]);
+        // Build a valid current profile from the fixture's existing support and sack rows.
+        var retained = new HashSet<string> { "cabinet-a", "crate-a", "sack-a", "plug-a", "motor-b", "radio-a", "tin-a" };
+        var world = new JArray(payload["world"].Where(row => retained.Contains((string)row["key"])).Select(row => row.DeepClone()));
+        foreach (var row in world.Where(row => (string)row["package"] == "sack-a"))
+            row["originalPackage"] = "sack-a";
+        payload["world"] = world;
+        payload["pileGeneratorVersion"] = (int)typeof(SearchItem).Assembly.GetType("TrashHunter.SearchPile").GetField("GeneratorVersion").GetRawConstantValue();
+        payload["pileStage"] = "fd020-test";
+        payload["goodsCount"] = 6;
+        payload["hasParcel"] = false;
+        payload["survivalInitialized"] = true;
+        payload["food"] = 50;
+        payload["water"] = 50;
+        payload["supplies"] = new JArray();
+        void Add(string id, string brand, float x)
+        {
+            world.Add(new JObject
+            {
+                ["key"] = id, ["brandId"] = brand,
+                ["position"] = new JObject { ["x"] = x, ["y"] = .5f, ["z"] = -2f },
+                ["rotation"] = new JObject { ["x"] = 0f, ["y"] = 0f, ["z"] = 0f, ["w"] = 1f },
+                ["package"] = ""
+            });
+        }
+        Add("desk-lamp-a", "lampochkin", 1f);
+        Add("retro-mobile-a", "nasvyasi", 2f);
+        Add("supply-water", "", 3f);
+        Add("supply-crackers", "", 4f);
+        var json = payload.ToString(Formatting.None);
+        using var hash = System.Security.Cryptography.SHA256.Create();
+        envelope["payload"] = json;
+        envelope["checksum"] = Convert.ToBase64String(hash.ComputeHash(System.Text.Encoding.UTF8.GetBytes(json)));
+        File.WriteAllText(path, envelope.ToString(Formatting.None));
+        return fixture;
+    }
+
+    public static Task<object> RunRoute() => CheckPileRoute.Run("route", fdUseSave: true);
+    public static Task<object> RunResume() => CheckPileRoute.Run("resume", fdUseSave: true);
+    public static void Restore() => CheckPileRoute.Restore();
+}
+
 public static class CheckGP140ItemTest
 {
     public static object PrepareRoute() => CheckItemTest.PrepareRoute();
@@ -412,7 +468,7 @@ internal static class CheckPileRoute
 
     public static async Task<object> Run(string phase, bool training = false, bool physical = false, bool english = false,
         bool shoeBox = false, bool fuseBox = false, bool cameraPan = false, bool itemTest = false,
-        bool residential = false, bool legacyWorkshop = false, int eventKind = 0, bool leadOnly = false, bool survival = false, bool yardProbe = false, bool health = false, bool healthEnglish = false, bool shop = false, bool shopEnglish = false, bool debt = false, bool debtEnglish = false, bool homeRoom = false, bool homeRoomEnglish = false, bool homePaintOnly = false, bool appliances = false, bool appliancesEnglish = false, bool placement = false, bool powerLampOnly = false, bool fdInteraction = false)
+        bool residential = false, bool legacyWorkshop = false, int eventKind = 0, bool leadOnly = false, bool survival = false, bool yardProbe = false, bool health = false, bool healthEnglish = false, bool shop = false, bool shopEnglish = false, bool debt = false, bool debtEnglish = false, bool homeRoom = false, bool homeRoomEnglish = false, bool homePaintOnly = false, bool appliances = false, bool appliancesEnglish = false, bool placement = false, bool powerLampOnly = false, bool fdInteraction = false, bool fdUse = false, bool fdUseSave = false)
     {
         var folder = Environment.GetEnvironmentVariable(SaveDir);
         if (!Application.isPlaying || folder == null || !folder.StartsWith(Path.GetFullPath("Logs/ItemRoutes/GP010-"), StringComparison.OrdinalIgnoreCase))
@@ -2192,6 +2248,19 @@ internal static class CheckPileRoute
                         "GP-140 ItemTest uses no user save");
                     return Report();
                 }
+                if (fdUse)
+                {
+                    if (Cursor.lockState != CursorLockMode.Locked) await Click(1);
+                    await VerifyDeskLamp();
+                    await VerifyFridge();
+                    await VerifyGlassDoor("oven-a");
+                    await VerifyGlassDoor("washer-a");
+                    await VerifyVintageCRT();
+                    await VerifyFDUses();
+                    Check(File.ReadAllBytes(slot).SequenceEqual(File.ReadAllBytes("AgentScripts/Fixtures/gp010-ContainerSearch.json")),
+                        "ItemTest uses the isolated fixture without saving over it");
+                    return Report();
+                }
                 foreach (var item in items.Values)
                 {
                     var shape = (Collider)typeof(SearchItem).GetProperty("Shape", Members).GetValue(item);
@@ -2242,11 +2311,81 @@ internal static class CheckPileRoute
             await Tap(Key.Enter);
             await Frames(15);
             if (Cursor.lockState != CursorLockMode.Locked) await Click(1);
+            if (fdUseSave)
+            {
+                var lamp = items["desk-lamp-a"];
+                var beam = lamp.GetComponentInChildren<Light>(true);
+                var phone = items["retro-mobile-a"];
+                var antenna = phone.GetComponent<RetroMobileAntenna>();
+                var folded = antenna.GetType().GetProperty("IsFolded", Members);
+                JToken SavedItem(string id) => Read(slot)["world"].Single(row => (string)row["key"] == id);
+                if (phase == "resume")
+                {
+                    Check(beam.enabled && (bool)SavedItem(lamp.Id)["lampOn"], "Lamp power restored by cold load");
+                    Check((bool)folded.GetValue(antenna) && (bool)SavedItem(phone.Id)["antennaFolded"],
+                        "Folded antenna restored by cold load");
+                    Check(!items["supply-water"].gameObject.activeSelf && (bool)SavedItem("supply-water")["consumed"],
+                        "Consumed supply cannot reappear on cold load");
+                    Check(state.HeldItemId == null && state.Error == null, "Restored slot has no unintended held find");
+                    return Report();
+                }
+                player.Place((Transform)Field(session, "outside"));
+                await Frames();
+                var view = player.ViewCamera.transform;
+                async Task BringToAim(SearchItem item)
+                {
+                    item.Place(view.position + view.forward * 1.15f, Quaternion.identity);
+                    item.GetComponent<Rigidbody>().isKinematic = true;
+                    Physics.SyncTransforms();
+                    await Aim(item.Id);
+                }
+                await BringToAim(lamp);
+                var before = File.ReadAllText(slot);
+                using (new FileStream(Path.Combine(folder, "slot.pending"), FileMode.Create, FileAccess.Write, FileShare.None))
+                    await HoldE();
+                Check(!beam.enabled && File.ReadAllText(slot) == before, "Failed lamp write does not change model or slot");
+                await HoldE();
+                Check(beam.enabled && (bool)SavedItem(lamp.Id)["lampOn"] && state.HeldItemId == null,
+                    "World lamp E toggles power and saves once");
+                var start = player.transform.position;
+                InputSystem.QueueStateEvent(mouse, new MouseState { buttons = 1 });
+                await Frames();
+                Check(state.HeldItemId == lamp.Id && !(bool)Field(session, "latchedGrip"),
+                    "LMB grips interactive lamp at the rim");
+                lamp.GetComponent<Rigidbody>().isKinematic = false;
+                await HoldE();
+                Check(!beam.enabled && state.HeldItemId == lamp.Id && Vector3.Distance(start, player.transform.position) < .15f,
+                    "Long E uses physically gripped lamp without climbing");
+                await HoldE();
+                Check(beam.enabled && state.HeldItemId == lamp.Id, "Another hold turns lamp back on while LMB stays pressed");
+                await Tap(Key.E);
+                Check(Vector3.Distance(start, player.transform.position) > .5f && state.HeldItemId == lamp.Id,
+                    "Short E still crosses rim with interactive physical grip");
+                InputSystem.QueueStateEvent(mouse, new MouseState());
+                await Frames();
+                Check(state.HeldItemId == null && beam.enabled, "Release LMB drops the lit lamp");
+                player.Place((Transform)Field(session, "outside"));
+                await Frames();
+                lamp.Place(view.position + view.right * 2f, Quaternion.identity);
+                await BringToAim(phone);
+                await HoldE();
+                Check((bool)folded.GetValue(antenna) && (bool)SavedItem(phone.Id)["antennaFolded"],
+                    "World antenna E folds and saves once");
+                phone.Place(view.position - view.right * 2f, Quaternion.identity);
+                await BringToAim(items["supply-water"]);
+                await HoldE();
+                Check((bool)SavedItem("supply-water")["consumed"] && !items["supply-water"].gameObject.activeSelf,
+                    "World supply E consumes and saves once");
+                await Tap(Key.F5);
+                await Frames(15);
+                return Report();
+            }
             if (fdInteraction)
             {
                 if (phase == "resume")
                 {
                     Check(rows.Single(row => (string)row["key"] == "parcel-a")["opened"].Value<bool>() &&
+                        rows.Single(row => (string)row["key"] == "parcel-a")["crushed"].Value<bool>() &&
                         rows.All(row => (string)row["package"] != "parcel-a") &&
                         rows.Select(row => (string)row["key"]).Distinct().Count() == rows.Length,
                         "Cold resume restores the opened shell and unique released items");
@@ -2261,9 +2400,8 @@ internal static class CheckPileRoute
                 }
                 player.Place((Transform)Field(session, "outside"));
                 await Frames();
-                var target = items.Values.First(item => item.gameObject.activeSelf &&
-                    !(bool)typeof(SearchItem).GetProperty("IsPackage", Members).GetValue(item) &&
-                    item.Id != state.HeldItemId && item.HalfSize.magnitude < .3f);
+                // Radio is interactive after FD-020; use a passive find for the no-action long press.
+                var target = items["tin-a"];
                 var shape = target.GetComponent<Collider>();
                 var view = player.ViewCamera.transform;
                 target.Place(view.position + view.forward * 1.1f, Quaternion.identity);
@@ -2361,6 +2499,9 @@ internal static class CheckPileRoute
                 Check(VisibleText("E  Взять"), "Opened shell offers a pickup instead of a second spill");
                 await Tap(Key.E);
                 Check(state.HeldItemId == parcel.Id && (bool)Field(session, "latchedGrip"), "E takes the empty package");
+                await HoldE();
+                Check(state.HeldItemId == parcel.Id && (bool)Read(slot)["world"].Single(row => (string)row["key"] == parcel.Id)["crushed"],
+                    "Long E crushes the held empty carton without releasing it");
                 parcel.GetComponent<Rigidbody>().isKinematic = false;
                 await Tap(Key.E);
                 Check(state.HeldItemId == null && Read(slot)["world"].All(row => (string)row["package"] != parcel.Id),
@@ -2491,9 +2632,9 @@ internal static class CheckPileRoute
                 await Click(1);
                 await Frames(20);
                 await Aim("parcel-a");
-                Check(VisibleText("R  Crush"), "EN empty carton action");
-                await Tap(Key.R);
-                Check(VisibleText("E  Take") && !VisibleText("R  Crush"), "EN flattened carton action");
+                Check(VisibleText("Hold E — Crush"), "EN empty carton action");
+                await HoldE();
+                Check(VisibleText("E  Take") && !VisibleText("Hold E — Crush"), "EN flattened carton action");
                 return Report();
             }
             await Tap(Key.E);
@@ -2876,6 +3017,138 @@ internal static class CheckPileRoute
                 Check(ok, "Aim "+id+(ok?"":DescribeAimFailure(player,shape)+$" delta={mouse.delta.ReadValue()}"));
             }
 
+            async Task HoldE(float seconds = .65f)
+            {
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.E));
+                await Wait.Until(() => keyboard.eKey.isPressed);
+                var until = Time.unscaledTime + seconds;
+                await Wait.Until(() => Time.unscaledTime >= until);
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState());
+                await Frames();
+            }
+
+            async Task UseLegacyOrE()
+            {
+                if (fdUse) await HoldE();
+                else await Tap(Key.R);
+            }
+
+            async Task VerifyFDUses()
+            {
+                async Task Approach(string id)
+                {
+                    var shape = items[id].GetComponent<Collider>();
+                    var center = shape.bounds.center;
+                    var marker = new GameObject("FD-020 aim position");
+                    marker.transform.position = new Vector3(center.x, .035f, center.z - 1.35f);
+                    player.Place(marker.transform);
+                    Object.Destroy(marker);
+                    await Frames();
+                    await Aim(id);
+                }
+
+                void HintFits(string fragment)
+                {
+                    var labels = Object.FindAnyObjectByType<SearchHud>().GetComponentsInChildren<UnityEngine.UI.Text>()
+                        .Where(label => label.gameObject.activeInHierarchy && label.enabled && label.text.Contains(fragment)).ToArray();
+                    Check(labels.Length > 0 && labels.All(label => label.preferredHeight <= label.rectTransform.rect.height + 2f &&
+                        label.preferredWidth <= label.rectTransform.rect.width + 2f),
+                        "Visible hint fits: " + fragment + " " + string.Join(" | ", labels.Select(label =>
+                            $"{label.preferredWidth:F1}x{label.preferredHeight:F1} in {label.rectTransform.rect.size}")));
+                }
+
+                await Approach("radio-a");
+                HintFits("Удерживать E — Осмотреть");
+                await HoldE();
+                Check(state.HeldItemId == "radio-a" && (bool)Field(session, "inspecting"),
+                    "Long E from world takes radio and enters inspection once");
+                var radio = Field(session, "radioInspection");
+                var tuning = Field(radio, "tuning");
+                Check((int)Field(tuning, "setting") == 0, "Opening inspection does not tune on the same press");
+                HintFits("Удерживать E — Настроить радио");
+                await Tap(Key.E);
+                Check((int)Field(tuning, "setting") == 0, "Short E in inspection does not tune");
+                await HoldE(1.0f);
+                Check((int)Field(tuning, "setting") == 1, "One long press tunes exactly one step");
+                await Tap(Key.RightArrow);
+                Check((int)Field(tuning, "setting") == 2, "Arrow tuning remains available");
+                await Tap(Key.Q);
+                Check(!(bool)Field(session, "inspecting") && state.HeldItemId == "radio-a", "Q returns radio to the hand");
+                await HoldE();
+                Check((bool)Field(session, "inspecting"), "Long E from hand enters radio inspection");
+                await Tap(Key.Q);
+                await Tap(Key.E);
+                Check(state.HeldItemId == null, "Short E still releases the radio");
+
+                await Approach("radio-b");
+                await HoldE();
+                Check(state.HeldItemId == "radio-b" && (bool)Field(session, "inspecting") &&
+                    Field(Field(session, "radioInspection"), "tuning") == null, "Broken radio remains without tuning");
+                await Tap(Key.Q);
+                await Tap(Key.E);
+
+                await Approach("teddy-bear-a");
+                var bear = items["teddy-bear-a"];
+                var mesh = bear.GetComponentInChildren<SkinnedMeshRenderer>();
+                HintFits("Удерживать E — Сжать медведя");
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.E));
+                await Wait.Until(() => mesh.GetBlendShapeWeight(0) >= 99f,
+                    because: "Bear did not compress with E in the world");
+                Check(state.HeldItemId == null, "Squeezing in world does not pick the bear up");
+                await AimAt(player, player.ViewCamera.transform.position + Vector3.up * 3f);
+                await Wait.Until(() => mesh.GetBlendShapeWeight(0) == 0f, because: "Changing aim did not release compression");
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState());
+                await Frames();
+                Check(state.HeldItemId == null, "Release after changing aim does not pick up");
+                await Approach("teddy-bear-a");
+                await Tap(Key.E);
+                Check(state.HeldItemId == bear.Id, "Short E takes the bear");
+                await Tap(Key.Q);
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.E));
+                await Wait.Until(() => mesh.GetBlendShapeWeight(0) >= 99f, because: "Bear did not compress in inspection");
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState());
+                await Wait.Until(() => mesh.GetBlendShapeWeight(0) == 0f, because: "Released E did not relax bear");
+                Check((bool)Field(session, "inspecting") && state.HeldItemId == bear.Id, "Squeeze and release preserve inspection");
+                await Tap(Key.Q);
+                await Tap(Key.E);
+
+                await Approach("retro-mobile-a");
+                var antenna = items["retro-mobile-a"].GetComponent<RetroMobileAntenna>();
+                await HoldE();
+                Check((bool)antenna.GetType().GetProperty("IsFolded", Members).GetValue(antenna) && state.HeldItemId == null,
+                    "World E folds antenna without picking it up");
+                await Tap(Key.E);
+                await HoldE();
+                Check(!(bool)antenna.GetType().GetProperty("IsFolded", Members).GetValue(antenna) && state.HeldItemId == "retro-mobile-a",
+                    "Held E extends antenna without dropping phone");
+                await Tap(Key.E);
+
+                await Approach("supply-water");
+                await HoldE();
+                Check(!items["supply-water"].gameObject.activeSelf && state.HeldItemId == null,
+                    "World E consumes supply without pickup");
+                await Approach("supply-crackers");
+                await Tap(Key.E);
+                await Tap(Key.Q);
+                await HoldE();
+                Check(!items["supply-crackers"].gameObject.activeSelf && state.HeldItemId == null &&
+                    !(bool)Field(session, "inspecting"), "Inspection E consumes supply and clears inspection and hand");
+
+                await Approach("lighter-a");
+                await HoldE();
+                Check(Field(session, "mode").ToString() == "Paint" && state.HeldItemId == "lighter-a",
+                    "World long E equips tool and release leaves it equipped");
+                HintFits("E / Esc");
+                await Tap(Key.E);
+                Check(Field(session, "mode").ToString() == "Search" && state.HeldItemId == "lighter-a",
+                    "New E exits working mode and preserves find");
+                await Tap(Key.E);
+                await HoldE();
+                Check(Field(session, "mode").ToString() == "Paint", "Held long E equips tool");
+                await Tap(Key.Escape);
+                Check(Field(session, "mode").ToString() == "Search", "Esc also exits working mode");
+            }
+
             async Task VerifyDeskLamp()
             {
                 const string id = "desk-lamp-a";
@@ -2890,17 +3163,17 @@ internal static class CheckPileRoute
                 await Aim(id);
                 Check(!beam.enabled && VisibleText("Включить лампу") &&
                     items["lamp-intact"].GetComponent<DeskLamp>() == null, "Only the new desk lamp has a switch");
-                await Tap(Key.R);
+                await UseLegacyOrE();
                 Check(beam.isActiveAndEnabled && VisibleText("Выключить лампу") &&
                     Physics.Raycast(beam.transform.position, beam.transform.forward, out var hit, beam.range) &&
                     hit.collider.name == "Worktop", "Lamp illuminates the worktop");
-                if (phase == "route")
+                if (!fdUse && phase == "route")
                 {
                     ScreenCapture.CaptureScreenshot(Path.Combine(folder, "views", "desk-lamp.png"));
                     await Frames();
                 }
-                await Tap(Key.R);
-                Check(!beam.enabled && state.HeldItemId == null, "Second R turns off the lamp without picking it up");
+                await UseLegacyOrE();
+                Check(!beam.enabled && state.HeldItemId == null, "Second use turns off the lamp without picking it up");
                 player.Place((Transform)Field(session, "yardEntry"));
                 await Frames();
             }
@@ -2918,10 +3191,10 @@ internal static class CheckPileRoute
                 Object.Destroy(marker);
                 await Frames();
                 await Aim(id);
-                await Tap(Key.R);
-                Check(television.IsPlaying, "R starts the film while aiming at the test television");
-                await Tap(Key.R);
-                Check(!television.IsPlaying, "A second R stops the film while aiming at the test television");
+                await UseLegacyOrE();
+                Check(television.IsPlaying, "Use starts the film while aiming at the test television");
+                await UseLegacyOrE();
+                Check(!television.IsPlaying, "A second use stops the film while aiming at the test television");
                 player.Place((Transform)Field(session, "yardEntry"));
                 await Frames();
             }
@@ -2951,7 +3224,7 @@ internal static class CheckPileRoute
                         hit.collider == shape && VisibleText(hint);
                     Check(matches, hint + (matches ? "" : DescribeAimFailure(player, shape) +
                         $" delta={mouse.delta.ReadValue()} hit={hit.collider}"));
-                    await Tap(Key.R);
+                    await UseLegacyOrE();
                     var until = Time.time + .9f;
                     await Wait.Until(() => Time.time >= until || !appliance.GetComponent<GlassApplianceDoor>().enabled);
                     var swing = washer ? Quaternion.Euler(0, 105, 0) : Quaternion.Euler(90, 0, 0);
@@ -2967,7 +3240,7 @@ internal static class CheckPileRoute
                         $"{id} open={open}, door clears asphalt at {bounds.min.y:F3} m");
                     Check(interior.localPosition == position && interior.localRotation == rotation &&
                         state.HeldItemId == null && state.Bag.Count == 0, "Interior stays fixed, no cargo");
-                    if (open && phase == "route")
+                    if (!fdUse && open && phase == "route")
                     {
                         ScreenCapture.CaptureScreenshot(Path.Combine(folder, "views", washer ? "washer-open.png" : "oven-open.png"));
                         await Frames();
@@ -2975,7 +3248,7 @@ internal static class CheckPileRoute
                 }
                 if (washer)
                 {
-                    await Tap(Key.R);
+                    await UseLegacyOrE();
                     var stop = Time.time + .9f;
                     await Wait.Until(() => !appliance.GetComponent<WasherDoor>().enabled || Time.time >= stop);
                     await AimAt(player, view.position + Vector3.left);
@@ -3007,7 +3280,7 @@ internal static class CheckPileRoute
                 await Frames();
                 await Toggle(top, "Открыть морозилку", true, false);
                 await Toggle(bottom, "Открыть нижнюю дверцу", true, true);
-                if (phase == "route")
+                if (!fdUse && phase == "route")
                 {
                     await AimAt(player, shape.bounds.center + Vector3.right * .15f);
                     ScreenCapture.CaptureScreenshot(Path.Combine(folder, "views", "fridge-open.png"));
@@ -3015,7 +3288,20 @@ internal static class CheckPileRoute
                 }
                 await Toggle(top, "Закрыть морозилку", false, true);
                 await Toggle(bottom, "Закрыть нижнюю дверцу", false, false);
-                if (phase == "route")
+                if (fdUse)
+                {
+                    await AimAt(player, fridge.transform.position + fridge.transform.up * .58f + fridge.transform.forward * .33f);
+                    InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.E));
+                    await Frames(1);
+                    await AimAt(player, fridge.transform.position - fridge.transform.up * .15f + fridge.transform.forward * .33f);
+                    var stop = Time.unscaledTime + .55f;
+                    await Wait.Until(() => Time.unscaledTime >= stop);
+                    InputSystem.QueueStateEvent(keyboard, new KeyboardState());
+                    await Frames();
+                    Check(top.localRotation == closedTop && bottom.localRotation == closedBottom && state.HeldItemId == null,
+                        "Changing fridge compartment during E cancels the gesture");
+                }
+                if (!fdUse && phase == "route")
                 {
                     await AimAt(player, shape.bounds.center);
                     ScreenCapture.CaptureScreenshot(Path.Combine(folder, "views", "fridge-closed.png"));
@@ -3034,7 +3320,7 @@ internal static class CheckPileRoute
                     var matches = first && hit.collider == shape && VisibleText(hint);
                     Check(matches, hint + (matches ? "" : DescribeAimFailure(player, shape) +
                             $" delta={mouse.delta.ReadValue()} hit={hit.collider}"));
-                    await Tap(Key.R);
+                    await UseLegacyOrE();
                     var until = Time.time + .65f;
                     await Wait.Until(() => Time.time >= until || !fridge.GetComponent<FridgeDoors>().enabled);
                     var a = Quaternion.Angle(closedTop, top.localRotation);

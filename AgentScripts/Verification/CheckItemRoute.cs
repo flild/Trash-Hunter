@@ -2243,7 +2243,7 @@ internal static class CheckItemRoute
                 await CheckSpring(view);
             if (item == TeddyBear)
             {
-                await CheckSqueeze(view, "Удерживать R — сжать медведя", .82f);
+                await CheckSqueeze(view, "Удерживать E — Сжать медведя", .82f);
                 InputSystem.QueueDeltaStateEvent(mouse.delta, new Vector2(327, -18));
                 await Frames(8);
                 Check(Quaternion.Angle(orientation, view.transform.rotation) > 160f,
@@ -3416,7 +3416,7 @@ internal static class CheckItemRoute
         {
             if (item != SpringToyCrushed)
             {
-                await CheckSqueeze(view, "Удерживать R — сжать витки", .75f);
+                await CheckSqueeze(view, "Удерживать E — Сжать витки", .75f);
                 return;
             }
 

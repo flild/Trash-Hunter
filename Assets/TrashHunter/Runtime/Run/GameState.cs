@@ -361,18 +361,25 @@ namespace TrashHunter
 
         internal bool SetHeldAntenna(bool folded)
         {
-            if (HeldItemId != RetroMobileAntenna.ItemId)
+            return SetWorldAntenna(HeldItemId, folded);
+        }
+
+        internal bool SetWorldAntenna(string id, bool folded)
+        {
+            var index = FindWorldItem(id);
+            if (!HasBag || id != RetroMobileAntenna.ItemId || index < 0 || current.world[index].packed ||
+                !string.IsNullOrEmpty(current.world[index].package) || HeldItemId != null && HeldItemId != id)
                 return false;
 
             var next = current.Copy();
-            next.world[FindWorldItem(HeldItemId)].antennaFolded = folded;
+            next.world[index].antennaFolded = folded;
             return Publish(next);
         }
 
         internal bool CrushCarton(string id)
         {
             var index = FindWorldItem(id);
-            if (id != "parcel-a" || !HasBag || HeldItemId != null || index < 0 ||
+            if (id != "parcel-a" || !HasBag || HeldItemId != null && HeldItemId != id || index < 0 ||
                 current.world[index].crushed || !IsPackageEmpty(id))
                 return false;
 

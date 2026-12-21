@@ -441,14 +441,14 @@ public static class CheckGP050Cart
                     var controls = (UnityEngine.UI.Text)Field(hud, "controls");
                     var signs = prompt.text.Contains("Следы порчи упаковки") ? "Следы порчи упаковки" : "Упаковка цела";
                     Canvas.ForceUpdateCanvases();
-                    Check(prompt.text.Contains("E  Взять") && prompt.text.Contains(signs) && prompt.text.Contains("U  Употребить") &&
+                    Check(prompt.text.Contains("E  Взять") && prompt.text.Contains(signs) && prompt.text.Contains("Удерживать E — Употребить") &&
                         prompt.preferredWidth <= prompt.rectTransform.rect.width + 1f &&
                         prompt.preferredHeight <= prompt.rectTransform.rect.height + 1f,
                         $"Aimed food prompt fits and shows the external signs: {prompt.text}");
                     await Tap(Key.E);
                     Check(state.HeldItemId == find.Id && !(bool)Property(vehicle, "Pushing"), "E takes the find instead of nearby cart");
                     Canvas.ForceUpdateCanvases();
-                    Check(prompt.text.Contains("E  Отпустить") && prompt.text.Contains(signs) && prompt.text.Contains("U  Употребить") &&
+                    Check(prompt.text.Contains("E  Отпустить") && prompt.text.Contains(signs) && prompt.text.Contains("Удерживать E — Употребить") &&
                         prompt.preferredWidth <= prompt.rectTransform.rect.width + 1f &&
                         prompt.preferredHeight <= prompt.rectTransform.rect.height + 1f &&
                         controls.preferredHeight <= controls.rectTransform.rect.height + 1f,
