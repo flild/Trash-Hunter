@@ -10,11 +10,13 @@ namespace TrashHunter
     internal enum HomeFixtureKind
     {
         None = 0, Light = 1, Power = 2, Door = 3, Drawer = 4, Supplies = 5, Bench = 6, Exit = 7, Bed = 8,
-        Stock = 9, Journal = 10, Debt = 11, Expansion = 12
+        Stock = 9, Journal = 10, Debt = 11, Expansion = 12, Shop = 13, WorkbenchOffer = 14
     }
 
     public sealed class HomeFixture : MonoBehaviour
     {
+        private const float MotionDuration = .4f;
+
         [SerializeField] private HomeFixtureKind kind;
         [SerializeField] private Transform movingPart;
         [SerializeField] private Vector3 travel;
@@ -25,6 +27,8 @@ namespace TrashHunter
         private Vector3 closedPosition;
         private Quaternion closedRotation;
         private bool initialized;
+        private float openness;
+        private float targetOpenness;
 
         internal HomeFixtureKind Kind => kind;
         internal Transform MovingPart => movingPart;
@@ -50,6 +54,8 @@ namespace TrashHunter
             HomeFixtureKind.Journal => "home.useJournal",
             HomeFixtureKind.Debt => "home.useDebt",
             HomeFixtureKind.Expansion => "home.useExpansion",
+            HomeFixtureKind.Shop => "home.useShop",
+            HomeFixtureKind.WorkbenchOffer => "home.readWorkbenchOffer",
             _ => string.Empty
         };
 
@@ -58,20 +64,35 @@ namespace TrashHunter
             var changed = state.HasFlag(Flag);
             if (movingPart != null)
             {
+                targetOpenness = changed ? 1f : 0f;
                 if (!initialized)
                 {
                     closedPosition = movingPart.localPosition;
                     closedRotation = movingPart.localRotation;
                     initialized = true;
+                    openness = targetOpenness;
+                    ApplyMovingPose();
                 }
-                movingPart.localPosition = closedPosition + (changed ? travel : Vector3.zero);
-                movingPart.localRotation = closedRotation * Quaternion.Euler(0, changed ? swing : 0, 0);
             }
             if (kind == HomeFixtureKind.Light && lights != null)
                 foreach (var light in lights)
                     light.enabled = !changed;
             if (powerIndicator != null)
                 powerIndicator.enabled = !changed;
+        }
+
+        private void LateUpdate()
+        {
+            if (openness == targetOpenness) return;
+            openness = Mathf.MoveTowards(openness, targetOpenness, Time.deltaTime / MotionDuration);
+            ApplyMovingPose();
+        }
+
+        private void ApplyMovingPose()
+        {
+            var eased = Mathf.SmoothStep(0f, 1f, openness);
+            movingPart.SetLocalPositionAndRotation(closedPosition + travel * eased,
+                closedRotation * Quaternion.Euler(0, swing * eased, 0));
         }
 
         internal static bool IsMoving(HomeFixtureKind kind) => kind is HomeFixtureKind.Door or HomeFixtureKind.Drawer;

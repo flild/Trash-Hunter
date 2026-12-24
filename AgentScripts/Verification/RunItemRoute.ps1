@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true)]
-    [ValidatePattern('^Check(?:FD010(?:Cart)?|FD020(?:Save)?|FD030(?:Backpack|Cart)|FD040(?:Workbench)?|FD050(?:Waist|Backpack|Cart)|FD060(?:Workbench(?:English)?|Salvage)|FD070Economy|FD080(?:Evening|Morning)|FD090Travel|FD100Notice(?:English)?|FD120(?:Home(?:English)?|Start)|ShapedWaist|ShapedBackpack|ShapedCatalog|ItemTest|ITM\d{3,}(?:[A-Z][A-Za-z]*)?|GP010(?:Yard|Workshop|Training)|GP020(?:Workshop|English)|GP030(?:Residential|Workshop)|GP040(?:Move|Workshop|PickedOver|Lead)|GP050(?:Cart|Yards|Cargo)|GP060(?:Intro|Cart|HomeEnglish)|GP070(?:Survival|Yards)|GP080Health(?:English)?|GP090Shop(?:English)?|GP100Debt(?:English)?|GP110(?:Home(?:English)?|Paint)|GP120Appliances(?:English)?|GP130Placement|GP140(?:Workbench|ItemTest)|GP150(?:Salvage|Search))$')]
+    [ValidatePattern('^Check(?:FD010(?:Cart)?|FD020(?:Save)?|FD030(?:Backpack|Cart)|FD040(?:Workbench)?|FD050(?:Waist|Backpack|Cart)|FD060(?:Workbench(?:English)?|Salvage)|FD070Economy|FD080(?:Evening|Morning)|FD090Travel|FD100Notice(?:English)?|FD120(?:Home(?:English)?|Start)|FD130Kiosk|FD140Workbench(?:English)?|ShapedWaist|ShapedBackpack|ShapedCatalog|ItemTest|ITM\d{3,}(?:[A-Z][A-Za-z]*)?|GP010(?:Yard|Workshop|Training)|GP020(?:Workshop|English)|GP030(?:Residential|Workshop)|GP040(?:Move|Workshop|PickedOver|Lead)|GP050(?:Cart|Yards|Cargo)|GP060(?:Intro|Cart|HomeEnglish)|GP070(?:Survival|Yards)|GP080Health(?:English)?|GP090Shop(?:English)?|GP100Debt(?:English)?|GP110(?:Home(?:English)?|Paint)|GP120Appliances(?:English)?|GP130Placement|GP140(?:Workbench|ItemTest)|GP150(?:Salvage|Search))$')]
     [string] $Check,
 
     [ValidateSet('route', 'resume')]
@@ -114,7 +114,7 @@ try {
             $prepare = Invoke-Entry -Entry 'PrepareRoute'
             $prepareResult = $prepare | ConvertFrom-Json
             if ($prepareResult.diagnostics.Count -gt 0) { throw "PrepareRoute diagnostics: $($prepareResult.diagnostics | ConvertTo-Json -Compress)" }
-            if ($null -eq $prepareResult.result.folder -or ($Check -notin @('CheckGP010Training', 'CheckGP060Intro', 'CheckFD080Evening', 'CheckFD080Morning', 'CheckFD090Travel', 'CheckFD100Notice', 'CheckFD100NoticeEnglish', 'CheckFD120Start', 'CheckGP070Survival', 'CheckGP080Health', 'CheckGP090Shop', 'CheckGP100Debt', 'CheckGP100DebtEnglish') -and
+            if ($null -eq $prepareResult.result.folder -or ($Check -notin @('CheckGP010Training', 'CheckGP060Intro', 'CheckFD080Evening', 'CheckFD080Morning', 'CheckFD090Travel', 'CheckFD100Notice', 'CheckFD100NoticeEnglish', 'CheckFD120Start', 'CheckFD140Workbench', 'CheckFD140WorkbenchEnglish', 'CheckGP070Survival', 'CheckGP080Health', 'CheckGP090Shop', 'CheckGP100Debt', 'CheckGP100DebtEnglish') -and
                 -not (Test-Path -LiteralPath (Join-Path $prepareResult.result.folder 'slot.json')))) {
                 throw "PrepareRoute did not create its isolated slot: $prepare"
             }
@@ -161,6 +161,9 @@ try {
             }
             if ($Check -eq 'CheckGP090Shop' -and $phase -eq 'resume') {
                 Invoke-Pipeline @('capture','game_view','--','--source','camera','--output-path',"$outputDirectory/shop.png") | Out-Null
+            }
+            if ($Check -eq 'CheckFD130Kiosk' -and $phase -eq 'route') {
+                Invoke-Pipeline @('capture','game_view','--','--source','camera','--output-path',"$outputDirectory/kiosk.png") | Out-Null
             }
             if ($Check -eq 'CheckItemTest' -and $phase -eq 'route') {
                 Invoke-Pipeline @('capture','game_view','--','--source','camera','--output-path',"$outputDirectory/item-test.png") | Out-Null

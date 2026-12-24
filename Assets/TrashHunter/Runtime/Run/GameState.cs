@@ -13,6 +13,7 @@ namespace TrashHunter
     {
         private const string CabinetId = "cabinet-a";
         internal const int ResidentialAccessPrice = 5000;
+        internal const int WorkbenchPrice = 300;
         private static readonly string[] LegacyLayout = { "crate-a", "lamp-a", "radio-a", "strip-a", "dial-a" };
         private readonly LootCatalog catalog;
         private PileRules pileRules;
@@ -43,6 +44,7 @@ namespace TrashHunter
         internal static Carrier ResolveCarrier(RunSnapshot data) => data.carrier == Carrier.Legacy
             ? (data.hasBackpack ? Carrier.Backpack : Carrier.WaistBag) : data.carrier;
         internal bool HasAutoWasher => current?.hasAutoWasher == true;
+        internal bool HasWorkbench => current?.hasWorkbench == true;
         internal IReadOnlyList<HomeItem> WasherLoad => current.washerLoad;
         internal bool WasherReady => WasherLoad.Count > 0 && current.washerReadyUtcTicks <= DateTime.UtcNow.Ticks;
         public string HeldItemId => string.IsNullOrEmpty(current.held) ? null : current.held;
@@ -789,6 +791,19 @@ namespace TrashHunter
 
         private bool CanStore(string id) => id is CabinetId or "crate-a" || Survival.IsSupply(id) || catalog[id].Definition.Price > 0;
 
+        internal bool BuyWorkbench(PlayerPose pose)
+        {
+            if (!AtHome || Defeated || HasWorkbench || Balance < WorkbenchPrice)
+                return false;
+
+            var next = current.Copy();
+            next.cash -= WorkbenchPrice;
+            next.hasWorkbench = true;
+            next.player = pose;
+            next.hasHomePlayerPose = true;
+            return Publish(next);
+        }
+
         internal bool CompleteAutoWasherPurchase(int price)
         {
             if (Location != RunLocation.Trader || HasAutoWasher || price <= 0 || Balance < price)
@@ -1166,6 +1181,7 @@ namespace TrashHunter
                 return data.hasIntroduction && data.location == RunLocation.Home && !data.hasBag && !data.hasBackpack && !data.hasCart &&
                     !data.hasSold && data.cash == 0 && data.homeExpansion == 0 && data.home.Length == 0 && data.world.Length == 0 &&
                     !data.introFoodFound && !data.introRadioInspected && !data.hasResidentialAccess && !data.hasAutoWasher &&
+                    !data.hasWorkbench &&
                     data.story == 0 && data.quests.Length == 0 && data.learnedSkills.Length == 0 && !data.eventLeadChecked &&
                     !hasHand && data.heldQuarterTurns == 0 && !data.heldInWorld && data.pileGeneratorVersion == 0;
             if (data.location != RunLocation.Search)

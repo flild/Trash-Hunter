@@ -6,14 +6,15 @@
 
 ## Порядок чтения
 
-24.12.2026 · Эстафета **«Первые дни»**, FD-120 завершён, следующий FD-130.
+24.12.2026 · Эстафета **«Первые дни»**, FD-140 завершён, следующий FD-150.
 [Начало сессии](NEXT_SESSION.md) · [План](relay/first-days/PLAN.md) ·
 [Контекст](relay/first-days/CONTEXT.md) · [Передача](relay/first-days/HANDOFF.md) ·
 [Учёт](relay/first-days/FILES.md) · [Отчёт](sessions/2026-12-21-first-days.md).
 [Отчёт FD-010](sessions/2026-12-21-fd010.md) · [Отчёт FD-020](sessions/2026-12-21-fd020.md) · [Отчёт FD-030](sessions/2026-12-21-fd030.md) · [Отчёт FD-040](sessions/2026-12-21-fd040.md) · [Отчёт FD-050](sessions/2026-12-21-fd050.md) · [Отчёт FD-060](sessions/2026-12-23-fd060.md) ·
 [Отчёт FD-070](sessions/2026-12-24-fd070.md) · [Отчёт FD-080](sessions/2026-12-24-fd080.md) ·
 [Отчёт FD-090](sessions/2026-12-24-fd090.md) · [Отчёт FD-100](sessions/2026-12-24-fd100.md) · [Отчёт FD-110](sessions/2026-12-24-fd110.md).
-[Отчёт FD-120](sessions/2026-12-24-fd120.md).
+[Отчёт FD-120](sessions/2026-12-24-fd120.md) · [Отчёт FD-130](sessions/2026-12-24-fd130.md) ·
+[Отчёт FD-140](sessions/2026-12-24-fd140.md).
 [Решения владельца](DECISIONS.md#первые-дни) ·
 [Направления следующих эстафет](design/FUTURE_RELAYS.md#после-первых-дней).
 

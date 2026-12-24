@@ -22,6 +22,7 @@ namespace TrashHunter
         [SerializeField] private GameObject[] sections = Array.Empty<GameObject>();
         [SerializeField] private GameObject[] barriers = Array.Empty<GameObject>();
         [SerializeField] private Light[] sectionLights = Array.Empty<Light>();
+        [SerializeField] private BoxCollider workbenchFootprint;
         private readonly Dictionary<HomeItem, HomeAppliance> views = new();
         private HomeAppliance preview;
         private GameObject repairedLamp;
@@ -137,7 +138,8 @@ namespace TrashHunter
                 const float clearance = .002f;
                 var inset = Vector3.Max(half - Vector3.one * clearance, Vector3.one * .001f);
                 canPlace = Array.TrueForAll(Physics.OverlapBox(center, inset, rotation,
-                    Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore), collider => collider == hit.collider);
+                    Physics.DefaultRaycastLayers, QueryTriggerInteraction.Collide),
+                    collider => collider == hit.collider || (collider.isTrigger && collider != workbenchFootprint));
             }
             ghostMaterial.SetColor("_BaseColor", canPlace ? new Color(.3f, .85f, .5f, .45f) : new Color(.95f, .22f, .2f, .5f));
             return canPlace;

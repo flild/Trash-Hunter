@@ -10,9 +10,12 @@ namespace TrashHunter
         private const int VisibleRows = 5;
         private const string QuestId = QuestCatalog.TraderTurntable;
         private const string TurntableOffer = "trader-turntable-offer";
-        private enum Mode { HomeStock, Trader, Sale, SaleTable, Pause, Continue, Journal, Bench, BenchInspect, BenchDiagnosis, BenchParts, Repair, Backpack, Evidence, Dialogue, Washer, Paint, ResidentialAccess, Cart, Departure, Supplies, Shop, DebtNotice, Debt, DebtPayment, Defeat, NewGame, HomeWalk, HomePlace, HomeExpansion, BenchExtract, Toolbox, Routes, Workstation }
+        private enum Mode { HomeStock, Trader, Sale, SaleTable, Pause, Continue, Journal, Bench, BenchInspect, BenchDiagnosis, BenchParts, Repair, Backpack, Evidence, Dialogue, Washer, Paint, ResidentialAccess, Cart, Departure, Supplies, Shop, DebtNotice, Debt, DebtPayment, Defeat, NewGame, HomeWalk, HomePlace, HomeExpansion, BenchExtract, Toolbox, Routes, Workstation, WorkbenchOffer }
 
         [SerializeField] private Workbench workbench;
+        [SerializeField] private GameObject[] workbenchFurniture = System.Array.Empty<GameObject>();
+        [SerializeField] private BoxCollider workbenchFootprint;
+        [SerializeField] private TextMesh workbenchNotice;
         [SerializeField] private CounterDisplay counter;
         [SerializeField] private GameObject[] paintCans;
         [SerializeField] private GameObject extinguisher;
@@ -95,6 +98,9 @@ namespace TrashHunter
             playerCameraOffset = viewCamera.transform.localPosition;
             freeWalkPose = sceneLocation == RunLocation.Home && state.HasHomePlayerPose ? state.Player : spawn;
             walkSpawn = spawn;
+            strings = new UiStrings();
+            if (workbenchNotice != null)
+                workbenchNotice.text = $"{strings.Get("home.workbenchTitle")}\n{GameState.WorkbenchPrice} ₽";
             if (sceneLocation == RunLocation.Home)
             {
                 var fixtures = new List<HomeFixture>();
@@ -114,7 +120,6 @@ namespace TrashHunter
                 homeAppliances = appliances.ToArray();
                 ApplyHomeAppliances();
             }
-            strings = new UiStrings();
             player.Restore(spawn);
             counter?.Frame(viewCamera);
             hud.Show(string.Empty, string.Empty, false);
@@ -228,6 +233,11 @@ namespace TrashHunter
                 case Mode.Workstation:
                     if (cancel) ShowStock();
                     else UpdateWorkstation(keyboard, confirm);
+                    break;
+                case Mode.WorkbenchOffer:
+                    if (cancel) ShowStock();
+                    else if (confirm && state.Balance >= GameState.WorkbenchPrice)
+                        BuyWorkbench();
                     break;
                 case Mode.HomePlace:
                     UpdateHomePlacement(keyboard);
@@ -399,15 +409,10 @@ namespace TrashHunter
                     break;
                 case Mode.Supplies:
                     if (cancel) ShowStock();
-                    else if (keyboard.pKey.wasPressedThisFrame)
-                    {
-                        shopSelection = 0;
-                        ShowShop();
-                    }
                     else UpdateSupplies(keyboard, confirm);
                     break;
                 case Mode.Shop:
-                    if (cancel) ShowSupplies();
+                    if (cancel) ShowStock();
                     else UpdateShop(keyboard, confirm);
                     break;
                 case Mode.Cart:
@@ -744,6 +749,8 @@ namespace TrashHunter
                 HomeFixtureKind.Bed => state.DebtNoticePending ? "home.readLetterFirst" :
                     state.CanSleep ? "home.sleep" : "home.sleepAfterExpedition",
                 HomeFixtureKind.Expansion when state.HomeExpansionPrice <= 0 => string.Empty,
+                HomeFixtureKind.Bench when !state.HasWorkbench => string.Empty,
+                HomeFixtureKind.WorkbenchOffer when state.HasWorkbench => string.Empty,
                 _ => fixture?.Prompt(state.Snapshot.homeRoom) ?? string.Empty
             };
             hud.Show(key.Length == 0 ? string.Empty : strings.Get(key), strings.Get("home.walkControls"), true,
@@ -773,9 +780,16 @@ namespace TrashHunter
                     supplySelection = 0;
                     ShowSupplies();
                     break;
+                case HomeFixtureKind.Shop:
+                    shopSelection = 0;
+                    ShowShop();
+                    break;
                 case HomeFixtureKind.Bench:
                     menuSelection = 0;
                     ShowWorkstation();
+                    break;
+                case HomeFixtureKind.WorkbenchOffer:
+                    ShowWorkbenchOffer();
                     break;
                 case HomeFixtureKind.Exit:
                     menuSelection = 0;
@@ -800,6 +814,12 @@ namespace TrashHunter
         private void ApplyHomeFixtures()
         {
             if (!state.HasRun) return;
+            foreach (var furniture in workbenchFurniture)
+                furniture.SetActive(state.HasWorkbench);
+            if (workbenchFootprint != null)
+                workbenchFootprint.isTrigger = !state.HasWorkbench;
+            if (workbenchNotice != null)
+                workbenchNotice.gameObject.SetActive(!state.HasWorkbench);
             foreach (var fixture in homeFixtures)
             {
                 fixture.Apply(state.Snapshot.homeRoom);
@@ -923,7 +943,7 @@ namespace TrashHunter
                 counter.IsPointedAt(viewCamera, mouse.position.ReadValue());
         }
 
-        private bool CanUseBench => workbench != null && state.Home.Count > 0;
+        private bool CanUseBench => state.HasWorkbench && workbench != null && state.Home.Count > 0;
 
 
 
@@ -1769,9 +1789,8 @@ namespace TrashHunter
             var summary = $"{NeedsLabel()} · {string.Format(strings.Get("survival.stockCount"), state.SupplyCount, Survival.StockLimit)}";
             foreach (var item in state.Home)
                 if (item.HasLiquid) rows.AppendLine("    " + strings.ItemName(item.key, catalog[item.key].name) + " · " + strings.Get(HomeAppliance.StateLabel(item.use)));
-            var actions = (state.Supplies.Count == 0 ? strings.Get("survival.closeSupplies") :
-                strings.Get(state.Supplies[supplySelection].id == Survival.Tea ? "appliance.teaActions" : "survival.supplyActions"))
-                + "     " + strings.Get("shop.open");
+            var actions = state.Supplies.Count == 0 ? strings.Get("survival.closeSupplies") :
+                strings.Get(state.Supplies[supplySelection].id == Survival.Tea ? "appliance.teaActions" : "survival.supplyActions");
             view.Show(strings.Get("survival.supplies"), summary,
                 rows.Length == 0 ? strings.Get("survival.empty") : rows.ToString().TrimEnd(), actions,
                 message ?? state.Error, message != null || state.Error != null, homeStock: false);
@@ -1926,6 +1945,34 @@ namespace TrashHunter
             actions.Add(strings.Get("trade.cancel"));
             view.Show(strings.Get("home.stockTitle"), BalanceLabel(), StockRows(), string.Join("     ", actions),
                 state.Error, state.Error != null, homeStock: true);
+        }
+
+        private void BuyWorkbench()
+        {
+            var pose = freeWalkPose;
+            var body = player.GetComponent<CharacterController>();
+            if (workbenchFootprint != null && workbenchFootprint.bounds.Intersects(body.bounds))
+            {
+                // The bench faces the aisle on its negative Z side.
+                pose.position.z += workbenchFootprint.bounds.min.z - body.bounds.max.z - body.skinWidth;
+            }
+            if (state.BuyWorkbench(pose))
+            {
+                freeWalkPose = pose;
+                ShowStock();
+                hud.ShowFeedback(strings.Get("home.workbenchBought"), false);
+            }
+            else ShowWorkbenchOffer();
+        }
+
+        private void ShowWorkbenchOffer()
+        {
+            mode = Mode.WorkbenchOffer;
+            var enough = state.Balance >= GameState.WorkbenchPrice;
+            var message = enough ? state.Error : strings.Get("trade.insufficient");
+            view.Show(strings.Get("home.workbenchTitle"), $"{GameState.WorkbenchPrice} ₽  ·  {BalanceLabel()}",
+                strings.Get("home.workbenchDetail"), strings.Get(enough ? "home.buyWorkbench" : "trade.cancel"),
+                message, message != null, homeStock: true);
         }
 
         private void ShowWorkstation()

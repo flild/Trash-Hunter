@@ -32,6 +32,7 @@ namespace TrashHunter
         public Carrier carrier;
         public CartPose cart;
         public bool hasAutoWasher;
+        public bool hasWorkbench;
         public WorldItem[] world;
         public string held;
         public int heldQuarterTurns;

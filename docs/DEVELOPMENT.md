@@ -299,6 +299,44 @@ Editor. Новый вход находится рядом с дверью. Ст�
 нового входа в Play Mode. Логи и кадр проверки письма сохраняются в
 `Logs/ItemRoutes/`. [Правила дома](design/ART_DIRECTION.md#дом-от-первого-лица-fd-120).
 
+## Проверка киоска и мебели FD-130
+
+`AuthorFD130Kiosk.Apply` через Pipeline настраивает проход рядом с открытой
+входной дверью, площадку и прилавок в `Home.unity`. Запускать в Edit Mode
+с закрытой сценой Home и скомпилированным `HomeFixtureKind.Shop`.
+
+```powershell
+$pipeline = @('--caller','plugin','--skill','unity-pipeline','--project-path','F:/UnityProjects/Trash-Hunter','--format','json')
+unity command script run @pipeline -- --file AgentScripts/Authoring/AuthorFD130Kiosk.cs --entry AuthorFD130Kiosk.Apply
+& .\AgentScripts\Verification\RunItemRoute.ps1 -Check CheckFD130Kiosk -RunTimeoutSeconds 160
+```
+
+`route` ведёт героя по площадке и обратно виртуальной клавиатурой, проверяет
+покупку, два отказа интерфейса и отказ записи, готовит чай и проверяет рисунки
+при повторном E и конечных положениях мебели. `resume` заново загружает слот
+и сверяет деньги, воду, лампу, открытое положение обеих деталей и рисунки.
+Результаты и `kiosk.png` остаются в `Logs/ItemRoutes/`.
+
+## Проверка покупки верстака FD-140
+
+`AuthorFD140Workbench.Apply` связывает сцену Home с моделью, коллизией,
+светом и объявлением. Скрипт запускается в Edit Mode с закрытой сценой
+Home. Для проверки записанной сцены повторный авторинг не требуется.
+
+```powershell
+& .\AgentScripts\Verification\RunItemRoute.ps1 -Check CheckFD140Workbench -RunTimeoutSeconds 125
+& .\AgentScripts\Verification\RunItemRoute.ps1 -Check CheckFD140WorkbenchEnglish -Phases route -RunTimeoutSeconds 125
+& .\AgentScripts\Verification\RunItemRoute.ps1 -Check CheckFD120Home -RunTimeoutSeconds 125
+```
+
+Русский маршрут создаёт новый слот, проверяет отказ при нулевом балансе,
+первую поездку, осмотр радио в руках, продажу и покупку воды. После этих
+действий тест задаёт ровно 300 ₽ и набор предметов для проверки оплаты и
+рабочих режимов. `resume` проверяет покупку в заново загруженном слоте.
+Английский маршрут проверяет размеры надписи на бумаге и диалог объявления.
+FD-120 проверяет обе секции и сохранение размещённой вещи.
+Отчёты и кадры остаются в `Logs/ItemRoutes/`.
+
 ## Проверка убежища FD-110
 
 Исторический маршрут. С FD-120 для актуального управления Home и

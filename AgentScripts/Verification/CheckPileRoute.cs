@@ -228,7 +228,7 @@ public static class CheckGP100DebtEnglish
 public static class CheckGP120Appliances
 {
     public static object PrepareRoute() => Prepare(false);
-    internal static object Prepare(bool english)
+    internal static object Prepare(bool english, bool kiosk = false)
     {
         var fixture = CheckPileRoute.Prepare("GP070Departure", english ? "en" : "ru");
         var path = Path.Combine(Environment.GetEnvironmentVariable("TRASH_HUNTER_EDITOR_SAVE_DIR"), "slot.json");
@@ -246,6 +246,13 @@ public static class CheckGP120Appliances
         payload["supplies"] = new JArray();
         payload["water"] = 0;
         payload["cash"] = 500;
+        if (kiosk)
+        {
+            var items = (JArray)payload["home"];
+            foreach (var index in new[] { 1, 2, 3 }) items[index]["installed"] = true;
+            items.Add(Item("spray-paint-blue", 3, ""));
+            payload["cash"] = 100;
+        }
         if (english)
         {
             var items = (JArray)payload["home"];
@@ -330,6 +337,7 @@ public static class CheckFD120Home
         run["hasBackpack"] = true;
         run["carrier"] = 1;
         run["hasAutoWasher"] = true;
+        run["hasWorkbench"] = true;
         run["hasResidentialAccess"] = false;
         run["supplies"] = new JArray();
         run["home"].Last.AddAfterSelf(new JObject { ["key"] = "spray-paint-blue", ["expedition"] = 4 });
@@ -352,10 +360,33 @@ public static class CheckFD120HomeEnglish
     public static void Restore() => CheckPileRoute.Restore();
 }
 
+public static class CheckFD130Kiosk
+{
+    public static object PrepareRoute() => CheckGP120Appliances.Prepare(false, kiosk: true);
+    public static Task<object> RunRoute() => CheckPileRoute.Run("route", fdKiosk: true);
+    public static Task<object> RunResume() => CheckPileRoute.Run("resume", fdKiosk: true);
+    public static void Restore() => CheckPileRoute.Restore();
+}
+
 public static class CheckFD120Start
 {
     public static object PrepareRoute() => CheckPileRoute.Prepare(null);
     public static Task<object> RunRoute() => CheckPileRoute.Run("route", fdHome: true, fdHomeStart: true);
+    public static void Restore() => CheckPileRoute.Restore();
+}
+
+public static class CheckFD140Workbench
+{
+    public static object PrepareRoute() => CheckPileRoute.Prepare(null);
+    public static Task<object> RunRoute() => CheckPileRoute.Run("route", fdWorkbench: true);
+    public static Task<object> RunResume() => CheckPileRoute.Run("resume", fdWorkbench: true);
+    public static void Restore() => CheckPileRoute.Restore();
+}
+
+public static class CheckFD140WorkbenchEnglish
+{
+    public static object PrepareRoute() => CheckPileRoute.Prepare(null, "en");
+    public static Task<object> RunRoute() => CheckPileRoute.Run("route", fdWorkbench: true, english: true);
     public static void Restore() => CheckPileRoute.Restore();
 }
 
@@ -563,7 +594,7 @@ internal static class CheckPileRoute
 
     public static async Task<object> Run(string phase, bool training = false, bool physical = false, bool english = false,
         bool shoeBox = false, bool fuseBox = false, bool cameraPan = false, bool itemTest = false,
-        bool fdHome = false, bool fdHomeStart = false,
+        bool fdHome = false, bool fdHomeStart = false, bool fdKiosk = false, bool fdWorkbench = false,
         bool residential = false, bool legacyWorkshop = false, int eventKind = 0, bool leadOnly = false, bool survival = false, bool yardProbe = false, bool health = false, bool healthEnglish = false, bool shop = false, bool shopEnglish = false, bool debt = false, bool debtEnglish = false, bool homeRoom = false, bool homeRoomEnglish = false, bool homePaintOnly = false, bool appliances = false, bool appliancesEnglish = false, bool placement = false, bool powerLampOnly = false, bool fdInteraction = false, bool fdUse = false, bool fdUseSave = false, bool fdInspection = false, bool fdDay = false, bool fdMorning = false, bool fdTravel = false, bool fdDebtNotice = false)
     {
         var folder = Environment.GetEnvironmentVariable(SaveDir);
@@ -598,6 +629,428 @@ internal static class CheckPileRoute
             started = Time.frameCount;
             Check(isolatedDevices.All(device => !device.enabled) && keyboard.enabled && mouse.enabled,
                 $"Virtual input is enabled and {isolatedDevices.Length} existing keyboard/mouse devices are muted in Input System.");
+
+            if (fdWorkbench)
+            {
+                var shelter = await WaitSettlement("Home");
+                var game = (GameState)Field(shelter, "state");
+                var benchStand = new Vector3(.3f, 0, 2.7f);
+                var doorStand = new Vector3(2.4f, 0, 3f);
+                var kioskStand = new Vector3(2.55f, 0, 6.46f);
+                var noticeName = "Workbench notice";
+                string Mode() => Field(shelter, "mode").ToString();
+                SearchPlayer Hero() => (SearchPlayer)Field(shelter, "player");
+                bool Owned() => (bool?)Read(slot)["hasWorkbench"] == true;
+                HomeItem BenchStock(string key, string brand = "") => JsonUtility.FromJson<HomeItem>(
+                    new JObject { ["expedition"] = 1, ["key"] = key, ["brandId"] = brand }.ToString(Formatting.None));
+
+                async Task Use(string target, Vector3 from, string expected)
+                {
+                    await FocusHome(Hero(), target, from);
+                    await Tap(Key.E);
+                    Check(Mode() == expected, $"E at {target} opens {expected}, got {Mode()}.");
+                }
+
+                async Task Depart(bool trader)
+                {
+                    await Use("Door", doorStand, "Routes");
+                    if (trader)
+                    {
+                        var count = ((System.Collections.IList)Field(shelter, "routes")).Count;
+                        for (int i = 1; i < count; i++) await Tap(Key.DownArrow);
+                    }
+                    await Tap(Key.Enter);
+                    Check(Mode() == "Departure", "The physical door opens the confirmation.");
+                    await Tap(Key.Enter);
+                }
+
+                async Task SelectCabinetStock(int index)
+                {
+                    await Use("Storage Cabinet", new Vector3(-2.95f, 0, 2.25f), "HomeStock");
+                    while ((int)Field(shelter, "selection") < index) await Tap(Key.DownArrow);
+                    while ((int)Field(shelter, "selection") > index) await Tap(Key.UpArrow);
+                }
+
+                async Task OpenWorkbenchItem(int index)
+                {
+                    await SelectCabinetStock(index);
+                    await Tap(Key.Escape);
+                    await Use("Bench", benchStand, "Workstation");
+                    await Tap(Key.DownArrow);
+                    await Tap(Key.Enter);
+                    Check(Mode() == "Bench", $"The workbench displays {game.Home[index].key} selected in the cabinet.");
+                }
+
+                void CheckInstalled()
+                {
+                    Check(Owned() && GameObject.Find(noticeName) == null && GameObject.Find("HomeWorkbench") != null &&
+                        GameObject.Find("Workbench Light") != null && !GameObject.Find("Bench").GetComponent<Collider>().isTrigger,
+                        "The announcement is gone and the model, collider and workbench lamp are enabled.");
+                }
+
+                if (phase == "resume")
+                {
+                    Check(Mode() == "Continue", "Cold start offers slot continuation.");
+                    await Tap(Key.Enter);
+                    CheckInstalled();
+                    Check(game.Balance == 0 && (bool)Read(slot)["hasSold"] && game.Home.Any(item => item.key == "radio-b"),
+                        "Cold continuation restores the debit, the first sale and the stocked test radio.");
+                    await Use("Bench", benchStand, "Workstation");
+                    await Tap(Key.Enter);
+                    Check(Mode() == "Toolbox", "Cold continuation restores toolbox access.");
+                    return Report();
+                }
+
+                Check(game.Expedition == 0 && game.Balance == 0 && !Owned(), "New slot begins before the first trip without money or a bench.");
+                var footprint = GameObject.Find("Bench").GetComponent<BoxCollider>();
+                Check(GameObject.Find("HomeWorkbench") == null && footprint.isTrigger &&
+                    GameObject.Find("Workbench Light") == null, "The bay has no model, solid collider or bench light.");
+                await FocusHome(Hero(), "Workbench notice paper", benchStand);
+                var notice = GameObject.Find(noticeName).GetComponent<TextMesh>();
+                var name = english ? "Workbench" : "Верстак";
+                var prompt = english ? "Read workbench notice" : "Объявление о верстаке";
+                Check(notice.text == $"{name}\n300 ₽" && VisibleText(prompt),
+                    "The world notice and its prompt show the workbench and the approved price.");
+                var paper = notice.transform.GetChild(0).GetComponent<Renderer>();
+                var lettering = notice.GetComponent<Renderer>();
+                Check(lettering.bounds.size.x <= paper.bounds.size.x && lettering.bounds.size.y <= paper.bounds.size.y,
+                    "The localized lettering fits inside the paper.");
+                ScreenCapture.CaptureScreenshot(Path.Combine(folder, "fd140-before.png"));
+                await Frames();
+                await Tap(Key.E);
+                var original = File.ReadAllText(slot);
+                var insufficient = english ? "Not enough cash" : "Не хватает денег";
+                Check(Mode() == "WorkbenchOffer" && VisibleText("300 ₽") && VisibleText(insufficient),
+                    "The offer shows the price and the insufficient funds message.");
+                await Tap(Key.Enter);
+                Check(File.ReadAllText(slot) == original && !Owned(), "Confirming with no funds changes neither cash nor ownership.");
+                await Tap(Key.Escape);
+                Check(Mode() == "HomeWalk", "Escape returns to the bay.");
+                if (english) return Report();
+
+                var start = Field(game, "current");
+                var seeded = start.GetType().GetMethod("Copy", Members).Invoke(start, null);
+                start.GetType().GetField("runId").SetValue(seeded,
+                    new Guid(unchecked((int)0xf5ea5578), 0, 0, new byte[8]).ToString("N"));
+                Check((bool)game.GetType().GetMethod("Publish", Members).Invoke(game, new[] { seeded }),
+                    "A reproducible starter layout is selected through the ordinary generator seed.");
+                await Depart(trader: false);
+                var yard = await SearchReady();
+                var explorer = (SearchPlayer)Field(yard, "player");
+                var reach = (float)Field(yard, "itemReach");
+                Check(yard.gameObject.scene.name == "StarterYard" && game.Expedition == 1, "Fresh run reaches the small dumpster.");
+                var outside = (Transform)Field(yard, "outside");
+                explorer.Place(outside);
+                await Frames();
+                await FocusCollider(explorer, (Collider)Field(yard, "starterBag"), reach);
+                await Tap(Key.E);
+                Check(game.HasBag, "The starter bag can be equipped.");
+                explorer.Place(outside);
+                await Frames();
+                await Tap(Key.E);
+                var finds = (SearchItem[])Field(yard, "items");
+                var meal = finds.Single(item => item.gameObject.activeSelf && item.Id is "supply-crackers" or "supply-can");
+                foreach (var portion in new[] { meal, finds.Single(item => item.Id == "supply-water") })
+                {
+                    await FocusCollider(explorer, portion.GetComponent<Collider>(), reach);
+                    await Tap(Key.U);
+                }
+                var replenished = Read(slot);
+                Check((int)replenished["food"] > 0 && (int)replenished["water"] > 0,
+                    "Starter food and water make the first trader visit possible.");
+                var radio = finds.Single(item => item.Id == "radio-b");
+                await FocusCollider(explorer, radio.GetComponent<Collider>(), reach);
+                InputSystem.QueueStateEvent(mouse, new MouseState { buttons = 1 });
+                await Frames();
+                Check(game.HeldItemId == radio.Id, "The radio can be picked up.");
+                await Tap(Key.Q);
+                Check(VisibleText("Ручки настройки нет"), "The missing radio dial is visible during handheld inspection without a workbench.");
+                await Tap(Key.Tab);
+                InputSystem.QueueStateEvent(mouse, new MouseState());
+                await Frames();
+                var grid = (RectTransform)Object.FindAnyObjectByType<SearchHud>().Bag.transform.Find("BagPanel/BagGrid");
+                Canvas.ForceUpdateCanvases();
+                var pointer = RectTransformUtility.WorldToScreenPoint(null,
+                    grid.TransformPoint(new Vector3(BagView.CellSize * .5f, -BagView.CellSize * .5f)));
+                await Click(1, pointer);
+                Check(game.Bag.TryGetPlacement(radio.Id, out _), "The radio is packed through the bag UI.");
+                await Tap(Key.Tab);
+                explorer.Place((Transform)Field(yard, "exit"));
+                await Frames();
+                await Tap(Key.E);
+                await Tap(Key.Enter);
+                shelter = await WaitSettlement("Home");
+                Check(game.Home.Any(item => item.key == radio.Id) && !Owned(), "The unworked radio comes home before purchase.");
+
+                await Depart(trader: true);
+                var trader = await WaitSettlement("Trader");
+                await Tap(Key.Enter);
+                var offer = (SaleOffer)Field(trader, "offer");
+                Check(offer.Item.key == "radio-b" && offer.Price > 0, "The trader quotes a positive price for the unworked radio.");
+                await Tap(Key.Enter);
+                Check(game.Balance == offer.Price && (bool)Read(slot)["hasSold"] && !Owned(),
+                    $"First sale pays {offer.Price} rubles before the workbench purchase.");
+                await Tap(Key.E);
+                shelter = await WaitSettlement("Home");
+                footprint = GameObject.Find("Bench").GetComponent<BoxCollider>();
+
+                var counter = GameObject.Find("Grocery kiosk").transform.Find("Kiosk counter").name;
+                await Use(counter, kioskStand, "Shop");
+                for (int i = 0; i < 2; i++) await Tap(Key.DownArrow);
+                var portions = Read(slot)["supplies"].Count();
+                await Tap(Key.Enter);
+                Check(game.Balance == offer.Price - 80 && Read(slot)["supplies"].Count() == portions + 1 && !Owned(),
+                    "A bottle of water is purchased with sale proceeds while the workbench remains locked.");
+                await Tap(Key.Escape);
+
+                // Use a controlled balance and stock to check the exact price threshold after the live sale.
+                var current = Field(game, "current");
+                var threshold = current.GetType().GetMethod("Copy", Members).Invoke(current, null);
+                current.GetType().GetField("cash").SetValue(threshold, 300);
+                current.GetType().GetField("home").SetValue(threshold, new[]
+                {
+                    offer.Item,
+                    BenchStock("dial-a"),
+                    BenchStock("lamp-power-open", "filipych"),
+                    BenchStock("radio-a", "radioolly"),
+                    BenchStock("crate-a")
+                });
+                Check((bool)game.GetType().GetMethod("Publish", Members).Invoke(game, new[] { threshold }),
+                    $"The isolated fixture sets exactly 300 rubles and workbench stock after the observed sale and supply purchase. {game.Error}");
+                await SelectCabinetStock(4);
+                await Tap(Key.I);
+                Check(Mode() == "HomePlace", "The crate can be carried for placement without a bench.");
+                var stand = new GameObject("FD-140 placement stand");
+                stand.transform.position = new Vector3(.3f, 0, 2.1f);
+                Hero().Place(stand.transform);
+                Object.Destroy(stand);
+                await Frames();
+                var layout = Object.FindAnyObjectByType<HomePlacement>();
+                await AimAt(Hero(), new Vector3(.3f, .01f, 3.8f));
+                Check(!(bool)Field(layout, "canPlace") && ((HomeAppliance)Field(layout, "preview")).gameObject.activeSelf,
+                    "The placement indicator rejects the reserved bench footprint even while it has no solid collider.");
+                await AimAt(Hero(), new Vector3(.3f, .01f, 2.8f));
+                Check((bool)Field(layout, "canPlace"), "The floor in front of the reserved footprint still accepts placement.");
+                await Tap(Key.Escape);
+                await Tap(Key.Escape);
+                await FocusHome(Hero(), "Workbench notice paper", new Vector3(.3f, 0, 3.65f));
+                var playerBounds = Hero().GetComponent<CharacterController>();
+                Check(footprint.bounds.Intersects(playerBounds.bounds), "The player can stand inside the empty bench footprint.");
+                await Tap(Key.E);
+                var revision = (long)Read(slot)["revision"];
+                await Tap(Key.Enter);
+                CheckInstalled();
+                var purchased = Read(slot);
+                Check(Mode() == "HomeWalk" && game.Balance == 0 && (long)purchased["revision"] == revision + 1,
+                    "A single purchase at the threshold records ownership and the 300 ruble debit together.");
+                Check(!footprint.bounds.Intersects(playerBounds.bounds) &&
+                    Mathf.Abs((float)purchased["player"]["position"]["z"] - Hero().transform.position.z) < .02f,
+                    "Installing around the player steps them clear and saves the safe position.");
+                await FocusHome(Hero(), "Bench", benchStand);
+                ScreenCapture.CaptureScreenshot(Path.Combine(folder, "fd140-after.png"));
+                await Frames();
+                await Use("Bench", benchStand, "Workstation");
+                await Tap(Key.Enter);
+                var parts = (List<HomeItem>)Field(shelter, "partCandidates");
+                Check(Mode() == "Toolbox" && parts.Any(part => part.key == "dial-a"),
+                    "The purchased workbench opens the toolbox and lists the recorded dial.");
+                await Tap(Key.Escape);
+                await OpenWorkbenchItem(0);
+                await Tap(Key.Q);
+                Check(Mode() == "BenchInspect", "The purchased workbench opens stand inspection.");
+                await Tap(Key.Escape);
+                await Tap(Key.R);
+                Check(Mode() == "BenchParts" && parts.Any(part => part.key == "dial-a"),
+                    "The broken radio can start a repair with its compatible replacement part.");
+                await Tap(Key.Escape);
+                await Tap(Key.Escape);
+                await OpenWorkbenchItem(2);
+                await Tap(Key.D);
+                Check(Mode() == "BenchDiagnosis", "The purchased workbench opens lamp diagnostics.");
+                await Tap(Key.Escape);
+                await Tap(Key.Escape);
+                await OpenWorkbenchItem(3);
+                await Tap(Key.E);
+                Check(Mode() == "BenchExtract", "The purchased workbench opens disassembly of a donor radio.");
+                await Tap(Key.Escape);
+                await Tap(Key.Escape);
+                Check(Mode() == "HomeWalk" && game.Balance == 0, "Reusing the bench does not charge again.");
+                return Report();
+            }
+
+            if (fdKiosk)
+            {
+                var shelter = await WaitSettlement("Home");
+                var game = (GameState)Field(shelter, "state");
+                var hero = (SearchPlayer)Field(shelter, "player");
+                var door = GameObject.Find("Cupboard Hinge").transform;
+                var drawer = GameObject.Find("Drawer Slide").transform;
+                var doorFixture = door.GetComponent<HomeFixture>();
+                var drawerFixture = drawer.GetComponent<HomeFixture>();
+                var closedRotation = (Quaternion)Field(doorFixture, "closedRotation");
+                var closedDrawer = (Vector3)Field(drawerFixture, "closedPosition");
+                var openingAngle = Mathf.Abs((float)Field(doorFixture, "swing"));
+                var travel = ((Vector3)Field(drawerFixture, "travel")).magnitude;
+                var threshold = new Vector3(2.55f, 0, 4.25f);
+                var forecourt = new Vector3(2.55f, 0, 6.46f);
+                var cupboard = new Vector3(-1.72f, 0, -1.03f);
+                var stations = Object.FindObjectsByType<HomeAppliance>().ToDictionary(station => (string)Field(station, "key"));
+                string Mode() => Field(shelter, "mode").ToString();
+                JObject Saved() => Read(slot);
+                int Flags() => (int)Saved()["homeRoom"];
+                int Portions() => Saved()["supplies"].Count();
+                int UseState(string key) => (int?)Saved()["home"].Single(item => (string)item["key"] == key && (bool?)item["installed"] == true)["use"] ?? 0;
+                float Swing() => Quaternion.Angle(closedRotation, door.localRotation);
+                float DrawerTravel() => Vector3.Distance(drawer.localPosition, closedDrawer);
+
+                async Task WalkTo(Vector3 point)
+                {
+                    for (int attempt = 0; attempt < 110; attempt++)
+                    {
+                        var remaining = Vector3.ProjectOnPlane(point - hero.transform.position, Vector3.up);
+                        if (remaining.magnitude < .20f) break;
+                        await AimAt(hero, hero.ViewCamera.transform.position + remaining);
+                        await MoveKeys(Key.W, remaining.magnitude < .5f ? 3 : 8);
+                    }
+                    Check(Vector3.Distance(hero.transform.position, point) < .24f,
+                        $"Walk reached {point:F2}, player={hero.transform.position:F2}, camera={hero.ViewCamera.transform.position:F2}, W={keyboard.wKey.isPressed}.");
+                }
+
+                async Task Use(string target, Vector3? from = null)
+                {
+                    await FocusHome(hero, target, from);
+                    await Tap(Key.E);
+                }
+
+                async Task UseAppliance(string key)
+                {
+                    var model = (GameObject)Field(stations[key], "model");
+                    await FocusCollider(hero, model.GetComponent<Collider>());
+                    await Tap(Key.E);
+                }
+
+                if (phase == "resume")
+                {
+                    Check(Flags() == 12 && Mathf.Abs(Swing() - openingAngle) < .02f && Mathf.Abs(DrawerTravel() - travel) < .001f,
+                        $"Cold load restores open furniture immediately: swing={Swing():F1}, drawer={drawer.localPosition:F3}.");
+                    var paint = Object.FindObjectsByType<MeshFilter>().Where(mesh => mesh.name == "Spray paint").ToArray();
+                    Check(paint.Any(mesh => mesh.transform.IsChildOf(door)) && paint.Any(mesh => mesh.transform.IsChildOf(drawer)),
+                        "Cold load restores paint on both moving parts in their open poses.");
+                    Check(game.Balance == 0 && (int)Saved()["water"] == 50 && Portions() == 0 && UseState("desk-lamp-a") == 3,
+                        "Purchase, tea consumption and lamp state survive cold load.");
+                    return Report();
+                }
+                await Tap(Key.Enter);
+                Check(Mode() == "HomeWalk", "Continue enters the physical Home.");
+
+                await WalkTo(threshold);
+                await WalkTo(forecourt);
+                await FocusHome(hero, "Kiosk counter");
+                Check(VisibleText("Купить продукты"), "Looking at the kiosk shows the E purchase prompt.");
+                var before = File.ReadAllText(slot);
+                var shopPose = hero.transform.position;
+                await Tap(Key.E);
+                Check(Mode() == "Shop" && VisibleText("Сухари") && VisibleText("Консервы") &&
+                    VisibleText("Бутылка воды") && VisibleText("Заварка"), "Kiosk offers all four existing products.");
+                var panel = Object.FindAnyObjectByType<SearchHud>().Expedition;
+                Canvas.ForceUpdateCanvases();
+                foreach (var name in new[] { "heading", "body", "actions", "feedback" })
+                {
+                    var text = (UnityEngine.UI.Text)Field(panel, name);
+                    Check(text.preferredHeight <= text.rectTransform.rect.height + 1, "Shop text fits: " + name);
+                }
+                await Tap(Key.Escape);
+                Check(Mode() == "HomeWalk" && Vector3.Distance(hero.transform.position, shopPose) < .05f &&
+                    File.ReadAllText(slot) == before, "Leaving the shop returns to the counter without spending or saving.");
+                await Tap(Key.E);
+                await Tap(Key.DownArrow);
+                await Tap(Key.DownArrow);
+                using (new FileStream(Path.Combine(folder, "slot.pending"), FileMode.Create, FileAccess.ReadWrite, FileShare.None))
+                    await Tap(Key.Enter);
+                Check(File.ReadAllText(slot) == before && game.Balance == 100 && Portions() == 0,
+                    "Failed save leaves cash and stock intact.");
+                await Tap(Key.Enter);
+                Check(game.Balance == 20 && Portions() == 1 && (string)Saved()["supplies"][0]["id"] == "supply-water",
+                    "Water costs 80 and adds one bottle.");
+                before = File.ReadAllText(slot);
+                await Tap(Key.UpArrow);
+                await Tap(Key.Enter);
+                Check(File.ReadAllText(slot) == before && VisibleText("Недостаточно денег"), "Insufficient funds leaves the save intact.");
+                await Tap(Key.DownArrow);
+                await Tap(Key.DownArrow);
+                await Tap(Key.Enter);
+                Check(game.Balance == 0 && Portions() == 2 && Saved()["supplies"].Any(item => (string)item["id"] == "supply-tea"),
+                    "Tea costs 20 and fills the second stock space.");
+                before = File.ReadAllText(slot);
+                await Tap(Key.Enter);
+                Check(File.ReadAllText(slot) == before && VisibleText("Запас полон"), "Full stock refuses a purchase without a write.");
+                await Tap(Key.Escape);
+
+                await WalkTo(threshold);
+                await WalkTo(new Vector3(2.55f, 0, 2.6f));
+                await WalkTo(new Vector3(0, 0, .05f));
+                await WalkTo(new Vector3(-1.72f, 0, .05f));
+                await Use("Supply Crate");
+                Check(Mode() == "Supplies" && VisibleText("Заварка"), "The crate opens home supplies.");
+                await Tap(Key.P);
+                Check(Mode() == "Supplies", "The crate cannot open the kiosk menu.");
+                await Tap(Key.Escape);
+                await UseAppliance("electric-kettle-a");
+                Check(UseState("electric-kettle-a") == 1 && Portions() == 1, "Kettle fills from purchased water.");
+                await UseAppliance("electric-kettle-a");
+                Check(UseState("electric-kettle-a") == 2 && Portions() == 0, "Kettle brews using purchased tea.");
+                await UseAppliance("ceramic-mug-a");
+                Check(UseState("ceramic-mug-a") == 2, "Mug receives the tea.");
+                await UseAppliance("ceramic-mug-a");
+                Check((int)Saved()["water"] == 50 && UseState("ceramic-mug-a") == 0, "Drinking restores 50 water once.");
+                await WalkTo(new Vector3(0, 0, .05f));
+                await WalkTo(new Vector3(2.05f, 0, -2f));
+                await UseAppliance("desk-lamp-a");
+                Check(UseState("desk-lamp-a") == 3, "The lamp remains usable from the room.");
+
+                await Use("Storage Cabinet", new Vector3(-2.95f, 0, 2.25f));
+                var spray = Array.FindIndex(game.Home.ToArray(), item => item.key == "spray-paint-blue");
+                while ((int)Field(shelter, "selection") < spray) await Tap(Key.DownArrow);
+                await Tap(Key.R);
+                Check(Mode() == "Paint", "Spray paint is equipped from storage.");
+                await FocusHome(hero, "Cupboard Door", cupboard);
+                await Click(1);
+                await FocusHome(hero, "Drawer Front");
+                await Click(1);
+                await Tap(Key.R);
+                await Tap(Key.Escape);
+                Check(Saved()["homePaint"].Any(mark => (int?)mark["fixture"] == 3) &&
+                    Saved()["homePaint"].Any(mark => (int?)mark["fixture"] == 4), "Paint uses both moving parts' local coordinates.");
+
+                await FocusHome(hero, "Cupboard Door", cupboard);
+                await Tap(Key.E);
+                Check(Flags() == 4 && Swing() > 0f && Swing() < openingAngle, $"Door has an intermediate angle: {Swing():F2}.");
+                await AimAt(hero, GameObject.Find("Cupboard Door").GetComponent<Collider>().bounds.center);
+                await Tap(Key.E);
+                Check(Flags() == 0, "Repeated E reverses the moving door.");
+                await Wait.Until(() => Swing() < .01f, because: "door reaches closed endpoint");
+                await Use("Cupboard Door");
+                await Wait.Until(() => Mathf.Abs(Swing() - openingAngle) < .02f, because: "door reaches open endpoint");
+                Check(Flags() == 4, "Door ends at its authored hinge angle.");
+
+                await Use("Drawer Front");
+                Check(Flags() == 12 && DrawerTravel() > 0f && DrawerTravel() < travel,
+                    $"Drawer has an intermediate travel: {DrawerTravel():F3}.");
+                await Tap(Key.E);
+                Check(Flags() == 4, "Repeated E reverses the moving drawer.");
+                await Wait.Until(() => DrawerTravel() < .001f, because: "drawer reaches closed endpoint");
+                await Use("Drawer Front");
+                await Wait.Until(() => Mathf.Abs(DrawerTravel() - travel) < .001f, because: "drawer reaches open endpoint");
+                Check(Flags() == 12 && Object.FindObjectsByType<MeshFilter>().Any(mesh => mesh.name == "Spray paint" && mesh.transform.IsChildOf(door)) &&
+                    Object.FindObjectsByType<MeshFilter>().Any(mesh => mesh.name == "Spray paint" && mesh.transform.IsChildOf(drawer)),
+                    "Both painted parts remain attached through their complete motion.");
+                await WalkTo(new Vector3(0, 0, -.4f));
+                await WalkTo(new Vector3(2.55f, 0, 2.6f));
+                await WalkTo(threshold);
+                await WalkTo(new Vector3(2.55f, 0, 5.85f));
+                await AimAt(hero, new Vector3(2.55f, 1.55f, 8.15f));
+                return Report();
+            }
 
             if (fdHome)
             {
@@ -784,9 +1237,7 @@ internal static class CheckPileRoute
                 await Use("Supply Crate", new Vector3(-1.95f, 0, .05f), "Supplies");
                 FitPanel();
                 await Tap(Key.P);
-                Check(Mode() == "Shop", "Existing shop is reachable from supplies.");
-                await Tap(Key.Escape);
-                Check(Mode() == "Supplies", "Closing shop returns to the supply crate panel.");
+                Check(Mode() == "Supplies", "The supply crate remains a stock interaction.");
                 await Tap(Key.Escape);
 
                 await Use("Bench", benchStand, "Workstation");
@@ -4716,7 +5167,7 @@ internal static class CheckPileRoute
                     await Wait.Until(() => (float)Field(search, "inspectionExitStarted") < 0f,
                         because: "return from inspection to physical grip");
             }
-            if (survival || training || debt || fdDebtNotice || homeRoom || appliances || placement || fdHome) return;
+            if (survival || training || debt || fdDebtNotice || homeRoom || appliances || placement || fdHome || fdKiosk || fdWorkbench) return;
             var settlement = Object.FindAnyObjectByType<SettlementSession>();
             if (settlement != null && Field(settlement,"mode").ToString() == "Departure")
                 await MoveKeys(Key.Enter, 3);
@@ -4748,13 +5199,21 @@ internal static class CheckPileRoute
                 Object.Destroy(marker);
                 await Frames();
             }
-            var shape = GameObject.Find(name).GetComponent<Collider>();
+            await FocusCollider(hero, GameObject.Find(name).GetComponent<Collider>());
+        }
+
+        async Task FocusCollider(SearchPlayer hero, Collider shape, float reach = 2.5f)
+        {
             var view = hero.ViewCamera.transform;
             var target = FindAim(view.position, shape);
-            Check(target.HasValue, "Reachable " + name + (target.HasValue ? "" : DescribeAimFailure(hero, shape)));
-            await AimAt(hero, target.Value);
-            bool hitTarget = Physics.Raycast(view.position, view.forward, out var hit, 2.5f) && hit.collider == shape;
-            Check(hitTarget, "Closest hit " + name + (hitTarget ? "" : DescribeAimFailure(hero, shape)));
+            Check(target.HasValue, "Reachable " + shape.name + (target.HasValue ? "" : DescribeAimFailure(hero, shape)));
+            var hitTarget = false;
+            for (int attempt = 0; attempt < 3 && !hitTarget; attempt++)
+            {
+                await AimAt(hero, target.Value);
+                hitTarget = Physics.Raycast(view.position, view.forward, out var hit, reach) && hit.collider == shape;
+            }
+            Check(hitTarget, "Closest hit " + shape.name + (hitTarget ? "" : DescribeAimFailure(hero, shape)));
         }
 
         async Task AimAt(SearchPlayer player, Vector3 world)
