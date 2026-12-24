@@ -1,5 +1,18 @@
 # Уведомления о сторонних компонентах
 
+## Штукатурка убежища
+
+В FD-110 использована **Painted Plaster Wall**, автор **Amal Kumar**,
+Poly Haven, публикация 25.01.2024, ревизия файлов
+`77e9d68a3359a2815a60a62fd3f0eba0f2f41994`. Карты Diffuse и Normal GL
+в оригинальном размере 1K JPG сохранены в
+`Assets/TrashHunter/Content/Home/` как `PaintedPlaster.jpg` и
+`PaintedPlasterNormal.jpg`. Оттенки и масштаб заданы в Unity.
+CC0 1.0 допускает коммерческое использование и распространение.
+Атрибуция добровольна.
+[Источник](https://polyhaven.com/a/painted_plaster_wall) ·
+[Лицензия](https://polyhaven.com/license).
+
 ## Выдох при истощении
 
 В FD-090 использован **Sharp Exhale** (Freesound 777239), автор **sblitzer**,

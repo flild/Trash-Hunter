@@ -42,10 +42,10 @@ public static class CheckFD070Economy
         legacy["debtRemaining"] = 500_000;
         legacy["debtRate"] = 60;
         legacy["debtPayment"] = 60;
-        legacy["debtArrears"][0]["amount"] = 60;
+        legacy["debtNextDue"] = 9;
+        legacy["debtArrears"] = new JArray(new JObject { ["amount"] = 60, ["due"] = 5 });
         WriteSlot(Path.Combine(folder, "old"), legacy);
 
-        snapshot["format"] = 12;
         snapshot["runId"] = Guid.NewGuid().ToString("N");
         snapshot["utcTicks"] = DateTime.UtcNow.Ticks;
         snapshot["revision"] = 1;
@@ -54,7 +54,9 @@ public static class CheckFD070Economy
         snapshot["debtRemaining"] = 5_000_000;
         snapshot["debtRate"] = 600;
         snapshot["debtPayment"] = 600;
-        snapshot["debtArrears"][0]["amount"] = 600;
+        snapshot["expedition"] = 10;
+        snapshot["debtNextDue"] = 14;
+        snapshot["debtArrears"] = new JArray(new JObject { ["amount"] = 600, ["due"] = 10 });
         snapshot["quests"] = new JArray(new JObject {
             ["id"] = "trader-turntable", ["step"] = "show-turntable", ["acceptedExpedition"] = 1
         });
@@ -103,8 +105,8 @@ public static class CheckFD070Economy
         if (phase == "resume")
         {
             var saved = ReadSlot(slot);
-            Check(state.Balance == 2950 && saved.Value<long>("cash") == 2950 && saved.Value<int>("format") == 12,
-                "Cold Play Mode restores the exact balance in format 12.");
+            Check(state.Balance == 2950 && saved.Value<long>("cash") == 2950 && saved.Value<int>("format") == ReadSlot("AgentScripts/Fixtures/gp070-departure.json").Value<int>("format"),
+                "Cold Play Mode restores the exact balance in the current format.");
             Check(saved.Value<long>("debtRemaining") == 4_999_400 && saved.Value<long>("debtRevenue") == 920 &&
                 saved.Value<long>("debtPayment") == 600 && !saved["debtArrears"].Any(),
                 "Principal, realized revenue, current installment and cleared arrears survive the reload.");
@@ -180,7 +182,7 @@ public static class CheckFD070Economy
             CallStatic("Survival", "CompleteExpedition", aid);
             Check((bool)Call(state, "Publish", aid) && state.Balance == 2950, "Full aid charges 600 and saves the final balance.");
             var debtPeriod = Call(snapshot, "Copy");
-            Set(debtPeriod, "expedition", 9);
+            Set(debtPeriod, "expedition", 14);
             Set(debtPeriod, "debtRevenue", 1405L);
             CallStatic("Debt", "Depart", debtPeriod);
             Check((long)Field(debtPeriod, "debtPayment") == 703, "The new installment remains 50% of revenue rounded upward.");

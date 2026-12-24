@@ -12,6 +12,9 @@
 | docs/relay/first-days/CONTEXT.md | Опорные файлы, проверки и вопросы |
 | docs/relay/first-days/HANDOFF.md | Передача следующему чату |
 | docs/relay/first-days/FILES.md | Учёт, удалить последним |
+| Logs/FD110/Inspect.cs | Локальная диагностика сцены FD-110 |
+| Logs/FD110/Finish.cs | Разовая правка по проверочным кадрам FD-110 |
+| Logs/FD120/Inspect.cs | Локальная диагностика целей и коллайдеров Home |
 
 ## Используемые существующие файлы — сохранить
 

@@ -186,7 +186,8 @@ namespace TrashHunter
             {
                 goalSnapshot = state.Snapshot;
                 var journalState = state.ReadJournal();
-                SetGoal(storyGoal, strings, "journal.story", journalState.StoryGoalKey);
+                SetGoal(storyGoal, strings, "journal.story",
+                    state.AtHome && state.DebtNoticePending ? "home.readLetterGoal" : journalState.StoryGoalKey);
                 SetGoal(requestGoal, strings, "journal.request", journalState.Request?.GoalKey);
             }
 
@@ -246,12 +247,13 @@ namespace TrashHunter
             controls.alignment = TextAnchor.LowerLeft;
         }
 
-        public void Show(string action, string bindings, bool showReticle, SearchItem target = null, string nearby = "")
+        public void Show(string action, string bindings, bool showReticle, SearchItem target = null, string nearby = "",
+            bool worldTarget = false)
         {
-            var hasTarget = target != null;
+            var hasTarget = target != null || worldTarget;
             var targetChanged = previousHasTarget != hasTarget;
             previousHasTarget = hasTarget;
-            var isPackage = hasTarget && target.IsPackage;
+            var isPackage = target != null && target.IsPackage;
             if (targetChanged)
             {
                 var position = hasTarget ? new Vector2(0.5f, 0.5f) : new Vector2(0.5f, 0f);

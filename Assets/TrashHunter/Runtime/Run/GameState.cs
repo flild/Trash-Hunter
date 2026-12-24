@@ -61,8 +61,10 @@ namespace TrashHunter
         public bool AtHome => Location == RunLocation.Home;
         internal bool BeforeFirstDeparture => HasRun && Expedition == 0;
         internal bool NeedsSleep => current?.needsSleep == true;
-        internal bool CanSleep => AtHome && NeedsSleep && !Defeated;
-        internal bool CanDepart(SearchYard yard) => AtHome && !Defeated && !NeedsSleep &&
+        internal bool DebtNoticePending => current?.debtNotice == DebtNotice.Pending;
+        internal bool DebtAvailable => current?.debtNotice == DebtNotice.Read;
+        internal bool CanSleep => AtHome && NeedsSleep && !Defeated && !DebtNoticePending;
+        internal bool CanDepart(SearchYard yard) => AtHome && !Defeated && !NeedsSleep && !DebtNoticePending &&
             Expedition < int.MaxValue && CanVisitYard(yard) && !HasSupplyOverflow;
         internal bool CanEatStarterFood => HasBag && Yard == SearchYard.Starter &&
             current.pileGeneratorVersion < SearchPile.SurvivalVersion && !current.starterMealTaken;
@@ -87,6 +89,7 @@ namespace TrashHunter
         public string Error { get; private set; }
         public string RecoveryNotice => slot?.RecoveryNotice;
         internal PlayerPose Player => current.player;
+        internal bool HasHomePlayerPose => current?.hasHomePlayerPose == true;
         internal double LastWriteMs { get; private set; }
 
         internal JournalState ReadJournal() => new(Quests.ReadRequest(), IntroductionGoal() ?? Story.JournalGoal(current), ReadJournalClues());
@@ -151,7 +154,7 @@ namespace TrashHunter
                 if (HasRun)
                 {
                     Survival.InitializeLegacy(current);
-                    // A format 12 slot already at the trader has paid for this visit.
+                    // A resumed visit to the trader has already been paid for.
                     if (Location == RunLocation.Trader) current.traderTripPaid = true;
                     if (Expedition == 1)
                     {
@@ -191,9 +194,17 @@ namespace TrashHunter
             return Publish(snapshot);
         }
 
+        internal bool ReadDebtNotice()
+        {
+            if (!AtHome || !DebtNoticePending) return false;
+            var next = current.Copy();
+            next.debtNotice = DebtNotice.Read;
+            return Publish(next);
+        }
+
         internal bool PayDebt(bool full)
         {
-            if (!HasRun || Defeated || Location == RunLocation.Search) return false;
+            if (!DebtAvailable || Defeated || Location == RunLocation.Search) return false;
             var amount = full ? current.debtRemaining : Debt.Payment(current);
             if (amount <= 0 || Balance < amount) return false;
             var next = current.Copy();
@@ -252,6 +263,12 @@ namespace TrashHunter
         }
 
         internal void RecordPlayer(PlayerPose pose) => current.player = pose;
+
+        internal void RecordHomePlayer(PlayerPose pose)
+        {
+            current.player = pose;
+            current.hasHomePlayerPose = true;
+        }
         internal void RecordCart(CartPose pose) => current.cart = pose;
         internal void RecordHeldInWorld(bool inWorld) => current.heldInWorld = inWorld;
 
@@ -556,11 +573,10 @@ namespace TrashHunter
             next.starterYard = false;
             next.starterMealTaken = false;
             Survival.CompleteExpedition(next);
-            next.debtBeaten = false;
-            next.debtEncounterPending = false;
-            if (next.expedition >= 10 && next.debtRemaining > 0) next.debtCollectors = true;
+            Debt.ReturnHome(next);
             next.pileEvent = ExpeditionEvent.None;
             next.player = default;
+            next.hasHomePlayerPose = false;
             next.cart = default;
             return Publish(next);
         }
@@ -576,7 +592,7 @@ namespace TrashHunter
 
         internal bool TravelBetweenSettlements(RunLocation destination)
         {
-            if (!HasBag || !((Location == RunLocation.Home && destination == RunLocation.Trader) ||
+            if (DebtNoticePending || !HasBag || !((Location == RunLocation.Home && destination == RunLocation.Trader) ||
                 (Location == RunLocation.Trader && destination == RunLocation.Home)))
                 return false;
 
@@ -588,6 +604,8 @@ namespace TrashHunter
                 next.traderTripPaid = true;
             }
             next.location = destination;
+            next.player = default;
+            next.hasHomePlayerPose = false;
             return Publish(next);
         }
 
@@ -911,7 +929,7 @@ namespace TrashHunter
             var next = current.Copy();
             next.home = remaining;
             next.cash += total;
-            if (next.debtRemaining > 0)
+            if (DebtAvailable && next.debtRemaining > 0)
                 next.debtRevenue = total > long.MaxValue - next.debtRevenue ? long.MaxValue : next.debtRevenue + total;
             next.hasSold = true;
             foreach (var offer in offers)
@@ -1004,6 +1022,7 @@ namespace TrashHunter
             if (!TryGeneratePile(next, pile))
                 return null;
             next.player = spawn;
+            next.hasHomePlayerPose = false;
             next.cart = ResolveCarrier(next) == Carrier.Cart ? new CartPose
             {
                 position = spawn.position + Quaternion.Euler(0, spawn.yaw, 0) * Vector3.forward * 1.8f,
@@ -1103,6 +1122,7 @@ namespace TrashHunter
                 (data.introFoodFound || data.introRadioInspected) && !data.hasIntroduction ||
                 !Finite(data.player.position) || !float.IsFinite(data.player.yaw) ||
                 !float.IsFinite(data.player.pitch) || Mathf.Abs(data.player.pitch) > 82f ||
+                data.hasHomePlayerPose && (data.location != RunLocation.Home || data.player.inside) ||
                 data.learnedSkills == null || data.homePaint == null ||
                 (data.homeRoom & ~(HomeRoomState.LightOff | HomeRoomState.PowerOff | HomeRoomState.DoorOpen | HomeRoomState.DrawerOpen)) != HomeRoomState.None ||
                 Array.Exists(data.homePaint, mark => !mark.IsValid) ||

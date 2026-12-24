@@ -195,6 +195,21 @@ public static class CheckFD090Travel
     public static void Restore() => CheckPileRoute.Restore();
 }
 
+public static class CheckFD100Notice
+{
+    public static object PrepareRoute() => CheckPileRoute.Prepare(null);
+    public static Task<object> RunRoute() => CheckPileRoute.Run("route", fdDebtNotice: true);
+    public static Task<object> RunResume() => CheckPileRoute.Run("resume", fdDebtNotice: true);
+    public static void Restore() => CheckPileRoute.Restore();
+}
+
+public static class CheckFD100NoticeEnglish
+{
+    public static object PrepareRoute() => CheckPileRoute.Prepare(null, "en");
+    public static Task<object> RunRoute() => CheckPileRoute.Run("route", fdDebtNotice: true, debtEnglish: true);
+    public static void Restore() => CheckPileRoute.Restore();
+}
+
 public static class CheckGP100Debt
 {
     public static object PrepareRoute() => CheckPileRoute.Prepare(null);
@@ -292,6 +307,55 @@ public static class CheckGP130Placement
     }
     public static Task<object> RunRoute() => CheckPileRoute.Run("route", placement: true);
     public static Task<object> RunResume() => CheckPileRoute.Run("resume", placement: true);
+    public static void Restore() => CheckPileRoute.Restore();
+}
+
+public static class CheckFD120Home
+{
+    public static object PrepareRoute() => Prepare("ru");
+    public static Task<object> RunRoute() => CheckPileRoute.Run("route", fdHome: true);
+    public static Task<object> RunResume() => CheckPileRoute.Run("resume", fdHome: true);
+    public static void Restore() => CheckPileRoute.Restore();
+
+    internal static object Prepare(string locale)
+    {
+        var fixture = CheckGP130Placement.PrepareRoute();
+        Environment.SetEnvironmentVariable("TRASH_HUNTER_LOCALE", locale);
+        var slot = Path.Combine(Environment.GetEnvironmentVariable("TRASH_HUNTER_EDITOR_SAVE_DIR"), "slot.json");
+        var envelope = JObject.Parse(File.ReadAllText(slot));
+        var run = JObject.Parse((string)envelope["payload"]);
+        run["expedition"] = 4;
+        run["debtNotice"] = 0;
+        run["cash"] = 32000;
+        run["hasBackpack"] = true;
+        run["carrier"] = 1;
+        run["hasAutoWasher"] = true;
+        run["hasResidentialAccess"] = false;
+        run["supplies"] = new JArray();
+        run["home"].Last.AddAfterSelf(new JObject { ["key"] = "spray-paint-blue", ["expedition"] = 4 });
+        var story = JObject.Parse(File.ReadAllText("Assets/TrashHunter/Resources/ChapterStory.json"));
+        var lead = story["facts"].Single(fact => (string)fact["id"] == "workshop-lead");
+        run["story"] = (long)run["story"] | (long)lead["saveBit"];
+        var json = run.ToString(Formatting.None);
+        using var checksum = System.Security.Cryptography.SHA256.Create();
+        envelope["payload"] = json;
+        envelope["checksum"] = Convert.ToBase64String(checksum.ComputeHash(System.Text.Encoding.UTF8.GetBytes(json)));
+        File.WriteAllText(slot, envelope.ToString(Formatting.None));
+        return fixture;
+    }
+}
+
+public static class CheckFD120HomeEnglish
+{
+    public static object PrepareRoute() => CheckFD120Home.Prepare("en");
+    public static Task<object> RunRoute() => CheckPileRoute.Run("route", fdHome: true);
+    public static void Restore() => CheckPileRoute.Restore();
+}
+
+public static class CheckFD120Start
+{
+    public static object PrepareRoute() => CheckPileRoute.Prepare(null);
+    public static Task<object> RunRoute() => CheckPileRoute.Run("route", fdHome: true, fdHomeStart: true);
     public static void Restore() => CheckPileRoute.Restore();
 }
 
@@ -499,7 +563,8 @@ internal static class CheckPileRoute
 
     public static async Task<object> Run(string phase, bool training = false, bool physical = false, bool english = false,
         bool shoeBox = false, bool fuseBox = false, bool cameraPan = false, bool itemTest = false,
-        bool residential = false, bool legacyWorkshop = false, int eventKind = 0, bool leadOnly = false, bool survival = false, bool yardProbe = false, bool health = false, bool healthEnglish = false, bool shop = false, bool shopEnglish = false, bool debt = false, bool debtEnglish = false, bool homeRoom = false, bool homeRoomEnglish = false, bool homePaintOnly = false, bool appliances = false, bool appliancesEnglish = false, bool placement = false, bool powerLampOnly = false, bool fdInteraction = false, bool fdUse = false, bool fdUseSave = false, bool fdInspection = false, bool fdDay = false, bool fdMorning = false, bool fdTravel = false)
+        bool fdHome = false, bool fdHomeStart = false,
+        bool residential = false, bool legacyWorkshop = false, int eventKind = 0, bool leadOnly = false, bool survival = false, bool yardProbe = false, bool health = false, bool healthEnglish = false, bool shop = false, bool shopEnglish = false, bool debt = false, bool debtEnglish = false, bool homeRoom = false, bool homeRoomEnglish = false, bool homePaintOnly = false, bool appliances = false, bool appliancesEnglish = false, bool placement = false, bool powerLampOnly = false, bool fdInteraction = false, bool fdUse = false, bool fdUseSave = false, bool fdInspection = false, bool fdDay = false, bool fdMorning = false, bool fdTravel = false, bool fdDebtNotice = false)
     {
         var folder = Environment.GetEnvironmentVariable(SaveDir);
         if (!Application.isPlaying || folder == null || !folder.StartsWith(Path.GetFullPath("Logs/ItemRoutes/GP010-"), StringComparison.OrdinalIgnoreCase))
@@ -533,6 +598,296 @@ internal static class CheckPileRoute
             started = Time.frameCount;
             Check(isolatedDevices.All(device => !device.enabled) && keyboard.enabled && mouse.enabled,
                 $"Virtual input is enabled and {isolatedDevices.Length} existing keyboard/mouse devices are muted in Input System.");
+
+            if (fdHome)
+            {
+                var shelter = await WaitSettlement("Home");
+                var game = (GameState)Field(shelter, "state");
+                SearchPlayer Hero() => (SearchPlayer)Field(shelter, "player");
+                string Mode() => Field(shelter, "mode").ToString();
+                var englishHome = Environment.GetEnvironmentVariable(Locale) == "en";
+                string Copy(string russian, string englishText) => englishHome ? englishText : russian;
+                bool LetterVisible() => GameObject.Find("Bank Letter") != null;
+                bool DebtShown() => VisibleText(Copy("Письмо из банка", "Letter from the bank"));
+                bool Walking() => Mode() == "HomeWalk" && Cursor.lockState == CursorLockMode.Locked &&
+                    !Object.FindAnyObjectByType<SearchHud>().Expedition.gameObject.activeSelf;
+
+                async Task StepTo(Vector3 point)
+                {
+                    for (int attempt = 0; attempt < 110; attempt++)
+                    {
+                        var remaining = Vector3.ProjectOnPlane(point - Hero().transform.position, Vector3.up);
+                        if (remaining.magnitude < .36f) break;
+                        await AimAt(Hero(), Hero().ViewCamera.transform.position + remaining);
+                        await MoveKeys(Key.W, 8);
+                    }
+                    Check(Vector3.ProjectOnPlane(point - Hero().transform.position, Vector3.up).magnitude < .40f,
+                        $"W reaches {point:F2}, player={Hero().transform.position:F2}");
+                }
+
+                Task Focus(string name, Vector3? from = null) => FocusHome(Hero(), name, from);
+
+                async Task Use(string name, Vector3 from, string expected)
+                {
+                    await Focus(name, from);
+                    await Tap(Key.E);
+                    Check(Mode() == expected, $"{name}: E opens {expected}, got {Mode()}.");
+                }
+
+                async Task RouteIndex(int index)
+                {
+                    while ((int)Field(shelter, "menuSelection") < index) await Tap(Key.DownArrow);
+                    while ((int)Field(shelter, "menuSelection") > index) await Tap(Key.UpArrow);
+                }
+
+                async Task StockIndex(string key)
+                {
+                    var index = Array.FindIndex(game.Home.ToArray(), item => item.key == key);
+                    Check(index >= 0, "Stored " + key);
+                    while ((int)Field(shelter, "selection") < index) await Tap(Key.DownArrow);
+                    while ((int)Field(shelter, "selection") > index) await Tap(Key.UpArrow);
+                }
+
+                void FitPanel()
+                {
+                    Canvas.ForceUpdateCanvases();
+                    var view = Object.FindAnyObjectByType<SearchHud>().Expedition;
+                    foreach (var name in new[] { "heading", "body", "actions", "feedback" })
+                    {
+                        var text = (UnityEngine.UI.Text)Field(view, name);
+                        Check(text.preferredHeight <= text.rectTransform.rect.height + 1,
+                            $"Text fits {Mode()}.{name}: {text.preferredHeight:F1}/{text.rectTransform.rect.height:F1}");
+                    }
+                }
+
+                var entry = Hero().transform.position;
+                var doorStand = new Vector3(2.4f, 0, 3f);
+                var stockStand = new Vector3(-2.95f, 0, 2.25f);
+                var deskStand = new Vector3(2f, 0, -2f);
+                var benchStand = new Vector3(.3f, 0, 2.1f);
+                var bedStand = new Vector3(-1.9f, 0, -3.35f);
+
+                if (!fdHomeStart)
+                {
+                    Check(Mode() == "Continue", "Cold start offers slot continuation.");
+                    await Tap(Key.Enter);
+                }
+                Check(Walking(), $"Home opens with the first-person camera and locked cursor. Mode={Mode()}, " +
+                    $"lock={Cursor.lockState}, keyboard={Keyboard.current?.deviceId}, " +
+                    $"mouse={Mouse.current?.deviceId}, gameFocus={Application.isFocused}, " +
+                    $"camera={Hero().ViewCamera.transform.position:F2}.");
+                if (phase == "resume")
+                {
+                    var save = Read(slot);
+                    var position = save["player"]["position"];
+                    var savedPosition = new Vector3((float)position["x"], (float)position["y"], (float)position["z"]);
+                    Check(Vector3.Distance(Hero().transform.position, savedPosition) < .05f &&
+                        Mathf.Abs(Mathf.DeltaAngle(Hero().transform.eulerAngles.y, (float)save["player"]["yaw"])) < .1f &&
+                        Mathf.Abs(Mathf.DeltaAngle(Hero().ViewCamera.transform.eulerAngles.x, (float)save["player"]["pitch"])) < .1f,
+                        "Cold Home restores position, yaw and pitch.");
+                    Check(LetterVisible() && (int)save["debtNotice"] == 2 && !(bool)save["needsSleep"],
+                        "Letter and next day survive cold start.");
+                    Check((int)save["homeExpansion"] == 2 && GameObject.Find("Home section 2") != null &&
+                        save["home"].Any(item => (string)item["key"] == "crate-a" && (bool?)item["placed"] == true) &&
+                        Object.FindObjectsByType<HomeAppliance>().Any(a => a.name.StartsWith("crate-a home", StringComparison.Ordinal)),
+                        "Both sections and the actual placed crate survive cold start.");
+                    return Report();
+                }
+
+                Check(Vector3.Distance(entry, doorStand) < .35f, "New or legacy slots begin at the entrance.");
+                Check(!LetterVisible() && !DebtShown(), "No bank letter before the incident.");
+                await AimAt(Hero(), Hero().ViewCamera.transform.position + Vector3.back * 5);
+                await MoveKeys(Key.W, 10);
+                Check(Vector3.Distance(entry, Hero().transform.position) > .12f, "Mouse look and W work immediately.");
+                foreach (var old in new[] { Key.Tab, Key.B, Key.U, Key.P, Key.T, Key.G, Key.V, Key.N, Key.O, Key.J, Key.L, Key.M, Key.Y, Key.I, Key.X, Key.C, Key.R, Key.E })
+                    await Tap(old);
+                Check(Walking(), "Home panels cannot be opened by shortcuts or by E into empty space.");
+
+                if (fdHomeStart)
+                {
+                    var position = Hero().transform.position;
+                    await Tap(Key.Escape);
+                    Check(Mode() == "Pause" && Cursor.lockState == CursorLockMode.None, "Escape opens the existing pause menu.");
+                    await Tap(Key.Escape);
+                    Check(Walking() && Vector3.Distance(position, Hero().transform.position) < .05f, "Pause returns to the same viewpoint.");
+                    await Use("Door", doorStand, "Routes");
+                    FitPanel();
+                    Check(((System.Collections.IList)Field(shelter, "routes")).Count == 1, "Only the starter container is offered at the beginning.");
+                    await Tap(Key.Enter);
+                    Check(Mode() == "Departure", "Starter yard has the normal trip confirmation.");
+                    await Tap(Key.Enter);
+                    var starter = await SearchReady();
+                    Check(starter.gameObject.scene.name == "StarterYard" && game.Expedition == 1,
+                        "The physical door leads to the first expedition.");
+                    return Report();
+                }
+
+                await Use("Door", doorStand, "Routes");
+                FitPanel();
+                Check(((System.Collections.IList)Field(shelter, "routes")).Count == 5, "Door lists all four yards and the trader.");
+                await RouteIndex(1);
+                await Tap(Key.Enter);
+                Check(Mode() == "Departure" && Field(shelter, "departureYard").ToString() == "Starter", "Return to the starter yard remains available.");
+                await Tap(Key.Escape);
+                await RouteIndex(2);
+                await Tap(Key.Enter);
+                Check(Mode() == "Departure" && Field(shelter, "departureYard").ToString() == "Workshop", "Workshop yard routes through the door.");
+                await Tap(Key.Escape);
+                await RouteIndex(3);
+                await Tap(Key.Enter);
+                Check(Mode() == "ResidentialAccess", "Locked residential yard opens the access purchase.");
+                await Tap(Key.Enter);
+                Check(Mode() == "Routes" && (bool)Read(slot)["hasResidentialAccess"] && game.Balance == 27000,
+                    "Access purchase charges 5000 and returns to routes.");
+                await Tap(Key.Enter);
+                Check(Mode() == "Departure" && Field(shelter, "departureYard").ToString() == "Residential", "Purchased residential yard can be selected.");
+                await Tap(Key.Escape);
+                await Tap(Key.Escape);
+                Check(Walking() && Vector3.Distance(Hero().transform.position, doorStand) < .10f,
+                    "Closing the door panel returns control at the door.");
+
+                await Use("Storage Cabinet", stockStand, "HomeStock");
+                FitPanel();
+                await Tap(Key.C);
+                Check((int)Read(slot)["carrier"] == 2, "Carrier changes from the storage cabinet.");
+                await StockIndex("spray-paint-blue");
+                await Tap(Key.R);
+                Check(Mode() == "Paint", "Stored spray can can still be equipped.");
+                var eye = Hero().ViewCamera.transform.position;
+                await AimAt(Hero(), eye + new Vector3(.65f, -1.60f, 0));
+                Check(Physics.Raycast(eye, Hero().ViewCamera.transform.forward, out var paintHit, 3f) &&
+                    paintHit.collider.name == "Floor", "Aiming the stored can reaches the floor.");
+                await Click(1);
+                await Tap(Key.R);
+                Check(Mode() == "HomeStock" && Read(slot)["homePaint"].Any(mark => (int)mark["color"] == 2),
+                    "Spray saves the new mark and returns to the cabinet's item list.");
+                await StockIndex("desk-lamp-a");
+                await Tap(Key.X);
+                Check(Read(slot)["home"].Any(item => (string)item["key"] == "desk-lamp-a" && (bool?)item["installed"] != true),
+                    "Removing an installed item keeps it in stock.");
+                await StockIndex("crate-a");
+                await Tap(Key.I);
+                Check(Mode() == "HomePlace", "Crate placement starts from storage.");
+                var placementStand = new GameObject("FD-120 placement stand");
+                placementStand.transform.position = new Vector3(0, 0, -1.05f);
+                Hero().Place(placementStand.transform);
+                Object.Destroy(placementStand);
+                await Frames();
+                await AimAt(Hero(), new Vector3(0, .01f, -2.35f));
+                var roomLayout = Object.FindAnyObjectByType<HomePlacement>();
+                Check((bool)Field(roomLayout, "canPlace"), $"Free floor is a placement target at {Hero().transform.position:F2}.");
+                await Click(1);
+                Check(Mode() == "HomeStock" && Read(slot)["home"].Any(item => (string)item["key"] == "crate-a" && (bool?)item["placed"] == true),
+                    "Placement writes the crate and returns to storage.");
+                await Tap(Key.Escape);
+
+                await Use("Supply Crate", new Vector3(-1.95f, 0, .05f), "Supplies");
+                FitPanel();
+                await Tap(Key.P);
+                Check(Mode() == "Shop", "Existing shop is reachable from supplies.");
+                await Tap(Key.Escape);
+                Check(Mode() == "Supplies", "Closing shop returns to the supply crate panel.");
+                await Tap(Key.Escape);
+
+                await Use("Bench", benchStand, "Workstation");
+                await Tap(Key.Enter);
+                Check(Mode() == "Toolbox", "Work area opens the toolbox.");
+                await Tap(Key.Escape);
+                await Use("Bench", benchStand, "Workstation");
+                await Tap(Key.DownArrow);
+                await Tap(Key.Enter);
+                Check(Mode() == "Bench", "Work area opens the existing bench.");
+                await Tap(Key.Escape);
+                Check(Walking() && Vector3.Distance(Hero().transform.position, benchStand) < .10f,
+                    "Bench camera closes back to the player's own view.");
+                await Use("Bench", benchStand, "Workstation");
+                await Tap(Key.DownArrow);
+                await Tap(Key.DownArrow);
+                await Tap(Key.Enter);
+                Check(Mode() == "Washer", "Purchased auto washer remains accessible.");
+                await Tap(Key.Escape);
+                await Use("Shelter Journal", deskStand, "Journal");
+                await Tap(Key.Escape);
+                Check(Walking(), "Journal closes to the world.");
+
+                await Use("Front Wall", new Vector3(0, 0, -3.6f), "HomeExpansion");
+                await Tap(Key.Enter);
+                Check(Walking() && (int)Read(slot)["homeExpansion"] == 1, "First wall purchase opens section one.");
+                await StepTo(new Vector3(0, 0, -8.7f));
+                await Focus("End Wall");
+                await Tap(Key.E);
+                Check(Mode() == "HomeExpansion", "Next barrier is interactive in the purchased room.");
+                await Tap(Key.Enter);
+                Check(Walking() && (int)Read(slot)["homeExpansion"] == 2, "Second purchase opens section two.");
+                await StepTo(new Vector3(0, 0, -11.2f));
+
+                await Use("Door", doorStand, "Routes");
+                await RouteIndex(4);
+                await Tap(Key.Enter);
+                Check(Mode() == "Departure" && Field(shelter, "departureYard") == null, "Door reaches the trader.");
+                await Tap(Key.Enter);
+                shelter = await WaitSettlement("Trader");
+                await Tap(Key.E);
+                shelter = await WaitSettlement("Home");
+                Check(Walking() && Vector3.Distance(Hero().transform.position, entry) < .20f, "Trader return restores control at the entrance.");
+
+                await Use("Door", doorStand, "Routes");
+                await Tap(Key.Enter);
+                Check(Mode() == "Departure" && Field(shelter, "departureYard").ToString() == "Service", "Service yard is the first route after the introduction.");
+                await Tap(Key.Enter);
+                var search = await SearchReady();
+                Check(game.Expedition == 5 && search.gameObject.scene.name == "ContainerSearch", "Door departs to the fifth expedition.");
+                ((SearchPlayer)Field(search, "player")).Place((Transform)Field(search, "exit"));
+                await Frames();
+                await Tap(Key.E);
+                Check(Field(search, "mode").ToString() == "Return", "Yard exit opens the return confirmation.");
+                await Tap(Key.Enter);
+                shelter = await WaitSettlement("Home");
+                Check(Walking() && LetterVisible() && (int)Read(slot)["debtNotice"] == 1, "Fifth return gives control with a new physical letter.");
+                await Use("Door", doorStand, "Routes");
+                await Tap(Key.Enter);
+                Check(Mode() == "Routes" && VisibleText(Copy("Сначала прочитайте письмо", "Read the letter on the desk first")), "Departure waits for the letter.");
+                await Tap(Key.Escape);
+                await Use("Bank Letter", deskStand, "DebtNotice");
+                if (!englishHome)
+                {
+                    await Tap(Key.Escape);
+                    await Focus("Bank Letter");
+                    ScreenCapture.CaptureScreenshot(Path.Combine(folder, "fd120-letter-target.png"));
+                    await Frames(3);
+                    await Tap(Key.E);
+                }
+                FitPanel();
+                await Tap(Key.Escape);
+                Check(Walking() && (int)Read(slot)["debtNotice"] == 1, "Closing the unread letter does not acknowledge it.");
+                await Use("Bank Letter", deskStand, "DebtNotice");
+                await Tap(Key.Enter);
+                Check(Mode() == "Debt" && (int)Read(slot)["debtNotice"] == 2, "Reading the letter opens payment.");
+                await Tap(Key.Enter);
+                Check(Mode() == "DebtPayment", "Installment requires confirmation.");
+                var cash = game.Balance;
+                await Tap(Key.Enter);
+                Check(Mode() == "Debt" && game.Balance == cash - 600, "Payment charges one installment.");
+                await Tap(Key.Escape);
+                await Use("Door", doorStand, "Routes");
+                await Tap(Key.Enter);
+                Check(Mode() == "Routes" && (bool)Read(slot)["needsSleep"] &&
+                    VisibleText(Copy("нужно поспать", "Sleep before")), "A yard still requires sleep after the return.");
+                await Tap(Key.Escape);
+                await Focus("Thin Mattress", bedStand);
+                await Tap(Key.E);
+                Check(Walking() && !(bool)Read(slot)["needsSleep"], "Bed opens the following day while keeping control.");
+                var awake = File.ReadAllText(slot);
+                await Tap(Key.E);
+                Check(File.ReadAllText(slot) == awake, "Second E cannot advance another day.");
+
+                await Focus("Bank Letter", deskStand);
+                await Tap(Key.F5);
+                shelter = await WaitSettlement("Home");
+                Check(Walking() && Vector3.Distance(Hero().transform.position, deskStand) < .10f &&
+                    (int)Read(slot)["homeExpansion"] == 2 && LetterVisible(), "F5 restores the saved viewpoint and room.");
+                return Report();
+            }
 
             if (placement)
             {
@@ -913,8 +1268,8 @@ internal static class CheckPileRoute
 
                 await Tap(Key.Enter);
                 Check(InMode("Home") && game.Expedition == 5 && game.Home.Count == 2 && (bool)Field(Field(game, "current"), "hasAutoWasher"),
-                    "Existing format-10 home loads inventory, washer and day");
-                Check(parts.Count == 7, "Seven physical targets in Home");
+                    "Current home fixture loads inventory, washer and day");
+                Check(parts.Count == 8 && parts.ContainsKey("Bed"), "Eight physical targets in Home, including the bed");
                 FitPanel();
                 if (phase == "resume")
                 {
@@ -997,6 +1352,22 @@ internal static class CheckPileRoute
                 await Tap(Key.Tab);
                 Check(InMode("HomeWalk") && VisibleText(homeRoomEnglish ? "Interact" : "Действие"), "Tab enters walking mode with controls");
                 if (Cursor.lockState != CursorLockMode.Locked) await Click(1);
+                await WalkTo(new Vector3(2.4f,0,3.0f));
+                await AimAt(hero, new Vector3(-.75f,1.02f,-3.15f));
+                await Wait.Until(() => !ShaderUtil.anythingCompiling);
+                ScreenCapture.CaptureScreenshot(Path.Combine(folder, "fd110-entry.png"));
+                await Frames(3);
+                await WalkTo(new Vector3(0,0,2.0f));
+                await WalkTo(new Vector3(-2.01f,0,2.45f));
+                await AimFixture(GameObject.Find("Utility Basin").GetComponent<Collider>());
+                ScreenCapture.CaptureScreenshot(Path.Combine(folder, "fd110-wash.png"));
+                await Frames(3);
+                await WalkTo(new Vector3(0,0,2.0f));
+                await WalkTo(new Vector3(0,0,-.35f));
+                await WalkTo(new Vector3(2.1f,0,1.25f));
+                var displayShelf = GameObject.Find("Display Shelving").GetComponentsInChildren<Collider>()
+                    .Single(c => c.name == "Shelf" && Mathf.Abs(c.bounds.center.y - .98f) < .02f);
+                await AimFixture(displayShelf);
                 await WalkTo(new Vector3(0,0,-.35f));
                 await WalkTo(new Vector3(-1.9f,0,-.35f));
                 var position = door.transform.position;
@@ -1052,7 +1423,9 @@ internal static class CheckPileRoute
                 await Tap(Key.DownArrow);
                 await Tap(Key.Tab);
                 await WalkTo(new Vector3(0,0,-.35f));
-                // Show the remodelled room from the actual eye height before the light is turned off.
+                await WalkTo(new Vector3(-1.9f,0,-3.35f));
+                await AimFixture(parts["Bed"].transform.Find("Thin Mattress").GetComponent<Collider>());
+                await WalkTo(new Vector3(0,0,-.35f));
                 await AimAt(hero, new Vector3(-3.2f,.65f,-2.1f));
                 await Wait.Until(() => !ShaderUtil.anythingCompiling);
                 ScreenCapture.CaptureScreenshot(Path.Combine(folder, "gp110-living-area.png"));
@@ -1081,6 +1454,181 @@ internal static class CheckPileRoute
                 return Report();
             }
 
+            if (fdDebtNotice)
+            {
+                var home = await WaitSettlement("Home");
+                var game = (GameState)Field(home, "state");
+                var snapshotType = Field(game, "current").GetType();
+                var blockedPath = Path.Combine(folder, "slot.pending");
+                string CopyText(string russian, string english) => debtEnglish ? english : russian;
+                object Call(string method, params object[] args) => game.GetType().GetMethod(method, Members).Invoke(game, args);
+                bool ReadState(string property) => (bool)game.GetType().GetProperty(property, Members).GetValue(game);
+                long Day() => (long)game.GetType().GetProperty("Day", Members).GetValue(game);
+                string Mode() => Field(home, "mode").ToString();
+                bool PanelHas(string text) => new[] { "heading", "body", "actions" }.Any(name =>
+                    ((UnityEngine.UI.Text)Field(Object.FindAnyObjectByType<SearchHud>().Expedition, name)).text.Contains(text));
+                void CheckHidden()
+                {
+                    Check(!ReadState("DebtAvailable") && !ReadState("DebtNoticePending") &&
+                        !PanelHas("5000000") && !PanelHas(CopyText("Долг", "Debt")) &&
+                        !PanelHas(CopyText("Просрочка", "Overdue")), "Debt and arrears are hidden from the active panel.");
+                }
+                async Task UseFixture(string name, Vector3 position)
+                {
+                    await FocusHome((SearchPlayer)Field(home, "player"), name, position);
+                    await Tap(Key.E);
+                }
+
+                async Task OpenDoor()
+                {
+                    await UseFixture("Door", new Vector3(2.4f, 0, 3f));
+                    Check(Mode() == "Routes", "Door opens the available routes.");
+                }
+
+                async Task<SearchSession> Depart()
+                {
+                    await OpenDoor();
+                    await Tap(Key.Enter);
+                    Check(Mode() == "Departure", "The service-yard departure opens.");
+                    if (game.Expedition < 5) CheckHidden();
+                    await Tap(Key.Enter);
+                    return await SearchReady();
+                }
+                async Task OpenReturn(SearchSession search)
+                {
+                    ((SearchPlayer)Field(search, "player")).Place((Transform)Field(search, "exit"));
+                    await Frames();
+                    await Tap(Key.E);
+                    Check(Field(search, "mode").ToString() == "Return", "The exit opens return confirmation.");
+                }
+                void CheckNotice()
+                {
+                    Check(Mode() == "DebtNotice" && game.Expedition == 5 && Day() == 5 &&
+                        ReadState("DebtNoticePending") && !ReadState("DebtAvailable") &&
+                        PanelHas(CopyText("свежая царапина", "fresh scratch")) &&
+                        PanelHas(CopyText("где тебя найти", "where to find you")) &&
+                        PanelHas(CopyText("оборудование компании", "company's missing equipment")) &&
+                        PanelHas(CopyText("600 ₽ до вылазки № 10", "600 ₽ before expedition #10")),
+                        "The fifth return shows how the scratch leads the bank to the player and discloses the terms.");
+                    Check(!(bool)Call("Sleep") && !(bool)Call("PayDebt", false) &&
+                        !(bool)Call("TravelBetweenSettlements", RunLocation.Trader),
+                        "Sleep, payment and leaving are blocked until the notice is read.");
+                    Canvas.ForceUpdateCanvases();
+                    var view = Object.FindAnyObjectByType<SearchHud>().Expedition;
+                    foreach (var name in new[] { "heading", "body", "actions" })
+                    {
+                        var label = (UnityEngine.UI.Text)Field(view, name);
+                        Check(label.preferredHeight <= label.rectTransform.rect.height + 1, "The incident text fits: " + name);
+                    }
+                }
+                if (phase == "route")
+                {
+                    CheckHidden();
+                    Check(!PanelHas(CopyText("миллионер", "millionaire")), "The opening does not reveal the hero's past.");
+                    await Tap(Key.L);
+                    Check(Mode() == "HomeWalk", "The debt key is inactive at the start.");
+                    var draft = snapshotType.GetMethod("Copy", Members).Invoke(Field(game, "current"), null);
+                    void Set(string name, object value) => snapshotType.GetField(name).SetValue(draft, value);
+                    Set("expedition", 3);
+                    Set("cash", 6000L);
+                    Set("hasBag", true);
+                    Set("food", 100);
+                    Set("water", 100);
+                    var boxed = (object)new HomeItem { expedition = 3, key = "radio-b" };
+                    typeof(HomeItem).GetField("brandId", Members).SetValue(boxed, "radioolly");
+                    var item = (HomeItem)boxed;
+                    Set("home", new[] { item });
+                    Check((bool)Call("Publish", draft), "Isolated home checkpoint with money and a saleable radio saved.");
+                    Check(!(bool)Call("PayDebt", false) && !(bool)Call("PayDebt", true), "Both payment methods reject a hidden debt even with cash.");
+                    await OpenDoor();
+                    var routes = (System.Collections.IList)Field(home, "routes");
+                    for (int i = 1; i < routes.Count; i++) await Tap(Key.DownArrow);
+                    await Tap(Key.Enter);
+                    await Tap(Key.Enter);
+                    var trader = await WaitSettlement("Trader");
+                    await Tap(Key.L);
+                    Check(Field(trader, "mode").ToString() == "Trader", "The trader also keeps the debt command hidden.");
+                    Check(game.Trade.Sell(game.Trade.Quote(item)) && Read(slot).Value<long>("debtRevenue") == 0,
+                        "A real sale before the incident leaves debt revenue at zero.");
+                    await Tap(Key.E);
+                    home = await WaitSettlement("Home");
+                    var fourth = await Depart();
+                    await OpenReturn(fourth);
+                    await Tap(Key.Enter);
+                    home = await WaitSettlement("Home");
+                    Check(game.Expedition == 4 && Day() == 4 && Mode() == "HomeWalk", "The fourth return stays on day four.");
+                    CheckHidden();
+                    Check((bool)Call("Sleep"), "The next day opens after the ordinary fourth return.");
+                    var fifth = await Depart();
+                    Check(game.Expedition == 5 && Day() == 5 && !Read(slot)["debtArrears"].Any(),
+                        "The fifth trip begins without debt or arrears.");
+                    await OpenReturn(fifth);
+                    var before = File.ReadAllText(slot);
+                    using (new FileStream(blockedPath, FileMode.Create, FileAccess.ReadWrite, FileShare.None)) await Tap(Key.Enter);
+                    Check(game.Location == RunLocation.Search && Field(fifth, "mode").ToString() == "Return" &&
+                        File.ReadAllText(slot) == before && !ReadState("DebtNoticePending"),
+                        "A rejected return write keeps the player in the yard without revealing the debt.");
+                    await Tap(Key.Enter);
+                    home = await WaitSettlement("Home");
+                    Check(Mode() == "HomeWalk", "Return or continuation gives control at home.");
+                    await UseFixture("Bank Letter", new Vector3(2f, 0, -2f));
+                    CheckNotice();
+                    Check(Read(slot).Value<int>("debtNotice") == 1 && Read(slot).Value<bool>("needsSleep"),
+                        "The successful return persists the pending notice in the same slot write.");
+                    if (!debtEnglish) return Report();
+                }
+                else
+                {
+                    Check(Mode() == "Continue" && ReadState("DebtNoticePending"), "Cold Play Mode restores the pending incident.");
+                    await Tap(Key.Enter);
+                    Check(Mode() == "HomeWalk", "Return or continuation gives control at home.");
+                    await UseFixture("Bank Letter", new Vector3(2f, 0, -2f));
+                    CheckNotice();
+                }
+
+                var pending = File.ReadAllText(slot);
+                using (new FileStream(blockedPath, FileMode.Create, FileAccess.ReadWrite, FileShare.None)) await Tap(Key.Enter);
+                Check(Mode() == "DebtNotice" && File.ReadAllText(slot) == pending && !ReadState("DebtAvailable"),
+                    "A failed acknowledgement keeps the incident on screen and in the slot.");
+                await Tap(Key.Enter);
+                Check(Mode() == "Debt" && Day() == 5 && ReadState("DebtAvailable") && Read(slot).Value<int>("debtNotice") == 2,
+                    "Acknowledging the notice opens the debt on day five.");
+                var readNotice = File.ReadAllText(slot);
+                Check(!(bool)Call("ReadDebtNotice") && File.ReadAllText(slot) == readNotice, "Acknowledgement cannot be committed twice.");
+                if (debtEnglish) return Report();
+
+                game.Dispose();
+                Check((bool)Call("LoadSlot") && ReadState("DebtAvailable") && !ReadState("DebtNoticePending") && Day() == 5,
+                    "Reopening the disk slot retains the acknowledgement and the evening.");
+                Call("AcknowledgeResume");
+                home.GetType().GetMethod("ShowStock", Members).Invoke(home, new object[] { null });
+                Check(Mode() == "HomeWalk" && !PanelHas("свежая царапина"), "The incident does not replay after loading.");
+                await UseFixture("Bank Letter", new Vector3(2f, 0, -2f));
+                Check(Mode() == "Debt" && PanelHas("600 ₽") && PanelHas("выходом № 10"), "The first installment is accessible from the physical letter.");
+                await Tap(Key.Escape);
+                if (Cursor.lockState != CursorLockMode.Locked) await Click(1);
+                var homePlayer = (SearchPlayer)Field(home, "player");
+                var bed = GameObject.Find("Thin Mattress").GetComponent<Collider>().bounds.center;
+                var pose = new GameObject("Bed verification pose");
+                pose.transform.position = new Vector3(bed.x + 1.2f, 0, bed.z);
+                homePlayer.Place(pose.transform);
+                Object.Destroy(pose);
+                await Frames();
+                await AimAt(homePlayer, bed);
+                var camera = homePlayer.ViewCamera.transform;
+                var found = Physics.Raycast(camera.position, camera.forward, out var hit, 2.5f);
+                Check(found && hit.collider.GetComponentInParent<HomeFixture>()?.name == "Pallet Bed",
+                    $"The sleep target is reachable: camera {camera.position}, aim {camera.forward}, target {bed}, first hit {hit.collider?.name}.");
+                await Tap(Key.E);
+                Check(Day() == 6 && game.Expedition == 5 && !Read(slot).Value<bool>("needsSleep") && ReadState("DebtAvailable"),
+                    "Sleeping after the incident starts day six and keeps the bank terms.");
+                var sixth = await Depart();
+                Check(sixth != null && Day() == 6 && game.Expedition == 6 &&
+                    Read(slot).Value<int>("debtNotice") == 2 && !Read(slot)["debtArrears"].Any(),
+                    "The sixth expedition proceeds with the notice read and the first installment still in the future.");
+                return Report();
+            }
+
             if (debt)
             {
                 var debtSearch = phase == "route" ? null : await SearchReady();
@@ -1092,6 +1640,8 @@ internal static class CheckPileRoute
                 var installmentType = typeof(GameState).Assembly.GetType("TrashHunter.DebtInstallment", true);
                 object Clone() => snapshotType.GetMethod("Copy", Members).Invoke(Field(game,"current"), null);
                 void Set(object draft, string name, object value) => snapshotType.GetField(name).SetValue(draft, value);
+                void MarkNoticeRead(object draft) =>
+                    Set(draft, "debtNotice", Enum.Parse(snapshotType.GetField("debtNotice").FieldType, "Read"));
                 void Write(object draft) => Check((bool)publish.Invoke(game,new[]{draft}), "Debt fixture saved: " + game.Error);
                 long Number(string name) => Convert.ToInt64(Field(Field(game,"current"),name));
                 bool Flag(string name) => (bool)Field(Field(game,"current"),name);
@@ -1102,6 +1652,7 @@ internal static class CheckPileRoute
                 object DebtFixture(long remaining, long rate, long payment, long due, int expedition)
                 {
                     var fixture = Activator.CreateInstance(snapshotType);
+                    MarkNoticeRead(fixture);
                     Set(fixture, "debtRemaining", remaining);
                     Set(fixture, "debtRate", rate);
                     Set(fixture, "debtPayment", payment);
@@ -1126,6 +1677,11 @@ internal static class CheckPileRoute
                     home.GetType().GetMethod("ShowStock",Members).Invoke(home,new object[]{null});
                     await Frames();
                 }
+                async Task SleepAfterReturn()
+                {
+                    Check((bool)game.GetType().GetMethod("Sleep", Members).Invoke(game, null), "The saved sleep opens the next expedition.");
+                    await RefreshHome();
+                }
                 async Task Go()
                 {
                     await Tap(Key.G);
@@ -1146,11 +1702,11 @@ internal static class CheckPileRoute
                 if (phase == "route")
                 {
                     foreach (var key in debtComfortKeys) PlayerPrefs.SetInt(key, 1);
-                    Check(Number("debtRemaining") == 5000000 && Number("debtPayment") == 600 && Number("debtNextDue") == 5, "New debt and initial due date");
-                    var legacyFolder = Path.Combine(folder, "format9");
+                    Check(Number("debtRemaining") == 5000000 && Number("debtPayment") == 600 && Number("debtNextDue") == 10 && Number("debtNotice") == 0, "New run records an unrevealed debt and the first due date");
+                    var legacyFolder = Path.Combine(folder, "format12");
                     Directory.CreateDirectory(legacyFolder);
                     var legacy = Read("AgentScripts/Fixtures/gp010-ContainerSearch.json");
-                    legacy["format"] = 9;
+                    legacy["format"] = 12;
                     foreach (var field in legacy.Properties().Where(p => p.Name.StartsWith("debt", StringComparison.Ordinal)).ToArray()) field.Remove();
                     var payload = legacy.ToString(Formatting.None);
                     using (var hash = System.Security.Cryptography.SHA256.Create())
@@ -1172,10 +1728,10 @@ internal static class CheckPileRoute
                     {
                         ((IDisposable)legacySlot).Dispose();
                     }
-                    Check(legacyError?.GetType().Name == "UnsupportedFormat", "Format 9 slot is rejected without migration");
-                    var capped = DebtFixture(1250, 600, 600, 5, 5);
+                    Check(legacyError?.GetType().Name == "UnsupportedFormat", "Format 12 slot is rejected without migration");
+                    var capped = DebtFixture(1250, 600, 600, 10, 10);
                     debtType.GetMethod("Depart", BindingFlags.Static | Members).Invoke(null, new[]{capped});
-                    Set(capped, "expedition", 9);
+                    Set(capped, "expedition", 14);
                     debtType.GetMethod("Depart", BindingFlags.Static | Members).Invoke(null, new[]{capped});
                     Check(Convert.ToInt64(Field(capped, "debtPayment")) == 50, "Last installment is capped by the remaining principal");
                     var duplicate = ((Array)Field(capped, "debtArrears")).GetValue(0);
@@ -1185,13 +1741,10 @@ internal static class CheckPileRoute
                     Set(capped, "debtArrears", duplicateArrears);
                     Check(!(bool)debtType.GetMethod("Validate", BindingFlags.Static | Members).Invoke(null, new[]{capped}),
                         "Debt validation rejects duplicate arrears");
-                    await Tap(Key.L);
-                    Panel();
-                    Check(DebtText("банк", "bank") && VisibleText("5000000"), "Debt screen before introduction");
-                    await Tap(Key.Escape);
                     var draft = Clone();
+                    MarkNoticeRead(draft);
                     Set(draft,"cash",10000L);
-                    Set(draft,"expedition",4);
+                    Set(draft,"expedition",9);
                     Set(draft,"hasBag",true);
                     Set(draft,"food",100);
                     Set(draft,"water",100);
@@ -1214,6 +1767,8 @@ internal static class CheckPileRoute
                     await RefreshHome();
                     var before = File.ReadAllText(slot);
                     await Tap(Key.L);
+                    Panel();
+                    Check(DebtText("банк", "bank") && VisibleText("5000000"), "Read bank notice exposes the balance and terms");
                     await Tap(Key.Enter);
                     await Tap(Key.Escape);
                     Check(File.ReadAllText(slot) == before, "Cancel payment leaves all state unchanged");
@@ -1229,25 +1784,30 @@ internal static class CheckPileRoute
                     Write(draft);
                     await Go();
                     var expectedRate = Math.Max(600, (revenueBeforeRoll + 1) / 2);
-                    Check(game.Expedition == 5 && Number("debtRate") == expectedRate && Number("debtPayment") == expectedRate &&
+                    Check(game.Expedition == 10 && Number("debtRate") == expectedRate && Number("debtPayment") == expectedRate &&
                         Number("debtRevenue") == 0 && !Flag("debtBeaten"), "Period rolls once from actual sales and rounds half revenue upward");
                     await Back();
+                    Check(!Flag("debtCollectors") && Number("debtNextDue") == 14, "The tenth return starts no collector pressure, and the next installment is due before expedition fourteen.");
                     draft = Clone();
-                    Set(draft,"expedition",8);
+                    Set(draft,"expedition",12);
                     Set(draft,"debtRevenue",200L);
                     Write(draft);
+                    await SleepAfterReturn();
                     await Go();
-                    Check(Number("debtRate") == expectedRate && ((Array)Field(Field(game,"current"),"debtArrears")).Length == 1, "Rate never decreases and missed bank payment accumulates");
+                    Check(!Flag("debtCollectors") && !Read(slot)["debtArrears"].Any(), "Expedition thirteen is before the second due date.");
                     await Back();
-                    draft = Clone();
-                    Set(draft,"expedition",9);
-                    Set(draft,"food",100);
-                    Set(draft,"water",100);
-                    Write(draft);
+                    Check(!Flag("debtCollectors"), "The thirteenth return remains with the bank.");
+                    await SleepAfterReturn();
                     await Go();
-                    Check(!Flag("debtCollectors") && !Flag("debtBeaten"), "Tenth trip still belongs to bank");
+                    Check(game.Expedition == 14 && !Flag("debtCollectors") && !Flag("debtBeaten") &&
+                        Number("debtNextDue") == 18 && Number("debtRate") == expectedRate &&
+                        Read(slot)["debtArrears"].Single().Value<long>("due") == 14,
+                        "The missed second installment is recorded at the bank and the rate does not decrease.");
                     await Back();
-                    Check(Flag("debtCollectors") && DebtText("банк продал", "bank sold"), "Transfer notice at home after tenth return");
+                    Check(Flag("debtCollectors") && DebtText("банк продал", "bank sold") &&
+                        Read(slot)["debtArrears"].Single().Value<long>("amount") == expectedRate,
+                        "The fourteenth return transfers the outstanding debt and preserves bank arrears.");
+                    await SleepAfterReturn();
                     await Tap(Key.G);
                     Panel();
                     Check(DebtText("изобьют", "beating"), "First collector departure warns of beating");
@@ -1255,7 +1815,7 @@ internal static class CheckPileRoute
                     await Tap(Key.Escape);
                     Check(File.ReadAllText(slot) == before && Number("debtStrikes") == 0, "Cancel departure leaves day, schedule and series intact");
                     await Go();
-                    Check(game.Expedition == 11 && Flag("debtBeaten") && Number("debtStrikes") == 1 && Flag("debtEncounterPending"),
+                    Check(game.Expedition == 15 && Flag("debtBeaten") && Number("debtStrikes") == 1 && Flag("debtEncounterPending"),
                         "First collector encounter is pending in the saved expedition");
                     var hero = (SearchPlayer)Field(debtSearch,"player");
                     var pitch = (float)Field(hero, "pitch");
@@ -1280,7 +1840,7 @@ internal static class CheckPileRoute
                     Check(Mathf.Approximately((float)Field(hero,"debtSpeedMultiplier"),.8f), "Walking and sprinting share debt multiplier");
                     return Report();
                 }
-                Check(game.Expedition == 11 && Flag("debtBeaten") && Flag("debtEncounterPending") && Number("debtStrikes") == 1, "Cold resume retains pending encounter and expedition");
+                Check(game.Expedition == 15 && Flag("debtBeaten") && Flag("debtEncounterPending") && Number("debtStrikes") == 1, "Cold resume retains pending encounter and expedition");
                 foreach (var key in debtComfortKeys) PlayerPrefs.SetInt(key, 0);
                 await Tap(Key.Enter);
                 var resumedHero = (SearchPlayer)Field(debtSearch,"player");
@@ -1293,6 +1853,7 @@ internal static class CheckPileRoute
                     Mathf.Approximately((float)Field(resumedHero,"debtSpeedMultiplier"),.8f), "Confirmation persists and debuff applies with effects disabled");
                 await Back();
                 Check(!Flag("debtBeaten") && Number("debtStrikes") == 1, "Home clears debuff but retains collector series");
+                await SleepAfterReturn();
                 var recovered = Clone();
                 Set(recovered,"cash",10000L);
                 Write(recovered);
@@ -1313,7 +1874,7 @@ internal static class CheckPileRoute
                 Set(lastArrear,"debtStrikes",1);
                 var installment = Activator.CreateInstance(installmentType);
                 installmentType.GetField("amount").SetValue(installment,50L);
-                installmentType.GetField("due").SetValue(installment,9L);
+                installmentType.GetField("due").SetValue(installment,14L);
                 var arrears = Array.CreateInstance(installmentType,1);
                 arrears.SetValue(installment,0);
                 Set(lastArrear,"debtArrears",arrears);
@@ -1337,10 +1898,10 @@ internal static class CheckPileRoute
                 var unchanged = File.ReadAllText(slot);
                 await Tap(Key.G);
                 using (new FileStream(Path.Combine(folder,"slot.pending"),FileMode.Create,FileAccess.ReadWrite,FileShare.None)) await Tap(Key.Enter);
-                Check(game.AtHome && !Flag("debtDefeated") && game.Expedition == 11 && File.ReadAllText(slot) == unchanged, "Failed defeat write preserves prior home and day");
+                Check(game.AtHome && !Flag("debtDefeated") && game.Expedition == 15 && File.ReadAllText(slot) == unchanged, "Failed defeat write preserves prior home and day");
                 await Tap(Key.G);
                 await Tap(Key.Enter);
-                Check(game.AtHome && Flag("debtDefeated") && game.Expedition == 12 && DebtText("Игра окончена", "Game over"), "Second exit saves defeat before search");
+                Check(game.AtHome && Flag("debtDefeated") && game.Expedition == 16 && DebtText("Игра окончена", "Game over"), "Second exit saves defeat before search");
                 Panel();
                 game.Dispose();
                 Check((bool)game.GetType().GetMethod("LoadSlot",Members).Invoke(game,null), "Saved defeat reloads from disk");
@@ -1560,7 +2121,7 @@ internal static class CheckPileRoute
                             "A failed sleep write leaves the day and departure lock intact.");
                         await Tap(Key.E);
                         var morning = Read(slot);
-                        Check(morning.Value<int>("format") == 12 && !morning.Value<bool>("needsSleep") &&
+                        Check(morning.Value<int>("format") == Read("AgentScripts/Fixtures/gp070-departure.json").Value<int>("format") && !morning.Value<bool>("needsSleep") &&
                             morning.Value<long>("revision") == evening.Value<long>("revision") + 1 &&
                             game.Expedition == 1 && VisibleText("День 2") && Needs(0, 0) && game.Balance == 0,
                             "Sleep saves day two exactly once, with the same expedition count, needs and cash.");
@@ -4155,7 +4716,7 @@ internal static class CheckPileRoute
                     await Wait.Until(() => (float)Field(search, "inspectionExitStarted") < 0f,
                         because: "return from inspection to physical grip");
             }
-            if (survival || training || debt || homeRoom || appliances || placement) return;
+            if (survival || training || debt || fdDebtNotice || homeRoom || appliances || placement || fdHome) return;
             var settlement = Object.FindAnyObjectByType<SettlementSession>();
             if (settlement != null && Field(settlement,"mode").ToString() == "Departure")
                 await MoveKeys(Key.Enter, 3);
@@ -4175,6 +4736,25 @@ internal static class CheckPileRoute
             await Frames();
             InputSystem.QueueStateEvent(mouse, new MouseState { position = position });
             await Frames();
+        }
+
+        async Task FocusHome(SearchPlayer hero, string name, Vector3? from = null)
+        {
+            if (from != null)
+            {
+                var marker = new GameObject("FD-120 test stand");
+                marker.transform.position = from.Value;
+                hero.Place(marker.transform);
+                Object.Destroy(marker);
+                await Frames();
+            }
+            var shape = GameObject.Find(name).GetComponent<Collider>();
+            var view = hero.ViewCamera.transform;
+            var target = FindAim(view.position, shape);
+            Check(target.HasValue, "Reachable " + name + (target.HasValue ? "" : DescribeAimFailure(hero, shape)));
+            await AimAt(hero, target.Value);
+            bool hitTarget = Physics.Raycast(view.position, view.forward, out var hit, 2.5f) && hit.collider == shape;
+            Check(hitTarget, "Closest hit " + name + (hitTarget ? "" : DescribeAimFailure(hero, shape)));
         }
 
         async Task AimAt(SearchPlayer player, Vector3 world)

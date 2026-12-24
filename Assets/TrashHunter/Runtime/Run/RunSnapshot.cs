@@ -6,7 +6,7 @@ namespace TrashHunter
     [Serializable]
     internal sealed class RunSnapshot
     {
-        public const int CurrentFormat = 12;
+        public const int CurrentFormat = 13;
 
         public int format;
         public string runId;
@@ -37,6 +37,7 @@ namespace TrashHunter
         public int heldQuarterTurns;
         public bool heldInWorld;
         public PlayerPose player;
+        public bool hasHomePlayerPose;
         public HomeItem[] home;
         public PaintMark[] homePaint = Array.Empty<PaintMark>();
         public HomeRoomState homeRoom;
@@ -44,10 +45,11 @@ namespace TrashHunter
         public HomeItem[] washerLoad = Array.Empty<HomeItem>();
         public long washerReadyUtcTicks;
         public long cash;
+        public DebtNotice debtNotice;
         public long debtRemaining = Debt.Principal;
         public long debtRate = Debt.InitialInstallment;
         public long debtPayment = Debt.InitialInstallment;
-        public long debtNextDue = 5;
+        public long debtNextDue = Debt.FirstDue;
         public long debtRevenue;
         public DebtInstallment[] debtArrears = Array.Empty<DebtInstallment>();
         public bool debtCollectors;

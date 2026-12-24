@@ -10,13 +10,21 @@ namespace TrashHunter
         public long due;
     }
 
+    internal enum DebtNotice { Hidden, Pending, Read }
+
     internal static class Debt
     {
         internal const long Principal = 5_000_000;
         internal const long InitialInstallment = 600;
+        internal const int IncidentReturn = 5;
+        internal const int FirstDue = 10;
+        internal const int InstallmentInterval = 4;
+        internal const int CollectorsReturn = 14;
 
-        internal static long Overdue(RunSnapshot run) => run.debtArrears.Sum(payment => payment.amount) +
-            ((long)run.expedition + 1 >= run.debtNextDue ? run.debtPayment : 0);
+        internal static long Overdue(RunSnapshot run) => run.debtNotice == DebtNotice.Read
+            ? run.debtArrears.Sum(payment => payment.amount) +
+                ((long)run.expedition + 1 >= run.debtNextDue ? run.debtPayment : 0)
+            : 0;
 
         internal static long Payment(RunSnapshot run) => run.debtArrears.Length > 0
             ? run.debtArrears[0].amount : run.debtPayment;
@@ -44,12 +52,22 @@ namespace TrashHunter
                 run.debtArrears = run.debtArrears.Skip(1).ToArray();
             else
                 run.debtPayment = 0;
-            if (Overdue(run) == 0) run.debtStrikes = 0;
+            if (run.debtArrears.Length == 0) run.debtStrikes = 0;
+        }
+
+        internal static void ReturnHome(RunSnapshot run)
+        {
+            if (run.expedition == IncidentReturn)
+                run.debtNotice = DebtNotice.Pending;
+            if (run.expedition == CollectorsReturn && run.debtNotice == DebtNotice.Read && run.debtRemaining > 0)
+                run.debtCollectors = true;
+            run.debtBeaten = false;
+            run.debtEncounterPending = false;
         }
 
         internal static void Depart(RunSnapshot run)
         {
-            if (run.debtRemaining == 0) return;
+            if (run.debtNotice != DebtNotice.Read || run.debtRemaining == 0) return;
             if (run.expedition >= run.debtNextDue)
             {
                 if (run.debtPayment > 0)
@@ -59,7 +77,7 @@ namespace TrashHunter
                     }).ToArray();
                 run.debtRate = Math.Max(run.debtRate, run.debtRevenue / 2 + run.debtRevenue % 2);
                 run.debtRevenue = 0;
-                run.debtNextDue += 4;
+                run.debtNextDue += InstallmentInterval;
                 run.debtPayment = Math.Min(run.debtRate, run.debtRemaining - run.debtArrears.Sum(payment => payment.amount));
             }
             // The next payment has just moved forward; only matured installments count here.
@@ -74,11 +92,21 @@ namespace TrashHunter
 
         internal static bool Validate(RunSnapshot run)
         {
+            if (run.debtNotice is not (DebtNotice.Hidden or DebtNotice.Pending or DebtNotice.Read) ||
+                run.debtNotice == DebtNotice.Pending &&
+                    (run.expedition != IncidentReturn || run.location != RunLocation.Home || !run.needsSleep))
+                return false;
+
             if (run.debtRemaining is < 0 or > Principal || run.debtRate < InitialInstallment || run.debtPayment < 0 ||
-                run.debtRevenue < 0 || run.debtNextDue < 5 || (run.debtNextDue - 5) % 4 != 0 ||
+                run.debtRevenue < 0 || !IsInstallmentDay(run.debtNextDue) ||
                 run.debtArrears == null || run.debtStrikes is < 0 or > 2 ||
-                run.debtArrears.Any(payment => payment.amount is <= 0 or > Principal || payment.due < 5 ||
-                    (payment.due - 5) % 4 != 0 || payment.due >= run.debtNextDue)) return false;
+                run.debtArrears.Any(payment => payment.amount is <= 0 or > Principal ||
+                    !IsInstallmentDay(payment.due) || payment.due >= run.debtNextDue)) return false;
+
+            if (run.debtNotice != DebtNotice.Read && (run.debtRemaining != Principal || run.debtRate != InitialInstallment ||
+                    run.debtPayment != InitialInstallment || run.debtNextDue != FirstDue || run.debtRevenue != 0 ||
+                    run.debtArrears.Length != 0 || run.debtCollectors))
+                return false;
 
             long arrears = 0;
             var previousDue = 0L;
@@ -102,5 +130,8 @@ namespace TrashHunter
                 (!run.debtDefeated || run.location == RunLocation.Home) &&
                 (!run.debtBeaten || run.debtStrikes == 1 && run.location == RunLocation.Search);
         }
+
+        private static bool IsInstallmentDay(long day) =>
+            day >= FirstDue && (day - FirstDue) % InstallmentInterval == 0;
     }
 }
