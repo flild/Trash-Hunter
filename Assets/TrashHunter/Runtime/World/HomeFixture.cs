@@ -7,7 +7,7 @@ namespace TrashHunter
     internal enum HomeRoomState { None = 0, LightOff = 1, PowerOff = 2, DoorOpen = 4, DrawerOpen = 8 }
 
     // Serialized on scene fixtures and in paint marks attached to moving parts.
-    internal enum HomeFixtureKind { None = 0, Light = 1, Power = 2, Door = 3, Drawer = 4, Supplies = 5, Bench = 6, Exit = 7 }
+    internal enum HomeFixtureKind { None = 0, Light = 1, Power = 2, Door = 3, Drawer = 4, Supplies = 5, Bench = 6, Exit = 7, Bed = 8 }
 
     public sealed class HomeFixture : MonoBehaviour
     {

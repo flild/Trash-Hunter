@@ -51,9 +51,11 @@ public static class VerifyWorkbench
         var source = JObject.Parse((string)JObject.Parse(File.ReadAllText("AgentScripts/Fixtures/gp070-departure.json"))["payload"]);
         source["runId"] = Guid.NewGuid().ToString("N");
         source["revision"] = 1;
+        source["format"] = (int)typeof(GameState).Assembly.GetType("TrashHunter.RunSnapshot")
+            .GetField("CurrentFormat", BindingFlags.Public | BindingFlags.Static).GetRawConstantValue();
         source["utcTicks"] = DateTime.UtcNow.Ticks;
         source["hasSold"] = true;
-        source["cash"] = 100;
+        source["cash"] = 1000;
         source["location"] = (int)RunLocation.Home;
         source["expedition"] = 12;
         source["quests"] = new JArray(new JObject
@@ -169,8 +171,8 @@ public static class VerifyWorkbench
                 var resumedPower = Find(state, 2, "lamp-power-open");
                 var resumedHinge = Find(state, 1, "lamp-cracked");
                 Check(state.Location == RunLocation.Home && IsRepaired(resumedPower) &&
-                    state.Quote(resumedPower).Price == 36 && IsRepaired(resumedHinge) &&
-                    state.Quote(resumedHinge).Price == 42 && !state.Home.Any(item => item.key == "strip-b") &&
+                    state.Quote(resumedPower).Price == 360 && IsRepaired(resumedHinge) &&
+                    state.Quote(resumedHinge).Price == 420 && !state.Home.Any(item => item.key == "strip-b") &&
                     state.Error == null, "Cold continuation restores both repaired lamps, consumed stock and post-repair prices.");
                 foreach (var item in new[] { resumedPower, resumedHinge })
                 {
@@ -294,15 +296,15 @@ public static class VerifyWorkbench
             Check(!brokenLight.enabled && File.ReadAllText(slot) == brokenSave, "Operating the damaged lamp leaves it dark and unchanged.");
             await Tap(Key.Tab);
             var initial = File.ReadAllText(slot);
-            Check(state.Quote(hinge).Price == 18 && state.Quote(power).Price == 22 &&
-                state.Quote(intact).Price == 42, "Initial offers distinguish the two damaged lamps from a working SV-04.");
+            Check(state.Quote(hinge).Price == 180 && state.Quote(power).Price == 220 &&
+                state.Quote(intact).Price == 420, "Initial offers distinguish the two damaged lamps from a working SV-04.");
 
             await Select(hinge);
             await Tap(Key.B);
             Check(Model(bench) == "SV-04 Cracked", "The damaged SV-04 keeps its cracked hinge presentation.");
             await Tap(Key.R);
             Check(File.ReadAllText(slot) == initial, "An undiagnosed hinge cannot start repair.");
-            await Tap(Key.D);
+            await Tap(Key.E);
             Check(HasText(hud, en ? "cannot support the shade" : "не держит плафон") &&
                 HasText(hud, en ? "Point out the cracked mount" : "Указать треснувшее крепление"),
                 "Diagnosis identifies the broken hinge and starts the physical mount search.");
@@ -313,34 +315,60 @@ public static class VerifyWorkbench
                 "Wrong or missing strips are rejected without changing the save or stock.");
 
             var target = await FindMount(bench, camera);
-            await Pointer(target, 1);
             await Pointer(target, 0);
-            await Tap(Key.R);
+            await Tap(Key.E);
+            await Tap(Key.E);
+            await Tap(Key.E);
+            Check(Field(home, "mode").ToString() == "BenchParts" && Field(bench, "repairGuide") == null &&
+                File.ReadAllText(slot) == diagnosed && HasText(hud, en ? "straight metal strip" : "Нужна ровная металлическая рейка"),
+                $"E opens the parts list after finding the mount; the bent strip is rejected without a guide or a write. Mode={Field(home, "mode")}, prompt={((Text)Field(hud, "prompt")).text}, controls={((Text)Field(hud, "controls")).text}");
             await Tap(Key.DownArrow);
-            await Tap(Key.Enter);
+            await Tap(Key.E);
+            await Tap(Key.E);
             Check(Model(bench) == "SV-04 Cracked" && File.ReadAllText(slot) == diagnosed,
                 "Selecting a strip does not write a repair before the drag is committed.");
             var rail = (BoxCollider)Field(bench, "repairRail");
-            target = await FindMount(bench, camera);
+            var railGuide = (Transform)Field(bench, "repairGuide");
+            var guideRailMesh = railGuide.GetComponentsInChildren<MeshFilter>().Single(piece => piece.name == "Replacement_Rail guide");
+            var repairedModel = (GameObject)Field(bench, "repairedLamp");
+            var installedRail = repairedModel.GetComponentsInChildren<MeshFilter>(true).Single(piece => piece.name == "Replacement_Rail");
+            var crackedModel = (GameObject)Field(bench, "displayed");
+            Check(guideRailMesh.sharedMesh == installedRail.sharedMesh &&
+                Vector3.Distance(crackedModel.transform.InverseTransformPoint(guideRailMesh.transform.position),
+                    repairedModel.transform.InverseTransformPoint(installedRail.transform.position)) < .001f &&
+                Quaternion.Angle(Quaternion.Inverse(crackedModel.transform.rotation) * guideRailMesh.transform.rotation,
+                    Quaternion.Inverse(repairedModel.transform.rotation) * installedRail.transform.rotation) < .1f,
+                "The SV-04 guide uses the installed rail mesh in the exact installed position and orientation.");
+            ScreenCapture.CaptureScreenshot(Path.Combine(Path.GetDirectoryName(slot), "fd060-rail-guide.png"));
+            await Frames();
+            target = camera.WorldToScreenPoint(railGuide.position);
             var start = camera.WorldToScreenPoint(rail.transform.position);
-            await Pointer(start, 1);
-            await Pointer(target, 1);
+            var rest = rail.transform.position;
+            await Pointer(start, 0);
+            await Tap(Key.E);
+            await Pointer(new Vector2(camera.pixelRect.xMax - 12, camera.pixelRect.yMin + 12), 0);
+            await Tap(Key.E);
+            Check(File.ReadAllText(slot) == diagnosed && state.Home.Contains(stripB) &&
+                Vector3.Distance(rest, rail.transform.position) < .001f &&
+                ((Transform)Field(bench, "repairGuide")).gameObject.activeSelf &&
+                HasText(hud, en ? "strip missed the mount" : "Рейка не попала"),
+                "E-release away from the mount reports a miss, restores the rail and preserves stock and guide.");
+            await Pointer(start, 0);
+            await Tap(Key.E);
+            await Pointer(target, 0);
             var aligned = File.ReadAllText(slot);
-            Check(aligned == diagnosed && state.Home.Contains(stripB) && !IsRepaired(state.Home[0]),
-                "Alignment and a held drag leave the save, lamp and part unchanged.");
+            Check(aligned == diagnosed && state.Home.Contains(stripB) && !IsRepaired(state.Home[0]) &&
+                (bool)Field(home, "partFits") && Vector3.Distance(rest, rail.transform.position) > .05f,
+                "E picks up the rail and moving the pointer moves its model and aligns it without a write.");
             await Tap(Key.Escape);
             await Pointer(target, 0);
-            Check(File.ReadAllText(slot) == diagnosed && state.Home.Contains(stripB),
-                "Escape cancels an aligned installation without spending the strip.");
-            await Tap(Key.B);
-            await Tap(Key.D);
-            target = await FindMount(bench, camera);
-            await Pointer(target, 1);
-            await Pointer(target, 0);
-            await Tap(Key.R);
+            Check(File.ReadAllText(slot) == diagnosed && state.Home.Contains(stripB) && !rail.gameObject.activeSelf &&
+                Field(bench, "repairGuide") == null && Field(home, "mode").ToString() == "Bench",
+                "Escape clears the guide and cancels an aligned installation without spending the strip.");
+            await Tap(Key.E);
             await Tap(Key.DownArrow);
-            await Tap(Key.Enter);
-            target = await FindMount(bench, camera);
+            await Tap(Key.E);
+            target = camera.WorldToScreenPoint(((Transform)Field(bench, "repairGuide")).position);
             start = camera.WorldToScreenPoint(rail.transform.position);
             using (File.Open(pending, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None))
             {
@@ -351,11 +379,12 @@ public static class VerifyWorkbench
             }
             await Drag(start, target);
             hinge = Find(state, 1, "lamp-cracked");
-            Check(state.Error == null && state.Quote(hinge).Price == 42 && !state.Home.Contains(stripB) &&
+            Check(state.Error == null && state.Quote(hinge).Price == 420 && !state.Home.Contains(stripB) &&
                 state.Home.Contains(stripA) && Snapshot(slot).Value<long>("revision") == revision + 1 &&
                 ((JObject)Snapshot(slot)["home"].Single(row => (int)row["expedition"] == 1)).Value<int>("work") == 6,
                 "One successful release repairs only trip 1, consumes strip-b once, and commits one revision.");
-            Check(Model(bench) == "SV-04 Repaired", "The repaired hinge model visibly contains its replacement strip.");
+            Check(Model(bench) == "SV-04 Repaired" && Field(bench, "repairGuide") == null && !rail.gameObject.activeSelf,
+                "The repaired hinge model visibly contains its replacement strip, with no loose part or guide.");
             var repairedSave = File.ReadAllText(slot);
             await Tap(Key.R);
             await Tap(Key.Enter);
@@ -370,7 +399,7 @@ public static class VerifyWorkbench
                 "Repairing an already placed lamp updates its model without changing its saved placement.");
             await Select(power);
             await Tap(Key.B);
-            Check(Model(bench) == "SV-04 Intact" && state.Quote(power).Price == 22 && File.ReadAllText(slot) == repairedSave,
+            Check(Model(bench) == "SV-04 Intact" && state.Quote(power).Price == 220 && File.ReadAllText(slot) == repairedSave,
                 "The second SV-04 looks intact, and its power fault is not a cracked-mount case.");
             await Tap(Key.R);
             Check(File.ReadAllText(slot) == repairedSave, "The specialist repair is unavailable at the home workbench.");
@@ -400,8 +429,8 @@ public static class VerifyWorkbench
             await ClickPart("Power contact A");
             Check(PowerStep() == "SecondContact" && File.ReadAllText(slot) == repairedSave, "Repeating the same contact does not finish the test.");
             await ClickPart("Power contact B");
-            Check(HasText(hud, en ? "open power contact" : "обрыв контакта") &&
-                !HasText(hud, en ? "straight strip" : "ровной рейки"), "Testing both terminals identifies the open contact without requesting a strip.");
+            Check(HasText(hud, en ? "Open contact:" : "Обрыв контакта:") &&
+                !HasText(hud, en ? "straight metal strip" : "ровной рейки"), "Testing both terminals identifies the open contact without requesting a strip.");
             var powerDiagnosed = File.ReadAllText(slot);
             Check(!InstallLampMount(state, power, stripA) && File.ReadAllText(slot) == powerDiagnosed && state.Home.Contains(stripA),
                 "A hinge strip cannot repair or be consumed by the power fault.");
@@ -446,7 +475,7 @@ public static class VerifyWorkbench
             await RepairRadio(8, "dial-a");
             await RepairRadio(9, "dial-b");
             var dirty = Find(state, 12, "lamp-intact");
-            Check(state.Quote(dirty).Price == 38, "A separate dirty lamp has a reduced price.");
+            Check(state.Quote(dirty).Price == 380, "A separate dirty lamp has a reduced price.");
             await Select(dirty);
             await Tap(Key.B);
             await Tap(Key.D);
@@ -454,7 +483,7 @@ public static class VerifyWorkbench
                 (bool)typeof(HomeItem).GetProperty("IsDirty", Members).GetValue(Find(state, 12, "lamp-intact")),
                 "Diagnosis preserves the separate dirty lamp's dirt.");
             await WashDirtyLamp();
-            Check(state.Quote(dirty).Price == 42 && state.Quote(hinge).Price == 42 &&
+            Check(state.Quote(dirty).Price == 420 && state.Quote(hinge).Price == 420 &&
                 !(bool)typeof(HomeItem).GetProperty("IsDirty", Members).GetValue(Find(state, 12, "lamp-intact")),
                 "Manual washing restores only the targeted lamp's price.");
             await Tap(Key.Escape);
@@ -483,18 +512,18 @@ public static class VerifyWorkbench
             intact = Find(state, 3, "lamp-intact");
             turntable = Find(state, 6, "turntable-rp07");
             recorder = Find(state, 7, "batch-recorder");
-            Check(state.Trade.RepairPrice(power) == 20, "The saved repairer contact exposes the power-repair quote at Trader.");
+            Check(state.Trade.RepairPrice(power) == 200, "The saved repairer contact exposes the power-repair quote at Trader.");
             var slotBeforeContact = File.ReadAllText(slot);
             var snapshot = Field(state, "current");
             var cash = state.Balance;
-            Check(state.Trade.RepairPrice(power) == 20 && state.Balance == cash,
-                "The repairer quotes 20 ₽ without charging on inspection.");
+            Check(state.Trade.RepairPrice(power) == 200 && state.Balance == cash,
+                "The repairer quotes 200 ₽ without charging on inspection.");
             var offer = state.Trade.Quote(power);
-            Check(!(bool)Invoke(state, "CompleteRepair", power, 12) && state.Trade.Quote(power).Price == offer.Price && state.Balance == cash,
+            Check(!(bool)Invoke(state, "CompleteRepair", power, 120) && state.Trade.Quote(power).Price == offer.Price && state.Balance == cash,
                 "A stale or incorrect fee cannot complete the repair.");
             var noFunds = Invoke(snapshot, "Copy");
-            FieldInfo(noFunds, "cash").SetValue(noFunds, 19L);
-            Check((bool)Invoke(state, "Publish", noFunds) && !state.Trade.Repair(power) && state.Balance == 19 &&
+            FieldInfo(noFunds, "cash").SetValue(noFunds, 190L);
+            Check((bool)Invoke(state, "Publish", noFunds) && !state.Trade.Repair(power) && state.Balance == 190 &&
                 !IsRepaired(Find(state, 2, "lamp-power-open")), "Insufficient cash leaves the exact lamp unrepaired.");
             var withFunds = Invoke(snapshot, "Copy");
             FieldInfo(withFunds, "cash").SetValue(withFunds, cash);
@@ -503,26 +532,26 @@ public static class VerifyWorkbench
             await Select(power);
             await Tap(Key.Enter);
             await Tap(Key.M);
-            Check(Field(home, "mode").ToString() == "Repair" && ((ExpeditionView)Field(home, "view")).GetComponentsInChildren<Text>().Any(text => text.text.Contains("20 ₽")),
+            Check(Field(home, "mode").ToString() == "Repair" && ((ExpeditionView)Field(home, "view")).GetComponentsInChildren<Text>().Any(text => text.text.Contains("200 ₽")),
                 "The specialist offers the actual power repair in the trade UI.");
             await Tap(Key.Enter);
-            Check(state.Balance == cash - 20 && IsRepaired(Find(state, 2, "lamp-power-open")) && state.Trade.Quote(power).Price == 36,
-                "The specialist spends 20 ₽ once and restores the power contact on the same lamp.");
+            Check(state.Balance == cash - 200 && IsRepaired(Find(state, 2, "lamp-power-open")) && state.Trade.Quote(power).Price == 360,
+                "The specialist spends 200 ₽ once and restores the power contact on the same lamp.");
             var specialistSave = File.ReadAllText(slot);
-            Check(!state.Trade.Repair(power) && File.ReadAllText(slot) == specialistSave && state.Balance == cash - 20,
-                "A second repair cannot spend another 20 ₽.");
+            Check(!state.Trade.Repair(power) && File.ReadAllText(slot) == specialistSave && state.Balance == cash - 200,
+                "A second repair cannot spend another 200 ₽.");
             Check(state.Trade.RepairPrice(hinge) == 0 && state.Trade.RepairPrice(intact) == 0,
                 "The master does not charge for the repaired or working lamps.");
             Check(slotBeforeContact != specialistSave, "The final specialist result is saved independently of its quote.");
             await Tap(Key.Escape);
             await Select(recorder);
             await Tap(Key.Enter);
-            Check(state.Trade.RepairPrice(recorder) == 20 && Invoke(state.Trade, "SaleBlock", recorder) != null, "The story recorder cannot be sold before its recording is known.");
+            Check(state.Trade.RepairPrice(recorder) == 200 && Invoke(state.Trade, "SaleBlock", recorder) != null, "The story recorder cannot be sold before its recording is known.");
             var recorderCash = state.Balance;
             await Tap(Key.M);
             await Tap(Key.Enter);
-            Check(IsRepaired(Find(state, 7, "batch-recorder")) && state.Balance == recorderCash - 20,
-                "The master repairs the original story cassette recorder once for 20 ₽.");
+            Check(IsRepaired(Find(state, 7, "batch-recorder")) && state.Balance == recorderCash - 200,
+                "The master repairs the original story cassette recorder once for 200 ₽.");
             await Tap(Key.Escape);
             await Select(recorder);
             await Tap(Key.Q);
@@ -536,8 +565,8 @@ public static class VerifyWorkbench
             await Select(dirty);
             await Tap(Key.Enter);
             await Tap(Key.Enter);
-            Check(state.Balance == beforeSale + 42 && !state.Home.Contains(dirty) &&
-                state.Home.Contains(Find(state, 3, "lamp-intact")), "Selling the washed lamp pays 42 ₽ and preserves the other same-model lamp.");
+            Check(state.Balance == beforeSale + 420 && !state.Home.Contains(dirty) &&
+                state.Home.Contains(Find(state, 3, "lamp-intact")), "Selling the washed lamp pays 420 ₽ and preserves the other same-model lamp.");
             await Tap(Key.E);
             home = await WaitSettlement("Home");
             state = (GameState)Field(home, "state");
@@ -654,26 +683,61 @@ public static class VerifyWorkbench
             var price = state.Quote(radio).Price;
             await Select(radio);
             await Tap(Key.B);
-            await Tap(Key.R);
+            await Tap(Key.E);
             var candidates = (List<HomeItem>)Field(home, "partCandidates");
             var currentPart = (int)Field(home, "partSelection");
             var desired = candidates.IndexOf(part);
             while (currentPart < desired) { await Tap(Key.DownArrow); currentPart++; }
             while (currentPart > desired) { await Tap(Key.UpArrow); currentPart--; }
-            await Tap(Key.Enter);
+            await Tap(Key.E);
             var loose = (GameObject)Field(bench, "repairDial");
+            var guide = (Transform)Field(bench, "repairGuide");
+            var dial = (MeshRenderer)Field(bench, "installedDial");
+            var guideDial = guide.GetComponentsInChildren<MeshFilter>().Single(piece => piece.sharedMesh == dial.GetComponent<MeshFilter>().sharedMesh);
+            Check(Vector3.Distance(guide.position, ((Transform)Field(bench, "dialMount")).position) < .001f &&
+                Vector3.Distance(guideDial.transform.position, dial.transform.position) < .001f &&
+                Quaternion.Angle(guideDial.transform.rotation, dial.transform.rotation) < .1f &&
+                HasText(hud, en ? "E to pick up" : "E над деталью"),
+                $"Selected {partKey} shows a visible guide at the exact mounted rotation.");
             var bounds = (Bounds)typeof(Workbench).GetMethod("VisibleBounds", BindingFlags.Static | BindingFlags.NonPublic).Invoke(null, new object[] { loose });
             var from = camera.WorldToScreenPoint(bounds.center);
             var to = camera.WorldToScreenPoint(((Transform)Field(bench, "dialMount")).position);
             var previous = File.ReadAllText(slot);
-            await Pointer(from, 1);
-            await Pointer(to, 1);
-            Check(File.ReadAllText(slot) == previous && state.Home.Contains(part), $"Aligning {partKey} does not spend the part before release.");
-            await Pointer(to, 0);
+            if (partKey == "dial-a" && !salvage)
+            {
+                ScreenCapture.CaptureScreenshot(Path.Combine(Path.GetDirectoryName(slot), "fd060-dial-guide.png"));
+                await Frames();
+                await Pointer(from, 0);
+                await Tap(Key.E);
+                await Tap(Key.E);
+                Check(File.ReadAllText(slot) == previous && state.Home.Contains(part) && guide.gameObject.activeSelf &&
+                    HasText(hud, en ? "missed the shaft" : "Ручка не попала на ось"),
+                    "E outside the mount reports a miss and returns the knob for another attempt.");
+            }
+            if (partKey == "dial-b" && !salvage)
+            {
+                await Pointer(from, 1);
+                await Pointer(to, 1);
+                Check(File.ReadAllText(slot) == previous && state.Home.Contains(part),
+                    "LMB physically drags the second knob without spending it before release.");
+                await Pointer(to, 0);
+            }
+            else
+            {
+                await Pointer(from, 0);
+                await Tap(Key.E);
+                await Pointer(to, 0);
+                Check(File.ReadAllText(slot) == previous && state.Home.Contains(part), $"Aligning {partKey} does not spend the part before release.");
+                var alignedColor = ((Material)Field(bench, "repairGuideMaterial")).GetColor("_BaseColor");
+                Check(alignedColor.g > alignedColor.b && Field(home, "mode").ToString() == "Bench",
+                    $"The {partKey} guide marks the aligned position while retaining the part.");
+                await Tap(Key.E);
+            }
             radio = Find(state, expedition, "radio-b");
             Check(IsRepaired(radio) && !state.Home.Contains(part) && state.Quote(radio).Price > price &&
-                (bool)typeof(Workbench).GetProperty("CanTuneRadio", Members).GetValue(bench),
-                $"Physically installed {partKey} on trip {expedition}; the radio tunes and only its selected part is consumed.");
+                (bool)typeof(Workbench).GetProperty("CanTuneRadio", Members).GetValue(bench) &&
+                Field(bench, "repairGuide") == null,
+                $"Physically installed {partKey} on trip {expedition}; the radio tunes, consumes only its part and clears the guide.");
             var tuning = Field(bench, "radioTuning");
             var knob = (Transform)Field(tuning, "knob");
             var rotation = knob.localRotation;
@@ -695,28 +759,28 @@ public static class VerifyWorkbench
             var recorder = Find(state, 5, "batch-recorder");
             if (phase == "route")
             {
-                Check(state.Home.Count == 9 && state.Balance == 100, "Initial isolated stock and cash are correct.");
+                Check(state.Home.Count == 9 && state.Balance == 1000, "Initial isolated stock and cash are correct.");
                 Check(!(bool)Invoke(state, "CanExtractPart", receiver) && !(bool)Invoke(state, "CanExtractPart", radio) &&
                     !(bool)Invoke(state, "ExtractPart", recorder), "Broken/missing parts and story evidence cannot be extracted.");
-                await Select(donor); await Tap(Key.B); await Tap(Key.G);
+                await Select(donor); await Tap(Key.B); await Tap(Key.E);
                 Check(Field(home, "mode").ToString() == "BenchExtract" && HasText(hud, "Извлечение превратит прибор в лом") &&
-                    HasText(hud, "Снять целую деталь"), $"G opens physical extraction with readable Russian warning and controls. HUD: {((Text)Field(hud, "prompt")).text} / {((Text)Field(hud, "controls")).text}");
+                    HasText(hud, "Снять целую деталь"), $"E opens physical extraction with readable Russian warning and controls. HUD: {((Text)Field(hud, "prompt")).text} / {((Text)Field(hud, "controls")).text}");
                 var previous = File.ReadAllText(slot);
                 await Pointer(new Vector2(1, 1), 1); await Pointer(new Vector2(1, 1), 0);
                 Check(File.ReadAllText(slot) == previous && state.Home.Count == 9 && HasText(hud, "Укажите целую рейку или ручку"),
                     "Missing the component displays the localized hint and does not change stock.");
                 await Tap(Key.Escape);
                 Check(File.ReadAllText(slot) == previous, "Cancellation leaves the donor untouched.");
-                await Tap(Key.G);
+                await Tap(Key.E);
                 var point = await ExtractAim(donor, "Mount_Intact_Eye");
                 using (File.Open(pending, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None))
                 {
                     await Pointer(point, 1); await Pointer(point, 0);
                     Check(File.ReadAllText(slot) == previous && state.Home.Count == 9 && !Scrapped(Find(state, 2, "lamp-power-open")), "Blocked extraction rolls back both records.");
                 }
-                await Pointer(point, 1); await Pointer(point, 0);
+                await Pointer(point, 0); await Tap(Key.E);
                 donor = Find(state, 2, "lamp-power-open");
-                Check(Scrapped(donor) && state.Quote(donor).Price == 3 && !FindPart("Mount_Intact_Eye").gameObject.activeSelf &&
+                Check(Scrapped(donor) && state.Quote(donor).Price == 30 && !FindPart("Mount_Intact_Eye").gameObject.activeSelf &&
                     HasText(hud, "Деталь помещена в инструментальный ящик") && HasText(hud, "Корпус на лом"),
                     "Physical mount extraction leaves the actual donor as visible scrap worth 3.");
                 var rail = Extracted("strip-b", "lamp-power-open");
@@ -725,16 +789,16 @@ public static class VerifyWorkbench
                 var after = File.ReadAllText(slot);
                 Check(!(bool)Invoke(state, "ExtractPart", donor) && File.ReadAllText(slot) == after, "The scrap cannot generate another part.");
                 await Tap(Key.Escape);
-                await Select(radioDonor); await Tap(Key.B); await Tap(Key.G);
+                await Select(radioDonor); await Tap(Key.B); await Tap(Key.E);
                 point = await ExtractAim(radioDonor, "Tuning_Knob_REMOVABLE");
-                await Pointer(point, 1); await Pointer(point, 0);
+                await Pointer(point, 0); await Tap(Key.E);
                 radioDonor = Find(state, 3, "radio-a");
-                Check(Scrapped(radioDonor) && state.Quote(radioDonor).Price == 2 && !FindPart("Tuning_Knob_REMOVABLE").gameObject.activeSelf,
-                    "Physical dial extraction leaves the actual donor as scrap worth 2.");
+                Check(Scrapped(radioDonor) && state.Quote(radioDonor).Price == 20 && !FindPart("Tuning_Knob_REMOVABLE").gameObject.activeSelf,
+                    "E extracts the pointed dial, leaving the actual donor as scrap worth 2.");
                 Check(state.Home.Count == 11 && state.Home.Count(item => item.expedition == 3 && item.key == "dial-a") == 2, "Found and extracted dials coexist without collision.");
                 await Tap(Key.Escape);
                 Check(GameObject.Find("lamp-intact home 2").GetComponentInChildren<Light>(true).enabled, "The additional donor is a working lamp on display.");
-                await Select(extraDonor); await Tap(Key.B); await Tap(Key.G);
+                await Select(extraDonor); await Tap(Key.B); await Tap(Key.E);
                 point = await ExtractAim(extraDonor, "Mount_Intact_Eye");
                 await Pointer(point, 1); await Pointer(point, 0);
                 extraDonor = Find(state, 2, "lamp-intact");
@@ -746,10 +810,10 @@ public static class VerifyWorkbench
                     HasText(hud, "Инструментальный ящик") && HasText(hud, " из SV-04"),
                     "The toolbox lists the individual spare parts.");
                 await Tap(Key.Escape);
-                Check(state.Balance == 100, "Extraction does not change the balance.");
+                Check(state.Balance == 1000, "Extraction does not change the balance.");
                 return;
             }
-            Check(Scrapped(donor) && Scrapped(radioDonor) && Scrapped(extraDonor) && state.Home.Count == 12 && state.Balance == 100,
+            Check(Scrapped(donor) && Scrapped(radioDonor) && Scrapped(extraDonor) && state.Home.Count == 12 && state.Balance == 1000,
                 "Cold continuation restores three stripped donors and every extracted component.");
             var extractedRail = Extracted("strip-b", "lamp-power-open");
             var extractedDial = Extracted("dial-a", "radio-a");
@@ -758,15 +822,26 @@ public static class VerifyWorkbench
             Check(!InstallLampMount(state, receiver, extractedDial) && !(bool)Invoke(state, "InstallRadioDial", radio, extractedRail) &&
                 File.ReadAllText(slot) == initial, "Incompatible parts are rejected without spending either.");
             var target = await FindMount(bench, camera);
-            await Pointer(target, 1); await Pointer(target, 0); await Tap(Key.R);
+            await Pointer(target, 0); await Tap(Key.E); await Tap(Key.E);
             var candidates = (List<HomeItem>)Field(home, "partCandidates");
             while ((int)Field(home, "partSelection") < candidates.IndexOf(extractedRail)) await Tap(Key.DownArrow);
-            await Tap(Key.Enter);
-            target = await FindMount(bench, camera);
-            await Drag(camera.WorldToScreenPoint(((BoxCollider)Field(bench, "repairRail")).transform.position), target);
+            await Tap(Key.E);
+            var railGuide = (Transform)Field(bench, "repairGuide");
+            var extractedRailCollider = (BoxCollider)Field(bench, "repairRail");
+            target = camera.WorldToScreenPoint(railGuide.position);
+            var railStart = camera.WorldToScreenPoint(extractedRailCollider.transform.position);
+            var railRest = extractedRailCollider.transform.position;
+            Check(railGuide != null && railGuide.GetComponentsInChildren<MeshFilter>().Length > 0 &&
+                HasText(hud, "E над деталью"), "Cold continuation presents the exact SV-04 installation guide for the extracted strip.");
+            await Pointer(railStart, 0); await Tap(Key.E); await Pointer(target, 0);
+            Check((bool)Field(home, "partFits") && Vector3.Distance(railRest, extractedRailCollider.transform.position) > .05f &&
+                File.ReadAllText(slot) == initial && state.Home.Contains(extractedRail),
+                "E physically carries the extracted strip to the guide without spending it before release.");
+            await Tap(Key.E);
             receiver = Find(state, 1, "lamp-cracked");
-            Check(IsRepaired(receiver) && state.Quote(receiver).Price == 42 && !state.Home.Contains(extractedRail) &&
-                state.Home.Any(item => item.key == "strip-b"), "Restored lamp consumes only the extracted rail and retains the found strip.");
+            Check(IsRepaired(receiver) && state.Quote(receiver).Price == 420 && !state.Home.Contains(extractedRail) &&
+                state.Home.Any(item => item.key == "strip-b") && Field(bench, "repairGuide") == null && !extractedRailCollider.gameObject.activeSelf,
+                "E installs only the extracted rail and clears the guide while retaining the found strip.");
             await Tap(Key.Escape);
             await RepairRadio(4, "dial-a");
             Check(!state.Home.Contains(extractedDial) && state.Home.Count(item => item.key == "dial-a") == 1, "Radio consumes the extracted dial only.");
@@ -794,7 +869,7 @@ public static class VerifyWorkbench
         async Task SalvageSearch()
         {
             if ((bool)state.GetType().GetProperty("ResumePending", Members).GetValue(state)) await Tap(Key.Enter);
-            Check(state.Home.Count == 1 && state.Expedition == 5 && state.Balance == 100, "Search fixture has only an intact radio donor.");
+            Check(state.Home.Count == 1 && state.Expedition == 5 && state.Balance == 1000, "Search fixture has only an intact radio donor.");
             await Tap(Key.G); await Tap(Key.Enter);
             var yard = await Wait.Until(() => Object.FindObjectsByType<SearchSession>().FirstOrDefault(candidate =>
                 Field(candidate, "scenes") is object coordinator && (bool)coordinator.GetType().GetProperty("HasControl", Members).GetValue(coordinator)),
@@ -832,7 +907,7 @@ public static class VerifyWorkbench
             var receiver = Find(state, 6, "radio-b");
             Check(state.Home.Count == 2 && state.Home.Contains(receiver) && !IsRepaired(receiver), "Returned home with the specific broken search find.");
             var donor = Find(state, 1, "radio-a");
-            await Select(donor); await Tap(Key.B); await Tap(Key.G);
+            await Select(donor); await Tap(Key.B); await Tap(Key.E);
             var pointOnDial = await ExtractAim(donor, "Tuning_Knob_REMOVABLE");
             await Pointer(pointOnDial, 1); await Pointer(pointOnDial, 0); await Tap(Key.Escape);
             Check(Scrapped(Find(state, 1, "radio-a")), "Donor becomes scrap after physical dial extraction.");
@@ -1014,6 +1089,29 @@ public static class CheckFD040Workbench
 {
     public static object PrepareRoute() => VerifyWorkbench.PrepareRoute();
     public static Task<object> RunRoute() => VerifyWorkbench.RunInspection();
+    public static void Restore() => VerifyWorkbench.Restore();
+}
+
+public static class CheckFD060Workbench
+{
+    public static object PrepareRoute() => VerifyWorkbench.PrepareRoute();
+    public static Task<object> RunRoute() => VerifyWorkbench.RunRoute();
+    public static Task<object> RunResume() => VerifyWorkbench.RunResume();
+    public static void Restore() => VerifyWorkbench.Restore();
+}
+
+public static class CheckFD060WorkbenchEnglish
+{
+    public static object PrepareRoute() => VerifyWorkbench.PrepareEnglish();
+    public static Task<object> RunRoute() => VerifyWorkbench.RunRoute();
+    public static void Restore() => VerifyWorkbench.Restore();
+}
+
+public static class CheckFD060Salvage
+{
+    public static object PrepareRoute() => VerifyWorkbench.PrepareSalvage();
+    public static Task<object> RunRoute() => VerifyWorkbench.RunSalvageRoute();
+    public static Task<object> RunResume() => VerifyWorkbench.RunSalvageResume();
     public static void Restore() => VerifyWorkbench.Restore();
 }
 

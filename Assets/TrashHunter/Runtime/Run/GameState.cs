@@ -12,7 +12,7 @@ namespace TrashHunter
     public sealed partial class GameState : IDisposable
     {
         private const string CabinetId = "cabinet-a";
-        internal const int ResidentialAccessPrice = 500;
+        internal const int ResidentialAccessPrice = 5000;
         private static readonly string[] LegacyLayout = { "crate-a", "lamp-a", "radio-a", "strip-a", "dial-a" };
         private readonly LootCatalog catalog;
         private PileRules pileRules;
@@ -56,10 +56,14 @@ namespace TrashHunter
         internal bool CanVisitSecondYard => Story.CanVisitSecondYard(current);
         public int HeldItemQuarterTurns { get; set; }
         public int Expedition => current.expedition;
-        internal long Day => (long)Expedition + 1;
+        internal long Day => (long)Expedition + (Location == RunLocation.Search || NeedsSleep || Defeated ? 0 : 1);
         public RunLocation Location => current?.location ?? RunLocation.Search;
         public bool AtHome => Location == RunLocation.Home;
         internal bool BeforeFirstDeparture => HasRun && Expedition == 0;
+        internal bool NeedsSleep => current?.needsSleep == true;
+        internal bool CanSleep => AtHome && NeedsSleep && !Defeated;
+        internal bool CanDepart(SearchYard yard) => AtHome && !Defeated && !NeedsSleep &&
+            Expedition < int.MaxValue && CanVisitYard(yard) && !HasSupplyOverflow;
         internal bool CanEatStarterFood => HasBag && Yard == SearchYard.Starter &&
             current.pileGeneratorVersion < SearchPile.SurvivalVersion && !current.starterMealTaken;
         internal int Food => current.food;
@@ -69,7 +73,9 @@ namespace TrashHunter
         {
             if (HasRun) Survival.Tick(current, seconds);
         }
-        internal bool CanVisitContact => !Survival.NeedsRecovery(current);
+        internal bool CanVisitContact => HasRun && !Survival.NeedsRecovery(current);
+        internal int ContactTripCost => current.traderTripPaid ? 0 : Survival.ContactCost;
+        internal bool NextDepartureExhausted => !BeforeFirstDeparture && Survival.NeedsRecovery(current);
         internal bool HasSupplyOverflow => Survival.HasOverflow(current);
         internal IReadOnlyList<SupplyPortion> Supplies => current.supplies;
         internal int SupplyCount => Survival.StockCount(current);
@@ -145,6 +151,13 @@ namespace TrashHunter
                 if (HasRun)
                 {
                     Survival.InitializeLegacy(current);
+                    // A format 12 slot already at the trader has paid for this visit.
+                    if (Location == RunLocation.Trader) current.traderTripPaid = true;
+                    if (Expedition == 1)
+                    {
+                        current.exhaustedStart = false;
+                        current.exhaustedReturns = 0;
+                    }
                     RestoreBag();
                 }
                 Error = null;
@@ -190,7 +203,7 @@ namespace TrashHunter
 
         internal bool ConfirmDebtDefeat()
         {
-            if (!AtHome || Defeated || Expedition == int.MaxValue || !current.debtCollectors || current.debtStrikes != 1 || Debt.Overdue(current) == 0)
+            if (!AtHome || Defeated || NeedsSleep || Expedition == int.MaxValue || !current.debtCollectors || current.debtStrikes != 1 || Debt.Overdue(current) == 0)
                 return false;
             var next = current.Copy();
             next.expedition++;
@@ -536,6 +549,8 @@ namespace TrashHunter
             next.heldQuarterTurns = 0;
             next.heldInWorld = false;
             next.location = RunLocation.Home;
+            next.needsSleep = true;
+            next.recoverySupplies = false;
             next.secondYard = false;
             next.residentialYard = false;
             next.starterYard = false;
@@ -550,6 +565,15 @@ namespace TrashHunter
             return Publish(next);
         }
 
+        internal bool Sleep()
+        {
+            if (!CanSleep) return false;
+            var next = current.Copy();
+            next.needsSleep = false;
+            next.traderTripPaid = false;
+            return Publish(next);
+        }
+
         internal bool TravelBetweenSettlements(RunLocation destination)
         {
             if (!HasBag || !((Location == RunLocation.Home && destination == RunLocation.Trader) ||
@@ -558,8 +582,11 @@ namespace TrashHunter
 
             if (destination == RunLocation.Trader && !CanVisitContact) return false;
             var next = current.Copy();
-            if (destination == RunLocation.Trader)
-                Survival.Spend(next, Survival.ContactCost, Survival.ContactCost);
+            if (destination == RunLocation.Trader && !next.traderTripPaid)
+            {
+                Survival.Spend(next, ContactTripCost, ContactTripCost);
+                next.traderTripPaid = true;
+            }
             next.location = destination;
             return Publish(next);
         }
@@ -959,8 +986,7 @@ namespace TrashHunter
 
         internal RunSnapshot PrepareDeparture(int previousExpedition, SearchPile pile, PlayerPose spawn, SearchYard yard)
         {
-            if (!AtHome || Defeated || Expedition != previousExpedition || Expedition == int.MaxValue ||
-                !CanVisitYard(yard) || HasSupplyOverflow)
+            if (!CanDepart(yard) || Expedition != previousExpedition)
                 return null;
 
             var next = current.Copy();
@@ -972,7 +998,9 @@ namespace TrashHunter
             next.residentialYard = yard == SearchYard.Residential;
             next.starterYard = yard == SearchYard.Starter;
             next.starterMealTaken = false;
-            Survival.Depart(next);
+            next.recoverySupplies = Expedition > 0 && Food == 0 && Water == 0 && Balance == 0 &&
+                Supplies.Count == 0 && SupplyCount == 0;
+            Survival.Depart(next, NextDepartureExhausted);
             if (!TryGeneratePile(next, pile))
                 return null;
             next.player = spawn;
@@ -1059,6 +1087,9 @@ namespace TrashHunter
                 data.revision <= 0 || data.utcTicks <= 0 || data.utcTicks > DateTime.MaxValue.Ticks ||
                 data.location is not (RunLocation.Search or RunLocation.Home or RunLocation.Trader) ||
                 data.heldQuarterTurns is < 0 or > 3 || data.expedition < 0 || data.cash < 0 || data.home == null || data.world == null ||
+                data.needsSleep && (data.expedition == 0 || data.location == RunLocation.Search) ||
+                data.recoverySupplies && (data.expedition <= 1 || data.location != RunLocation.Search ||
+                    data.pileGeneratorVersion < SearchPile.SurvivalVersion) ||
                 !CarrierAvailable(data, data.carrier) || !Finite(data.cart.position) || !float.IsFinite(data.cart.yaw) ||
                 (data.location != RunLocation.Search || ResolveCarrier(data) != Carrier.Cart) &&
                     (data.cart.position != Vector3.zero || data.cart.yaw != 0f || data.cart.placed) ||
@@ -1176,7 +1207,10 @@ namespace TrashHunter
             if (data.pileGeneratorVersion >= SearchPile.SurvivalVersion)
             {
                 var foodCount = keys.Count(id => id is Survival.Crackers or Survival.CannedFood);
-                if (foodCount != 1 || data.expedition == 1 && data.starterYard && !keys.Contains(Survival.Water)) return false;
+                if (foodCount != 1 || (data.recoverySupplies || data.expedition == 1 && data.starterYard) &&
+                    !keys.Contains(Survival.Water) || data.recoverySupplies && data.world.Any(item =>
+                        Survival.IsSupply(item.key) && (item.foodRisk != FoodRisk.Safe || item.foodEffect != FoodEffect.None)))
+                    return false;
                 keys.RemoveWhere(Survival.IsSupply);
             }
             if (data.starterYard)

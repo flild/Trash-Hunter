@@ -12,6 +12,9 @@ namespace TrashHunter
 
     internal static class Debt
     {
+        internal const long Principal = 5_000_000;
+        internal const long InitialInstallment = 600;
+
         internal static long Overdue(RunSnapshot run) => run.debtArrears.Sum(payment => payment.amount) +
             ((long)run.expedition + 1 >= run.debtNextDue ? run.debtPayment : 0);
 
@@ -71,10 +74,10 @@ namespace TrashHunter
 
         internal static bool Validate(RunSnapshot run)
         {
-            if (run.debtRemaining is < 0 or > 500000 || run.debtRate < 60 || run.debtPayment < 0 ||
+            if (run.debtRemaining is < 0 or > Principal || run.debtRate < InitialInstallment || run.debtPayment < 0 ||
                 run.debtRevenue < 0 || run.debtNextDue < 5 || (run.debtNextDue - 5) % 4 != 0 ||
                 run.debtArrears == null || run.debtStrikes is < 0 or > 2 ||
-                run.debtArrears.Any(payment => payment.amount is <= 0 or > 500000 || payment.due < 5 ||
+                run.debtArrears.Any(payment => payment.amount is <= 0 or > Principal || payment.due < 5 ||
                     (payment.due - 5) % 4 != 0 || payment.due >= run.debtNextDue)) return false;
 
             long arrears = 0;

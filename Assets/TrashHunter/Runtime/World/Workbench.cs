@@ -1,5 +1,6 @@
 using System.Linq;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace TrashHunter
 {
@@ -46,6 +47,8 @@ namespace TrashHunter
         private Vector3 dialLocalCenter;
         private Transform dialMount;
         private MeshRenderer installedDial;
+        private Transform repairGuide;
+        private Material repairGuideMaterial;
         private RadioTuning radioTuning;
         private Vector2 partGrabOffset;
         private float partDepth;
@@ -81,8 +84,7 @@ namespace TrashHunter
                 return false;
 
             lampWash?.EndStroke();
-            ShowRepairRail(false);
-            HideRepairDial();
+            HideRepairPart();
             inspection = new WorkbenchInspection(displayed.transform, camera);
             return true;
         }
@@ -150,7 +152,10 @@ namespace TrashHunter
             return IsMountPiece(hit);
         }
 
-        private static bool IsMountPiece(Transform part) => part.name is "Mount_Intact_Eye" or "Replacement_Rail" or "Rail_Fastening_Tab" or "Rail_Fastening_Tab.001" or "Rail_Rivet" or "Rail_Rivet.001";
+        private static bool IsMountPiece(Transform part) => part.name == "Mount_Intact_Eye" || IsInstalledRailPiece(part);
+
+        private static bool IsInstalledRailPiece(Transform part) => part.name is "Replacement_Rail" or
+            "Rail_Fastening_Tab" or "Rail_Fastening_Tab.001" or "Rail_Rivet" or "Rail_Rivet.001";
 
         internal static void ShowSalvageParts(GameObject model, HomeItem item)
         {
@@ -161,13 +166,23 @@ namespace TrashHunter
                 knob.gameObject.SetActive(!item.IsScrapped && (item.key != "radio-b" || item.IsRepaired));
         }
 
-        internal void ShowRepairRail(bool visible)
+        internal bool ShowRepairRail()
         {
-            if (repairRail == null || repairRail.gameObject.activeSelf == visible)
-                return;
+            if (repairRail == null || displayed != crackedLamp || repairedLamp == null)
+                return false;
+            if (repairRail.gameObject.activeSelf)
+                return true;
 
+            var pieces = repairedLamp.GetComponentsInChildren<MeshFilter>(true)
+                .Where(mesh => IsInstalledRailPiece(mesh.transform)).ToArray();
+            var rail = pieces.FirstOrDefault(mesh => mesh.name == "Replacement_Rail");
+            if (rail == null)
+                return false;
+
+            ShowRepairGuide(repairedLamp.transform, rail.transform.position, pieces);
             ResetRepairRail();
-            repairRail.gameObject.SetActive(visible);
+            repairRail.gameObject.SetActive(true);
+            return true;
         }
 
         internal bool ShowRepairDial(string key, Camera camera)
@@ -178,7 +193,7 @@ namespace TrashHunter
             if (repairDial == model)
                 return true;
 
-            HideRepairDial();
+            HideRepairPart();
             repairDial = model;
             dialRestPosition = model.transform.localPosition;
             dialRestScale = model.transform.localScale;
@@ -200,22 +215,67 @@ namespace TrashHunter
             model.transform.position += side - dialBounds.center;
             dialDisplayPosition = model.transform.localPosition;
             dialLocalCenter = model.transform.InverseTransformPoint(side);
+            var dialMeshes = RadioTuning.FindKnob(displayed).GetComponentsInChildren<MeshFilter>(true);
+            ShowRepairGuide(displayed.transform, dialMount.position, dialMeshes);
             return true;
         }
 
-        internal void HideRepairDial()
+        internal void HideRepairPart()
         {
-            if (repairDial == null)
-                return;
-            repairDial.SetActive(false);
-            repairDial.transform.localPosition = dialRestPosition;
-            repairDial.transform.localScale = dialRestScale;
-            repairDial = null;
+            if (repairDial != null)
+            {
+                repairDial.SetActive(false);
+                repairDial.transform.localPosition = dialRestPosition;
+                repairDial.transform.localScale = dialRestScale;
+                repairDial = null;
+            }
+            if (repairRail != null && repairRail.gameObject.activeSelf)
+            {
+                ResetRepairRail();
+                repairRail.gameObject.SetActive(false);
+            }
+            if (repairGuide != null)
+            {
+                repairGuide.gameObject.SetActive(false);
+                Destroy(repairGuide.gameObject);
+                repairGuide = null;
+            }
+        }
+
+        private void ShowRepairGuide(Transform source, Vector3 mount, MeshFilter[] pieces)
+        {
+            if (repairGuideMaterial == null)
+            {
+                repairGuideMaterial = new Material(Shader.Find("Universal Render Pipeline/Lit"));
+                repairGuideMaterial.SetFloat("_Surface", 1);
+                repairGuideMaterial.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
+                repairGuideMaterial.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
+                repairGuideMaterial.SetFloat("_ZWrite", 0);
+                repairGuideMaterial.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+                repairGuideMaterial.EnableKeyword("_EMISSION");
+                repairGuideMaterial.renderQueue = (int)RenderQueue.Transparent;
+            }
+            repairGuide = new GameObject("Repair guide").transform;
+            repairGuide.SetParent(displayed.transform, false);
+            repairGuide.localPosition = source.InverseTransformPoint(mount);
+            foreach (var piece in pieces)
+            {
+                var view = new GameObject(piece.name + " guide");
+                view.transform.SetParent(repairGuide, false);
+                var pose = source.worldToLocalMatrix * piece.transform.localToWorldMatrix;
+                view.transform.SetLocalPositionAndRotation(pose.GetPosition() - repairGuide.localPosition, pose.rotation);
+                view.transform.localScale = pose.lossyScale;
+                view.AddComponent<MeshFilter>().sharedMesh = piece.sharedMesh;
+                var renderer = view.AddComponent<MeshRenderer>();
+                renderer.sharedMaterials = Enumerable.Repeat(repairGuideMaterial, piece.sharedMesh.subMeshCount).ToArray();
+                renderer.shadowCastingMode = ShadowCastingMode.Off;
+            }
+            TintRepairGuide(false);
         }
 
         internal bool GrabRepairPart(Camera camera, Vector2 pointer)
         {
-            if (!camera.pixelRect.Contains(pointer))
+            if (repairGuide == null || !camera.pixelRect.Contains(pointer))
                 return false;
 
             Vector3 center;
@@ -249,25 +309,35 @@ namespace TrashHunter
             {
                 var part = repairDial.transform;
                 part.position += position - part.TransformPoint(dialLocalCenter);
-                var mount = camera.WorldToScreenPoint(dialMount.position);
-                var tolerance = camera.pixelHeight * 0.016f;
-                return camera.pixelRect.Contains(pointer) && mount.z > 0f &&
-                    (center - (Vector2)mount).sqrMagnitude <= tolerance * tolerance;
             }
+            else
+                repairRail.transform.position = position;
 
-            repairRail.transform.position = position;
-            return camera.pixelRect.Contains(pointer) && PointsAtDamagedMount(camera, center);
+            var mount = camera.WorldToScreenPoint(repairGuide.position);
+            var tolerance = camera.pixelHeight * 0.016f;
+            var fits = camera.pixelRect.Contains(pointer) && camera.pixelRect.Contains(mount) && mount.z > 0f &&
+                (center - (Vector2)mount).sqrMagnitude <= tolerance * tolerance;
+            TintRepairGuide(fits);
+            return fits;
         }
 
         internal void ResetRepairPart()
         {
+            TintRepairGuide(false);
             if (repairDial != null)
                 repairDial.transform.localPosition = dialDisplayPosition;
             else
                 ResetRepairRail();
         }
 
-        internal void ResetRepairRail() => repairRail.transform.localPosition = railRestPosition;
+        private void TintRepairGuide(bool fits)
+        {
+            var color = fits ? new Color(.36f, 1f, .54f, .75f) : new Color(.24f, .85f, 1f, .68f);
+            repairGuideMaterial.SetColor(BaseColor, color);
+            repairGuideMaterial.SetColor("_EmissionColor", color * .8f);
+        }
+
+        private void ResetRepairRail() => repairRail.transform.localPosition = railRestPosition;
 
         internal bool IsPointedAt(Camera camera, Vector2 position) =>
             surface.Raycast(camera.ScreenPointToRay(position), out _, camera.farClipPlane);
@@ -388,7 +458,6 @@ namespace TrashHunter
         internal void Close()
         {
             EndPowerDiagnosis();
-            ShowRepairRail(false);
             HideModel();
 
             if (cameraPose != null)
@@ -400,7 +469,7 @@ namespace TrashHunter
 
         private void HideModel()
         {
-            HideRepairDial();
+            HideRepairPart();
             radioTuning?.Dispose();
             radioTuning = null;
             dialMount = null;
@@ -426,6 +495,7 @@ namespace TrashHunter
 
         private void OnDestroy()
         {
+            Destroy(repairGuideMaterial);
             radioTuning?.Dispose();
             ClearWash();
             crackedSurfaces?.Dispose();

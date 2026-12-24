@@ -46,7 +46,7 @@ public static class CheckGP050Cart
         data["utcTicks"] = DateTime.UtcNow.Ticks;
         data["location"] = purchase ? 2 : 1;
         data["world"] = new JArray();
-        data["cash"] = 145;
+        data["cash"] = 1450;
         data["story"] = 7;
         data["hasResidentialAccess"] = !starterOnly;
         if (!purchase)
@@ -130,7 +130,7 @@ public static class CheckGP050Cart
                     $"Four yard directions and carrier controls fit: {actions.preferredHeight}/{actions.rectTransform.rect.height}, width={actions.rectTransform.rect.width}, text={actions.text}.");
                 if (englishOnly)
                 {
-                    Check(actions.text.Contains("Small yard (free)") && actions.text.Contains("Residential yard (500 ₽)"),
+                    Check(actions.text.Contains("Small yard (free)") && actions.text.Contains("Residential yard (5000 ₽)"),
                         "English home shows the free recovery direction and current residential price.");
                     var entries = JObject.Parse(Resources.Load<TextAsset>("Localization/en").text)["entries"]
                         .ToDictionary(entry => (string)entry["key"], entry => (string)entry["value"]);
@@ -147,7 +147,7 @@ public static class CheckGP050Cart
                 if (fdCart)
                     return new { phase, folder, frames = Time.frameCount - started, passed = checks.Count, checks };
                 await ReturnEmpty(starter);
-                Check(state.AtHome && state.Balance == 145 && state.Bag.Width == 10,
+                Check(state.AtHome && state.Balance == 1450 && state.Bag.Width == 10,
                     "Existing cart returns home without an admission charge.");
                 return new { phase, folder, frames = Time.frameCount - started, passed = checks.Count, checks };
             }
@@ -170,7 +170,7 @@ public static class CheckGP050Cart
                 var trader = await Settlement("Trader");
                 state = (GameState)Field(trader, "state");
                 await Tap(Key.Enter);
-                Check(state.Balance == 145 && !state.HasBackpack && state.Bag.Height == 4, "Existing current-format fixture loads with its waist bag.");
+                Check(state.Balance == 1450 && !state.HasBackpack && state.Bag.Height == 4, "Existing current-format fixture loads with its waist bag.");
                 await Tap(Key.C);
                 var before = File.ReadAllText(slot);
                 var pending = Path.Combine(folder, "slot.pending");
@@ -178,14 +178,14 @@ public static class CheckGP050Cart
                 try
                 {
                     await Tap(Key.Enter);
-                    Check(state.Balance == 145 && !(bool)Property(state, "HasCart") && File.ReadAllText(slot) == before,
+                    Check(state.Balance == 1450 && !(bool)Property(state, "HasCart") && File.ReadAllText(slot) == before,
                         "Failed cart purchase keeps ownership and cash.");
                 }
                 finally { Directory.Delete(pending); }
                 await Tap(Key.Enter);
-                Check((bool)Property(state, "HasCart") && state.Balance == 45, "Trader sells the cart for exactly 100 rubles.");
+                Check((bool)Property(state, "HasCart") && state.Balance == 450, "Trader sells the cart for exactly 1000 rubles.");
                 await Tap(Key.K); await Tap(Key.Enter);
-                Check(state.HasBackpack && state.Balance == 0, "Backpack remains separately purchasable for 45 rubles.");
+                Check(state.HasBackpack && state.Balance == 0, "Backpack remains separately purchasable for 450 rubles.");
                 await Tap(Key.E); await Settlement("Home");
                 Check(state.Bag.Width == 6 && state.Bag.Height == 6, "Previous backpack behaviour remains active on first purchase.");
                 await Tap(Key.C);

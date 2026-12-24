@@ -89,6 +89,7 @@ namespace TrashHunter
         private float cartHintUntil;
         private float holdDistance;
         private Vector3? localGrip;
+        private bool movingGrip;
         private int returnExpedition;
         private float debtImpactStarted;
 
@@ -1603,6 +1604,7 @@ namespace TrashHunter
 
         private void FixedUpdate()
         {
+            movingGrip = false;
             if (held == null || awaitingGrip || mode != Mode.Search || inspecting || bagOpen || !scenes.HasControl ||
                 Cursor.lockState != CursorLockMode.Locked ||
                 (!held.HeldInWorld && !latchedGrip && Mouse.current?.leftButton.isPressed != true))
@@ -1611,7 +1613,11 @@ namespace TrashHunter
             var view = player.ViewCamera.transform;
             var target = localGrip.HasValue ? view.position + view.forward * holdDistance : HoldTarget(view, holdDistance);
             if (TryMaterializeHand(view, target) && !player.IsSupportedBy(held.Shape))
-                held.PullTo(target, localGrip);
+            {
+                var grip = localGrip.HasValue ? held.transform.TransformPoint(localGrip.Value) : held.transform.position;
+                movingGrip = (target - grip).sqrMagnitude > 0.04f;
+                held.PullTo(target, localGrip, state.ExhaustedStart ? 0.72f : 1f);
+            }
         }
 
         private static Vector3 HoldTarget(Transform view, float distance) =>
@@ -1657,7 +1663,12 @@ namespace TrashHunter
             {
                 hud.UpdateGoals(state, strings, mode == Mode.Search && scenes.HasControl);
                 if (state.HasRun && player != null)
+                {
                     player.PresentSurvival(state.Snapshot, mode == Mode.Search && hud.SwayEnabled, mode == Mode.Search && hud.VomitSceneEnabled);
+                    var active = state.ExhaustedStart && mode == Mode.Search && scenes.HasControl && !inspecting && !bagOpen &&
+                        Cursor.lockState == CursorLockMode.Locked;
+                    feedback.PresentExertion(active, player.Sprinting || movingGrip);
+                }
                 if (mode == Mode.DebtImpact)
                 {
                     var elapsed = Time.unscaledTime - debtImpactStarted;

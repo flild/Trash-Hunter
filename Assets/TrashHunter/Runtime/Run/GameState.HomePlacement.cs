@@ -5,7 +5,7 @@ namespace TrashHunter
 {
     public sealed partial class GameState
     {
-        internal int HomeExpansionPrice => current.homeExpansion switch { 0 => 500, 1 => 1500, _ => 0 };
+        internal int HomeExpansionPrice => current.homeExpansion switch { 0 => 5000, 1 => 15000, _ => 0 };
 
         internal bool BuyHomeExpansion()
         {

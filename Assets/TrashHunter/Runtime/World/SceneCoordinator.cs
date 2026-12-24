@@ -97,7 +97,7 @@ namespace TrashHunter
 
         private void DepartTo(SearchYard yard)
         {
-            if (!HasControl || !state.AtHome || state.Defeated || !state.CanVisitYard(yard) || state.HasSupplyOverflow)
+            if (!HasControl || !state.CanDepart(yard))
                 return;
             if (state.Snapshot.debtCollectors &&
                 state.Snapshot.debtStrikes == 1 && Debt.Overdue(state.Snapshot) > 0)

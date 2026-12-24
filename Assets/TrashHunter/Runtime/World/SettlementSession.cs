@@ -66,6 +66,7 @@ namespace TrashHunter
         private int partSelection;
         private HomeItem? selectedPart;
         private bool draggingPart;
+        private bool holdingPartWithKey;
         private bool partFits;
         private readonly List<HomeItem> washerCandidates = new();
         private readonly HashSet<HomeItem> washerSelection = new();
@@ -258,10 +259,11 @@ namespace TrashHunter
                     }
                     break;
                 case Mode.Bench:
-                    if (cancel && selectedPart.HasValue && NeedsDial(benchItem, catalog[benchItem.key]))
+                    if (cancel && selectedPart.HasValue)
                     {
                         selectedPart = null;
                         draggingPart = false;
+                        holdingPartWithKey = false;
                         partFits = false;
                         waitForBenchClick = Mouse.current?.leftButton.isPressed == true;
                         ShowBench();
@@ -300,7 +302,7 @@ namespace TrashHunter
                         ShowBench();
                     }
                     else
-                        UpdatePartSelection(keyboard, confirm);
+                        UpdatePartSelection(keyboard, confirm || keyboard.eKey.wasPressedThisFrame);
                     break;
                 case Mode.BenchExtract:
                     if (cancel)
@@ -308,7 +310,7 @@ namespace TrashHunter
                         mode = Mode.Bench;
                         ShowBench();
                     }
-                    else UpdateExtraction();
+                    else UpdateExtraction(keyboard);
                     break;
                 case Mode.Toolbox:
                     if (cancel || keyboard.yKey.wasPressedThisFrame) ShowStock();
@@ -713,6 +715,17 @@ namespace TrashHunter
                 return;
             }
             var fixture = hasHit ? hit.collider.GetComponentInParent<HomeFixture>() : null;
+            if (fixture != null && fixture.Kind == HomeFixtureKind.Bed)
+            {
+                hud.Show(strings.Get(state.CanSleep ? "home.sleep" : "home.sleepAfterExpedition"),
+                    strings.Get("home.walkControls"), true);
+                if (state.CanSleep && keyboard.eKey.wasPressedThisFrame)
+                {
+                    state.Sleep();
+                    hud.ShowError(state.Error);
+                }
+                return;
+            }
             var prompt = fixture != null ? strings.Get(fixture.Prompt(state.Snapshot.homeRoom)) : string.Empty;
             hud.Show(prompt, strings.Get("home.walkControls"), true);
             if (fixture == null || !keyboard.eKey.wasPressedThisFrame) return;
@@ -871,14 +884,15 @@ namespace TrashHunter
         private void UpdateBench(Keyboard keyboard)
         {
             var entry = catalog[benchItem.key];
+            var interact = keyboard.eKey.wasPressedThisFrame;
             if (Mouse.current?.leftButton.isPressed != true)
                 waitForBenchClick = false;
             if (draggingPart)
             {
-                UpdatePartDrag(Mouse.current);
+                UpdatePartDrag(Mouse.current, interact);
                 return;
             }
-            if (keyboard.gKey.wasPressedThisFrame && state.CanExtractPart(benchItem))
+            if ((interact || keyboard.gKey.wasPressedThisFrame) && state.CanExtractPart(benchItem))
             {
                 mode = Mode.BenchExtract;
                 waitForBenchClick = Mouse.current?.leftButton.isPressed == true;
@@ -899,7 +913,8 @@ namespace TrashHunter
 
             if (benchItem.IsDirty && !workbench.HasManualWash && keyboard.wKey.wasPressedThisFrame)
                 ApplyWork(HomeWork.Dirty);
-            else if (CanDiagnose(benchItem, entry) && keyboard.dKey.wasPressedThisFrame)
+            else if (CanDiagnose(benchItem, entry) && (keyboard.dKey.wasPressedThisFrame ||
+                interact && entry.benchCheck == BenchCheck.LampHinge))
             {
                 if (entry.benchCheck != BenchCheck.LampPower)
                     ApplyWork(HomeWork.Diagnosed);
@@ -911,13 +926,13 @@ namespace TrashHunter
                 }
             }
             else if (NeedsRepair(benchItem, entry))
-                UpdateMountSearch(keyboard, entry);
+                UpdateMountSearch(keyboard, entry, interact);
             else if (NeedsDial(benchItem, entry))
             {
-                if (keyboard.rKey.wasPressedThisFrame)
+                if (keyboard.rKey.wasPressedThisFrame || interact && !selectedPart.HasValue)
                     BeginPartSelection(entry, radio: true);
                 else
-                    TryGrabPart();
+                    TryGrabPart(interact);
             }
             else
                 TuneRadio(keyboard);
@@ -926,13 +941,14 @@ namespace TrashHunter
         private void ShowExtraction(string feedback = null) => hud.Show(
             strings.Get(feedback ?? "bench.extractWarning"), strings.Get("bench.extractControls"), false);
 
-        private void UpdateExtraction()
+        private void UpdateExtraction(Keyboard keyboard)
         {
             var mouse = Mouse.current;
             if (mouse == null) return;
             if (mouse.rightButton.isPressed) workbench.RotateLamp(mouse.delta.ReadValue().x);
             if (!mouse.leftButton.isPressed) waitForBenchClick = false;
-            if (waitForBenchClick || !mouse.leftButton.wasPressedThisFrame || mouse.rightButton.isPressed) return;
+            if (mouse.rightButton.isPressed || (!keyboard.eKey.wasPressedThisFrame &&
+                (waitForBenchClick || !mouse.leftButton.wasPressedThisFrame))) return;
             if (!workbench.PointsAtExtractablePart(viewCamera, mouse.position.ReadValue(), benchItem))
             {
                 ShowExtraction("bench.extractMiss");
@@ -1034,9 +1050,9 @@ namespace TrashHunter
             return true;
         }
 
-        private void UpdateMountSearch(Keyboard keyboard, LootCatalog.Entry entry)
+        private void UpdateMountSearch(Keyboard keyboard, LootCatalog.Entry entry, bool interact)
         {
-            if (mountFound && keyboard.rKey.wasPressedThisFrame)
+            if (mountFound && (keyboard.rKey.wasPressedThisFrame || interact && !selectedPart.HasValue))
             {
                 BeginPartSelection(entry, radio: false);
                 return;
@@ -1045,12 +1061,12 @@ namespace TrashHunter
             var mouse = Mouse.current;
             if (mouse?.rightButton.isPressed == true)
                 workbench.RotateLamp(mouse.delta.ReadValue().x);
-            else if (TryGrabPart())
+            else if (TryGrabPart(interact))
                 return;
 
             var pointed = !mountFound && mouse != null && !mouse.rightButton.isPressed &&
                 workbench.PointsAtDamagedMount(viewCamera, mouse.position.ReadValue());
-            if (pointed && !waitForBenchClick && mouse.leftButton.wasPressedThisFrame)
+            if (pointed && (interact || !waitForBenchClick && mouse.leftButton.wasPressedThisFrame))
             {
                 mountFound = true;
                 pointed = false;
@@ -1079,32 +1095,33 @@ namespace TrashHunter
 
             partSelection = Mathf.Max(0, selectedPart.HasValue ? partCandidates.IndexOf(selectedPart.Value) : 0);
             mode = Mode.BenchParts;
-            workbench.ShowRepairRail(false);
-            workbench.HideRepairDial();
+            workbench.HideRepairPart();
             hud.Inspection.Hide();
             hud.Show(string.Empty, string.Empty, false);
             hud.ShowError(null);
             ShowParts();
         }
 
-        private bool TryGrabPart()
+        private bool TryGrabPart(bool interact)
         {
             var mouse = Mouse.current;
-            if (!selectedPart.HasValue || mouse == null || waitForBenchClick ||
-                !mouse.leftButton.wasPressedThisFrame ||
+            if (!selectedPart.HasValue || mouse == null || mouse.rightButton.isPressed ||
+                (!interact && (waitForBenchClick || !mouse.leftButton.wasPressedThisFrame)) ||
                 !workbench.GrabRepairPart(viewCamera, mouse.position.ReadValue()))
                 return false;
 
             draggingPart = true;
+            holdingPartWithKey = interact;
             ShowBench();
             return true;
         }
 
-        private void UpdatePartDrag(Mouse mouse)
+        private void UpdatePartDrag(Mouse mouse, bool interact)
         {
             var fits = mouse != null && workbench.MoveRepairPart(viewCamera, mouse.position.ReadValue());
             var radio = NeedsDial(benchItem, catalog[benchItem.key]);
-            if (mouse != null && mouse.leftButton.isPressed && !mouse.leftButton.wasReleasedThisFrame)
+            var released = holdingPartWithKey ? interact : mouse?.leftButton.wasReleasedThisFrame == true;
+            if (mouse != null && !released && (holdingPartWithKey || mouse.leftButton.isPressed))
             {
                 if (fits != partFits)
                 {
@@ -1115,9 +1132,9 @@ namespace TrashHunter
             }
 
             draggingPart = false;
+            holdingPartWithKey = false;
             partFits = false;
             workbench.ResetRepairPart();
-            var released = mouse?.leftButton.wasReleasedThisFrame == true;
             if (!released || !fits)
             {
                 ShowBench(released ? (radio ? "bench.dialMiss" : "bench.railMiss") : null);
@@ -1163,8 +1180,7 @@ namespace TrashHunter
                 }
 
                 selectedPart = candidate;
-                if (radio)
-                    waitForBenchClick = Mouse.current?.leftButton.isPressed == true;
+                waitForBenchClick = Mouse.current?.leftButton.isPressed == true;
                 mode = Mode.Bench;
                 ShowBench();
             }
@@ -1210,18 +1226,19 @@ namespace TrashHunter
 
             var entry = catalog[benchItem.key];
             workbench.Show(benchItem, entry.brandMarkingUnreadable);
-            workbench.ShowRepairRail(selectedPart.HasValue && NeedsRepair(benchItem, entry));
+            var needsRail = NeedsRepair(benchItem, entry);
             var needsDial = NeedsDial(benchItem, entry);
-            if (needsDial && selectedPart.HasValue)
+            if (selectedPart is { } part && (needsRail || needsDial))
             {
-                if (!workbench.ShowRepairDial(selectedPart.Value.key, viewCamera))
+                if (!(needsDial ? workbench.ShowRepairDial(part.key, viewCamera) : workbench.ShowRepairRail()))
                 {
                     selectedPart = null;
-                    notice = "bench.dialUnavailable";
+                    workbench.HideRepairPart();
+                    notice = needsDial ? "bench.dialUnavailable" : "bench.railUnavailable";
                 }
             }
             else
-                workbench.HideRepairDial();
+                workbench.HideRepairPart();
             view.Hide();
             hud.Inspection.ShowItem(state, strings, entry, benchItem.brandId, Describe(benchItem, entry, entry.condition, true));
             var keys = new StringBuilder();
@@ -1231,15 +1248,19 @@ namespace TrashHunter
             else if (benchItem.IsDirty)
                 keys.AppendLine(strings.Get("bench.wash"));
             if (CanDiagnose(benchItem, entry))
-                keys.AppendLine(strings.Get(entry.benchCheck == BenchCheck.LampPower ? "bench.powerDiagnose" : "bench.diagnose"));
+                keys.AppendLine(strings.Get(entry.benchCheck switch
+                {
+                    BenchCheck.LampHinge => "bench.hingeDiagnose",
+                    BenchCheck.LampPower => "bench.powerDiagnose",
+                    _ => "bench.diagnose"
+                }));
             var hint = notice == null ? string.Empty : strings.Get(notice);
-            if (NeedsRepair(benchItem, entry))
+            if (needsRail)
             {
                 if (selectedPart.HasValue)
                 {
                     if (!draggingPart)
                         keys.AppendLine(strings.Get("bench.railOptions"));
-                    keys.AppendLine(strings.Get(draggingPart ? "bench.railRelease" : "bench.railDrag"));
                 }
                 else
                 {
@@ -1260,9 +1281,7 @@ namespace TrashHunter
             if (needsDial)
             {
                 if (!draggingPart)
-                    keys.AppendLine(strings.Get("bench.pickDial"));
-                if (selectedPart.HasValue)
-                    keys.AppendLine(strings.Get(draggingPart ? "bench.dialRelease" : "bench.dialDrag"));
+                    keys.AppendLine(strings.Get(selectedPart.HasValue ? "bench.dialOptions" : "bench.pickDial"));
                 if (notice != null)
                     hint = strings.Get(notice);
                 else if (partFits)
@@ -1272,8 +1291,11 @@ namespace TrashHunter
             }
             else if (workbench.CanTuneRadio)
                 keys.AppendLine(strings.Get("bench.tuneRadio"));
+            if (selectedPart.HasValue)
+                keys.AppendLine(strings.Get(!draggingPart ? "bench.grabPart" :
+                    holdingPartWithKey ? "bench.placePart" : "bench.releasePart"));
             keys.Append(strings.Get("bench.inspect")).Append("     ")
-                .Append(strings.Get(needsDial && selectedPart.HasValue ? "bench.cancelDial" : "bench.close"));
+                .Append(strings.Get(selectedPart.HasValue ? "bench.cancelPart" : "bench.close"));
             hud.Show(hint, keys.ToString(), false);
             hud.ShowError(state.Error == null ? null : strings.Get("bench.saveFailed"));
         }
@@ -1548,6 +1570,11 @@ namespace TrashHunter
 
         private void ShowDeparture(SearchYard? yard)
         {
+            if (yard.HasValue && state.NeedsSleep)
+            {
+                ShowStock();
+                return;
+            }
             if (yard.HasValue && state.HasSupplyOverflow)
             {
                 supplySelection = 0;
@@ -1569,12 +1596,14 @@ namespace TrashHunter
                 SearchYard.Service => "event.yard.service",
                 _ => "trader.title"
             };
-            var food = yard.HasValue ? Survival.YardFoodCost : Survival.ContactCost;
-            var water = yard.HasValue ? Survival.YardWaterCost : Survival.ContactCost;
-            var exhausted = yard.HasValue && !state.CanVisitContact;
+            var contactCost = state.ContactTripCost;
+            var food = yard.HasValue ? Survival.YardFoodCost : Mathf.Min(state.Food, contactCost);
+            var water = yard.HasValue ? Survival.YardWaterCost : Mathf.Min(state.Water, contactCost);
+            var exhausted = yard.HasValue && state.NextDepartureExhausted;
+            var cost = !yard.HasValue && contactCost == 0 ? strings.Get("survival.contactPaid") :
+                string.Format(strings.Get("survival.departCost"), food, water);
             view.Show(strings.Get(destination), NeedsLabel(),
-                string.Format(strings.Get("survival.departCost"), food, water) +
-                    (yard.HasValue ? "\n\n" + DebtSummary() + "\n" + DebtWarning() : string.Empty), strings.Get("survival.departActions"),
+                cost + (yard.HasValue ? "\n\n" + DebtSummary() + "\n" + DebtWarning() : string.Empty), strings.Get("survival.departActions"),
                 exhausted ? strings.Get("survival.exhaustedWarning") : state.Error,
                 exhausted || state.Error != null, homeStock: true);
         }
@@ -1762,6 +1791,7 @@ namespace TrashHunter
             keys = $"{strings.Get("journal.open")}     {keys}";
             if (state.AtHome)
             {
+                if (state.NeedsSleep) details = strings.Get("home.sleepRequired") + "\n\n" + details;
                 var directions = new List<string> { strings.Get("story.firstYardKey") };
                 if (state.CanVisitSecondYard)
                     directions.Add(strings.Get("story.yardKey"));
@@ -2124,6 +2154,7 @@ namespace TrashHunter
             pointingAtMount = false;
             selectedPart = null;
             draggingPart = false;
+            holdingPartWithKey = false;
             partFits = false;
             partCandidates.Clear();
             workbench.Close();

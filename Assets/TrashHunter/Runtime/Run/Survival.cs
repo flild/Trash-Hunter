@@ -30,7 +30,7 @@ namespace TrashHunter
         internal const int YardFoodCost = 20;
         internal const int YardWaterCost = 25;
         internal const int ContactCost = 10;
-        internal const int MedicalAidPrice = 60;
+        internal const int MedicalAidPrice = 600;
         internal const float PoisonDuration = 20f;
         internal const float VomitDuration = 2f;
         internal const float HallucinationDuration = 6f;
@@ -54,9 +54,9 @@ namespace TrashHunter
         internal static bool IsSupply(string id) => Refill(id) > 0;
         internal static int ShopPrice(string id) => id switch
         {
-            Crackers => 10,
-            CannedFood or Water => 8,
-            Tea => 2,
+            Crackers => 100,
+            CannedFood or Water => 80,
+            Tea => 20,
             _ => 0
         };
 
@@ -92,9 +92,9 @@ namespace TrashHunter
             run.water = Refill(Water);
         }
 
-        internal static void Depart(RunSnapshot run)
+        internal static void Depart(RunSnapshot run, bool exhausted)
         {
-            run.exhaustedStart = NeedsRecovery(run);
+            run.exhaustedStart = exhausted;
             if (!run.exhaustedStart) run.exhaustedReturns = 0;
             Spend(run, YardFoodCost, YardWaterCost);
         }
@@ -150,7 +150,7 @@ namespace TrashHunter
 
         internal static WorldItem[] AssignFoodRisks(RunSnapshot run, WorldItem[] world)
         {
-            if (run.pileGeneratorVersion < SearchPile.FoodRiskVersion) return world;
+            if (run.pileGeneratorVersion < SearchPile.FoodRiskVersion || run.recoverySupplies) return world;
             var random = new System.Random(unchecked(run.pileSeed ^ 0x19082026));
             for (var i = 0; i < world.Length; i++)
             {
@@ -203,7 +203,7 @@ namespace TrashHunter
         {
             var random = new System.Random(unchecked(run.pileSeed ^ 0x531CA19));
             yield return run.expedition == 1 || random.Next(2) == 0 ? Crackers : CannedFood;
-            if (run.starterYard && (run.expedition == 1 || run.water == 0) || random.Next(3) == 0)
+            if (run.recoverySupplies || run.starterYard && (run.expedition == 1 || run.water == 0) || random.Next(3) == 0)
                 yield return Water;
         }
 

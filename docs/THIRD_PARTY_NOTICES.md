@@ -1,5 +1,16 @@
 # Уведомления о сторонних компонентах
 
+## Выдох при истощении
+
+В FD-090 использован **Sharp Exhale** (Freesound 777239), автор **sblitzer**,
+публикация 19.12.2024. В `Assets/TrashHunter/Resources/Exertion.mp3`
+сохранена опубликованная HQ-версия для прослушивания. Уровень регулируется
+через AudioSource. CC0 1.0 разрешает коммерческое использование и
+распространение. Атрибуция добровольна.
+SHA-256 MP3 — `A2ED19F5F49ECE36AADDBA24610623E1B306E16F961D4D224690D1CC81C4639B`.
+[Страница записи](https://freesound.org/people/sblitzer/sounds/777239/) ·
+[CC0 1.0 Universal](https://creativecommons.org/publicdomain/zero/1.0/).
+
 ## Фрагмент мультфильма Big Buck Bunny
 
 Big Buck Bunny, © copyright 2008, Blender Foundation / www.bigbuckbunny.org.

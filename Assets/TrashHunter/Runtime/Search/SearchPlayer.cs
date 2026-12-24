@@ -10,6 +10,7 @@ namespace TrashHunter
         private const float JumpHeight = 0.95f;
         private const float GravityMultiplier = 2.4f;
         private const float SprintMultiplier = 1.65f;
+        private const float ExhaustedSprintMultiplier = 0.8f;
         private const float GroundSpeed = -2f;
 
         [SerializeField] private Camera viewCamera;
@@ -23,13 +24,15 @@ namespace TrashHunter
         private bool stableSupport;
         private bool survivalCameraActive;
         private float debtSpeedMultiplier = 1f;
+        private float exhaustionSprintMultiplier = 1f;
 
         public Camera ViewCamera => viewCamera;
         internal float FoodSpeedMultiplier { get; set; } = 1f;
+        internal bool Sprinting { get; private set; }
 
         internal void PresentSurvival(RunSnapshot run, bool sway, bool vomitScene)
         {
-            var swaying = sway && (run.exhaustedStart || run.poisonSeconds > 0 || run.debtBeaten);
+            var swaying = sway && (run.poisonSeconds > 0 || run.debtBeaten);
             var vomiting = vomitScene && run.vomitSeconds > 0;
             if (swaying || vomiting || survivalCameraActive)
             {
@@ -40,6 +43,7 @@ namespace TrashHunter
             survivalCameraActive = swaying || vomiting;
             FoodSpeedMultiplier = run.boostSeconds > 0 ? Survival.BoostMultiplier : 1f;
             debtSpeedMultiplier = run.debtBeaten ? .8f : 1f;
+            exhaustionSprintMultiplier = run.exhaustedStart ? ExhaustedSprintMultiplier : 1f;
         }
 
         internal void PresentDebtImpact(float impact, float fall, bool sway)
@@ -76,6 +80,7 @@ namespace TrashHunter
             supports.Clear();
             verticalSpeed = 0f;
             stableSupport = false;
+            Sprinting = false;
             pitch = pose.pitch;
             viewCamera.transform.localRotation = Quaternion.Euler(pitch, 0f, 0f);
         }
@@ -101,10 +106,12 @@ namespace TrashHunter
                 verticalSpeed = grounded ? GroundSpeed : verticalSpeed + gravity * Time.deltaTime;
 
             var velocity = (transform.right * input.x + transform.forward * input.y) * moveSpeed * debtSpeedMultiplier;
+            Sprinting = !pushingCart && input.sqrMagnitude > 0f &&
+                (keys?.leftShiftKey.isPressed == true || keys?.rightShiftKey.isPressed == true);
             if (pushingCart)
                 velocity *= 0.55f;
-            else if (keys?.leftShiftKey.isPressed == true || keys?.rightShiftKey.isPressed == true)
-                velocity *= SprintMultiplier * FoodSpeedMultiplier;
+            else if (Sprinting)
+                velocity *= SprintMultiplier * FoodSpeedMultiplier * exhaustionSprintMultiplier;
             velocity.y = verticalSpeed;
             supports.Clear();
             stableSupport = false;

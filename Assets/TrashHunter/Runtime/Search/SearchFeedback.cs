@@ -8,6 +8,9 @@ namespace TrashHunter
 
         private readonly AudioSource[] voices = new AudioSource[4];
         private AudioClip[] impacts;
+        private AudioSource exertion;
+        private float effortSeconds;
+        private float nextExertion;
         private ParticleSystem dust;
         private Transform listener;
         private float nextImpact;
@@ -39,6 +42,12 @@ namespace TrashHunter
                 voices[i] = source;
             }
 
+            exertion = gameObject.AddComponent<AudioSource>();
+            exertion.playOnAwake = false;
+            exertion.spatialBlend = 0f;
+            exertion.volume = 0.3f;
+            exertion.clip = Resources.Load<AudioClip>("Exertion");
+
             var particles = new GameObject("Search dust");
             particles.SetActive(false);
             particles.transform.SetParent(transform, false);
@@ -66,6 +75,22 @@ namespace TrashHunter
             renderer.receiveShadows = false;
             particles.SetActive(true);
             dust.Play();
+        }
+
+        internal void PresentExertion(bool active, bool working)
+        {
+            if (!active)
+            {
+                effortSeconds = 0f;
+                nextExertion = 0f;
+                if (exertion.isPlaying) exertion.Stop();
+                return;
+            }
+
+            effortSeconds = working ? effortSeconds + Time.deltaTime : 0f;
+            if (effortSeconds < 0.35f || Time.time < nextExertion || exertion.clip == null) return;
+            exertion.Play();
+            nextExertion = Time.time + 3.2f;
         }
 
         internal void Impact(SearchItem item, Vector3 point, Vector3 normal, float speed)

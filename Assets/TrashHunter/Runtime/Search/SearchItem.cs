@@ -324,9 +324,9 @@ namespace TrashHunter
             HeldInWorld = true;
         }
 
-        internal void PullTo(Vector3 target, Vector3? localGrip)
+        internal void PullTo(Vector3 target, Vector3? localGrip, float speedMultiplier)
         {
-            var speed = Mathf.Clamp(5f / Mathf.Sqrt(body.mass), 0.75f, 5f);
+            var speed = Mathf.Clamp(5f / Mathf.Sqrt(body.mass), 0.75f, 5f) * speedMultiplier;
             var grip = localGrip.HasValue ? transform.TransformPoint(localGrip.Value) : body.worldCenterOfMass;
             var desiredVelocity = Vector3.ClampMagnitude((target - grip) * 7f, speed);
             var lift = Vector3.ClampMagnitude(-body.mass * Physics.gravity, MaximumPullForce);
