@@ -1071,6 +1071,14 @@ namespace TrashHunter
 
         internal bool HasUnsavedPaint => pendingPaint.Count > 0;
 
+        internal bool ObserveStoneIdol()
+        {
+            var next = current.Copy();
+            next.stoneIdolSeen = true;
+            next.heldQuarterTurns = HeldItemQuarterTurns;
+            return Publish(next);
+        }
+
         internal bool Save()
         {
             var next = current.Copy();
@@ -1134,6 +1142,7 @@ namespace TrashHunter
                 data.location is not (RunLocation.Search or RunLocation.Home or RunLocation.Trader) ||
                 data.heldQuarterTurns is < 0 or > 3 || data.expedition < 0 || data.cash < 0 || data.home == null || data.world == null ||
                 data.needsSleep && (data.expedition == 0 || data.location == RunLocation.Search) ||
+                data.stoneIdolSeen && (!data.hasSold || data.expedition < StoneIdol.FirstDay) ||
                 data.recoverySupplies && (data.expedition <= 1 || data.location != RunLocation.Search ||
                     data.pileGeneratorVersion < SearchPile.SurvivalVersion) ||
                 !CarrierAvailable(data, data.carrier) || !Finite(data.cart.position) || !float.IsFinite(data.cart.yaw) ||
@@ -1305,6 +1314,8 @@ namespace TrashHunter
             if (string.IsNullOrWhiteSpace(data.pileStage) || data.pileClass is < 0 or > 2 ||
                 data.goodsCount < (data.hasParcel ? 5 : 4) || data.goodsCount > 16 ||
                 !keys.Contains(CabinetId) || !keys.Contains("crate-a") || !keys.Contains("sack-a") ||
+                keys.Contains(StoneIdol.Id) && (data.pileGeneratorVersion < SearchPile.StoneIdolVersion ||
+                    data.Yard != SearchYard.Service || !data.hasSold || data.expedition < StoneIdol.FirstDay) ||
                 keys.Contains("parcel-a") != data.hasParcel || data.Yard != SearchYard.Service && keys.Contains("turntable-rp07"))
                 return false;
             int goods = 0, sack = 0, parcel = 0;

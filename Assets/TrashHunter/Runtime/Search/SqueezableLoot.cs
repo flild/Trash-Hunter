@@ -16,6 +16,8 @@ namespace TrashHunter
 
         internal void Hold(bool pressed) => this.pressed = pressed;
 
+        private void Awake() => ResetCompression();
+
         private void Update()
         {
             var target = pressed ? 100f : 0f;

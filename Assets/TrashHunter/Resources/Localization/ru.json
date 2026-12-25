@@ -842,6 +842,7 @@
     {"key": "item.tin-b", "value": "Коробка"},
     {"key": "item.home-tag", "value": "Домашняя метка"},
     {"key": "item.home-tag.condition", "value": "Потёртая метка с надписями с обеих сторон."},
+    {"key": "item.stone-idol", "value": "Каменный идол"},
     {"key": "item.batch-recorder", "value": "Кассетник"},
     {"key": "item.batch-recorder.name", "value": "Повреждённый кассетник"},
     {"key": "item.batch-recorder.inspectionName", "value": "Кассетник"},

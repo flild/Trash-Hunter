@@ -3670,7 +3670,9 @@ internal static class CheckPileRoute
             if (itemTest)
             {
                 Check(session.gameObject.scene.name == "ItemTest" && Field(state, "slot") == null &&
-                    state.HasBag && state.HeldItemId == null, "Test session started without opening a save");
+                    state.HasBag && state.HeldItemId == null, "Test session started without opening a save " +
+                    $"(scene={session.gameObject.scene.name}, active={SceneManager.GetActiveScene().name}, " +
+                    $"slotOpen={Field(state, "slot") != null}, bag={state.HasBag}, held={state.HeldItemId})");
                 var ids = JObject.Parse(Resources.Load<TextAsset>("LootCatalog").text)["items"]
                     .Select(entry => (string)entry["id"]).ToHashSet();
                 await Frames(45);
@@ -4711,6 +4713,150 @@ internal static class CheckPileRoute
                 Check(Field(session, "mode").ToString() == "Paint", "Held long E equips tool");
                 await Tap(Key.Escape);
                 Check(Field(session, "mode").ToString() == "Search", "Esc also exits working mode");
+                await Tap(Key.E);
+                await Tap(Key.E);
+                Check(state.HeldItemId == null, "Two short E gestures resume the grip and put the lighter down");
+
+                await Approach("spring-toy-a");
+                var spring = items["spring-toy-a"].GetComponentInChildren<SkinnedMeshRenderer>();
+                HintFits("Удерживать E — Сжать витки");
+                Check(spring.GetBlendShapeWeight(0) <= .01f, "The intact spring starts relaxed even with an imported blend shape weight");
+                await Tap(Key.E);
+                await Tap(Key.Q);
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.E));
+                await Wait.Until(() => spring.GetBlendShapeWeight(0) >= 99f, because: "The intact spring did not compress");
+                Check(state.HeldItemId == "spring-toy-a", "Holding E compresses the intact spring in inspection");
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState());
+                await Frames();
+                var releaseDeadline = Time.unscaledTime + 1.5f;
+                await Wait.Until(() => spring.GetBlendShapeWeight(0) <= .01f || Time.unscaledTime >= releaseDeadline);
+                var squeeze = items["spring-toy-a"].GetComponent<SqueezableLoot>();
+                Check(spring.GetBlendShapeWeight(0) <= .01f && (bool)Field(session, "inspecting"),
+                    $"Releasing E restores the spring without leaving inspection (E={keyboard.eKey.isPressed}, R={keyboard.rKey.isPressed}, " +
+                    $"pressed={Field(squeeze, "pressed")}, compression={Field(squeeze, "compression")}, mesh={spring.GetBlendShapeWeight(0)})");
+                await Tap(Key.Q);
+                await Tap(Key.E);
+                await Approach("spring-toy-crushed");
+                var crushed = items["spring-toy-crushed"];
+                await Tap(Key.E);
+                await Tap(Key.Q);
+                await HoldE();
+                Check(state.HeldItemId == crushed.Id && (bool)Field(session, "inspecting") &&
+                    !crushed.TryGetComponent<SqueezableLoot>(out _), "The permanently crushed spring offers no squeeze action");
+                await Tap(Key.Q);
+                await Tap(Key.E);
+
+                await Approach("lava-lamp-a");
+                var lavaLamp = items["lava-lamp-a"].gameObject;
+                var parts = lavaLamp.GetComponentsInChildren<Transform>(true);
+                var cap = parts.Single(part => part.name == "LavaCap");
+                var blob = parts.Single(part => part.name == "LavaWaxLower");
+                var light = cap.GetComponentInChildren<Light>(true);
+                var wax = cap.GetComponent<LavaLampEffect>();
+                var renderer = blob.GetComponent<MeshRenderer>();
+                var coldPosition = blob.localPosition;
+                var coldMaterial = renderer.sharedMaterial;
+                Check(!light.isActiveAndEnabled && !wax.isActiveAndEnabled, "The broken lava lamp in ItemTest starts cold");
+                var show = typeof(LootVisualState).GetMethod("Show", BindingFlags.Static | BindingFlags.NonPublic);
+                var clean = Enum.Parse(show.GetParameters()[2].ParameterType, "Clean");
+                show.Invoke(null, new[] { lavaLamp, "lava-lamp-a", clean, true });
+                await Frames(15);
+                Check(light.isActiveAndEnabled && wax.isActiveAndEnabled && renderer.sharedMaterial != coldMaterial &&
+                    Vector3.Distance(blob.localPosition, coldPosition) > .00001f,
+                    "The same ItemTest lamp emits light, warms the wax and animates it when shown as repaired");
+                show.Invoke(null, new[] { lavaLamp, "lava-lamp-a", clean, false });
+                Check(!light.isActiveAndEnabled && !wax.isActiveAndEnabled && renderer.sharedMaterial == coldMaterial &&
+                    blob.localPosition == coldPosition, "Switching the ItemTest sample back to broken restores the cold material and pose");
+
+                var doll = items["roly-poly-doll-a"];
+                var rocker = doll.GetComponent<CapsuleCollider>();
+                var body = doll.GetComponent<Rigidbody>();
+                var stand = new GameObject("ItemTest doll viewpoint");
+                var dollCenter = rocker.bounds.center;
+                stand.transform.position = new Vector3(dollCenter.x, .035f, dollCenter.z - 1.35f);
+                player.Place(stand.transform);
+                await Frames();
+                await AimDoll();
+                await Tap(Key.E);
+                Check(state.HeldItemId == doll.Id, "Short E picks up the doll from its table");
+                stand.transform.position = new Vector3(3f, .035f, -6.5f);
+                player.Place(stand.transform);
+                Object.Destroy(stand);
+                await Frames();
+                var dollView = player.ViewCamera.transform;
+                await AimAt(player, dollView.position + Vector3.forward - Vector3.up * .55f);
+                await Tap(Key.Tab);
+                var bag = Object.FindAnyObjectByType<SearchHud>().Bag;
+                var hand = ((ItemTileView)Field(bag, "handSlot")).Rect;
+                Canvas.ForceUpdateCanvases();
+                var handPoint = RectTransformUtility.WorldToScreenPoint(null, hand.TransformPoint(hand.rect.center));
+                InputSystem.QueueStateEvent(mouse, new MouseState { position = handPoint });
+                await Frames();
+                await Tap(Key.G);
+                Check(state.HeldItemId == null && rocker.enabled && !body.isKinematic,
+                    "G drops the ItemTest doll with its rounded physics collider" + DescribeAimFailure(player, rocker));
+                var settleUntil = Time.fixedTime + 6f;
+                bool Upright() => Vector3.Angle(doll.transform.up, Vector3.up) <= 5f && body.angularVelocity.magnitude < .18f;
+                await Wait.Until(() => Upright() || Time.fixedTime >= settleUntil, timeoutMs: 20000);
+                Check(Upright() && Mathf.Abs(rocker.bounds.min.y) < .02f, "The doll settles upright on the asphalt" +
+                    $" (tilt={Vector3.Angle(doll.transform.up, Vector3.up):F2}, spin={body.angularVelocity.magnitude:F2}, bottom={rocker.bounds.min.y:F3})");
+                if (Cursor.lockState != CursorLockMode.Locked) await Click(1);
+                await AimDoll();
+                await Tap(Key.E);
+                Check(state.HeldItemId == doll.Id, "Short E picks up the settled doll");
+                await Tap(Key.E);
+
+                async Task AimDoll()
+                {
+                    var eye = player.ViewCamera.transform;
+                    var aim = FindAim(eye.position, rocker);
+                    Check(aim.HasValue, "The doll is reachable" + DescribeAimFailure(player, rocker));
+                    await AimAt(player, aim.Value);
+                    Check(Physics.Raycast(eye.position, eye.forward, out var hit, 3f, Physics.DefaultRaycastLayers,
+                        QueryTriggerInteraction.Ignore) && hit.collider == rocker,
+                        "First ray hits the doll" + DescribeAimFailure(player, rocker));
+                }
+
+                var testLane = -7f;
+                foreach (var id in new[] { "gas-can-a", "fire-extinguisher-a", "spray-paint-ochre", "spray-paint-blue", "spray-paint-red" })
+                {
+                    await Approach(id);
+                    await HoldE();
+                    Check(Field(session, "mode").ToString() == "Paint" && state.HeldItemId == id,
+                        $"Holding E equips {id} from the ItemTest table");
+                    var marker = new GameObject("ItemTest tool position");
+                    marker.transform.SetPositionAndRotation(new Vector3(testLane, .035f, -6.5f), Quaternion.identity);
+                    player.Place(marker.transform);
+                    Object.Destroy(marker);
+                    await Frames();
+                    await AimAt(player, new Vector3(testLane, 0f, -5.2f));
+                    testLane += 1f;
+                    var eye = player.ViewCamera.transform;
+                    Check(Physics.Raycast(eye.position, eye.forward, out var hit, 3f, Physics.DefaultRaycastLayers,
+                        QueryTriggerInteraction.Ignore) && hit.collider.name == "Asphalt",
+                        $"Tool ray hits asphalt: {hit.collider?.name}, position={player.transform.position:F2}, eye={eye.position:F2}");
+                    var paintVertices = PaintMeshes().Sum(mesh => mesh.vertexCount);
+                    InputSystem.QueueStateEvent(mouse, new MouseState { buttons = 1 });
+                    await Frames(8);
+                    var applied = id switch
+                    {
+                        "gas-can-a" => GameObject.Find("Wet fuel").GetComponent<ParticleSystem>().particleCount > 0,
+                        "fire-extinguisher-a" => GameObject.Find("Surface foam").GetComponent<ParticleSystem>().particleCount > 0,
+                        _ => PaintMeshes().Sum(mesh => mesh.vertexCount) > paintVertices
+                    };
+                    Check(applied, $"Actual LMB use of {id} leaves a visible effect on the test surface");
+                    InputSystem.QueueStateEvent(mouse, new MouseState());
+                    await Frames();
+                    await Tap(Key.Escape);
+                    await Tap(Key.E);
+                    await Tap(Key.E);
+                    Check(state.HeldItemId == null, $"Esc followed by two short E gestures exits tool use and releases {id}");
+                }
+                Check(PaintMeshes().SelectMany(mesh => mesh.colors32).Distinct().Count() == 3,
+                    "Three spray paint cans leave three distinct colors in the same asphalt mesh batch");
+
+                static IEnumerable<Mesh> PaintMeshes() => Object.FindObjectsByType<MeshFilter>()
+                    .Where(filter => filter.name == "Spray paint").Select(filter => filter.sharedMesh);
             }
 
             async Task VerifyDeskLamp()

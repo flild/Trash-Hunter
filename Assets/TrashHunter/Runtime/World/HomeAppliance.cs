@@ -142,7 +142,8 @@ namespace TrashHunter
             {
                 model.transform.localRotation = Quaternion.identity;
                 foreach (var behaviour in model.GetComponentsInChildren<MonoBehaviour>(true))
-                    if (behaviour is not LootVisualState and not ItemBrandMount and not DeskLamp) behaviour.enabled = false;
+                    if (behaviour is not LootVisualState and not ItemBrandMount and not DeskLamp and not LavaLampEffect)
+                        behaviour.enabled = false;
             }
             model.SetActive(true);
             var body = model.GetComponent<Rigidbody>();

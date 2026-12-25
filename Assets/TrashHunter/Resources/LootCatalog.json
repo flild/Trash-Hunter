@@ -100,7 +100,8 @@
     {"id": "metal-cabinet", "baseValue": 0, "outsideTiers": true},
     {"id": "search-sack", "baseValue": 0, "outsideTiers": true},
     {"id": "cardboard-box", "baseValue": 0, "outsideTiers": true},
-    {"id": "home-tag", "baseValue": 50, "outsideTiers": true}
+    {"id": "home-tag", "baseValue": 50, "outsideTiers": true},
+    {"id": "stone-idol", "baseValue": 50, "outsideTiers": true}
   ],
   "items": [
     {"id": "supply-crackers", "modelId": "supply", "name": "Сухари", "tier": 0, "condition": "Порция еды", "size": {"x": 1, "y": 1},
@@ -1425,6 +1426,16 @@
       "size": { "x": 1, "y": 1 },
       "packingShape": ["#####", "#####", "#####", "#####"],
       "packingEuler": {"x": 0, "y": 0, "z": 0},
+      "optionalLayout": true
+    },
+    {
+      "id": "stone-idol",
+      "modelId": "stone-idol",
+      "name": "Каменный идол",
+      "tier": 1,
+      "condition": "",
+      "size": { "x": 1, "y": 1 },
+      "packingShape": ["###", "###", "###", "###"],
       "optionalLayout": true
     },
     {

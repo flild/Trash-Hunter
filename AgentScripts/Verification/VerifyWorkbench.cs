@@ -26,14 +26,16 @@ public static class VerifyWorkbench
     private const string SaveDir = "TRASH_HUNTER_EDITOR_SAVE_DIR";
     private const string Locale = "TRASH_HUNTER_LOCALE";
     private const string RestoreKey = "TrashHunter.GP140.Environment";
+    private const string LavaLamp = "lava-lamp-a";
     private const BindingFlags Members = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
 
     public static object PrepareRoute() => Prepare("ru");
     public static object PrepareEnglish() => Prepare("en");
     public static object PrepareSalvage() => Prepare("ru", salvage: true);
     public static object PrepareSalvageSearch() => Prepare("ru", salvage: true, search: true);
+    public static object PrepareLavaLamp() => Prepare("ru", lavaLamp: true);
 
-    private static object Prepare(string language, bool salvage = false, bool search = false)
+    private static object Prepare(string language, bool salvage = false, bool search = false, bool lavaLamp = false)
     {
         if (EditorApplication.isPlayingOrWillChangePlaymode || language is not ("ru" or "en") ||
             Environment.GetCommandLineArgs().Any(arg => arg is "-trash-hunter-save-dir" or "-trash-hunter-locale"))
@@ -85,6 +87,37 @@ public static class VerifyWorkbench
             source["contacts"] = new JArray();
             source["home"] = new JArray(StockJson(1, "radio-a", "radioolly"));
         }
+        if (lavaLamp)
+        {
+            // Reuse recorded prop poses, with the current manifest and a clear spot for the lamp.
+            var yard = Snapshot("AgentScripts/Fixtures/gp010-ContainerSearch.json");
+            var keys = new HashSet<string> { "cabinet-a", "crate-a", "sack-a", "plug-a", "motor-b", "radio-a", "tin-a", LavaLamp };
+            var world = new JArray(yard["world"].Where(row => keys.Contains((string)row["key"])));
+            foreach (var row in world.Where(row => (string)row["package"] == "sack-a"))
+                row["originalPackage"] = "sack-a";
+            var lamp = world.Single(row => (string)row["key"] == LavaLamp);
+            lamp["position"] = new JObject { ["x"] = -.55f, ["y"] = .23f, ["z"] = -.25f };
+            lamp["rotation"] = new JObject { ["x"] = 0f, ["y"] = 0f, ["z"] = 0f, ["w"] = 1f };
+            world.Add(new JObject
+            {
+                ["key"] = "supply-crackers",
+                ["position"] = new JObject { ["x"] = 0f, ["y"] = .12f, ["z"] = 2f },
+                ["rotation"] = lamp["rotation"].DeepClone()
+            });
+            source["location"] = (int)RunLocation.Search;
+            source["world"] = world;
+            source["pileGeneratorVersion"] = (int)typeof(GameState).Assembly.GetType("TrashHunter.SearchPile")
+                .GetField("GeneratorVersion").GetRawConstantValue();
+            source["pileStage"] = "fd220-test";
+            source["goodsCount"] = 5;
+            source["player"] = new JObject
+            {
+                ["position"] = new JObject { ["x"] = 0f, ["y"] = .035f, ["z"] = -1.22f }
+            };
+            source["hasWorkbench"] = true;
+            source["homeRoom"] = 2; // The home power line starts switched off.
+            source["home"] = new JArray();
+        }
         var payload = source.ToString(Formatting.None);
         using var sha = SHA256.Create();
         File.WriteAllText(Path.Combine(folder, "slot.json"), new JObject
@@ -118,8 +151,10 @@ public static class VerifyWorkbench
     public static Task<object> RunSalvageRoute() => Run("route", salvage: true);
     public static Task<object> RunSalvageResume() => Run("resume", salvage: true);
     public static Task<object> RunSalvageSearch() => Run("route", salvage: true, search: true);
+    public static Task<object> RunLavaLamp(string phase) => Run(phase, lavaLamp: true);
 
-    private static async Task<object> Run(string phase, bool salvage = false, bool search = false, bool fdInspection = false)
+    private static async Task<object> Run(string phase, bool salvage = false, bool search = false, bool fdInspection = false,
+        bool lavaLamp = false)
     {
         var folder = Environment.GetEnvironmentVariable(SaveDir);
         if (!Application.isPlaying || folder == null ||
@@ -153,6 +188,11 @@ public static class VerifyWorkbench
             keyboard.MakeCurrent();
             mouse.MakeCurrent();
 
+            if (lavaLamp)
+            {
+                await VerifyLavaLamp();
+                return new { phase, passed = checks.Count, checks };
+            }
             home = await WaitSettlement("Home");
             state = (GameState)Field(home, "state");
             bench = (Workbench)Field(home, "workbench");
@@ -922,6 +962,190 @@ public static class VerifyWorkbench
                 $"Sold the repaired search find for {price} and retained the donor scrap.");
         }
 
+        async Task VerifyLavaLamp()
+        {
+            if (phase == "route")
+            {
+                var yard = await Wait.Until(() => Object.FindObjectsByType<SearchSession>().FirstOrDefault(candidate =>
+                    candidate.gameObject.scene.name == "ContainerSearch" && Field(candidate, "scenes") is object coordinator &&
+                    (bool)coordinator.GetType().GetProperty("HasControl", Members).GetValue(coordinator)),
+                    candidate => candidate != null, timeoutMs: 30000, because: "the saved first yard has control");
+                state = (GameState)Field(yard, "state");
+                Check(state.Error == null && state.TryGetPose(LavaLamp, out _),
+                    $"The isolated current yard loads the recorded lamp: {state.Error}.");
+                if ((bool)state.GetType().GetProperty("ResumePending", Members).GetValue(state)) await Tap(Key.Enter);
+                var hero = (SearchPlayer)Field(yard, "player");
+                camera = hero.ViewCamera;
+                if (Cursor.lockState != CursorLockMode.Locked) await Click();
+                var item = ((SearchItem[])Field(yard, "items")).Single(candidate => candidate.Id == LavaLamp);
+                var shape = item.GetComponent<BoxCollider>();
+                var settled = Time.fixedTime + 1f;
+                await Wait.Until(() => Time.fixedTime >= settled);
+                await AimAtCollider(hero, shape, 3f);
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.E));
+                await Frames();
+                var action = Field(yard, "pendingHandAction");
+                var pressed = keyboard.eKey.isPressed;
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState());
+                await Frames();
+                Check(state.HeldItemId == LavaLamp, $"Short E picks up the broken lamp (pressed={pressed}, action={action}, mode={Field(yard, "mode")}, cursor={Cursor.lockState}, error={state.Error}).");
+                await Tap(Key.Q);
+                Check((bool)Field(yard, "inspecting"), "Q opens close inspection in the yard.");
+                await CheckLavaEffect(item.gameObject, false, "yard inspection");
+                await Tap(Key.Q);
+                await Tap(Key.Tab);
+                Check(state.Bag.Check(item.Placement(0, 0, 0)) == BagFit.Outside &&
+                    state.Bag.Check(item.Placement(0, 0, 1)) == BagFit.Fits, "The shaped lamp fits the waist bag after turning it sideways.");
+                await Tap(Key.R);
+                var grid = (RectTransform)Object.FindAnyObjectByType<SearchHud>().Bag.transform.Find("BagPanel/BagGrid");
+                Canvas.ForceUpdateCanvases();
+                var cell = RectTransformUtility.WorldToScreenPoint(null, grid.TransformPoint(new Vector3(BagView.CellSize * .5f, -BagView.CellSize * .5f)));
+                await Pointer(cell, 1);
+                await Pointer(cell, 0);
+                Check(state.Bag.TryGetPlacement(LavaLamp, out var packed) && packed.QuarterTurns == 1 &&
+                    packed.Width == 9 && packed.Height == 3, $"The actual bag grid stores the rotated lamp (error={state.Error}).");
+                await Tap(Key.Tab);
+                hero.Place((Transform)Field(yard, "exit"));
+                await Frames();
+                await Tap(Key.E);
+                await Tap(Key.Enter);
+            }
+
+            home = await WaitSettlement("Home");
+            state = (GameState)Field(home, "state");
+            if ((bool)state.GetType().GetProperty("ResumePending", Members).GetValue(state)) await Tap(Key.Enter);
+            camera = (Camera)Field(home, "viewCamera");
+            bench = (Workbench)Field(home, "workbench");
+            var lamp = state.Home.Single();
+            Check(lamp.key == LavaLamp && lamp.expedition == 12 && (string)Field(lamp, "brandId") == "lampochkin" &&
+                IsRepaired(lamp) == (phase == "resume"), "Home opens with the exact lamp and expected repair state.");
+            await UseHomeFixture("Bench", new Vector3(.3f, 0f, 2.7f), "Workstation");
+            await Tap(Key.DownArrow);
+            await Tap(Key.Enter);
+            await CheckLavaEffect((GameObject)Field(bench, "displayed"), phase == "resume", "home bench");
+            await Tap(Key.Q);
+            Check(Field(home, "mode").ToString() == "BenchInspect", "Bench offers close inspection of the same model.");
+            await Tap(Key.Q);
+            await Tap(Key.Escape);
+            if (phase == "route")
+            {
+                await UseHomeFixture("Storage Cabinet", new Vector3(-2.95f, 0f, 2.25f), "HomeStock");
+                await Tap(Key.I);
+                var room = Object.FindAnyObjectByType<HomePlacement>();
+                var hero = (SearchPlayer)Field(home, "player");
+                var pose = new GameObject("FD-220 placement viewpoint");
+                pose.transform.position = new Vector3(0f, .035f, -1f);
+                hero.Place(pose.transform);
+                Object.Destroy(pose);
+                await Frames();
+                await AimAt(hero, new Vector3(0f, 0f, -2.4f));
+                Check((bool)Field(room, "canPlace"), "The broken lamp fits on the empty floor support.");
+                await Tap(Key.R);
+                await Click();
+                lamp = state.Home.Single();
+                Check((bool)Field(lamp, "placed") && (int)Field(lamp, "homeQuarterTurns") == 1,
+                    "Placing the lamp uses the ordinary model, rotation and save path.");
+                await Tap(Key.Escape);
+            }
+            var placed = GameObject.Find(LavaLamp + " home 12");
+            Check((bool)Field(lamp, "placed") && placed != null &&
+                Mathf.Abs(placed.GetComponentInChildren<BoxCollider>().bounds.min.y - placed.transform.position.y) < .005f,
+                "Placed instance sits on its support and restores at the same height.");
+            var placedModel = (GameObject)Field(placed.GetComponent<HomeAppliance>(), "model");
+            Check((Snapshot(slot).Value<int>("homeRoom") & 2) != 0, "The household power line remains off.");
+            await CheckLavaEffect(placedModel, phase == "resume", "placed lamp with household power off");
+            await UseHomeFixture("Door", new Vector3(2.4f, 0f, 3f), "Routes");
+            var destinations = (System.Collections.IList)Field(home, "routes");
+            for (int i = 1; i < destinations.Count; i++) await Tap(Key.DownArrow);
+            await Tap(Key.Enter);
+            Check(Field(home, "mode").ToString() == "Departure", "Home door offers the trip to the trader.");
+            await Tap(Key.Enter);
+            home = await WaitSettlement("Trader");
+            var counter = Field(home, "counter");
+            long cash = state.Balance;
+            await Tap(Key.Enter);
+            await CheckLavaEffect((GameObject)Field(counter, "displayed"), phase == "resume", "trader counter");
+            if (phase == "route")
+            {
+                int fee = state.Trade.RepairPrice(lamp);
+                int oldPrice = state.Quote(lamp).Price;
+                Check(fee > 0, "The specialist offers to install the missing cap.");
+                await Tap(Key.M);
+                await Tap(Key.Enter);
+                lamp = state.Home.Single();
+                Check(IsRepaired(lamp) && state.Balance == cash - fee && state.Quote(lamp).Price > oldPrice,
+                    $"Specialist charges {fee}, fits the cap and raises the quote.");
+                await CheckLavaEffect((GameObject)Field(counter, "displayed"), true, "counter immediately after repair");
+                await Tap(Key.Escape);
+                await Tap(Key.E);
+                home = await WaitSettlement("Home");
+                var repairedPlacement = GameObject.Find(LavaLamp + " home 12");
+                Check(repairedPlacement != null, "The repaired lamp stays in its original placement.");
+                await CheckLavaEffect((GameObject)Field(repairedPlacement.GetComponent<HomeAppliance>(), "model"),
+                    true, "same home placement immediately after repair");
+            }
+            else
+            {
+                var displayed = (GameObject)Field(counter, "displayed");
+                var price = state.Quote(lamp).Price;
+                await Tap(Key.Enter);
+                Check(state.Home.Count == 0 && state.Balance == cash + price && !displayed.activeInHierarchy &&
+                    !Snapshot(slot)["home"].Any(), "Sale pays the quoted price once, hides the model and clears the saved stock.");
+                await Tap(Key.E);
+                await WaitSettlement("Home");
+                Check(GameObject.Find(LavaLamp + " home 12") == null, "Selling the placed lamp frees its support at home.");
+            }
+
+            async Task UseHomeFixture(string name, Vector3 position, string expected)
+            {
+                var hero = (SearchPlayer)Field(home, "player");
+                var marker = new GameObject("FD-220 fixture viewpoint");
+                marker.transform.position = position;
+                hero.Place(marker.transform);
+                Object.Destroy(marker);
+                await Frames();
+                if (Cursor.lockState != CursorLockMode.Locked) await Click();
+                await AimAtCollider(hero, GameObject.Find(name).GetComponent<Collider>(), 2.5f);
+                await Tap(Key.E);
+                Check(Field(home, "mode").ToString() == expected, $"E at {name} opens {expected}.");
+            }
+        }
+
+        async Task AimAtCollider(SearchPlayer hero, Collider collider, float reach)
+        {
+            var eye = hero.ViewCamera.transform;
+            var bounds = collider.bounds;
+            var aim = (from x in new[] { 0f, -.34f, .34f }
+                       from y in new[] { 0f, -.34f, .34f }
+                       from z in new[] { 0f, -.34f, .34f }
+                       let point = bounds.center + Vector3.Scale(bounds.size, new Vector3(x, y, z))
+                       where Physics.Raycast(eye.position, point - eye.position, out var ray, reach,
+                           Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore) && ray.collider == collider
+                       select (Vector3?)point).FirstOrDefault();
+            Check(aim.HasValue, $"Reachable {collider.name}: player={hero.transform.position:F3}, camera={eye.position:F3}, target={bounds}.");
+            await AimAt(hero, aim.Value);
+            Check(Physics.Raycast(eye.position, eye.forward, out var hit, reach, Physics.DefaultRaycastLayers,
+                QueryTriggerInteraction.Ignore) && hit.collider == collider, $"First ray hits {hit.collider?.name} for {collider.name}.");
+        }
+
+        async Task CheckLavaEffect(GameObject model, bool running, string location)
+        {
+            Check(model != null && model.activeInHierarchy, $"Lava lamp model is displayed at {location}.");
+            var parts = model.GetComponentsInChildren<Transform>(true);
+            var cap = parts.Single(part => part.name == "LavaCap");
+            var stop = parts.Single(part => part.name == "LavaStopper");
+            var blob = parts.Single(part => part.name == "LavaWaxLower");
+            var light = cap.GetComponentInChildren<Light>(true);
+            var wax = cap.GetComponent<LavaLampEffect>();
+            var start = blob.localPosition;
+            var until = Time.frameCount + 15;
+            await Wait.Until(() => Time.frameCount >= until);
+            Check(cap.gameObject.activeInHierarchy == running && stop.gameObject.activeInHierarchy != running &&
+                light.isActiveAndEnabled == running && wax.isActiveAndEnabled == running &&
+                (Vector3.Distance(start, blob.localPosition) > .00001f) == running,
+                $"Cap, light and wax agree with repair state at {location}.");
+        }
+
         bool Scrapped(HomeItem item) => (bool)typeof(HomeItem).GetProperty("IsScrapped", Members).GetValue(item);
         HomeItem Extracted(string key, string source) => state.Home.Single(item => item.key == key && (string)Field(item, "partSource") == source);
 
@@ -1089,6 +1313,14 @@ public static class CheckFD040Workbench
 {
     public static object PrepareRoute() => VerifyWorkbench.PrepareRoute();
     public static Task<object> RunRoute() => VerifyWorkbench.RunInspection();
+    public static void Restore() => VerifyWorkbench.Restore();
+}
+
+public static class CheckFD220Lava
+{
+    public static object PrepareRoute() => VerifyWorkbench.PrepareLavaLamp();
+    public static Task<object> RunRoute() => VerifyWorkbench.RunLavaLamp("route");
+    public static Task<object> RunResume() => VerifyWorkbench.RunLavaLamp("resume");
     public static void Restore() => VerifyWorkbench.Restore();
 }
 

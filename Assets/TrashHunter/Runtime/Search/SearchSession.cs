@@ -39,6 +39,9 @@ namespace TrashHunter
         private SearchCart cart;
         private SearchHud hud;
         private SearchItem held;
+        private SearchItem idolItem;
+        private StoneIdol stoneIdol;
+        private float retryIdolSaveAt;
         private SprayPaintSurface paintSurface;
         private FoamSpray foamSpray;
         private Transform foamOutlet;
@@ -152,6 +155,9 @@ namespace TrashHunter
             BindSearchItems(catalog);
             if (!naturalYardLighting)
                 aimProperties = new MaterialPropertyBlock();
+            idolItem = Array.Find(items, item => item.Id == StoneIdol.Id);
+            if (idolItem != null)
+                stoneIdol = idolItem.GetComponent<StoneIdol>();
             feedback = gameObject.AddComponent<SearchFeedback>();
             feedback.Initialize(player.ViewCamera.transform);
             foreach (var item in items)
@@ -221,6 +227,8 @@ namespace TrashHunter
             }
 
             ApplySnapshot();
+            if (stoneIdol != null)
+                stoneIdol.Restore(state.Snapshot.stoneIdolSeen);
             if (!state.ResumePending)
             {
                 if (state.Snapshot.debtEncounterPending)
@@ -479,6 +487,7 @@ namespace TrashHunter
             player.Move(keyboard, delta, pushing);
             if (pushing && !cart.FollowGrip(player))
                 player.Restore(beforeMove);
+            UpdateStoneIdol();
             var actionPressed = keyboard?.eKey.wasPressedThisFrame == true;
             var hit = AimHit();
             if (!state.HasBag)
@@ -1629,6 +1638,21 @@ namespace TrashHunter
             state.RecordHeldInWorld(held != null && held.HeldInWorld);
             foreach (var item in items)
                 item.Record(state);
+        }
+
+        private void UpdateStoneIdol()
+        {
+            if (stoneIdol == null || !idolItem.gameObject.activeInHierarchy ||
+                !stoneIdol.Follow(player.ViewCamera.transform, idolItem.Shape, Time.deltaTime) ||
+                state.Snapshot.stoneIdolSeen || Time.unscaledTime < retryIdolSaveAt)
+                return;
+
+            CaptureWorld();
+            if (!state.ObserveStoneIdol())
+            {
+                retryIdolSaveAt = Time.unscaledTime + 1f;
+                UpdateError();
+            }
         }
 
         private void FixedUpdate()

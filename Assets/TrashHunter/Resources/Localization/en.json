@@ -842,6 +842,7 @@
     {"key": "item.tin-b", "value": "Tin"},
     {"key": "item.home-tag", "value": "House tag"},
     {"key": "item.home-tag.condition", "value": "A scuffed tag with writing on both sides."},
+    {"key": "item.stone-idol", "value": "Stone idol"},
     {"key": "item.batch-recorder", "value": "Cassette recorder"},
     {"key": "item.batch-recorder.name", "value": "Damaged cassette recorder"},
     {"key": "item.batch-recorder.inspectionName", "value": "Cassette recorder"},

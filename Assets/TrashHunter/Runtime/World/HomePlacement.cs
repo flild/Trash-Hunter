@@ -95,6 +95,7 @@ namespace TrashHunter
             preview = Create(item, catalog, false);
             foreach (var collider in preview.GetComponentsInChildren<Collider>(true)) collider.enabled = false;
             foreach (var light in preview.GetComponentsInChildren<Light>(true)) light.enabled = false;
+            if (preview.GetComponentInChildren<LavaLampEffect>(true) is { } wax) wax.enabled = false;
             preview.enabled = false;
             ghostMaterial = new Material(Shader.Find("Universal Render Pipeline/Lit"));
             ghostMaterial.SetFloat("_Surface", 1);

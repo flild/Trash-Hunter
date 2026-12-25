@@ -21694,7 +21694,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: ebe9cc01fa079b444a2fa885331b70af, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TrashHunter.HomeFixture
   kind: 16
   movingPart: {fileID: 0}
@@ -49261,7 +49261,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: ebe9cc01fa079b444a2fa885331b70af, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TrashHunter.HomeFixture
   kind: 15
   movingPart: {fileID: 0}
@@ -49536,6 +49536,7 @@ Transform:
   - {fileID: 93568473}
   - {fileID: 1381136420}
   - {fileID: 1681226402}
+  - {fileID: 1300658718}
   m_Father: {fileID: 1476356029}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &1271791892
@@ -49703,6 +49704,8 @@ MonoBehaviour:
     view: {fileID: 1381136421}
   - key: vintage-crt-a
     view: {fileID: 1681226403}
+  - key: stone-idol
+    view: {fileID: 1300658719}
   repairRail: {fileID: 1199858035}
   intactShell:
   - {fileID: 1336276181}
@@ -50978,6 +50981,77 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1297854188}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!1001 &1300658717
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 1271791891}
+    m_Modifications:
+    - target: {fileID: 2333137942578420202, guid: d09ce107f77c37d428fddfbb557b4626, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2333137942578420202, guid: d09ce107f77c37d428fddfbb557b4626, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0.092
+      objectReference: {fileID: 0}
+    - target: {fileID: 2333137942578420202, guid: d09ce107f77c37d428fddfbb557b4626, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2333137942578420202, guid: d09ce107f77c37d428fddfbb557b4626, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 0.13052626
+      objectReference: {fileID: 0}
+    - target: {fileID: 2333137942578420202, guid: d09ce107f77c37d428fddfbb557b4626, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2333137942578420202, guid: d09ce107f77c37d428fddfbb557b4626, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0.9914449
+      objectReference: {fileID: 0}
+    - target: {fileID: 2333137942578420202, guid: d09ce107f77c37d428fddfbb557b4626, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2333137942578420202, guid: d09ce107f77c37d428fddfbb557b4626, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2333137942578420202, guid: d09ce107f77c37d428fddfbb557b4626, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2333137942578420202, guid: d09ce107f77c37d428fddfbb557b4626, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6014180991209389282, guid: d09ce107f77c37d428fddfbb557b4626, type: 3}
+      propertyPath: m_Name
+      value: StoneIdol
+      objectReference: {fileID: 0}
+    - target: {fileID: 6014180991209389282, guid: d09ce107f77c37d428fddfbb557b4626, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: d09ce107f77c37d428fddfbb557b4626, type: 3}
+--- !u!4 &1300658718 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 2333137942578420202, guid: d09ce107f77c37d428fddfbb557b4626, type: 3}
+  m_PrefabInstance: {fileID: 1300658717}
+  m_PrefabAsset: {fileID: 0}
+--- !u!1 &1300658719 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 6014180991209389282, guid: d09ce107f77c37d428fddfbb557b4626, type: 3}
+  m_PrefabInstance: {fileID: 1300658717}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1 &1304531801
 GameObject:
   m_ObjectHideFlags: 0
@@ -51095,7 +51169,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 80f4d192b66f7404393baf00c6cf02b3, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TrashHunter.HomeWater
   valve: {fileID: 1946160514}
   coupling: {fileID: 314434641}
