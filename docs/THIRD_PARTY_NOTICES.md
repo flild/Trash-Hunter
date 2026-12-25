@@ -1,5 +1,35 @@
 # Уведомления о сторонних компонентах
 
+## Оцинкованный стартовый бак Poly Haven
+
+- Модель [Metal Trash Can](https://polyhaven.com/a/metal_trash_can), GurJas Studios.
+- Ревизия — glTF 1K, опубликованная 27.09.2023, контрольная сумма исходного
+  glTF `c322802832a61ad7b17711dfbbc52e6b`.
+- [CC0 1.0](https://polyhaven.com/license), коммерческое использование и
+  распространение разрешены, атрибуция добровольная.
+- В FD-200 экспортированы корпус и ручки с изменёнными пропорциями.
+  Карта ARM преобразована в карту металлическости, затенения и гладкости URP.
+  Файлы в `Assets/TrashHunter/Content/Models/Environment/StarterBin/`.
+
+## Крашеная сталь больших баков
+
+Для трёх больших баков использована текстура
+[Rusty Metal Sheet](https://polyhaven.com/a/rusty_metal_sheet), автор **Amal Kumar**,
+Poly Haven. [CC0 1.0](https://polyhaven.com/license) разрешает коммерческое
+использование, переработку и распространение. Атрибуция добровольна.
+Геометрия корпусов сделана в Blender. Карты Diffuse и ARM адаптированы под
+местную палитру и URP/Lit. Normal GL использована для рельефа краски и металла.
+Производные файлы в `Assets/TrashHunter/Content/Models/Environment/YardContainers/`.
+
+Исходные файлы ревизии 2K для воспроизведения лежат в
+`Logs/YardContainersPolish/Source/`. Загружены из официального каталога Poly Haven.
+
+| Локальное имя | Исходный файл | SHA-256 |
+|---|---|---|
+| `paint.jpg` | [Diffuse JPG](https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/rusty_metal_sheet/rusty_metal_sheet_diff_2k.jpg) | `1BBA003F3DA47728B7108FB54A8F51FEC17B3D62D89EEFB2BF711688E2E929B6` |
+| `normal.png` | [Normal GL PNG](https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/rusty_metal_sheet/rusty_metal_sheet_nor_gl_2k.png) | `B2AA1010FEC3B92CAF9680A9C807AA7E52A8A6FA4588F55E382D6F7413F04E01` |
+| `arm.png` | [ARM PNG](https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/rusty_metal_sheet/rusty_metal_sheet_arm_2k.png) | `065350A12D58D3309DE50F17DE856F940C65D2239BCA7F0A8AA5C5075D33BED6` |
+
 ## Штукатурка убежища
 
 В FD-110 использована **Painted Plaster Wall**, автор **Amal Kumar**,

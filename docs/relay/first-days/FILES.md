@@ -15,6 +15,13 @@
 | Logs/FD110/Inspect.cs | Локальная диагностика сцены FD-110 |
 | Logs/FD110/Finish.cs | Разовая правка по проверочным кадрам FD-110 |
 | Logs/FD120/Inspect.cs | Локальная диагностика целей и коллайдеров Home |
+| Logs/FD200/Source/ | Исходный пакет модели Poly Haven для адаптации бака |
+| Logs/FD200/Inspect.cs | Диагностика геометрии и привязок двора FD-200 |
+| Logs/FD200/StarterYard-before.unity | Локальная копия сцены до авторинга FD-200 |
+| Logs/YardBinsGeometry.json | Размеры исходных опор для генерации моделей больших баков |
+| Logs/ItemRoutes/YardContainer-*/ | Изолированные слоты и кадры проверки больших баков |
+| Logs/YardContainersPolish/Source/ | Исходные карты Poly Haven для отделки больших баков |
+| Logs/YardContainersPolish/before/ | Локальные копии моделей и сцен до доработки отделки |
 
 Копия сцены до FD-140 находится в `Logs/FD140/Home-before-FD140.unity`.
 Она содержит локальные правки FD-130 и хранится вместе с резервными копиями проекта.

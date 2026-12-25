@@ -8,6 +8,7 @@
   ],
   "stages": [
     { "id": "start", "fromExpedition": 1, "profile": "small", "chances": [25,60,15] },
+    { "id": "early-yard", "fromExpedition": 2, "profile": "large", "chances": [25,60,15] },
     { "id": "lead", "requiresFacts": ["workshop-lead"], "profile": "large", "chances": [25,60,15] },
     { "id": "recording", "requiresFacts": ["recorder-recording"], "profile": "large", "chances": [15,60,25],
       "modelWeights": [{"model":"typewriter","weight":3},{"model":"sv04","weight":2}] }

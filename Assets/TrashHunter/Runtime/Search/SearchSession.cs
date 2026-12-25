@@ -22,6 +22,9 @@ namespace TrashHunter
         [SerializeField] private SearchItem[] items = Array.Empty<SearchItem>();
         [SerializeField] private Collider starterBag;
         [SerializeField] private Collider starterFood;
+        [SerializeField] private GameObject legacyStarterBin;
+        [SerializeField] private BoxCollider compactStarterFloor;
+        [SerializeField] private Collider compactStarterBag;
         [SerializeField] private GameObject radioInspectionPrefab;
         [SerializeField] private float rimReach = 1.15f;
         [SerializeField] private float itemReach = 3f;
@@ -84,6 +87,7 @@ namespace TrashHunter
         private SceneCoordinator scenes;
         private PlayerPose entryPose;
         private bool searchPrepared;
+        private bool compactStarter;
         private bool quitting;
         private float blockedUntil;
         private float cartHintUntil;
@@ -94,6 +98,7 @@ namespace TrashHunter
         private float debtImpactStarted;
 
         internal Transform SearchEntry => yardEntry != null ? yardEntry : outside;
+        private Collider StarterBag => compactStarter ? compactStarterBag : starterBag;
 
         internal bool HasSearchSetup =>
             outside != null && inside != null && containerFloor != null && exit != null &&
@@ -122,6 +127,7 @@ namespace TrashHunter
 
         internal SearchPile PreparePile(LootCatalog catalog)
         {
+            SelectStarterBin(SearchPile.GeneratorVersion);
             BindSearchItems(catalog);
             if (starterFood != null) starterFood.gameObject.SetActive(false);
             Physics.SyncTransforms();
@@ -137,6 +143,7 @@ namespace TrashHunter
             entryPose = spawn;
             player = scenePlayer;
             hud = sceneHud;
+            SelectStarterBin(state.Snapshot?.pileGeneratorVersion ?? SearchPile.GeneratorVersion);
             strings = new UiStrings();
             hud.Bag.SetStrings(strings);
             BindSearchItems(catalog);
@@ -239,7 +246,15 @@ namespace TrashHunter
             ? string.Empty : strings.Get("event." + state.Snapshot.pileEvent);
 
         private SearchPile Pile() =>
-            pile ??= new SearchPile(items, containerFloor);
+            pile ??= new SearchPile(items, compactStarter ? compactStarterFloor : containerFloor);
+
+        private void SelectStarterBin(int version)
+        {
+            if (compactStarterFloor == null) return;
+            compactStarter = version >= SearchPile.CompactStarterVersion;
+            legacyStarterBin.SetActive(!compactStarter);
+            compactStarterFloor.gameObject.SetActive(compactStarter);
+        }
 
         private void ApplySnapshot()
         {
@@ -247,7 +262,7 @@ namespace TrashHunter
                 PileSupport.Install(containerFloor, state.Snapshot.hasParcel, state.Snapshot.pileSeed);
             held = null;
             localGrip = null;
-            starterBag.gameObject.SetActive(!state.HasBag);
+            StarterBag.gameObject.SetActive(!state.HasBag);
             if (starterFood != null)
                 starterFood.gameObject.SetActive(state.CanEatStarterFood ||
                     !state.HasBag && state.Snapshot.pileGeneratorVersion < SearchPile.SurvivalVersion && !state.Snapshot.starterMealTaken);
@@ -463,13 +478,13 @@ namespace TrashHunter
             var hit = AimHit();
             if (!state.HasBag)
             {
-                var canPickUp = hit.collider == starterBag;
+                var canPickUp = hit.collider == StarterBag;
                 if (canPickUp && actionPressed)
                 {
                     CaptureWorld();
                     if (state.EquipBag())
                     {
-                        starterBag.gameObject.SetActive(false);
+                        StarterBag.gameObject.SetActive(false);
                         hud.Show(string.Empty, strings.Get("search.controlsWithBag"), true);
                         UpdateError();
                         return;
@@ -656,7 +671,7 @@ namespace TrashHunter
             if (!inContainer && Near(exit, 1.1f))
                 return held != null ? (heldCanUse ? YardAction.DropItem : YardAction.HandsBusy) :
                     cart != null && !cart.WithinReach(exit.position) ? YardAction.CartMissing : YardAction.Exit;
-            if (Near(inContainer ? inside : outside, rimReach)) return YardAction.Climb;
+            if (!compactStarter && Near(inContainer ? inside : outside, rimReach)) return YardAction.Climb;
             if (held != null) return YardAction.DropItem;
             return canGripCart ? YardAction.GripCart : YardAction.None;
         }
@@ -1764,6 +1779,7 @@ namespace TrashHunter
 
         private bool IsInContainer()
         {
+            if (compactStarter) return false;
             var bounds = containerFloor.bounds;
             var feet = player.transform.position;
             feet.y = bounds.center.y;

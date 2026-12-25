@@ -1373,7 +1373,8 @@ namespace TrashHunter
             try
             {
                 pileRules ??= PileRules.Load(Story, catalog);
-                snapshot.pileEvent = snapshot.eventLead != ExpeditionEvent.None && snapshot.eventLeadYard == snapshot.Yard
+                snapshot.pileEvent = PileRules.AllowsEvent(snapshot.expedition, snapshot.Yard) &&
+                    snapshot.eventLead != ExpeditionEvent.None && snapshot.eventLeadYard == snapshot.Yard
                     ? snapshot.eventLead : pileRules.RollEvent(snapshot.pileSeed, snapshot.expedition, snapshot.Yard);
                 snapshot.eventLead = ExpeditionEvent.None;
                 snapshot.eventLeadYard = SearchYard.Service;

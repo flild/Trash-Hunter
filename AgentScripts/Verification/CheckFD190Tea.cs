@@ -49,7 +49,9 @@ public static class CheckFD190Tea
         data["carrier"] = 3;
         data["hasWorkbench"] = true;
         data["homeRoom"] = 2;
-        data["supplies"] = new JArray(Supply("supply-water"), Supply("supply-tea"));
+        var purchasedTea = Supply("supply-tea");
+        purchasedTea["purchase"] = 1;
+        data["supplies"] = new JArray(Supply("supply-water"), purchasedTea);
         var kettle = Stock(Kettle);
         kettle["work"] = 6;
         kettle["installed"] = true;
@@ -102,8 +104,10 @@ public static class CheckFD190Tea
         {
             coordinator = (MonoBehaviour)Object.FindAnyObjectByType(coordinatorType);
             return coordinator != null && Ready();
-        }, 12);
+        }, 12000);
         var state = (GameState)Get(coordinator, "state");
+        if (!(bool)Property(state, "HasRun"))
+            throw new InvalidOperationException($"FD-190 slot did not load: {state.Error}");
         var catalog = Get(coordinator, "catalog");
         var checks = new List<string>();
 
@@ -246,21 +250,21 @@ public static class CheckFD190Tea
         async Task Depart(int expedition)
         {
             Call(coordinator, "DepartStarter");
-            await Wait.Until(() => Ready() && state.Location == RunLocation.Search && state.Expedition == expedition, 12);
+            await Wait.Until(() => Ready() && state.Location == RunLocation.Search && state.Expedition == expedition, 12000);
         }
 
         async Task Return()
         {
             Check((bool)Call(coordinator, "SaveAndTravel", (Func<bool>)(() => (bool)Call(state, "ReturnHome", state.Expedition))),
                 "The normal return commits the packed inventory.");
-            await Wait.Until(() => Ready() && state.AtHome, 12);
+            await Wait.Until(() => Ready() && state.AtHome, 12000);
         }
 
         async Task Travel(RunLocation location)
         {
             Check((bool)Call(coordinator, "SaveAndTravel", (Func<bool>)(() => (bool)Call(state, "TravelBetweenSettlements", location))),
                 $"The scene transition to {location} succeeds.");
-            await Wait.Until(() => Ready() && state.Location == location, 12);
+            await Wait.Until(() => Ready() && state.Location == location, 12000);
         }
 
         void PackFixture(params string[] ids)

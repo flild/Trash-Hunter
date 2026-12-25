@@ -97,6 +97,29 @@ JSON-результаты остаются в `Logs/ItemRoutes/`.
 сохраняют сценарии прежней геометрии.
 [Отчёт этапа 2](sessions/2026-12-18-shaped-inventory-2.md) · [Отчёт этапа 3](sessions/2026-12-18-shaped-inventory-3.md).
 
+## Модели больших баков
+
+`AuthorYardContainers.Measure` снимает размеры контейнеров из трёх сцен
+в `Logs/YardBinsGeometry.json`. Скрипт
+[BuildYardContainerModels.py](../AgentScripts/Authoring/BuildYardContainerModels.py)
+строит корпуса и выпускает FBX и карты URP/Lit из
+[материала 2K](THIRD_PARTY_NOTICES.md#крашеная-сталь-больших-баков).
+Для генерации передать Blender путь проекта после разделителя аргументов
+`--`. Развёртка использует период 1,8 м на обеих осях.
+`AuthorYardContainers.Install` импортирует меши и материалы, подключает
+их к существующим корням контейнеров и сверяет масштаб развёртки основных
+панелей и геометрию коллайдеров.
+
+```powershell
+& .\AgentScripts\Verification\RunItemRoute.ps1 -Check CheckYardContainerService -Phases route
+& .\AgentScripts\Verification\RunItemRoute.ps1 -Check CheckYardContainerWorkshop -Phases route
+& .\AgentScripts\Verification\RunItemRoute.ps1 -Check CheckYardContainerResidential -Phases route
+```
+
+Маршруты проверяют вход, наведение, подбор и выход в локальных слотах.
+Кадры лежат в `Logs/ItemRoutes/YardContainer-*/`.
+[Отчёт](sessions/2026-12-25-yard-containers.md).
+
 ## Проверка близкого осмотра FD-040
 
 Целевой поиск проверяется в ItemTest, верстак и улика — на изолированном
@@ -375,6 +398,21 @@ FD-120 проверяет обе секции и сохранение разме
 смешанная сделка, квитанция и выручка. Новая Play-сессия продолжает пустой
 рейс из того же слота, проверяет погашение активации при возврате, следующий
 рейс без чая и отложенную продажу из запаса.
+
+## Проверка первого бака FD-200
+
+Запускать в Edit Mode. Основной маршрут подбирает сумку, безопасные
+сухари, воду и радио с земли. После холодного продолжения он возвращает
+радио домой, выполняет сон и едет к большому навалу без продажи. Вторая
+команда повторяет подбор на другой раскладке. Runner изолирует автослот
+и ввод, останавливает свой Play Mode и возвращает настройки.
+
+```powershell
+& 'AgentScripts/Verification/RunItemRoute.ps1' -Check CheckFD200Starter -RunTimeoutSeconds 80
+& 'AgentScripts/Verification/RunItemRoute.ps1' -Check CheckFD200Alternate -Phases route -RunTimeoutSeconds 80
+```
+
+Итоговые JSON и игровой кадр сохраняются в `Logs/ItemRoutes/`.
 
 ## Проверка загрязнений FD-160
 

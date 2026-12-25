@@ -138,9 +138,12 @@ namespace TrashHunter
                 settings = stage.settings.parcel ? selected.large : selected.small };
         }
 
+        internal static bool AllowsEvent(int expedition, SearchYard yard) =>
+            expedition >= 5 && yard != SearchYard.Starter;
+
         internal ExpeditionEvent RollEvent(int seed, int expedition, SearchYard yard)
         {
-            if (expedition == 1 || yard == SearchYard.Starter) return ExpeditionEvent.None;
+            if (!AllowsEvent(expedition, yard)) return ExpeditionEvent.None;
             var random = new Random(unchecked(seed ^ (0x4D2B7931 + (int)yard * 104729)));
             var roll = random.Next(ordinaryEventWeight + events.Sum(item => item.weight));
             if (roll < ordinaryEventWeight) return ExpeditionEvent.None;

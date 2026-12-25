@@ -12,10 +12,11 @@ namespace TrashHunter
         public const int ProfileVersion = 41;
         public const int SurvivalVersion = 44;
         public const int FoodRiskVersion = 45;
-        public const int GeneratorVersion = 46;
+        public const int CompactStarterVersion = 47;
+        public const int GeneratorVersion = CompactStarterVersion;
         private static readonly string[] StarterGoods =
         {
-            "radio-b", "plug-a", "plug-b", "fuse-a", "fuse-b", "dial-a", "dial-b", "bell-a", "bell-b", "tin-b"
+            "plug-a", "plug-b", "fuse-a", "fuse-b", "dial-a", "dial-b", "bell-a", "bell-b", "tin-b"
         };
         private const float Gap = .012f;
         private readonly Dictionary<string, SearchItem> views;
@@ -68,43 +69,81 @@ namespace TrashHunter
         private WorldItem[] GenerateStarter(RunSnapshot run)
         {
             var random = new Random(run.pileSeed);
-            var pool = StarterGoods.OrderBy(id => id, System.StringComparer.Ordinal).Where(id => id != "radio-b")
-                .OrderBy(_ => random.Next()).ToList();
-            if (!run.hasSold) pool.Insert(0, "radio-b");
             run.pileStage = "starter";
             run.hasParcel = false;
             run.pileClass = 0;
             run.goodsCount = 4;
-            occupied.Clear();
-            placed.Clear();
-            Attempts = 1;
+            var loose = StarterGoods.OrderBy(_ => random.Next()).Take(run.goodsCount - (run.hasSold ? 0 : 1)).ToArray();
+            var inside = Survival.Draw(run);
+            if (!run.hasSold) inside = inside.Prepend("radio-b");
+            var manifest = inside.ToArray();
 
-            // Keep the landing clear and place the teaching radio at the front of the pile.
-            var positions = new List<Vector3>();
-            for (float z = floorBounds.min.z + .85f; z < floorBounds.max.z - .28f; z += .2f)
-                for (float x = floorBounds.min.x + .28f; x < floorBounds.max.x - .28f; x += .2f)
-                    if (Mathf.Abs(x) > .5f || z > 1.4f)
-                        positions.Add(new Vector3(x, floorHeight + 1.35f, z));
-
-            foreach (var id in pool.Take(run.goodsCount).Concat(run.pileGeneratorVersion >= SurvivalVersion
-                         ? Survival.Draw(run) : System.Array.Empty<string>()))
+            for (Attempts = 1; Attempts <= 24; Attempts++)
             {
-                var item = new WorldItem { key = id, rotation = Quaternion.identity, brandId = views[id].Entry.DefaultBrandId };
-                var size = Size(id);
-                var ordered = id == "radio-b" ? positions.OrderBy(p => p.z).ThenBy(p => Mathf.Abs(p.x - .8f)) :
-                    positions.OrderBy(_ => random.Next());
-                foreach (var point in ordered)
-                {
-                    var hit = Physics.RaycastAll(point, Vector3.down, 1.5f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)
-                        .Where(h => h.collider.gameObject.scene == scene && h.collider.attachedRigidbody == null)
-                        .OrderBy(h => h.distance).FirstOrDefault();
-                    if (hit.collider == null || hit.normal.y < .8f || hit.point.y > floorHeight + .5f) continue;
-                    item.position = hit.point + Vector3.up * (size.y * .5f + Gap);
-                    if (Add(item)) break;
-                }
-                if (!placed.ContainsKey(id)) throw new InvalidDataException($"Не удалось разместить {id} в стартовом контейнере.");
+                occupied.Clear();
+                placed.Clear();
+                if (manifest.All(id => PlaceInStarterBin(id, random)) && PlaceBesideStarterBin(loose, random))
+                    return placed.Values.ToArray();
             }
-            return placed.Values.ToArray();
+            throw new InvalidDataException("Не удалось разместить добычу в стартовом баке.");
+        }
+
+        private bool PlaceInStarterBin(string id, Random random)
+        {
+            var radius = floorBounds.extents;
+            var center = floorBounds.center;
+            var size = Size(id);
+            var firstTurn = random.Next(4);
+            var isRadio = id == "radio-b";
+            var pose = isRadio ? Quaternion.Euler(0, 0, 90) : Quaternion.identity;
+            for (var turn = 0; turn < 4; turn++)
+            {
+                var rotation = Quaternion.Euler(0, (firstTurn + turn) % 4 * 90, 0) * pose;
+                var half = Extents(size, rotation);
+                var step = .025f;
+                var xSteps = Mathf.FloorToInt((radius.x - half.x - Gap) / step);
+                var zSteps = Mathf.FloorToInt((radius.z - half.z - Gap) / step);
+                if (xSteps < 0 || zSteps < 0) continue;
+                var columns = 2 * xSteps + 1;
+                var count = columns * (2 * zSteps + 1);
+                var start = random.Next(count);
+                for (var offset = 0; offset < count; offset++)
+                {
+                    var index = (start + offset) % count;
+                    var x = (index % columns - xSteps) * step;
+                    var z = (index / columns - zSteps) * step;
+                    // Keep the high radio behind the supplies so both are visible from the approach.
+                    if (isRadio ? z < .025f : z > -.05f) continue;
+                    // Bound the farthest corner of the box by the elliptical support.
+                    var ellipseX = (Mathf.Abs(x) + half.x + Gap) / radius.x;
+                    var ellipseZ = (Mathf.Abs(z) + half.z + Gap) / radius.z;
+                    if (ellipseX * ellipseX + ellipseZ * ellipseZ > 1) continue;
+                    if (Add(new WorldItem { key = id, rotation = rotation,
+                        position = new Vector3(center.x + x, floorHeight + half.y + Gap, center.z + z) }))
+                        return true;
+                }
+            }
+            return false;
+        }
+
+        private bool PlaceBesideStarterBin(string[] goods, Random random)
+        {
+            // Loose scrap sits to the side, leaving the approach to the opening clear.
+            var center = floorBounds.center;
+            var positions = new[] { new Vector2(.53f, -.34f), new Vector2(1.03f, -.34f),
+                new Vector2(.53f, .14f), new Vector2(1.03f, .14f) }.OrderBy(_ => random.Next()).ToArray();
+            for (var i = 0; i < goods.Length; i++)
+            {
+                var point = new Vector3(center.x + positions[i].x, floorHeight, center.z + positions[i].y);
+                var support = Physics.RaycastAll(point, Vector3.down, 1f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)
+                    .Where(hit => hit.collider.gameObject.scene == scene && hit.collider.attachedRigidbody == null)
+                    .OrderBy(hit => hit.distance).FirstOrDefault();
+                if (support.collider == null || support.normal.y < .8f ||
+                    !Add(new WorldItem { key = goods[i], rotation = Quaternion.identity,
+                        position = support.point + Vector3.up * (Size(goods[i]).y * .5f + Gap) }))
+                    return false;
+            }
+            return true;
         }
 
         private bool TryPlace(List<WorldItem> goods, bool large, string quest, string evidence, Random random, string[] supplies)
