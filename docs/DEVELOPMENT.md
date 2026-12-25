@@ -41,6 +41,27 @@ unity command editor status --caller plugin --skill unity-pipeline --project-pat
 unity command script run --caller plugin --skill unity-pipeline --project-path $projectPath --format json -- --file AgentScripts/Diagnostics/SetupCheck.cs --entry SetupCheck.Inspect
 ```
 
+## Проверка первой странной находки FD-230
+
+```powershell
+& .\AgentScripts\Verification\RunItemRoute.ps1 -Check CheckFD230 -RunTimeoutSeconds 125
+```
+
+[CheckFD230](../AgentScripts/Verification/CheckFD230.cs) продолжает отдельный
+слот после первой продажи и проходит дни 2–7. Сценарий проверяет домашнюю
+метку, смену дней, пропуск идола, паузу с камерой на предмете, раскрытие и
+поворот глаза, ограничения по четырём направлениям, прохождение за спиной
+идола, запись наблюдения и холодную загрузку. После загрузки
+сценарий проверяет запаздывание, точность взгляда, моргание и полный оборот при осмотре,
+упаковку, осмотр у верстака и старьёвщика и запрет продажи. Пользовательский
+слот и открытая Play-сессия не используются. Кадры лежат в `Logs/ItemRoutes/`.
+
+Модель, исходник Blender и иконку пересобирает
+[build_stone_idol.py](../AgentScripts/Blender/build_stone_idol.py) через
+`blender --background --python-exit-code 1 --python AgentScripts/Blender/build_stone_idol.py`.
+Через Unity Pipeline `AuthorStoneIdol.RebuildPrefab` обновляет модель и
+материалы в префабе, а `AuthorStoneIdol.Install` также привязывает его к сценам.
+
 ## Проверка событий на вылазках
 
 С GP-040 генератор v43 сохраняет событие и наводку в автослоте. С GP-070 новые партии v44 включают реальные припасы. Текущий формат слота — 13, см. [FD-100](#проверка-раскрытия-долга-fd-100).

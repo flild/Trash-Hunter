@@ -14,6 +14,7 @@
 | docs/relay/first-days/FILES.md | Учёт, удалить последним |
 | Logs/FD110/Inspect.cs | Локальная диагностика сцены FD-110 |
 | Logs/FD110/Finish.cs | Разовая правка по проверочным кадрам FD-110 |
+| Logs/FD230/RestoreHomeAuthoring.cs | Возврат четырёх служебных записей света Home после авторинга идола |
 | Logs/FD120/Inspect.cs | Локальная диагностика целей и коллайдеров Home |
 | Logs/FD200/Source/ | Исходный пакет модели Poly Haven для адаптации бака |
 | Logs/FD200/Inspect.cs | Диагностика геометрии и привязок двора FD-200 |

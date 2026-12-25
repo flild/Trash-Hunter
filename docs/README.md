@@ -6,7 +6,7 @@
 
 ## Порядок чтения
 
-25.12.2026 · Эстафета **«Первые дни»**, FD-220 завершён, следующий FD-230.
+26.12.2026 · Эстафета **«Первые дни»**, FD-230 завершён, следующий FD-240.
 [Начало сессии](NEXT_SESSION.md) · [План](relay/first-days/PLAN.md) ·
 [Контекст](relay/first-days/CONTEXT.md) · [Передача](relay/first-days/HANDOFF.md) ·
 [Учёт](relay/first-days/FILES.md) · [Отчёт](sessions/2026-12-21-first-days.md).
@@ -19,7 +19,8 @@
 [Отчёт FD-180](sessions/2026-12-25-fd180.md) · [Отчёт FD-190](sessions/2026-12-25-fd190.md).
 [Отчёт FD-200](sessions/2026-12-25-fd200.md) ·
 [Обновление больших баков](sessions/2026-12-25-yard-containers.md) ·
-[Отчёт FD-210](sessions/2026-12-25-fd210.md) · [Отчёт FD-220](sessions/2026-12-25-fd220.md).
+[Отчёт FD-210](sessions/2026-12-25-fd210.md) · [Отчёт FD-220](sessions/2026-12-25-fd220.md) ·
+[Отчёт FD-230](sessions/2026-12-26-fd230.md).
 [Решения владельца](DECISIONS.md#первые-дни) ·
 [Направления следующих эстафет](design/FUTURE_RELAYS.md#после-первых-дней).
 

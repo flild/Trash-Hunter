@@ -13,9 +13,49 @@ public static class AuthorStoneIdol
     private const string Folder = Root + "/Content/Models/Items/StoneIdol";
     private const string ModelPath = Folder + "/Export/StoneIdol.fbx";
     private const string PrefabPath = Folder + "/Prefabs/StoneIdol.prefab";
-    private static readonly Vector3 Size = new(.15f, .184f, .13f);
+    private static readonly Vector3 Size = new(.186f, .228f, .161f);
 
     public static object Install()
+    {
+        var prefab = BuildModel();
+        EditScene<SearchSession>("ContainerSearch", session =>
+        {
+            var data = new SerializedObject(session);
+            var list = data.FindProperty("items");
+            var item = Enumerable.Range(0, list.arraySize).Select(list.GetArrayElementAtIndex)
+                .Select(element => (SearchItem)element.objectReferenceValue)
+                .SingleOrDefault(candidate => candidate.Id == Id);
+            if (item == null)
+            {
+                var reference = (SearchItem)list.GetArrayElementAtIndex(0).objectReferenceValue;
+                var instance = (GameObject)PrefabUtility.InstantiatePrefab(prefab, session.gameObject.scene);
+                instance.transform.SetParent(reference.transform.parent, false);
+                instance.layer = reference.gameObject.layer;
+                item = instance.AddComponent<SearchItem>();
+                list.GetArrayElementAtIndex(list.arraySize++).objectReferenceValue = item;
+                data.ApplyModifiedPropertiesWithoutUndo();
+            }
+            var serialized = new SerializedObject(item);
+            serialized.FindProperty("itemId").stringValue = Id;
+            serialized.FindProperty("bagLabel").stringValue = "Каменный идол";
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+            item.GetComponent<BoxCollider>().size = Size;
+            item.GetComponent<Rigidbody>().mass = .48f;
+            item.GetComponent<Rigidbody>().collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
+            item.gameObject.SetActive(false);
+        });
+        EditScene<Workbench>("Home", station => AddDisplay(station, "stockModels", prefab));
+        EditScene<CounterDisplay>("Trader", station => AddDisplay(station, "models", prefab));
+        return new { prefab = PrefabPath, meters = Size.ToString("F3") };
+    }
+
+    public static object RebuildPrefab()
+    {
+        BuildModel();
+        return new { prefab = PrefabPath };
+    }
+
+    private static GameObject BuildModel()
     {
         if (EditorApplication.isPlayingOrWillChangePlaymode ||
             Enumerable.Range(0, SceneManager.sceneCount).Select(SceneManager.GetSceneAt).Any(scene => scene.isDirty))
@@ -31,49 +71,39 @@ public static class AuthorStoneIdol
         foreach (var name in new[] { "UnityMaterials", "Prefabs" })
             if (!AssetDatabase.IsValidFolder(Folder + "/" + name)) AssetDatabase.CreateFolder(Folder, name);
 
-        var prefab = BuildModel();
-        EditScene<SearchSession>("ContainerSearch", session =>
-        {
-            var data = new SerializedObject(session);
-            var list = data.FindProperty("items");
-            if (Enumerable.Range(0, list.arraySize).Select(list.GetArrayElementAtIndex)
-                .Any(element => ((SearchItem)element.objectReferenceValue).Id == Id)) return;
-            var parent = ((SearchItem)list.GetArrayElementAtIndex(0).objectReferenceValue).transform.parent;
-            var instance = (GameObject)PrefabUtility.InstantiatePrefab(prefab, session.gameObject.scene);
-            instance.transform.SetParent(parent, false);
-            instance.transform.position = new Vector3(.42f, -.3f, 2.69f);
-            instance.layer = parent.gameObject.layer;
-            var item = instance.AddComponent<SearchItem>();
-            var serialized = new SerializedObject(item);
-            serialized.FindProperty("itemId").stringValue = Id;
-            serialized.FindProperty("bagLabel").stringValue = "Каменный идол";
-            serialized.ApplyModifiedPropertiesWithoutUndo();
-            item.GetComponent<BoxCollider>().size = Size;
-            item.GetComponent<Rigidbody>().mass = .48f;
-            item.GetComponent<Rigidbody>().collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
-            instance.SetActive(false);
-            list.GetArrayElementAtIndex(list.arraySize++).objectReferenceValue = item;
-            data.ApplyModifiedPropertiesWithoutUndo();
-        });
-        EditScene<Workbench>("Home", station => AddDisplay(station, "stockModels", prefab));
-        EditScene<CounterDisplay>("Trader", station => AddDisplay(station, "models", prefab));
-        return new { prefab = PrefabPath, meters = Size.ToString("F3") };
-    }
-
-    private static GameObject BuildModel()
-    {
         var colors = new (string Name, Color Color, float Smoothness)[]
         {
-            ("Slate", new Color(.25f, .28f, .246f), .22f),
-            ("Worn edges", new Color(.315f, .324f, .275f), .16f),
-            ("Oxidized pits", new Color(.188f, .213f, .196f), .12f),
-            ("Clouded cornea", new Color(.76f, .67f, .49f), .53f),
-            ("Amber iris", new Color(.62f, .242f, .045f), .48f),
-            ("Deep pupil", new Color(.033f, .022f, .014f), .51f),
-            ("Eye glint", new Color(.83f, .76f, .60f), .55f)
+            ("Slate", Color.white, .19f),
+            ("Clouded cornea", Color.white, .72f),
+            ("Limbal ring", new Color(.275f, .145f, .060f), .60f),
+            ("Iris shadow", new Color(.47f, .22f, .088f), .62f),
+            ("Amber iris", new Color(.71f, .415f, .16f), .67f),
+            ("Iris filaments", new Color(.86f, .61f, .26f), .67f),
+            ("Deep pupil", new Color(.025f, .015f, .012f), .74f),
+            ("Eye glint", new Color(.85f, .76f, .61f), .81f)
         };
         var materials = colors.ToDictionary(color => color.Name,
             color => Material(color.Name, color.Color, color.Smoothness));
+        var slate = materials["Slate"];
+        slate.SetTexture("_BaseMap", ImportTexture("IdolStoneColor", TextureImporterType.Default));
+        slate.SetTexture("_BumpMap", ImportTexture("IdolStoneNormal", TextureImporterType.NormalMap));
+        slate.EnableKeyword("_NORMALMAP");
+        EditorUtility.SetDirty(slate);
+        AssetDatabase.SaveAssetIfDirty(slate);
+
+        var corneaMaterial = materials["Clouded cornea"];
+        corneaMaterial.SetTexture("_BaseMap", ImportTexture("IdolSclera", TextureImporterType.Default));
+        EditorUtility.SetDirty(corneaMaterial);
+        AssetDatabase.SaveAssetIfDirty(corneaMaterial);
+
+        foreach (var name in new[] { "Amber iris", "Iris filaments", "Eye glint" })
+        {
+            var wet = materials[name];
+            wet.SetColor("_EmissionColor", wet.GetColor("_BaseColor").linear * .095f);
+            wet.EnableKeyword("_EMISSION");
+            EditorUtility.SetDirty(wet);
+            AssetDatabase.SaveAssetIfDirty(wet);
+        }
         var scene = EditorSceneManager.NewPreviewScene();
         try
         {
@@ -105,6 +135,20 @@ public static class AuthorStoneIdol
         finally { EditorSceneManager.ClosePreviewScene(scene); }
     }
 
+    private static Texture2D ImportTexture(string name, TextureImporterType type)
+    {
+        var path = $"{Folder}/Export/{name}.png";
+        var importer = (TextureImporter)AssetImporter.GetAtPath(path);
+        importer.textureType = type;
+        importer.maxTextureSize = 2048;
+        importer.textureCompression = TextureImporterCompression.CompressedHQ;
+        importer.npotScale = TextureImporterNPOTScale.None;
+        importer.filterMode = FilterMode.Trilinear;
+        importer.anisoLevel = 8;
+        importer.SaveAndReimport();
+        return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+    }
+
     private static Transform Pivot(string name, Transform parent, Vector3 position, Quaternion rotation)
     {
         var pivot = new GameObject(name).transform;
@@ -134,8 +178,14 @@ public static class AuthorStoneIdol
     {
         var data = new SerializedObject(station);
         var list = data.FindProperty(field);
-        if (Enumerable.Range(0, list.arraySize).Select(list.GetArrayElementAtIndex)
-            .Any(element => element.FindPropertyRelative("key").stringValue == Id)) return;
+        var existing = Enumerable.Range(0, list.arraySize).Select(list.GetArrayElementAtIndex)
+            .SingleOrDefault(element => element.FindPropertyRelative("key").stringValue == Id);
+        if (existing != null)
+        {
+            ((GameObject)existing.FindPropertyRelative("view").objectReferenceValue).transform.localPosition =
+                Vector3.up * (Size.y * .5f);
+            return;
+        }
         var instance = (GameObject)PrefabUtility.InstantiatePrefab(prefab, station.gameObject.scene);
         instance.transform.SetParent(station.transform, false);
         instance.transform.localPosition = Vector3.up * (Size.y * .5f);

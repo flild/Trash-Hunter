@@ -487,7 +487,6 @@ namespace TrashHunter
             player.Move(keyboard, delta, pushing);
             if (pushing && !cart.FollowGrip(player))
                 player.Restore(beforeMove);
-            UpdateStoneIdol();
             var actionPressed = keyboard?.eKey.wasPressedThisFrame == true;
             var hit = AimHit();
             if (!state.HasBag)
@@ -1001,7 +1000,8 @@ namespace TrashHunter
             inspecting = true;
             inspectedEvidence = state.Story.Evidence(held.Id);
             visibleEvidence = null;
-            inspectRotation = inspectedEvidence != null ? Quaternion.identity : held.InspectionStartRotation();
+            inspectRotation = held == idolItem ? stoneIdol.InspectionFront :
+                inspectedEvidence != null ? Quaternion.identity : held.InspectionStartRotation();
             var view = player.ViewCamera.transform;
             inspectionRestPosition = held.HeldInWorld ? held.BodyPosition : view.TransformPoint(new Vector3(.37f, -.27f, .82f));
             inspectionRestRotation = held.HeldInWorld ? held.BodyRotation : view.rotation;
@@ -1015,7 +1015,8 @@ namespace TrashHunter
                 radioInspection = new RadioInspection(radioInspectionPrefab, held);
                 inspectRotation = Quaternion.identity;
             }
-            inspectionFraming = new InspectionFraming(held.transform, player.ViewCamera, .46f);
+            inspectionFraming = new InspectionFraming(held.transform, player.ViewCamera, .46f,
+                held == idolItem ? StoneIdol.InspectionFit : .45f);
             ShowInspection(null);
             ShowInspectionControls();
             InspectEvidence();
@@ -1642,8 +1643,9 @@ namespace TrashHunter
 
         private void UpdateStoneIdol()
         {
-            if (stoneIdol == null || !idolItem.gameObject.activeInHierarchy ||
-                !stoneIdol.Follow(player.ViewCamera.transform, idolItem.Shape, Time.deltaTime) ||
+            if (stoneIdol == null || !idolItem.gameObject.activeInHierarchy || mode != Mode.Search ||
+                !scenes.HasControl || bagOpen || Cursor.lockState != CursorLockMode.Locked ||
+                !stoneIdol.Follow(player.ViewCamera.transform, idolItem.Shape, Time.deltaTime, held == idolItem) ||
                 state.Snapshot.stoneIdolSeen || Time.unscaledTime < retryIdolSaveAt)
                 return;
 
@@ -1738,6 +1740,7 @@ namespace TrashHunter
             if (!naturalYardLighting)
                 SetAimHighlight(aimedItem);
             PresentHand();
+            UpdateStoneIdol();
         }
 
         private void SetAimHighlight(SearchItem item)
@@ -1800,7 +1803,8 @@ namespace TrashHunter
                 }
                 return;
             }
-            held.Present(view.TransformPoint(new Vector3(.37f, -.27f, .82f)), view.rotation);
+            var handRotation = held == idolItem ? stoneIdol.InspectionFront : Quaternion.identity;
+            held.Present(view.TransformPoint(new Vector3(.37f, -.27f, .82f)), view.rotation * handRotation);
         }
 
         private bool Near(Transform marker, float reach) =>

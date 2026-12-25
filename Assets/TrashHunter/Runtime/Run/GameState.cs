@@ -792,7 +792,8 @@ namespace TrashHunter
             _ => false
         };
 
-        private bool CanStore(string id) => id is CabinetId or "crate-a" || Survival.IsSupply(id) || catalog[id].Definition.Price > 0;
+        private bool CanStore(string id) => id is CabinetId or "crate-a" or StoneIdol.Id ||
+            Survival.IsSupply(id) || catalog[id].Definition.Price > 0;
 
         internal bool BuyWorkbench(PlayerPose pose)
         {
@@ -956,8 +957,14 @@ namespace TrashHunter
             return Publish(next);
         }
 
-        internal string SaleBlock(HomeItem item) => TryGetHomeItem(item, out var stored) && stored.HasLiquid
-            ? "appliance.emptyBeforeSale" : Story.SaleBlock(current, item.key);
+        internal string SaleBlock(HomeItem item)
+        {
+            if (item.key == StoneIdol.Id)
+                return "sale.table.unsellable";
+
+            return TryGetHomeItem(item, out var stored) && stored.HasLiquid
+                ? "appliance.emptyBeforeSale" : Story.SaleBlock(current, item.key);
+        }
 
         internal bool ReadHeldEvidence(bool reverse) => HasRun && Location == RunLocation.Search &&
             SaveStoryFact(Story.Evidence(HeldItemId)?.FactOn(reverse), HeldItemQuarterTurns);

@@ -96,6 +96,8 @@ namespace TrashHunter
             view = hud.Expedition;
             this.player = player;
             viewCamera = player.ViewCamera;
+            BindIdolView(workbench);
+            BindIdolView(counter);
             playerCameraOffset = viewCamera.transform.localPosition;
             freeWalkPose = sceneLocation == RunLocation.Home && state.HasHomePlayerPose ? state.Player : spawn;
             walkSpawn = spawn;
@@ -460,7 +462,7 @@ namespace TrashHunter
                                 ShowStock();
                         }
                     }
-                    else if (keyboard.qKey.wasPressedThisFrame && state.Story.Evidence(offer.Item.key) != null)
+                    else if (keyboard.qKey.wasPressedThisFrame && CanInspectStock(offer.Item))
                         BeginStockInspection();
                     else if (keyboard.mKey.wasPressedThisFrame && state.Trade.RepairPrice(offer.Item) > 0)
                         ShowRepair();
@@ -507,7 +509,7 @@ namespace TrashHunter
             {
                 if (keyboard.rKey.wasPressedThisFrame && (SelectedPaint != SprayColor.None || SelectedExtinguisher || SelectedFuel != null))
                     BeginPainting();
-                else if (keyboard.qKey.wasPressedThisFrame && state.Story.Evidence(state.Home[selection].key) != null)
+                else if (keyboard.qKey.wasPressedThisFrame && CanInspectStock(state.Home[selection]))
                     BeginStockInspection();
                 else if (confirm || ClickedCounter())
                 {
@@ -1662,6 +1664,14 @@ namespace TrashHunter
                 }));
         }
 
+        private void BindIdolView(Component display)
+        {
+            if (display != null && display.GetComponentInChildren<StoneIdol>(true) is { } idol)
+                idol.SetDisplayViewer(viewCamera);
+        }
+
+        private bool CanInspectStock(HomeItem item) => item.key == StoneIdol.Id || state.Story.Evidence(item.key) != null;
+
         private void BeginStockInspection()
         {
             mode = Mode.Evidence;
@@ -1680,8 +1690,8 @@ namespace TrashHunter
             state.ReadStockEvidence(item, reverseEvidence);
             var entry = catalog[item.key];
             var condition = Describe(item, entry, entry.condition, true);
-            hud.Inspection.ShowEvidence(state, strings, entry, item.brandId, evidence.FactOn(reverseEvidence), condition);
-            var controls = evidence.Back != null ? strings.Get("story.stockTagControls") : strings.Get("story.stockInspect");
+            hud.Inspection.ShowEvidence(state, strings, entry, item.brandId, evidence?.FactOn(reverseEvidence), condition);
+            var controls = evidence?.Back != null ? strings.Get("story.stockTagControls") : strings.Get("story.stockInspect");
             if (state.AvailableStockRecording(item) != null)
                 controls = $"{strings.Get("story.studyRecording")}     {controls}";
             hud.Show(string.Empty, controls, false);
@@ -1969,7 +1979,7 @@ namespace TrashHunter
             if (state.Home.Count > 0)
             {
                 var trade = strings.Get("trader.offer");
-                if (state.Story.Evidence(state.Home[selection].key) != null)
+                if (CanInspectStock(state.Home[selection]))
                     trade += "     " + strings.Get("story.inspectKey");
                 keys = trade + "\n" + keys;
             }
@@ -2286,7 +2296,7 @@ namespace TrashHunter
             var condition = Describe(offer.Item, catalog[offer.Item.key], offer.Condition, false);
             var saleBlock = state.Trade.SaleBlock(offer.Item);
             var keys = strings.Get(saleBlock == null && offer.Price > 0 ? "sale.actions" : "trade.cancel");
-            if (state.Story.Evidence(offer.Item.key) != null)
+            if (CanInspectStock(offer.Item))
                 keys = $"{strings.Get("story.inspectKey")}     {keys}";
             if (state.Trade.RepairPrice(offer.Item) > 0)
                 keys = $"{strings.Get("repair.open")}     {keys}";

@@ -11,6 +11,7 @@ namespace TrashHunter
         private readonly Vector3 restPosition;
         private readonly Quaternion restRotation;
         private readonly InspectionFraming framing;
+        private readonly StoneIdol idol;
 
         internal WorkbenchInspection(Transform model, Camera camera)
         {
@@ -18,7 +19,10 @@ namespace TrashHunter
             this.camera = camera;
             restPosition = model.localPosition;
             restRotation = model.localRotation;
-            framing = new InspectionFraming(model, camera, .78f);
+            idol = model.GetComponent<StoneIdol>();
+            framing = new InspectionFraming(model, camera, .78f, idol != null ? StoneIdol.InspectionFit : .45f);
+            if (idol != null)
+                model.rotation = camera.transform.rotation * idol.InspectionFront;
             framing.Frame();
         }
 
@@ -37,7 +41,7 @@ namespace TrashHunter
 
         internal void SetRotation(Quaternion rotation)
         {
-            model.rotation = camera.transform.rotation * rotation;
+            model.rotation = camera.transform.rotation * (idol != null ? idol.InspectionFront : rotation);
             framing.Frame();
         }
 
@@ -56,16 +60,18 @@ namespace TrashHunter
         private readonly Transform model;
         private readonly Camera camera;
         private readonly float depth;
+        private readonly float fit;
         private readonly Vector3 restScale;
         private readonly Vector3 center;
         private readonly float radius;
         private float zoom = 1f;
 
-        internal InspectionFraming(Transform model, Camera camera, float depth)
+        internal InspectionFraming(Transform model, Camera camera, float depth, float fit = .45f)
         {
             this.model = model;
             this.camera = camera;
             this.depth = depth;
+            this.fit = fit;
             restScale = model.localScale;
             var renderers = model.GetComponentsInChildren<Renderer>()
                 .Where(renderer => renderer.enabled && renderer is MeshRenderer or SkinnedMeshRenderer).ToArray();
@@ -85,9 +91,9 @@ namespace TrashHunter
         internal void Frame()
         {
             var halfView = depth * Mathf.Tan(camera.fieldOfView * Mathf.Deg2Rad * .5f) * Mathf.Min(1f, camera.aspect);
-            var fit = .45f * halfView;
+            var framingRadius = fit * halfView;
             var safeRadius = Mathf.Max(.001f, depth - camera.nearClipPlane - .025f);
-            model.localScale = restScale * (Mathf.Min(zoom * fit, safeRadius) / radius);
+            model.localScale = restScale * (Mathf.Min(zoom * framingRadius, safeRadius) / radius);
             var target = camera.ViewportToWorldPoint(new Vector3(.5f, .5f, depth));
             model.position += target - model.TransformPoint(center);
         }
