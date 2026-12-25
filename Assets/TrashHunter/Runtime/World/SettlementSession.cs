@@ -16,6 +16,7 @@ namespace TrashHunter
         [SerializeField] private GameObject[] workbenchFurniture = System.Array.Empty<GameObject>();
         [SerializeField] private BoxCollider workbenchFootprint;
         [SerializeField] private TextMesh workbenchNotice;
+        [SerializeField] private HomeWater homeWater;
         [SerializeField] private CounterDisplay counter;
         [SerializeField] private GameObject[] paintCans;
         [SerializeField] private GameObject extinguisher;
@@ -152,11 +153,17 @@ namespace TrashHunter
         {
             var keyboard = Keyboard.current;
             if (scenes == null || !scenes.HasControl)
+            {
+                homeWater?.StopJet();
                 return;
+            }
 
             if (mode is not (Mode.Pause or Mode.Continue or Mode.DebtNotice or Mode.Defeat or Mode.NewGame)) state.TickSurvival(Time.deltaTime);
             if (keyboard == null || Time.frameCount == dialogueClosedFrame)
+            {
+                homeWater?.StopJet();
                 return;
+            }
 
             var confirm = keyboard.enterKey.wasPressedThisFrame || keyboard.numpadEnterKey.wasPressedThisFrame;
             var cancel = keyboard.escapeKey.wasPressedThisFrame;
@@ -180,6 +187,7 @@ namespace TrashHunter
                             receipt = null;
                             freeWalkPose = walkSpawn;
                             paintSurface?.ClearHomePaint();
+                            homeWater?.ClearRinse();
                             ApplyHomeFixtures();
                             ShowStock();
                         }
@@ -519,7 +527,13 @@ namespace TrashHunter
                 CycleCarrier();
             else if (state.Home.Count > 0)
             {
-                if (keyboard.iKey.wasPressedThisFrame && CanPlaceSelected)
+                if ((keyboard.enterKey.wasPressedThisFrame || keyboard.numpadEnterKey.wasPressedThisFrame) && CanStageRinse)
+                {
+                    homeWater.StageRinse(state.Home[selection], homePlacement, catalog);
+                    BeginHomeWalk(null);
+                    hud.ShowFeedback(strings.Get("home.rinseStaged"), false);
+                }
+                else if (keyboard.iKey.wasPressedThisFrame && CanPlaceSelected)
                     BeginHomePlacement();
                 else if (keyboard.xKey.wasPressedThisFrame && state.Home[selection].installed)
                 {
@@ -535,6 +549,9 @@ namespace TrashHunter
 
         private bool CanPlaceSelected => state.Home.Count > 0 && homePlacement != null &&
             !state.Home[selection].IsScrapped && homePlacement.Supports(state.Home[selection].key);
+
+        private bool CanStageRinse => CanPlaceSelected && homeWater != null &&
+            state.Home[selection] is { IsDirty: true, installed: false };
 
         private static bool TryMoveSelection(Keyboard keyboard, ref int index, int count)
         {
@@ -684,9 +701,9 @@ namespace TrashHunter
                 state.Error != null || state.Balance < price, homeStock: true);
         }
 
-        private void MoveInSettlement(Keyboard keyboard, Mouse mouse)
+        private void MoveInSettlement(Keyboard keyboard, Mouse mouse, bool look = true)
         {
-            player.Move(keyboard, mouse?.delta.ReadValue() ?? Vector2.zero);
+            player.Move(keyboard, look ? mouse?.delta.ReadValue() ?? Vector2.zero : Vector2.zero);
             if (AtTrader) return;
             freeWalkPose = player.Capture(false);
             state.RecordHomePlayer(freeWalkPose);
@@ -710,6 +727,7 @@ namespace TrashHunter
             var mouse = Mouse.current;
             if (Cursor.lockState != CursorLockMode.Locked)
             {
+                homeWater?.StopJet();
                 if (mouse?.leftButton.wasPressedThisFrame == true)
                 {
                     Cursor.lockState = CursorLockMode.Locked;
@@ -717,7 +735,18 @@ namespace TrashHunter
                 }
                 return;
             }
-            MoveInSettlement(keyboard, mouse);
+            homeWater?.CheckRinseItem(state);
+            homeWater?.CheckReach();
+            var turning = homeWater?.CanTurnItem == true && mouse?.rightButton.isPressed == true;
+            MoveInSettlement(keyboard, mouse, look: !turning);
+            homeWater?.CheckReach();
+            if (turning)
+                homeWater.TurnItem(mouse.delta.ReadValue());
+
+            var usingHose = homeWater?.HoldingHose == true;
+            var controls = strings.Get(usingHose
+                ? homeWater.CanTurnItem ? "home.rinseControls" : "home.jetControls"
+                : "home.walkControls");
             var hasHit = Physics.Raycast(viewCamera.transform.position, viewCamera.transform.forward, out var hit,
                 2.5f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
             var appliance = hasHit ? hit.collider.GetComponentInParent<HomeAppliance>() : null;
@@ -730,9 +759,22 @@ namespace TrashHunter
             }
 
             var interact = keyboard.eKey.wasPressedThisFrame;
+            if (usingHose)
+            {
+                if (!turning && !interact && mouse?.leftButton.isPressed == true)
+                {
+                    if (state.Snapshot.homeWater != HomeWaterState.Open)
+                        hud.ShowFeedback(strings.Get("home.washNeedsWater"), true);
+                    if (homeWater.Spray(state, catalog))
+                        hud.ShowFeedback(state.Error ?? strings.Get("home.rinseClean"), state.Error != null);
+                }
+                else
+                    homeWater.StopJet();
+            }
+
             if (appliance != null)
             {
-                hud.Show(appliance.Prompt(strings), strings.Get(appliance.HasLiquid ? "appliance.walkLiquid" : "home.walkControls"),
+                hud.Show(appliance.Prompt(strings), appliance.HasLiquid && !usingHose ? strings.Get("appliance.walkLiquid") : controls,
                     true, worldTarget: true);
                 if (HomeAppliance.Supports(appliance.Key) && appliance.Item is { } item &&
                     (interact || appliance.HasLiquid && keyboard.xKey.wasPressedThisFrame))
@@ -751,11 +793,35 @@ namespace TrashHunter
                 HomeFixtureKind.Expansion when state.HomeExpansionPrice <= 0 => string.Empty,
                 HomeFixtureKind.Bench when !state.HasWorkbench => string.Empty,
                 HomeFixtureKind.WorkbenchOffer when state.HasWorkbench => string.Empty,
+                HomeFixtureKind.Tap => state.Snapshot.homeWater switch
+                {
+                    HomeWaterState.Broken => "home.tapRepair",
+                    HomeWaterState.Closed => "home.tapOpen",
+                    _ => "home.tapClose"
+                },
+                HomeFixtureKind.HoseDock => homeWater.HoldingHose ? "home.hoseReturn" :
+                    state.Snapshot.homeWater == HomeWaterState.Broken ? "home.hoseNeedsRepair" : "home.hoseTake",
                 _ => fixture?.Prompt(state.Snapshot.homeRoom) ?? string.Empty
             };
-            hud.Show(key.Length == 0 ? string.Empty : strings.Get(key), strings.Get("home.walkControls"), true,
-                worldTarget: key.Length > 0);
+            hud.Show(key.Length == 0 ? string.Empty : strings.Get(key), controls, true,
+                worldTarget: usingHose || key.Length > 0);
             if (!interact || fixture == null || key.Length == 0) return;
+
+            if (fixture.Kind == HomeFixtureKind.Tap)
+            {
+                var previous = state.Snapshot.homeWater;
+                var changed = state.UseHomeTap();
+                if (changed) homeWater.Apply(state.Snapshot.homeWater);
+                hud.ShowFeedback(changed && previous == HomeWaterState.Broken ? strings.Get("home.tapRepaired") : state.Error,
+                    !changed);
+                return;
+            }
+            if (fixture.Kind == HomeFixtureKind.HoseDock)
+            {
+                if (homeWater.HoldingHose) homeWater.Return();
+                else if (state.Snapshot.homeWater != HomeWaterState.Broken) homeWater.Take(viewCamera);
+                return;
+            }
 
             if (fixture.Kind == HomeFixtureKind.Bed)
             {
@@ -814,6 +880,7 @@ namespace TrashHunter
         private void ApplyHomeFixtures()
         {
             if (!state.HasRun) return;
+            homeWater?.Apply(state.Snapshot.homeWater);
             foreach (var furniture in workbenchFurniture)
                 furniture.SetActive(state.HasWorkbench);
             if (workbenchFootprint != null)
@@ -922,6 +989,7 @@ namespace TrashHunter
 
         private void EndFreeWalk()
         {
+            homeWater?.Return();
             freeWalkPose = player.Capture(false);
             if (AtTrader)
             {
@@ -944,6 +1012,7 @@ namespace TrashHunter
         }
 
         private bool CanUseBench => state.HasWorkbench && workbench != null && state.Home.Count > 0;
+        private bool CanWashAtBench => homeWater == null || state.Snapshot.homeWater == HomeWaterState.Open;
 
 
 
@@ -977,9 +1046,7 @@ namespace TrashHunter
             if (workbench.HasManualWash && UpdateManualWash())
                 return;
 
-            if (benchItem.IsDirty && !workbench.HasManualWash && keyboard.wKey.wasPressedThisFrame)
-                ApplyWork(HomeWork.Dirty);
-            else if (CanDiagnose(benchItem, entry) && (keyboard.dKey.wasPressedThisFrame ||
+            if (CanDiagnose(benchItem, entry) && (keyboard.dKey.wasPressedThisFrame ||
                 interact && entry.benchCheck == BenchCheck.LampHinge))
             {
                 if (entry.benchCheck != BenchCheck.LampPower)
@@ -1104,7 +1171,7 @@ namespace TrashHunter
                 return false;
             }
 
-            if (waitForBenchClick)
+            if (!CanWashAtBench || waitForBenchClick)
                 return false;
 
             if (!workbench.Wash(viewCamera, mouse.position.ReadValue(), mouse.leftButton.wasPressedThisFrame))
@@ -1309,10 +1376,12 @@ namespace TrashHunter
             hud.Inspection.ShowItem(state, strings, entry, benchItem.brandId, Describe(benchItem, entry, entry.condition, true));
             var keys = new StringBuilder();
             if (state.CanExtractPart(benchItem)) keys.AppendLine(strings.Get("bench.extract"));
-            if (workbench.HasManualWash)
+            if (benchItem.IsDirty && !workbench.HasManualWash)
+                keys.AppendLine(strings.Get("bench.washAtSink"));
+            else if (benchItem.IsDirty && !CanWashAtBench)
+                keys.AppendLine(strings.Get(state.Snapshot.homeWater == HomeWaterState.Broken ? "home.hoseNeedsRepair" : "home.washNeedsWater"));
+            else if (workbench.HasManualWash)
                 keys.AppendLine(strings.Get("bench.manualWash"));
-            else if (benchItem.IsDirty)
-                keys.AppendLine(strings.Get("bench.wash"));
             if (CanDiagnose(benchItem, entry))
                 keys.AppendLine(strings.Get(entry.benchCheck switch
                 {
@@ -1937,6 +2006,7 @@ namespace TrashHunter
             var actions = new List<string>();
             if (state.Home.Count > 1) actions.Add(strings.Get("home.browse"));
             if (CanPlaceSelected) actions.Add(strings.Get("placement.place"));
+            if (CanStageRinse) actions.Add(strings.Get("home.rinseStage"));
             if (state.Home.Count > 0 && state.Home[selection].installed) actions.Add(strings.Get("placement.remove"));
             var tool = SelectedToolAction();
             if (tool != null) actions.Add(tool);
@@ -2224,6 +2294,8 @@ namespace TrashHunter
                 condition = offer.Item.IsRepaired ? $"{condition}\n{strings.Get(saleBlock)}" : strings.Get(saleBlock);
             else if (offer.Price <= 0)
                 condition = strings.Get("sale.table.unsellable");
+            else if (offer.HasTeaBonus)
+                condition = $"{string.Format(strings.Get("sale.teaBonus"), SaleOffer.TeaBonusPercent)}\n{condition}";
             view.Show(strings.Get("sale.title"), price, $"{ItemLabel(offer.Item)}\n{condition}",
                 keys, state.Error ?? message, state.Error != null, homeStock: counter != null);
         }

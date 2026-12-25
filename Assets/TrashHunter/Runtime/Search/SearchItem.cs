@@ -186,13 +186,14 @@ namespace TrashHunter
         {
             highlightRenderers ??= Array.FindAll(GetComponentsInChildren<Renderer>(true),
                 renderer => renderer is (MeshRenderer or SkinnedMeshRenderer) &&
+                    !ItemGrime.IsOverlay(renderer) &&
                     renderer.GetComponentInParent<ItemBrandMount>(true) == null);
             foreach (var renderer in highlightRenderers)
             {
                 if (!renderer.enabled)
                     continue;
 
-                var dusty = dirt != DirtLevel.Clean && Array.IndexOf(lampShell, renderer) >= 0;
+                var dusty = dirt != DirtLevel.Clean && !ItemGrime.HasAuthoredPatches(Id) && Array.IndexOf(lampShell, renderer) >= 0;
                 if (!highlighted && !dusty)
                 {
                     renderer.SetPropertyBlock(null);
@@ -249,7 +250,7 @@ namespace TrashHunter
                 antenna.SetFolded(item.antennaFolded, immediately: true);
             brandId = item.brandId;
             dirt = item.dirt;
-            LootVisualState.Show(gameObject, dirt, false);
+            LootVisualState.Show(gameObject, Id, dirt, false);
             ShowBrandOn(gameObject);
             if (!string.IsNullOrEmpty(item.package))
             {

@@ -10,7 +10,7 @@ namespace TrashHunter
     internal enum HomeFixtureKind
     {
         None = 0, Light = 1, Power = 2, Door = 3, Drawer = 4, Supplies = 5, Bench = 6, Exit = 7, Bed = 8,
-        Stock = 9, Journal = 10, Debt = 11, Expansion = 12, Shop = 13, WorkbenchOffer = 14
+        Stock = 9, Journal = 10, Debt = 11, Expansion = 12, Shop = 13, WorkbenchOffer = 14, Tap = 15, HoseDock = 16
     }
 
     public sealed class HomeFixture : MonoBehaviour

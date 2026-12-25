@@ -87,14 +87,17 @@ namespace TrashHunter
             row.transform.Find("Name").GetComponent<Text>().text = item.Name;
             row.transform.Find("Detail").GetComponent<Text>().text = item.Detail;
             var action = row.transform.Find("Action").GetComponent<Text>();
-            action.text = item.CanSell ? $"{item.Offer.Price} ₽   →" : string.Empty;
+            var bonusLabel = item.Offer.HasTeaBonus
+                ? string.Format(strings.Get("sale.teaBonus"), SaleOffer.TeaBonusPercent) + "\n"
+                : string.Empty;
+            action.text = item.CanSell ? $"{bonusLabel}{item.Offer.Price} ₽   →" : string.Empty;
             row.interactable = item.CanSell;
             row.onClick.AddListener(() =>
             {
                 var toTable = row.transform.parent == inventory.content;
                 var destination = toTable ? table : inventory;
                 row.transform.SetParent(destination.content, false);
-                action.text = toTable ? $"←   {item.Offer.Price} ₽" : $"{item.Offer.Price} ₽   →";
+                action.text = bonusLabel + (toTable ? $"←   {item.Offer.Price} ₽" : $"{item.Offer.Price} ₽   →");
                 totalPrice += toTable ? item.Offer.Price : -item.Offer.Price;
                 tableCount += toTable ? 1 : -1;
                 feedback.text = string.Empty;

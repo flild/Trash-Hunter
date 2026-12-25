@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true)]
-    [ValidatePattern('^Check(?:FD010(?:Cart)?|FD020(?:Save)?|FD030(?:Backpack|Cart)|FD040(?:Workbench)?|FD050(?:Waist|Backpack|Cart)|FD060(?:Workbench(?:English)?|Salvage)|FD070Economy|FD080(?:Evening|Morning)|FD090Travel|FD100Notice(?:English)?|FD120(?:Home(?:English)?|Start)|FD130Kiosk|FD140Workbench(?:English)?|ShapedWaist|ShapedBackpack|ShapedCatalog|ItemTest|ITM\d{3,}(?:[A-Z][A-Za-z]*)?|GP010(?:Yard|Workshop|Training)|GP020(?:Workshop|English)|GP030(?:Residential|Workshop)|GP040(?:Move|Workshop|PickedOver|Lead)|GP050(?:Cart|Yards|Cargo)|GP060(?:Intro|Cart|HomeEnglish)|GP070(?:Survival|Yards)|GP080Health(?:English)?|GP090Shop(?:English)?|GP100Debt(?:English)?|GP110(?:Home(?:English)?|Paint)|GP120Appliances(?:English)?|GP130Placement|GP140(?:Workbench|ItemTest)|GP150(?:Salvage|Search))$')]
+    [ValidatePattern('^Check(?:FD010(?:Cart)?|FD020(?:Save)?|FD030(?:Backpack|Cart)|FD040(?:Workbench)?|FD050(?:Waist|Backpack|Cart)|FD060(?:Workbench(?:English)?|Salvage)|FD070Economy|FD080(?:Evening|Morning)|FD090Travel|FD100Notice(?:English)?|FD120(?:Home(?:English)?|Start)|FD130Kiosk|FD140Workbench(?:English)?|FD150Water|FD160Grime|FD170Hose|FD180Wash|FD190Tea|ShapedWaist|ShapedBackpack|ShapedCatalog|ItemTest(?:Wash)?|ITM\d{3,}(?:[A-Z][A-Za-z]*)?|GP010(?:Yard|Workshop|Training)|GP020(?:Workshop|English)|GP030(?:Residential|Workshop)|GP040(?:Move|Workshop|PickedOver|Lead)|GP050(?:Cart|Yards|Cargo)|GP060(?:Intro|Cart|HomeEnglish)|GP070(?:Survival|Yards)|GP080Health(?:English)?|GP090Shop(?:English)?|GP100Debt(?:English)?|GP110(?:Home(?:English)?|Paint)|GP120Appliances(?:English)?|GP130Placement|GP140(?:Workbench|ItemTest)|GP150(?:Salvage|Search))$')]
     [string] $Check,
 
     [ValidateSet('route', 'resume')]
@@ -51,7 +51,7 @@ function Invoke-Pipeline {
 
 function Invoke-Entry {
     param([Parameter(Mandatory = $true)][string] $Entry, [int] $Timeout = 30)
-    $file = if ($Check -eq 'CheckFD070Economy') { 'CheckFD070Economy' } elseif ($Check.StartsWith('CheckFD060') -or $Check -in 'CheckGP140Workbench','CheckGP150Salvage','CheckGP150Search','CheckFD040Workbench') { 'VerifyWorkbench' } elseif ($Check -eq 'CheckGP050Cargo') { 'CheckGP050Cargo' } elseif ($Check.StartsWith('CheckGP050') -or $Check -in 'CheckGP060Cart','CheckGP060HomeEnglish','CheckFD010Cart') { 'CheckGP050Cart' } elseif ($Check.StartsWith('CheckShaped') -or $Check.StartsWith('CheckFD030') -or $Check.StartsWith('CheckFD050')) { 'CheckShapedInventory' } elseif ($Check -eq 'CheckItemTest' -or $Check.StartsWith('CheckFD') -or $Check.StartsWith('CheckGP') -or $Check -in 'CheckITM410','CheckITM420','CheckITM430') { 'CheckPileRoute' } else { 'CheckItemRoute' }
+    $file = if ($Check -in 'CheckItemTestWash','CheckFD160Grime','CheckFD170Hose','CheckFD180Wash','CheckFD190Tea') { $Check } elseif ($Check -eq 'CheckFD070Economy') { 'CheckFD070Economy' } elseif ($Check.StartsWith('CheckFD060') -or $Check -in 'CheckGP140Workbench','CheckGP150Salvage','CheckGP150Search','CheckFD040Workbench') { 'VerifyWorkbench' } elseif ($Check -eq 'CheckGP050Cargo') { 'CheckGP050Cargo' } elseif ($Check.StartsWith('CheckGP050') -or $Check -in 'CheckGP060Cart','CheckGP060HomeEnglish','CheckFD010Cart') { 'CheckGP050Cart' } elseif ($Check.StartsWith('CheckShaped') -or $Check.StartsWith('CheckFD030') -or $Check.StartsWith('CheckFD050')) { 'CheckShapedInventory' } elseif ($Check -eq 'CheckItemTest' -or $Check.StartsWith('CheckFD') -or $Check.StartsWith('CheckGP') -or $Check -in 'CheckITM410','CheckITM420','CheckITM430') { 'CheckPileRoute' } else { 'CheckItemRoute' }
     Invoke-Pipeline @('script', 'run', '--', '--file', "AgentScripts/Verification/$file.cs", '--entry', "$Check.$Entry", '--timeout', "$Timeout")
 }
 
@@ -114,7 +114,7 @@ try {
             $prepare = Invoke-Entry -Entry 'PrepareRoute'
             $prepareResult = $prepare | ConvertFrom-Json
             if ($prepareResult.diagnostics.Count -gt 0) { throw "PrepareRoute diagnostics: $($prepareResult.diagnostics | ConvertTo-Json -Compress)" }
-            if ($null -eq $prepareResult.result.folder -or ($Check -notin @('CheckGP010Training', 'CheckGP060Intro', 'CheckFD080Evening', 'CheckFD080Morning', 'CheckFD090Travel', 'CheckFD100Notice', 'CheckFD100NoticeEnglish', 'CheckFD120Start', 'CheckFD140Workbench', 'CheckFD140WorkbenchEnglish', 'CheckGP070Survival', 'CheckGP080Health', 'CheckGP090Shop', 'CheckGP100Debt', 'CheckGP100DebtEnglish') -and
+            if ($null -eq $prepareResult.result.folder -or ($Check -notin @('CheckGP010Training', 'CheckGP060Intro', 'CheckFD080Evening', 'CheckFD080Morning', 'CheckFD090Travel', 'CheckFD100Notice', 'CheckFD100NoticeEnglish', 'CheckFD120Start', 'CheckFD140Workbench', 'CheckFD140WorkbenchEnglish', 'CheckFD150Water', 'CheckGP070Survival', 'CheckGP080Health', 'CheckGP090Shop', 'CheckGP100Debt', 'CheckGP100DebtEnglish') -and
                 -not (Test-Path -LiteralPath (Join-Path $prepareResult.result.folder 'slot.json')))) {
                 throw "PrepareRoute did not create its isolated slot: $prepare"
             }
@@ -165,7 +165,24 @@ try {
             if ($Check -eq 'CheckFD130Kiosk' -and $phase -eq 'route') {
                 Invoke-Pipeline @('capture','game_view','--','--source','camera','--output-path',"$outputDirectory/kiosk.png") | Out-Null
             }
-            if ($Check -eq 'CheckItemTest' -and $phase -eq 'route') {
+            if ($Check -eq 'CheckFD160Grime') {
+                Invoke-Pipeline @('capture','game_view','--','--source','camera','--output-path',"$outputDirectory/grime-$phase.png") | Out-Null
+                if ($phase -eq 'resume') {
+                    $measurement = Invoke-Entry -Entry 'Measure' -Timeout 45
+                    $measured = $measurement | ConvertFrom-Json
+                    if ($measured.diagnostics.Count -gt 0 -or $measured.result.pile.overlays -le $measured.result.near.overlays -or
+                        $measured.result.near.withGrime.drawCalls -le $measured.result.near.without.drawCalls -or
+                        $measured.result.pile.withGrime.drawCalls -le $measured.result.pile.without.drawCalls) {
+                        throw "FD-160 render measurement did not confirm both comparison views: $measurement"
+                    }
+                    [IO.File]::WriteAllText((Join-Path $outputDirectory 'grime-measurement.json'), $measurement, [Text.UTF8Encoding]::new($false))
+                    foreach ($model in @('Radio', 'Kettle')) {
+                        Invoke-Entry -Entry "Preview$model" | Out-Null
+                        Invoke-Pipeline @('capture','game_view','--','--source','camera','--output-path',"$outputDirectory/grime-$model.png") | Out-Null
+                    }
+                }
+            }
+            if ($Check -in 'CheckItemTest','CheckItemTestWash' -and $phase -eq 'route') {
                 Invoke-Pipeline @('capture','game_view','--','--source','camera','--output-path',"$outputDirectory/item-test.png") | Out-Null
             }
             if ($Check -eq 'CheckITM420') {

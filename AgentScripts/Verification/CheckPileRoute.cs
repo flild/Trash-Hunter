@@ -390,6 +390,14 @@ public static class CheckFD140WorkbenchEnglish
     public static void Restore() => CheckPileRoute.Restore();
 }
 
+public static class CheckFD150Water
+{
+    public static object PrepareRoute() => CheckPileRoute.Prepare(null);
+    public static Task<object> RunRoute() => CheckPileRoute.Run("route", fdWorkbench: true, fdWater: true);
+    public static Task<object> RunResume() => CheckPileRoute.Run("resume", fdWorkbench: true, fdWater: true);
+    public static void Restore() => CheckPileRoute.Restore();
+}
+
 public static class CheckGP110Home
 {
     public static object PrepareRoute() => Prepare("ru");
@@ -594,7 +602,7 @@ internal static class CheckPileRoute
 
     public static async Task<object> Run(string phase, bool training = false, bool physical = false, bool english = false,
         bool shoeBox = false, bool fuseBox = false, bool cameraPan = false, bool itemTest = false,
-        bool fdHome = false, bool fdHomeStart = false, bool fdKiosk = false, bool fdWorkbench = false,
+        bool fdHome = false, bool fdHomeStart = false, bool fdKiosk = false, bool fdWorkbench = false, bool fdWater = false,
         bool residential = false, bool legacyWorkshop = false, int eventKind = 0, bool leadOnly = false, bool survival = false, bool yardProbe = false, bool health = false, bool healthEnglish = false, bool shop = false, bool shopEnglish = false, bool debt = false, bool debtEnglish = false, bool homeRoom = false, bool homeRoomEnglish = false, bool homePaintOnly = false, bool appliances = false, bool appliancesEnglish = false, bool placement = false, bool powerLampOnly = false, bool fdInteraction = false, bool fdUse = false, bool fdUseSave = false, bool fdInspection = false, bool fdDay = false, bool fdMorning = false, bool fdTravel = false, bool fdDebtNotice = false)
     {
         var folder = Environment.GetEnvironmentVariable(SaveDir);
@@ -637,12 +645,20 @@ internal static class CheckPileRoute
                 var benchStand = new Vector3(.3f, 0, 2.7f);
                 var doorStand = new Vector3(2.4f, 0, 3f);
                 var kioskStand = new Vector3(2.55f, 0, 6.46f);
+                var sinkStand = new Vector3(-1.53f, 0, 2.85f);
                 var noticeName = "Workbench notice";
                 string Mode() => Field(shelter, "mode").ToString();
                 SearchPlayer Hero() => (SearchPlayer)Field(shelter, "player");
                 bool Owned() => (bool?)Read(slot)["hasWorkbench"] == true;
-                HomeItem BenchStock(string key, string brand = "") => JsonUtility.FromJson<HomeItem>(
-                    new JObject { ["expedition"] = 1, ["key"] = key, ["brandId"] = brand }.ToString(Formatting.None));
+                int Water() => (int?)Read(slot)["homeWater"] ?? 0;
+                bool HoseDocked()
+                {
+                    var nozzle = GameObject.Find("Hose nozzle").transform;
+                    var dock = GameObject.Find("Hose dock pose").transform;
+                    return Vector3.Distance(nozzle.position, dock.position) < .001f;
+                }
+                HomeItem BenchStock(string key, string brand = "", int dirt = 0) => JsonUtility.FromJson<HomeItem>(
+                    new JObject { ["expedition"] = 1, ["key"] = key, ["brandId"] = brand, ["dirt"] = dirt }.ToString(Formatting.None));
 
                 async Task Use(string target, Vector3 from, string expected)
                 {
@@ -695,6 +711,16 @@ internal static class CheckPileRoute
                     CheckInstalled();
                     Check(game.Balance == 0 && (bool)Read(slot)["hasSold"] && game.Home.Any(item => item.key == "radio-b"),
                         "Cold continuation restores the debit, the first sale and the stocked test radio.");
+                    if (fdWater)
+                    {
+                        Check(Water() == 2 && HoseDocked(), "Cold continuation restores open water with the hose in its dock.");
+                        await FocusHome(Hero(), "Water tap", sinkStand);
+                        Check(VisibleText("Перекрыть воду") &&
+                            Quaternion.Angle(GameObject.Find("Valve pivot").transform.localRotation, Quaternion.Euler(0, 90, 0)) < 1f,
+                            "The resumed tap prompt and the open valve match the saved state.");
+                        await Tap(Key.E);
+                        Check(Water() == 1 && VisibleText("Открыть воду"), "The restored valve can be shut off.");
+                    }
                     await Use("Bench", benchStand, "Workstation");
                     await Tap(Key.Enter);
                     Check(Mode() == "Toolbox", "Cold continuation restores toolbox access.");
@@ -702,6 +728,46 @@ internal static class CheckPileRoute
                 }
 
                 Check(game.Expedition == 0 && game.Balance == 0 && !Owned(), "New slot begins before the first trip without money or a bench.");
+                if (fdWater)
+                {
+                    Check(Water() == 0 && HoseDocked(), "A new run starts with a loose fitting and the hose docked.");
+                    await FocusHome(Hero(), "Hose dock", sinkStand);
+                    Check(VisibleText("Сначала подтяните соединение крана"), "The hose points the player to the broken fitting.");
+                    await Tap(Key.E);
+                    Check(HoseDocked(), "The hose stays docked while the fitting is loose.");
+                    await FocusHome(Hero(), "Water tap");
+                    Check(VisibleText("Соединение крана ослабло"), "The tap shows the fault and the repair action.");
+                    using (new FileStream(Path.Combine(folder, "slot.pending"), FileMode.Create, FileAccess.ReadWrite, FileShare.None))
+                        await Tap(Key.E);
+                    Check(Water() == 0 && VisibleText("Соединение крана ослабло"),
+                        "A failed write leaves the fitting loose and the repair available.");
+                    await Tap(Key.E);
+                    Check(Water() == 1 && VisibleText("Соединение подтянуто") && game.Balance == 0 && !Owned(),
+                        "E repairs the fitting with no funds or workbench and leaves the valve closed.");
+                    await Tap(Key.E);
+                    Check(Water() == 2 && VisibleText("Перекрыть воду"), "E opens the repaired valve.");
+                    await Tap(Key.E);
+                    Check(Water() == 1 && VisibleText("Открыть воду"), "E shuts off the water again.");
+                    await Tap(Key.E);
+                    await FocusHome(Hero(), "Hose dock");
+                    Check(VisibleText("Взять шланг"), "The repaired hose is available at the dock.");
+                    await Tap(Key.E);
+                    var nozzle = GameObject.Find("Hose nozzle").transform;
+                    var hand = Hero().ViewCamera.transform.InverseTransformPoint(nozzle.position);
+                    Check(!HoseDocked() && Vector3.Distance(hand, new Vector3(.23f, -.19f, .52f)) < .01f &&
+                        VisibleText("Вернуть шланг"), "E takes the nozzle into view and the dock offers to take it back.");
+                    ScreenCapture.CaptureScreenshot(Path.Combine(folder, "fd150-held.png"));
+                    await Frames();
+                    await Tap(Key.E);
+                    Check(HoseDocked(), "E returns the nozzle to the dock.");
+                    ScreenCapture.CaptureScreenshot(Path.Combine(folder, "fd150-dock.png"));
+                    await Frames();
+                    await Tap(Key.E);
+                    await FocusHome(Hero(), "Workbench notice paper", benchStand);
+                    await Tap(Key.E);
+                    Check(HoseDocked() && Mode() == "WorkbenchOffer", "Leaving the wash area returns the hose and the workbench notice works normally.");
+                    await Tap(Key.Escape);
+                }
                 var footprint = GameObject.Find("Bench").GetComponent<BoxCollider>();
                 Check(GameObject.Find("HomeWorkbench") == null && footprint.isTrigger &&
                     GameObject.Find("Workbench Light") == null, "The bay has no model, solid collider or bench light.");
@@ -790,6 +856,7 @@ internal static class CheckPileRoute
                 await Tap(Key.Enter);
                 Check(game.Balance == offer.Price && (bool)Read(slot)["hasSold"] && !Owned(),
                     $"First sale pays {offer.Price} rubles before the workbench purchase.");
+                Check(Water() == (fdWater ? 2 : 0), "The first sale leaves the water supply state unchanged.");
                 await Tap(Key.E);
                 shelter = await WaitSettlement("Home");
                 footprint = GameObject.Find("Bench").GetComponent<BoxCollider>();
@@ -807,14 +874,16 @@ internal static class CheckPileRoute
                 var current = Field(game, "current");
                 var threshold = current.GetType().GetMethod("Copy", Members).Invoke(current, null);
                 current.GetType().GetField("cash").SetValue(threshold, 300);
-                current.GetType().GetField("home").SetValue(threshold, new[]
+                var stock = new[]
                 {
                     offer.Item,
                     BenchStock("dial-a"),
                     BenchStock("lamp-power-open", "filipych"),
                     BenchStock("radio-a", "radioolly"),
                     BenchStock("crate-a")
-                });
+                };
+                if (fdWater) stock = stock.Append(BenchStock("wrench-a", "shurup", dirt: 1)).ToArray();
+                current.GetType().GetField("home").SetValue(threshold, stock);
                 Check((bool)game.GetType().GetMethod("Publish", Members).Invoke(game, new[] { threshold }),
                     $"The isolated fixture sets exactly 300 rubles and workbench stock after the observed sale and supply purchase. {game.Error}");
                 await SelectCabinetStock(4);
@@ -875,6 +944,22 @@ internal static class CheckPileRoute
                 await Tap(Key.Escape);
                 await Tap(Key.Escape);
                 Check(Mode() == "HomeWalk" && game.Balance == 0, "Reusing the bench does not charge again.");
+                if (fdWater)
+                {
+                    int WrenchDirt() => (int)Read(slot)["home"].Single(item => (string)item["key"] == "wrench-a")["dirt"];
+                    await Use("Water tap", sinkStand, "HomeWalk");
+                    await OpenWorkbenchItem(5);
+                    Check(Water() == 1 && VisibleText("Мойка через шкаф с находками"),
+                        "The bench directs the dirty wrench to the sink.");
+                    await Tap(Key.W);
+                    Check(WrenchDirt() == 1, "Washing with the valve closed leaves dirt intact.");
+                    await Tap(Key.Escape);
+                    await Use("Water tap", sinkStand, "HomeWalk");
+                    await OpenWorkbenchItem(5);
+                    await Tap(Key.W);
+                    Check(Water() == 2 && WrenchDirt() == 1, "Opening the valve does not restore the bench shortcut.");
+                    await Tap(Key.Escape);
+                }
                 return Report();
             }
 

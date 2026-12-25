@@ -47,7 +47,7 @@ namespace TrashHunter
             if (item.key == "duct-tape-a")
                 displayed.transform.localScale = stockScale * 2.5f;
             ApplyFinish(model.lampShell, item);
-            LootVisualState.Show(displayed, item.Dirt, item.IsRepaired && item.key != HomeAppliance.FoldingLamp);
+            LootVisualState.Show(displayed, item.key, item.Dirt, item.IsRepaired && item.key != HomeAppliance.FoldingLamp);
             Workbench.ShowSalvageParts(displayed, item);
             ItemBrandMount.Show(displayed, item.brandId, item.Dirt, brandUnreadable);
         }
@@ -79,7 +79,7 @@ namespace TrashHunter
                 var copy = Instantiate(model.view, transform, false);
                 tableModels.Add(copy);
                 copy.SetActive(true);
-                LootVisualState.Show(copy, item.Dirt, item.IsRepaired && item.key != HomeAppliance.FoldingLamp);
+                LootVisualState.Show(copy, item.key, item.Dirt, item.IsRepaired && item.key != HomeAppliance.FoldingLamp);
                 Workbench.ShowSalvageParts(copy, item);
                 if (model.lampShell.Length > 0)
                 {
@@ -132,7 +132,8 @@ namespace TrashHunter
                 return;
             var alternate = GameState.LayoutIndex(item.expedition) == 1;
             var enamel = item.key is "lamp-cracked" or "lamp-a" ? alternate : !alternate;
-            Workbench.ApplyFinish(shell, enamel ? lampEnamel : safetyPaint, item.Dirt);
+            Workbench.ApplyFinish(shell, enamel ? lampEnamel : safetyPaint,
+                ItemGrime.HasAuthoredPatches(item.key) ? DirtLevel.Clean : item.Dirt);
         }
 
         private static Bounds GetBounds(Renderer[] renderers)

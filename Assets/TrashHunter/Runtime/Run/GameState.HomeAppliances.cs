@@ -79,6 +79,7 @@ namespace TrashHunter
                     if (next.homeRoom.HasFlag(HomeRoomState.PowerOff)) { message = "appliance.noPower"; return false; }
                     if (!TakeIngredient(next, Survival.Tea)) { message = "appliance.needTea"; return false; }
                     item.use = ApplianceUse.Tea;
+                    next.teaBonusPending = true;
                     message = "appliance.brewed";
                 }
                 else

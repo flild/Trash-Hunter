@@ -119,6 +119,7 @@ public static class AuthorItemTest
             PlaceAppliance(test, items, "Washer", "washer-a", 9.2f);
             PlaceAppliance(test, items, "Generator", "generator-a", -6.8f);
             PlaceAppliance(test, items, "VintageCRT", "vintage-crt-a", -8.1f);
+            AddWashStations(test);
             session.ApplyModifiedPropertiesWithoutUndo();
             EditorSceneManager.CloseScene(residential, true);
             EditorSceneManager.CloseScene(workshop, true);
@@ -130,6 +131,77 @@ public static class AuthorItemTest
             return new { count = sources.Count, firstYard = firstCount, workshop = secondCount, residential = residentialCount };
         }
         finally { EditorSceneManager.RestoreSceneManagerSetup(setup); }
+    }
+
+    public static object InstallWashStations()
+    {
+        if (EditorApplication.isPlayingOrWillChangePlaymode)
+            throw new InvalidOperationException("Use Edit Mode to add the ItemTest wash stations.");
+
+        var previous = SceneManager.GetActiveScene();
+        var test = SceneManager.GetSceneByPath(Destination);
+        var wasLoaded = test.isLoaded;
+        if (!wasLoaded)
+            test = EditorSceneManager.OpenScene(Destination, OpenSceneMode.Additive);
+        try
+        {
+            if (test.isDirty)
+                throw new InvalidOperationException("Save the open ItemTest scene before adding the wash stations.");
+            SceneManager.SetActiveScene(test);
+            AddWashStations(test);
+            if (test.isDirty && !EditorSceneManager.SaveScene(test))
+                throw new InvalidOperationException("Could not save ItemTest wash stations.");
+            return new { scene = test.path, count = 2 };
+        }
+        finally
+        {
+            SceneManager.SetActiveScene(previous);
+            if (!wasLoaded)
+                EditorSceneManager.CloseScene(test, true);
+        }
+    }
+
+    private static void AddWashStations(Scene test)
+    {
+        const string name = "ItemTest wash stations";
+        if (test.GetRootGameObjects().Any(root => root.name == name))
+            return;
+
+        var area = new GameObject(name).transform;
+        BuildTray("Dirt tray", .78f, false);
+        BuildTray("Rinse basin", -.78f, true);
+        EditorSceneManager.MarkSceneDirty(test);
+
+        void BuildTray(string label, float x, bool rinse)
+        {
+            var tray = new GameObject(label).transform;
+            tray.SetParent(area, false);
+            var origin = new Vector3(x, 0, -4.65f);
+            tray.position = origin;
+            var settings = new SerializedObject(tray.gameObject.AddComponent<ItemTestWashStation>());
+            settings.FindProperty("rinse").boolValue = rinse;
+            settings.ApplyModifiedPropertiesWithoutUndo();
+
+            var rim = rinse ? "CabinetEnamel" : "Weathered_Timber";
+            Piece("Lower brace", "Dark_Metal", new(0, .23f, -.3f), new(1.02f, .09f, .1f));
+            foreach (var side in new[] { -1, 1 })
+            {
+                Piece("Stand", "Dark_Metal", new(side * .48f, .38f, 0), new(.09f, .76f, .64f));
+                Piece("Side rim", rim, new(side * .55f, .82f, 0), new(.08f, .16f, .84f));
+                Piece("End rim", rim, new(0, .82f, side * .38f), new(1.02f, .16f, .08f));
+            }
+            Piece(rinse ? "Water surface" : "Packed dirt", rinse ? "Container_Paint" : "Oxide",
+                new(0, .775f, 0), new(1.04f, .08f, .72f));
+            if (rinse)
+            {
+                Piece("Tap stem", "Dark_Metal", new(.38f, .99f, -.35f), new(.06f, .24f, .06f));
+                Piece("Tap spout", "Dark_Metal", new(.38f, 1.10f, -.25f), new(.06f, .06f, .24f));
+                Piece("Tap grip", "Ivory", new(.38f, 1.15f, -.35f), new(.15f, .05f, .045f));
+            }
+
+            void Piece(string part, string material, Vector3 position, Vector3 size) =>
+                Box(part, material, origin + position, size, tray);
+        }
     }
 
     private static void PlaceAppliance(Scene test, SerializedProperty items, string model, string id, float x)

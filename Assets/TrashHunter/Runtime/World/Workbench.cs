@@ -390,19 +390,20 @@ namespace TrashHunter
                 ClearWash();
 
             var alternate = GameState.LayoutIndex(item.expedition) == 1;
+            ItemGrime grime = null;
             if (model != null)
             {
-                LootVisualState.Show(model, item.Dirt, item.IsRepaired && item.key != "lamp-power-open");
+                grime = LootVisualState.Show(model, item.key, item.Dirt, item.IsRepaired && item.key != "lamp-power-open");
                 ShowSalvageParts(model, item);
                 ItemBrandMount.Show(model, item.brandId, item.Dirt, brandUnreadable);
             }
             if (model != null && model == intactLamp)
             {
                 ApplyFinish(intactShell, alternate ? safetyPaint : lampEnamel, DirtLevel.Clean);
-                if (manualWash && lampWash == null)
+                if (manualWash && grime != null && lampWash == null)
                 {
                     washingItem = item;
-                    lampWash = new LampWash(model, intactShell, item.Dirt);
+                    lampWash = new LampWash(model, grime);
                 }
             }
             else if (model != null && (model == repairedLamp || model == crackedLamp))
@@ -602,7 +603,8 @@ namespace TrashHunter
         {
             foreach (var mesh in model.GetComponentsInChildren<MeshFilter>())
             {
-                if (mesh.GetComponentInParent<ItemBrandMount>() != null)
+                if (mesh.sharedMesh == null || mesh.name == ItemGrime.Patch.OverlayName ||
+                    mesh.GetComponentInParent<ItemBrandMount>() != null)
                     continue;
                 var probe = new GameObject("Workbench surface") { layer = 2 }; // Ignore Raycast
                 probe.transform.SetParent(mesh.transform, false);
@@ -614,15 +616,22 @@ namespace TrashHunter
 
         internal Transform Hit(Ray ray, float distance, out Vector3 position)
         {
+            var surface = HitContact(ray, distance, out var hit);
+            position = hit.point;
+            return surface;
+        }
+
+        internal Transform HitContact(Ray ray, float distance, out RaycastHit nearest)
+        {
             Transform surface = null;
-            position = Vector3.zero;
+            nearest = default;
             foreach (var candidate in surfaces)
             {
                 if (candidate.gameObject.activeInHierarchy && candidate.Raycast(ray, out var hit, distance) &&
-                    (surface == null || hit.distance < distance))
+                    hit.distance <= distance && (surface == null || hit.distance < distance))
                 {
                     surface = candidate.transform.parent;
-                    position = hit.point;
+                    nearest = hit;
                     distance = hit.distance;
                 }
             }

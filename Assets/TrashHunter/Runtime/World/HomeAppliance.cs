@@ -32,6 +32,7 @@ namespace TrashHunter
         private Vector3 sourceCenter;
         private Vector3 sourceSize;
 
+        internal GameObject Model => model;
         internal string Key => key;
         internal HomeItem? Item => current;
         internal void Configure(string itemKey, GameObject source, Vector3 scale, Vector3 center, Vector3 size)
@@ -119,7 +120,7 @@ namespace TrashHunter
             if (model == null) CreateModel();
             model.SetActive(true);
             var stored = item.Value;
-            LootVisualState.Show(model, stored.Dirt, stored.IsRepaired && stored.key != FoldingLamp);
+            LootVisualState.Show(model, stored.key, stored.Dirt, stored.IsRepaired && stored.key != FoldingLamp);
             ItemBrandMount.Show(model, stored.brandId, stored.Dirt, catalog[stored.key].brandMarkingUnreadable);
             if (lamp != null) lamp.SetLight(powered && stored.use == ApplianceUse.On);
             if (foldingLampLight != null) foldingLampLight.enabled = powered && stored.use == ApplianceUse.On;

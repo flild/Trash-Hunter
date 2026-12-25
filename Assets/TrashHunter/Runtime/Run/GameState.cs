@@ -557,12 +557,14 @@ namespace TrashHunter
                         expedition = Expedition,
                         key = item.key,
                         brandId = item.brandId,
-                        dirt = item.dirt
+                        dirt = item.dirt,
+                        teaBonus = current.teaBonusPending
                     });
                 }
             }
 
             next.home = unpacked.ToArray();
+            next.teaBonusPending = false;
             next.world = Array.Empty<WorldItem>();
             next.held = null;
             next.heldQuarterTurns = 0;
@@ -706,6 +708,7 @@ namespace TrashHunter
             if (Array.IndexOf(current.home, part) >= 0 || Array.IndexOf(current.washerLoad, part) >= 0) return false;
             stored.work = HomeWork.Scrapped;
             stored.dirt = DirtLevel.Clean;
+            stored.teaBonus = false;
             stored.placed = stored.installed = false;
             stored.homePosition = default;
             stored.homeQuarterTurns = 0;
@@ -1057,6 +1060,15 @@ namespace TrashHunter
             return Publish(next);
         }
 
+        internal bool UseHomeTap()
+        {
+            if (!AtHome || Defeated)
+                return false;
+            var next = current.Copy();
+            next.homeWater = current.homeWater == HomeWaterState.Closed ? HomeWaterState.Open : HomeWaterState.Closed;
+            return Publish(next);
+        }
+
         internal bool HasUnsavedPaint => pendingPaint.Count > 0;
 
         internal bool Save()
@@ -1140,6 +1152,7 @@ namespace TrashHunter
                 data.hasHomePlayerPose && (data.location != RunLocation.Home || data.player.inside) ||
                 data.learnedSkills == null || data.homePaint == null ||
                 (data.homeRoom & ~(HomeRoomState.LightOff | HomeRoomState.PowerOff | HomeRoomState.DoorOpen | HomeRoomState.DrawerOpen)) != HomeRoomState.None ||
+                data.homeWater is < HomeWaterState.Broken or > HomeWaterState.Open ||
                 Array.Exists(data.homePaint, mark => !mark.IsValid) ||
                 (data.readTraderLessons & ~(TraderLesson.Selling | TraderLesson.Carrying)) != TraderLesson.None ||
                 !Quests.Validate(data) || !Story.ValidateSnapshot(data) || !ValidEvent(data) || !Survival.Validate(data, catalog) || !Debt.Validate(data))
@@ -1174,6 +1187,7 @@ namespace TrashHunter
                 !string.IsNullOrEmpty(item.key) && catalog.TryGetDefinition(item.key, out var definition) &&
                 CanStore(item.key) && !Survival.IsSupply(item.key) && item.expedition > 0 && item.expedition <= data.expedition &&
                 (data.location != RunLocation.Search || item.expedition != data.expedition) && stored.Add(item) &&
+                (!item.teaBonus || !item.IsScrapped && string.IsNullOrEmpty(item.partSource)) &&
                 catalog[item.key].AcceptsBrand(item.brandId) && ValidPartSource(item) && ValidHomeWork(item, catalog[item.key]) && HomeAppliance.Valid(item) && ValidHomePlacement(item, data.homeExpansion);
 
             var hasHand = !string.IsNullOrEmpty(data.held);

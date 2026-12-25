@@ -14,6 +14,8 @@ namespace TrashHunter
         public long utcTicks;
         public int expedition;
         public bool needsSleep;
+        // Armed at brewing, consumed on return from the next expedition.
+        public bool teaBonusPending;
         public bool traderTripPaid;
         public int pileSeed;
         public int pileGeneratorVersion;
@@ -42,6 +44,7 @@ namespace TrashHunter
         public HomeItem[] home;
         public PaintMark[] homePaint = Array.Empty<PaintMark>();
         public HomeRoomState homeRoom;
+        public HomeWaterState homeWater;
         public int homeExpansion;
         public HomeItem[] washerLoad = Array.Empty<HomeItem>();
         public long washerReadyUtcTicks;
@@ -172,6 +175,7 @@ namespace TrashHunter
         [SerializeField] internal string brandId;
         [SerializeField] internal HomeWork work;
         [SerializeField] internal DirtLevel dirt;
+        [SerializeField] internal bool teaBonus;
         [SerializeField] internal bool installed;
         [SerializeField] internal bool placed;
         [SerializeField] internal Vector3 homePosition;
@@ -203,10 +207,13 @@ namespace TrashHunter
 
     public readonly struct SaleOffer
     {
+        internal const int TeaBonusPercent = 5;
+
         public HomeItem Item { get; }
         public string Name { get; }
         public int Price { get; }
         public string Condition { get; }
+        internal bool HasTeaBonus => Price > 0 && Item.teaBonus;
 
         internal SaleOffer(HomeItem item, LootCatalog.Entry entry)
         {
@@ -232,7 +239,8 @@ namespace TrashHunter
                 }
             }
 
-            Price = item.IsScrapped ? entry.scrapValue : Mathf.Max(0, baseValue - conditionDiscount - entry.DirtDiscount(item.Dirt));
+            var price = item.IsScrapped ? entry.scrapValue : Mathf.Max(0, baseValue - conditionDiscount - entry.DirtDiscount(item.Dirt));
+            Price = item.teaBonus ? (int)((price * (100L + TeaBonusPercent) + 50) / 100) : price;
             Condition = item.IsScrapped ? "Корпус на лом." : condition;
         }
     }

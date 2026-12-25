@@ -160,6 +160,18 @@ namespace TrashHunter
             if (views.TryGetValue(selected, out var old)) old.gameObject.SetActive(true);
         }
 
+        internal HomeAppliance CreateRinseView(HomeItem item, LootCatalog catalog)
+        {
+            // Use the same centered, upright model as free placement.
+            item.placed = true;
+            item.use = ApplianceUse.Idle;
+            var view = Create(item, catalog, false);
+            foreach (var collider in view.GetComponentsInChildren<Collider>(true))
+                collider.enabled = false;
+            view.enabled = false;
+            return view;
+        }
+
         private HomeAppliance Create(HomeItem item, LootCatalog catalog, bool power)
         {
             var source = Array.Find(sources, entry => entry.key == SourceKey(item.key));

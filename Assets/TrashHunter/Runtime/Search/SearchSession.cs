@@ -500,6 +500,16 @@ namespace TrashHunter
             var itemUse = ResolveItemUse(useItem, usePoint);
             var yardAction = ResolveYardAction(hit, target, emptyPackage, foodAimed, fuseBox, inContainer, pushing,
                 itemUse.Kind != ItemUse.None);
+            string washHint = null;
+#if UNITY_EDITOR
+            if (state.IsItemTest && hit.collider != null &&
+                hit.collider.GetComponentInParent<ItemTestWashStation>() is { } station)
+            {
+                CancelHandPress();
+                washHint = station.Hint(awaitingGrip ? null : held, hit.point, keyboard, strings);
+            }
+            else
+#endif
             if (UpdateHandPress(keyboard, yardAction, useItem, hit, itemUse, usePoint))
             {
                 UpdateError();
@@ -626,7 +636,7 @@ namespace TrashHunter
             var visibleUse = ResolveItemUse(visibleItem, ItemUsePoint(visibleItem, hit));
             if (visibleUse.Kind != ItemUse.None)
                 action = string.IsNullOrEmpty(action) ? UseLabel(visibleUse.Hint) : action + "  ·  " + UseLabel(visibleUse.Hint);
-            hud.Show(action, controls, true, aimedItem, nearby);
+            hud.Show(washHint ?? action, controls, true, aimedItem, nearby, worldTarget: washHint != null);
             UpdateError();
         }
 
