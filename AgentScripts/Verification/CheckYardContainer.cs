@@ -38,6 +38,34 @@ public static class CheckYardContainerResidential
     public static void Restore() => CheckYardContainer.Restore();
 }
 
+public static class CheckFD210Service
+{
+    public static object PrepareRoute() => CheckYardContainer.Prepare("ContainerSearch");
+    public static Task<object> RunRoute() => CheckYardContainer.Run("ContainerSearch", verifyLight: true);
+    public static void Restore() => CheckYardContainer.Restore();
+}
+
+public static class CheckFD210Workshop
+{
+    public static object PrepareRoute() => CheckYardContainer.Prepare("SecondYard");
+    public static Task<object> RunRoute() => CheckYardContainer.Run("SecondYard", verifyLight: true);
+    public static void Restore() => CheckYardContainer.Restore();
+}
+
+public static class CheckFD210Residential
+{
+    public static object PrepareRoute() => CheckYardContainer.Prepare("ResidentialYard");
+    public static Task<object> RunRoute() => CheckYardContainer.Run("ResidentialYard", verifyLight: true);
+    public static void Restore() => CheckYardContainer.Restore();
+}
+
+public static class CheckFD210Cart
+{
+    public static object PrepareRoute() => CheckYardContainer.Prepare("ContainerSearch", useCart: true);
+    public static Task<object> RunRoute() => CheckYardContainer.Run("ContainerSearch", verifyLight: true, verifyCart: true);
+    public static void Restore() => CheckYardContainer.Restore();
+}
+
 public static class CheckYardContainer
 {
     private const string SaveDir = "TRASH_HUNTER_EDITOR_SAVE_DIR";
@@ -45,7 +73,7 @@ public static class CheckYardContainer
     private const string RestoreKey = "TrashHunter.YardContainerRoute";
     private const BindingFlags Members = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
 
-    public static object Prepare(string scene)
+    public static object Prepare(string scene, bool useCart = false)
     {
         if (EditorApplication.isPlayingOrWillChangePlaymode ||
             Environment.GetCommandLineArgs().Any(arg => arg is "-trash-hunter-save-dir" or "-trash-hunter-locale"))
@@ -58,10 +86,16 @@ public static class CheckYardContainer
             _ => "gp010-ContainerSearch"
         };
         var envelope = JObject.Parse(File.ReadAllText("AgentScripts/Fixtures/" + fixture + ".json"));
-        if (scene == "ResidentialYard")
+        if (scene == "ResidentialYard" || useCart)
         {
             var payload = JObject.Parse((string)envelope["payload"]);
-            payload["hasResidentialAccess"] = true;
+            if (useCart)
+            {
+                payload["hasCart"] = true;
+                payload["carrier"] = 3;
+            }
+            else
+                payload["hasResidentialAccess"] = true;
             var json = payload.ToString(Formatting.None);
             using var sha = SHA256.Create();
             envelope["payload"] = json;
@@ -94,7 +128,7 @@ public static class CheckYardContainer
         SessionState.EraseString(RestoreKey);
     }
 
-    public static async Task<object> Run(string scene)
+    public static async Task<object> Run(string scene, bool verifyLight = false, bool verifyCart = false)
     {
         var folder = Environment.GetEnvironmentVariable(SaveDir);
         if (!Application.isPlaying || folder == null ||
@@ -143,7 +177,61 @@ public static class CheckYardContainer
             if (Cursor.lockState != CursorLockMode.Locked)
                 await MouseButtons(1);
 
+            Light beam = null;
+            if (verifyLight)
+            {
+                Check(player.ViewCamera.clearFlags == CameraClearFlags.Skybox &&
+                    RenderSettings.skybox?.name == "Yard Overcast" && RenderSettings.sun?.shadows == LightShadows.Soft &&
+                    RenderSettings.ambientMode == UnityEngine.Rendering.AmbientMode.Trilight,
+                    "Game camera renders the overcast sky with diffuse ambient and soft directional shadows.");
+                var controls = (UnityEngine.UI.Text)Field(Object.FindAnyObjectByType<SearchHud>(), "controls");
+                Canvas.ForceUpdateCanvases();
+                Check(controls.text.Contains("F Фонарь") && controls.cachedTextGenerator.lineCount == 2,
+                    "The search HUD displays F and keeps both lines within the controls block.");
+                if (scene == "ContainerSearch" && !verifyCart)
+                {
+                    var english = JObject.Parse(Resources.Load<TextAsset>("Localization/en").text)["entries"];
+                    var layout = controls.GetGenerationSettings(controls.rectTransform.rect.size);
+                    foreach (var key in new[] { "search.controlsWithoutBag", "search.controlsWithBag", "cart.searchControls", "home.walkControls" })
+                    {
+                        var text = (string)english.Single(entry => (string)entry["key"] == key)["value"];
+                        var generator = new TextGenerator();
+                        Check(text.Contains("F Flashlight") || text.Contains("F  Flashlight"), key + " contains the English F binding.");
+                        Check(generator.Populate(text, layout) && generator.lineCount == text.Count(c => c == '\n') + 1,
+                            key + " fits the English controls without extra wrapping.");
+                    }
+                }
+                await Tap(Key.F);
+                beam = view.Find("Player Flashlight")?.GetComponent<Light>();
+                Check(beam != null && beam.enabled && beam.type == LightType.Spot && beam.shadows == LightShadows.Soft &&
+                    beam.GetComponent<Renderer>() == null && state.HeldItemId == null,
+                    "F activates the camera-aligned shadowed light with an empty hand.");
+                await Tap(Key.F);
+                Check(!beam.enabled, "F turns off the same light.");
+            }
+
             marker = new GameObject("Container view position");
+            if (verifyCart)
+            {
+                var cart = (Component)Field(session, "cart");
+                Check(cart != null && state.Bag.Width == 34, "The isolated search slot starts with the current cart.");
+                var pushing = cart.GetType().GetProperty("Pushing", Members);
+                marker.transform.SetPositionAndRotation(cart.transform.TransformPoint(new Vector3(0, 0, -1.35f)), cart.transform.rotation);
+                player.Place(marker.transform);
+                await Frames();
+                await AimAt((Vector3)cart.GetType().GetProperty("Handle", Members).GetValue(cart));
+                await Tap(Key.F);
+                Check(beam.enabled && !(bool)pushing.GetValue(cart),
+                    $"F switches the light without gripping the cart. Player {player.transform.position:F2}, camera {view.position:F2}, first hit {CameraHit()}.");
+                await Tap(Key.E);
+                Check((bool)pushing.GetValue(cart), "E grips the handle while the beam is on.");
+                await Tap(Key.F);
+                Check(!beam.enabled && (bool)pushing.GetValue(cart), "F turns off the beam without releasing the handle.");
+                await Tap(Key.E);
+                Check(!(bool)pushing.GetValue(cart), "E releases the handle.");
+                return new { phase = "route", scene, checks, folder, passed = checks.Count, frames = Time.frameCount - started };
+            }
+
             var side = scene == "SecondYard" ? -1 : 1;
             marker.transform.SetPositionAndRotation(new Vector3(side * 3.55f, 0, -3.04f), Quaternion.Euler(0, -side * 40, 0));
             player.Place(marker.transform);
@@ -176,10 +264,34 @@ public static class CheckYardContainer
             Physics.Raycast(view.position, view.forward, out var first, 2.45f,
                 Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
             Check(first.collider == sample.collider, $"Aimed at {sample.item.Id}, first hit {first.collider?.name}.");
+            if (verifyLight)
+            {
+                Check(Field(session, "highlightedItem") == null && ReferenceEquals(Field(session, "aimedItem"), sample.item),
+                    "A loot target is actionable without selective lighting or tint.");
+                await Tap(Key.F);
+            }
             await Tap(Key.E);
             Check(state.HeldItemId == sample.item.Id, "E takes " + sample.item.Id);
-            await AimAt(view.position + new Vector3(0, .8f, 1));
-            await Tap(Key.E);
+            if (verifyLight)
+            {
+                Check(beam.enabled, "The beam stays on while a find occupies the hand.");
+                mouse.MakeCurrent();
+                InputSystem.QueueStateEvent(mouse, new MouseState { buttons = 1 });
+                await Frames();
+                await Tap(Key.F);
+                Check(!beam.enabled && state.HeldItemId == sample.item.Id &&
+                    (bool)typeof(SearchItem).GetProperty("HeldInWorld", Members).GetValue(sample.item) &&
+                    !(bool)Field(session, "latchedGrip"), "F switches independently while LMB keeps the physical grip.");
+                await Tap(Key.F);
+                InputSystem.QueueStateEvent(mouse, new MouseState());
+                await Frames();
+                Check(beam.enabled, "Releasing LMB leaves the beam on.");
+            }
+            else
+            {
+                await AimAt(view.position + new Vector3(0, .8f, 1));
+                await Tap(Key.E);
+            }
             Check(state.HeldItemId == null, "Released the test item.");
             if (scene == "ContainerSearch")
             {
@@ -187,8 +299,14 @@ public static class CheckYardContainer
                 player.Place(marker.transform);
                 await Frames();
                 await AimAt(new Vector3(2.17f, 1.10f, 2.26f));
-                ScreenCapture.CaptureScreenshot(Path.Combine(folder, "ContainerSearch-Interior.png"));
-                await Frames(5);
+                if (verifyLight)
+                {
+                    await Capture("container-light-on");
+                    await Tap(Key.F);
+                    await Capture("container-light-off");
+                }
+                else
+                    await Capture("ContainerSearch-Interior");
             }
             player.Place(inside);
             await Frames();
@@ -197,7 +315,60 @@ public static class CheckYardContainer
             Check(player.transform.position.z < 0, "E exits the skip." +
                 $" Marker {inside.position:F2}, player {player.transform.position:F2}, camera {view.position:F2}." +
                 $" E down {keys.eKey.isPressed}, frames {Time.frameCount}, first hit {CameraHit()}.");
+            if (verifyLight)
+            {
+                if (scene == "ContainerSearch")
+                    await CaptureShadow();
+                player.Place((Transform)Field(session, "exit"));
+                await Frames();
+                await AimAt(view.position + Vector3.up + view.forward);
+                await Tap(Key.E);
+                Check(Field(session, "mode").ToString() == "Return", "E opens return at the yard exit.");
+                await Tap(Key.Enter);
+                await Wait.Until(() => Object.FindAnyObjectByType<SettlementSession>() is { } home &&
+                    home.gameObject.scene.name == "Home" && HasControl(home));
+                Check(state.AtHome, "Confirm returns to shelter.");
+            }
             return new { phase = "route", scene, checks, folder, passed = checks.Count, frames = Time.frameCount - started };
+
+            async Task Capture(string name)
+            {
+                ScreenCapture.CaptureScreenshot(Path.Combine(folder, name + ".png"));
+                await Frames(5);
+            }
+
+            async Task CaptureShadow()
+            {
+                await AimAt(view.position + view.forward + Vector3.up * .9f);
+                var material = new Material(Shader.Find("Universal Render Pipeline/Lit"));
+                material.SetColor("_BaseColor", new Color(.86f, .86f, .86f));
+                material.SetFloat("_Smoothness", .1f);
+                var card = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                var shade = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                try
+                {
+                    var target = view.TransformPoint(new Vector3(0f, 0f, 1.55f));
+                    card.transform.SetPositionAndRotation(target, view.rotation);
+                    card.transform.localScale = new Vector3(.55f, .55f, .02f);
+                    card.GetComponent<Renderer>().sharedMaterial = material;
+                    shade.transform.SetPositionAndRotation(Vector3.Lerp(beam.transform.position, target, .24f), view.rotation);
+                    shade.transform.localScale = new Vector3(.04f, .04f, .035f);
+                    shade.SetActive(false);
+                    await Frames();
+                    await Capture("white-card-off");
+                    await Tap(Key.F);
+                    await Capture("white-card-on");
+                    shade.SetActive(true);
+                    await Frames();
+                    await Capture("white-card-shadow");
+                }
+                finally
+                {
+                    Object.Destroy(card);
+                    Object.Destroy(shade);
+                    Object.Destroy(material);
+                }
+            }
 
             async Task AimAt(Vector3 point)
             {

@@ -735,6 +735,7 @@ namespace TrashHunter
                 }
                 return;
             }
+            player.UpdateFlashlight(keyboard);
             homeWater?.CheckRinseItem(state);
             homeWater?.CheckReach();
             var turning = homeWater?.CanTurnItem == true && mouse?.rightButton.isPressed == true;

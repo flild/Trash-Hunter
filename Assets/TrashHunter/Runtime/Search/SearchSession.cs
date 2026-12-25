@@ -26,6 +26,7 @@ namespace TrashHunter
         [SerializeField] private BoxCollider compactStarterFloor;
         [SerializeField] private Collider compactStarterBag;
         [SerializeField] private GameObject radioInspectionPrefab;
+        [SerializeField] private bool naturalYardLighting;
         [SerializeField] private float rimReach = 1.15f;
         [SerializeField] private float itemReach = 3f;
 
@@ -142,12 +143,15 @@ namespace TrashHunter
             scenes = coordinator;
             entryPose = spawn;
             player = scenePlayer;
+            if (naturalYardLighting)
+                player.ViewCamera.clearFlags = CameraClearFlags.Skybox;
             hud = sceneHud;
             SelectStarterBin(state.Snapshot?.pileGeneratorVersion ?? SearchPile.GeneratorVersion);
             strings = new UiStrings();
             hud.Bag.SetStrings(strings);
             BindSearchItems(catalog);
-            aimProperties = new MaterialPropertyBlock();
+            if (!naturalYardLighting)
+                aimProperties = new MaterialPropertyBlock();
             feedback = gameObject.AddComponent<SearchFeedback>();
             feedback.Initialize(player.ViewCamera.transform);
             foreach (var item in items)
@@ -387,6 +391,7 @@ namespace TrashHunter
                 return;
             }
 
+            player.UpdateFlashlight(keyboard);
             var canAccessCart = cart == null || !IsInContainer() && cart.WithinReach(player.transform.position);
             if (toggleBag && !canAccessCart)
                 cartHintUntil = Time.unscaledTime + 2f;
@@ -530,9 +535,7 @@ namespace TrashHunter
                 UpdateError();
                 return;
             }
-            var legacyCart = keyboard?.fKey.wasPressedThisFrame == true &&
-                yardAction is YardAction.GripCart or YardAction.ReleaseCart;
-            if (actionPressed || legacyCart)
+            if (actionPressed)
             {
                 switch (yardAction)
                 {
@@ -922,6 +925,7 @@ namespace TrashHunter
                 return;
             }
 
+            player.UpdateFlashlight(keyboard);
             player.Move(keyboard, mouse?.delta.ReadValue() ?? Vector2.zero);
             if (fuel?.Tool != null)
             {
@@ -1707,7 +1711,8 @@ namespace TrashHunter
                 }
             }
 
-            SetAimHighlight(aimedItem);
+            if (!naturalYardLighting)
+                SetAimHighlight(aimedItem);
             PresentHand();
         }
 

@@ -19,6 +19,7 @@ namespace TrashHunter
 
         private readonly List<Collider> supports = new();
         private CharacterController controller;
+        private Light flashlight;
         private float pitch;
         private float verticalSpeed;
         private bool stableSupport;
@@ -54,6 +55,33 @@ namespace TrashHunter
         }
 
         private void Awake() => controller = GetComponent<CharacterController>();
+
+        internal void UpdateFlashlight(Keyboard keys)
+        {
+            if (keys?.fKey.wasPressedThisFrame != true)
+                return;
+
+            if (flashlight != null)
+            {
+                flashlight.enabled = !flashlight.enabled;
+                return;
+            }
+
+            var beam = new GameObject("Player Flashlight");
+            beam.transform.SetParent(viewCamera.transform, false);
+            beam.transform.localPosition = new Vector3(.075f, -.06f, .045f);
+            flashlight = beam.AddComponent<Light>();
+            flashlight.type = LightType.Spot;
+            flashlight.color = new Color(1f, .97f, .91f);
+            flashlight.intensity = 2.4f;
+            flashlight.range = 6f;
+            flashlight.spotAngle = 56f;
+            flashlight.innerSpotAngle = 27f;
+            flashlight.shadows = LightShadows.Soft;
+            flashlight.shadowNearPlane = .05f;
+            flashlight.shadowBias = .025f;
+            flashlight.shadowNormalBias = .15f;
+        }
 
         public void Place(Transform marker) => Restore(PoseAt(marker));
 

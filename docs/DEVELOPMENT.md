@@ -414,6 +414,29 @@ FD-120 проверяет обе секции и сохранение разме
 
 Итоговые JSON и игровой кадр сохраняются в `Logs/ItemRoutes/`.
 
+## Проверка света дворов FD-210
+
+`AuthorFD210Yards.Apply` задаёт материал неба и свет в четырёх сценах
+через Unity Editor. Параметры прожектора игрока хранятся в `SearchPlayer`.
+Маршруты запускать последовательно в Edit Mode.
+
+```powershell
+unity command script run --caller plugin --skill unity-pipeline --project-path 'F:\UnityProjects\Trash-Hunter' --format json -- --file AgentScripts/Authoring/AuthorFD210Yards.cs --entry AuthorFD210Yards.Apply --timeout 60
+& .\AgentScripts\Verification\RunItemRoute.ps1 -Check CheckFD210Starter -RunTimeoutSeconds 80
+& .\AgentScripts\Verification\RunItemRoute.ps1 -Check CheckFD210Service -Phases route -RunTimeoutSeconds 80
+& .\AgentScripts\Verification\RunItemRoute.ps1 -Check CheckFD210Workshop -Phases route -RunTimeoutSeconds 80
+& .\AgentScripts\Verification\RunItemRoute.ps1 -Check CheckFD210Residential -Phases route -RunTimeoutSeconds 80
+& .\AgentScripts\Verification\RunItemRoute.ps1 -Check CheckFD210Cart -Phases route -RunTimeoutSeconds 80
+```
+
+Маршрут первого бака начинает новую игру и продолжает её после холодной
+загрузки до второго двора. Три больших двора проверяют F, E, хват ЛКМ,
+выход из бака и возврат домой. Отдельный маршрут проверяет F около ручки
+тачки и во время хвата. `CheckFD210Service` сохраняет пары `container-light-*.png`
+и `white-card-*.png` в каталоге прогона `Logs/ItemRoutes/YardContainer-*/`.
+Три кадра карточки показывают выключенный свет, включённый свет и тень
+от преграды из одной позиции камеры.
+
 ## Проверка загрязнений FD-160
 
 ```powershell

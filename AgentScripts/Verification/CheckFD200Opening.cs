@@ -30,6 +30,14 @@ public static class CheckFD200Alternate
     public static void Restore() => CheckFD200Opening.Restore();
 }
 
+public static class CheckFD210Starter
+{
+    public static object PrepareRoute() => CheckFD200Opening.Prepare();
+    public static Task<object> RunRoute() => CheckFD200Opening.Run("route", starterSeed: -64, verifyLight: true);
+    public static Task<object> RunResume() => CheckFD200Opening.Run("resume", starterSeed: -64, verifyLight: true);
+    public static void Restore() => CheckFD200Opening.Restore();
+}
+
 public static class CheckFD200Opening
 {
     private const string SaveDir = "TRASH_HUNTER_EDITOR_SAVE_DIR";
@@ -74,7 +82,7 @@ public static class CheckFD200Opening
     }
 
 
-    public static async Task<object> Run(string phase, int starterSeed)
+    public static async Task<object> Run(string phase, int starterSeed, bool verifyLight = false)
     {
         var folder = Environment.GetEnvironmentVariable(SaveDir);
         if (!Application.isPlaying || folder == null ||
@@ -101,6 +109,14 @@ public static class CheckFD200Opening
             if (!resuming)
             {
                 var home = await WaitSettlement("Home");
+                if (verifyLight)
+                {
+                    var homeView = ((SearchPlayer)Field(home, "player")).ViewCamera.transform;
+                    if (Cursor.lockState != CursorLockMode.Locked) await Click(1);
+                    await Tap(Key.F);
+                    var homeBeam = homeView.Find("Player Flashlight")?.GetComponent<Light>();
+                    Check(homeBeam != null && homeBeam.enabled, "F works at home before any departure or purchase.");
+                }
                 var game = (GameState)Field(home, "state");
                 var current = Field(game, "current");
                 var seeded = current.GetType().GetMethod("Copy", Members).Invoke(current, null);
@@ -129,6 +145,15 @@ public static class CheckFD200Opening
                     openingRun.Bag.TryGetPlacement("radio-b", out _) && openingSave["world"].Count(row => row.Value<bool>("consumed")) == 2,
                     "Cold continuation retains the new bin, packed radio and both consumed supplies.");
                 await Tap(Key.Enter);
+                if (verifyLight)
+                {
+                    var view = hero.ViewCamera.transform;
+                    Check(view.Find("Player Flashlight") == null && hero.ViewCamera.clearFlags == CameraClearFlags.Skybox,
+                        "Cold continuation opens the yard under the overcast sky with the flashlight off.");
+                    await Tap(Key.F);
+                    Check(view.Find("Player Flashlight")?.GetComponent<Light>().enabled == true,
+                        "Built-in light is available after continuing the slot.");
+                }
                 hero.Place((Transform)Field(starter, "exit"));
                 await Frames();
                 await Tap(Key.E);
@@ -145,6 +170,12 @@ public static class CheckFD200Opening
                 Check(large.gameObject.scene.name == "ContainerSearch" && openingRun.Expedition == 2 &&
                     largeSave.Value<bool>("hasParcel") && !largeSave.Value<bool>("hasSold") && largeSave.Value<int>("pileEvent") == 0 &&
                     largeSave.Value<int>("goodsCount") == 12, "The second trip generates the full unsold large-yard load without a random event.");
+                if (verifyLight)
+                {
+                    var largeHero = (SearchPlayer)Field(large, "player");
+                    Check(largeHero.ViewCamera.clearFlags == CameraClearFlags.Skybox &&
+                        RenderSettings.skybox?.name == "Yard Overcast", "The large yard after sleep uses the same overcast sky.");
+                }
                 var keys = largeSave["world"].Select(row => row.Value<string>("key")).ToHashSet();
                 var maskCells = ((SearchItem[])Field(large, "items"))
                     .Where(item => keys.Contains(item.Id) && item.Id is not ("crate-a" or "sack-a" or "parcel-a" or "cabinet-a") &&
@@ -185,6 +216,17 @@ public static class CheckFD200Opening
                 await AimAt(hero, shell.center + Vector3.up * .32f);
                 ScreenCapture.CaptureScreenshot(Path.Combine(folder, "fd200-starter-bin.png"));
                 await Frames();
+                if (verifyLight)
+                {
+                    Check(hero.ViewCamera.clearFlags == CameraClearFlags.Skybox && RenderSettings.skybox?.name == "Yard Overcast" &&
+                        hero.ViewCamera.transform.Find("Player Flashlight") == null,
+                        "First arrival loads the gray sky and starts with the beam off.");
+                    await Tap(Key.F);
+                    Check(hero.ViewCamera.transform.Find("Player Flashlight")?.GetComponent<Light>().enabled == true &&
+                        !openingRun.HasBag && openingRun.HeldItemId == null, "F lights the first bin before the player takes a bag or a find.");
+                    ScreenCapture.CaptureScreenshot(Path.Combine(folder, "fd210-starter-light-on.png"));
+                    await Frames();
+                }
                 await FocusFromGround(bag);
                 await Tap(Key.E);
                 Check(openingRun.HasBag && !bag.gameObject.activeSelf, "E equips the waist bag from ground level.");

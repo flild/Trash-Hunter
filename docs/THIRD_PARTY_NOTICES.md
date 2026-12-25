@@ -992,3 +992,13 @@ Lewie, itch.io upload 16841027. В ITM-490 использованы меши `Ge
 | `retro_props.zip` | `0adc4fc66c2840ded23006929580be7402b6aad98f6358e0384f34277f7350a3` |
 | `retro_props/Models/retro_props.fbx` | `53d75aa82710b077da5372961fba6454daa8de5ed02be137f00d32d2f2e162dd` |
 | `retro_props/Textures/retro_props_texture/Generator_Texture.png` | `c077303effb9d14297d4536d663c6efdfa68f65e6387334cab7591d947a5421b` |
+
+## Пасмурное небо дворов FD-210
+
+- Greg Zaal, [Kloofendal Overcast (Pure Sky)](https://polyhaven.com/a/kloofendal_overcast_puresky),
+  Poly Haven, публикация 28.07.2023. Использована [HDR-панорама 2K](https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/2k/kloofendal_overcast_puresky_2k.hdr).
+- SHA-256 `312b1b04b7f10057a4f1418abc59d1166c8933cc93fc72051502edaf8d6b2fcd`.
+  В проекте `Assets/TrashHunter/Content/Search/Lighting/KloofendalOvercast2K.hdr`.
+- [CC0 1.0 Universal](https://creativecommons.org/publicdomain/zero/1.0/).
+  Лицензия допускает коммерческое использование, переработку и распространение.
+  Атрибуция добровольная.

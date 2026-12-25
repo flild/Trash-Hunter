@@ -216,7 +216,7 @@ public static class CheckGP050Cart
                 Check(collisions.Length == 0, $"Cart starts in free space: {cart.transform.position}; overlaps {string.Join(",", collisions.Select(c => c.name))}.");
                 PlacePlayer(player, cart.transform.TransformPoint(new Vector3(0, 0, -1.35f)), rotation);
                 await Frames();
-                await Tap(Key.F);
+                await Tap(Key.E);
                 Check((bool)Property(cart, "Pushing"), $"Handle can be gripped: player {player.transform.position}, handle {Property(cart, "Handle")}.");
                 var initial = cart.transform.position;
                 foreach (var direction in new[] { Key.W, Key.S, Key.D, Key.A })
@@ -226,8 +226,8 @@ public static class CheckGP050Cart
                 }
                 Check(Vector3.Distance(initial, cart.transform.position) > .12f,
                     $"WASD moves the gripped cart from {initial} to {cart.transform.position}; player {player.transform.position}.");
-                await Tap(Key.F);
-                Check(!(bool)Property(cart, "Pushing"), "F releases the handle.");
+                await Tap(Key.E);
+                Check(!(bool)Property(cart, "Pushing"), "E releases the handle.");
                 initial = cart.transform.position;
                 player.Place((Transform)Field(session, "inside"));
                 await Frames(); await Tap(Key.Tab);
@@ -318,7 +318,7 @@ public static class CheckGP050Cart
                 // Return-facing stance, near the handle; move the loaded cart using virtual input.
                 var rotation = cart.transform.rotation;
                 PlacePlayer(player, cart.transform.TransformPoint(new Vector3(0, 0, -1.35f)), rotation);
-                await Frames(); await Tap(Key.F);
+                await Frames(); await Tap(Key.E);
                 var beforeMove = cart.transform.position;
                 for (var step = 0; step < 12 && !(bool)cart.GetType().GetMethod("WithinReach", Members).Invoke(cart, new object[] { exit.position }); step++)
                 {
@@ -327,7 +327,7 @@ public static class CheckGP050Cart
                     await Hold(key, 30);
                 }
                 Check(Vector3.Distance(beforeMove, cart.transform.position) > .06f, $"Loaded cart moves with the player: {beforeMove} to {cart.transform.position}.");
-                await Tap(Key.F);
+                await Tap(Key.E);
                 player.Place(exit); await Frames();
                 Check((bool)cart.GetType().GetMethod("WithinReach", Members).Invoke(cart, new object[] { exit.position }),
                     $"Cart is at the exit: {cart.transform.position}, exit {exit.position}.");
@@ -411,7 +411,6 @@ public static class CheckGP050Cart
 
             async Task CheckYardCart(SearchSession current, string yard)
             {
-                var gripKey = fdCart ? Key.E : Key.F;
                 var hero = (SearchPlayer)Field(current, "player");
                 var vehicle = (Component)Field(current, "cart");
                 Check(current.gameObject.scene.name == yard && vehicle != null && state.Bag.Width == 10,
@@ -460,7 +459,7 @@ public static class CheckGP050Cart
                     Check(Object.FindAnyObjectByType<SearchHud>().GetComponentsInChildren<UnityEngine.UI.Text>()
                         .Any(t => t.enabled && t.text.Contains("E  Взяться за ручку")), "HUD offers cart grip through E");
                 }
-                await Tap(gripKey);
+                await Tap(Key.E);
                 Check((bool)Property(vehicle, "Pushing"), $"Handle can be gripped in {yard}.");
                 var initial = vehicle.transform.position;
                 var probes = new List<string>();
@@ -483,7 +482,7 @@ public static class CheckGP050Cart
                     if (Vector3.Distance(initial, vehicle.transform.position) > .12f) break;
                 }
                 Check(Vector3.Distance(initial, vehicle.transform.position) > .12f, $"Cart moves in {yard}: {initial} to {vehicle.transform.position}. {string.Join("; ", probes)}");
-                await Tap(gripKey);
+                await Tap(Key.E);
                 if (fdCart)
                 {
                     Check(!(bool)Property(vehicle, "Pushing"), "E releases cart after movement");
@@ -492,14 +491,14 @@ public static class CheckGP050Cart
                 // Bring it near the exit before leaving for the next yard.
                 var gate = (Transform)Field(current, "exit");
                 PlacePlayer(hero, vehicle.transform.TransformPoint(new Vector3(0, 0, -1.35f)), vehicle.transform.rotation);
-                await Frames(); await Tap(Key.F);
+                await Frames(); await Tap(Key.E);
                 for (var step = 0; step < 20 && !(bool)vehicle.GetType().GetMethod("WithinReach", Members).Invoke(vehicle, new object[] { gate.position }); step++)
                 {
                     var local = vehicle.transform.InverseTransformDirection(gate.position - vehicle.transform.position);
                     var key = Mathf.Abs(local.z) > .9f ? (local.z > 0 ? Key.W : Key.S) : (local.x > 0 ? Key.D : Key.A);
                     await Hold(key, 30);
                 }
-                await Tap(Key.F);
+                await Tap(Key.E);
                 Check((bool)vehicle.GetType().GetMethod("WithinReach", Members).Invoke(vehicle, new object[] { gate.position }),
                     $"Cart can reach {yard} exit: {vehicle.transform.position}, exit {gate.position}.");
             }
