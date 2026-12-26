@@ -6,9 +6,16 @@
 
 ## Порядок чтения
 
+26.12.2026 · Подготовлен **«Особый заказ»** (SO-010–SO-180).
+[Начало сессии](NEXT_SESSION.md) · [Решения](DECISIONS.md#особый-заказ) ·
+[Границы](BACKLOG.md#особый-заказ) · [Подготовка](sessions/2026-12-26-special-order.md).
+[План](relay/special-order/PLAN.md) · [Контекст](relay/special-order/CONTEXT.md) ·
+[Передача](relay/special-order/HANDOFF.md) · [Временные файлы](relay/special-order/FILES.md).
+[SO-010](sessions/2026-12-26-so010-fridge-cache.md) — вскрытие тайника холодильника и проверка продолжения.
+
 26.12.2026 · Эстафета **«Первые дни»** (FD-010–FD-240) закрыта по команде владельца.
 [Итоги закрытия](sessions/2026-12-26-first-days-closure.md) ·
-[Подготовка](sessions/2026-12-21-first-days.md) · [Начало сессии](NEXT_SESSION.md).
+[Подготовка](sessions/2026-12-21-first-days.md).
 [Отчёт FD-010](sessions/2026-12-21-fd010.md) · [Отчёт FD-020](sessions/2026-12-21-fd020.md) · [Отчёт FD-030](sessions/2026-12-21-fd030.md) · [Отчёт FD-040](sessions/2026-12-21-fd040.md) · [Отчёт FD-050](sessions/2026-12-21-fd050.md) · [Отчёт FD-060](sessions/2026-12-23-fd060.md) ·
 [Отчёт FD-070](sessions/2026-12-24-fd070.md) · [Отчёт FD-080](sessions/2026-12-24-fd080.md) ·
 [Отчёт FD-090](sessions/2026-12-24-fd090.md) · [Отчёт FD-100](sessions/2026-12-24-fd100.md) · [Отчёт FD-110](sessions/2026-12-24-fd110.md).

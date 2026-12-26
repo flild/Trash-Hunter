@@ -33,6 +33,7 @@ namespace TrashHunter
         private Vector3 sourceSize;
 
         internal GameObject Model => model;
+        internal FridgeDoors Fridge => model.GetComponent<FridgeDoors>();
         internal string Key => key;
         internal HomeItem? Item => current;
         internal void Configure(string itemKey, GameObject source, Vector3 scale, Vector3 center, Vector3 size)

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -57,7 +58,7 @@ namespace TrashHunter
             ApplyExpansion(state);
             var remaining = new HashSet<HomeItem>(views.Keys);
             bool power = !state.Snapshot.homeRoom.HasFlag(HomeRoomState.PowerOff);
-            foreach (var item in state.Home)
+            foreach (var item in state.Home.Concat(state.HomeCacheFinds))
             {
                 if (!item.placed || !Supports(item.key)) continue;
                 remaining.Remove(item);
@@ -84,6 +85,21 @@ namespace TrashHunter
                 views.Remove(item);
             }
             Physics.SyncTransforms();
+        }
+
+        internal bool TryFindCacheDrop(string key, Transform view, out Vector3 floorPoint)
+        {
+            var index = Array.FindIndex(sources, source => source.key == SourceKey(key));
+            if (index >= 0)
+            {
+                var source = sources[index];
+                var halfSize = Vector3.Scale(source.size, source.scale) * .5f;
+                return ItemCache.TryFindDrop(view, halfSize, collider => Array.IndexOf(surfaces, collider) >= 0,
+                    out floorPoint);
+            }
+
+            floorPoint = default;
+            return false;
         }
 
         internal void Begin(HomeItem item, LootCatalog catalog)

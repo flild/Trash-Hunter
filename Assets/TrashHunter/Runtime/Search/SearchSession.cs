@@ -75,6 +75,7 @@ namespace TrashHunter
         private const float InspectionExitDuration = .18f;
         private float inspectionExitStarted = -1f;
         private RadioInspection radioInspection;
+        private string cacheInspectionNotice;
         private StoryEvidence inspectedEvidence;
         private StoryFact visibleEvidence;
         private Mode mode;
@@ -772,6 +773,9 @@ namespace TrashHunter
         {
             if (item == null || item != held)
                 return hit.point;
+            if (inspecting && item.TryGetComponent<FridgeDoors>(out var fridge) &&
+                state.TryGetWorldItem(item.Id, out var stored) && stored.cache.closed)
+                return fridge.FreezerPoint;
             if (item.Shape is not BoxCollider box)
                 return item.transform.position;
             var view = player.ViewCamera.transform;
@@ -828,7 +832,11 @@ namespace TrashHunter
                     ToggleLamp(item.GetComponent<DeskLamp>());
                     break;
                 case ItemUse.Door:
-                    item.GetComponent<ApplianceDoors>().Interact(point, true);
+                    var doors = item.GetComponent<ApplianceDoors>();
+                    if (inspecting && doors is FridgeDoors && state.TryGetWorldItem(item.Id, out var shell) && shell.cache.closed &&
+                        !OpenInspectedCache(shell.cache))
+                        break;
+                    doors.Interact(point, true);
                     break;
                 case ItemUse.Antenna:
                     var antenna = item.GetComponent<RetroMobileAntenna>();
@@ -866,6 +874,31 @@ namespace TrashHunter
                         ? Quaternion.Euler(0f, 180f, 0f) : Quaternion.identity;
                     break;
             }
+        }
+
+        private bool OpenInspectedCache(ItemCache cache)
+        {
+            cacheInspectionNotice = null;
+            var drop = string.IsNullOrEmpty(cache.contents) ? null : Array.Find(items, view => view.Id == cache.contents);
+            var position = Vector3.zero;
+            if (!string.IsNullOrEmpty(cache.contents))
+            {
+                if (drop == null || !ItemCache.TryFindDrop(player.ViewCamera.transform, drop.HalfSize, _ => true, out var floor))
+                {
+                    cacheInspectionNotice = "search.blockedPlacement";
+                    return false;
+                }
+                position = floor + Vector3.up * (drop.HalfSize.y + .04f);
+            }
+
+            CaptureWorld();
+            if (!state.OpenHeldCache(position))
+                return false;
+
+            drop?.Restore(state);
+            if (drop == null)
+                cacheInspectionNotice = "cache.empty";
+            return true;
         }
 
         private void BeginToolUse()
@@ -998,6 +1031,7 @@ namespace TrashHunter
             }
 
             inspecting = true;
+            cacheInspectionNotice = null;
             inspectedEvidence = state.Story.Evidence(held.Id);
             visibleEvidence = null;
             inspectRotation = held == idolItem ? stoneIdol.InspectionFront :
@@ -1030,7 +1064,7 @@ namespace TrashHunter
             var use = ResolveItemUse(held, ItemUsePoint(held, default));
             if (use.Kind != ItemUse.None)
                 hints += "\n" + UseLabel(use.Hint);
-            hud.Show(string.Empty, hints, false);
+            hud.Show(cacheInspectionNotice == null ? string.Empty : strings.Get(cacheInspectionNotice), hints, false);
         }
 
         private void InspectEvidence()

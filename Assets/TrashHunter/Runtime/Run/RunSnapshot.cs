@@ -42,6 +42,7 @@ namespace TrashHunter
         public PlayerPose player;
         public bool hasHomePlayerPose;
         public HomeItem[] home;
+        public HomeItem[] homeCacheFinds = Array.Empty<HomeItem>();
         public PaintMark[] homePaint = Array.Empty<PaintMark>();
         public HomeRoomState homeRoom;
         public HomeWaterState homeWater;
@@ -139,6 +140,8 @@ namespace TrashHunter
         public Quaternion rotation;
         public string package;
         public string originalPackage;
+        public ItemCache cache;
+        public string cacheSource;
         public bool opened;
         public bool crushed;
         public bool lampOn;
@@ -173,6 +176,7 @@ namespace TrashHunter
         public int expedition;
         public string key;
         [SerializeField] internal string partSource;
+        [SerializeField] internal ItemCache cache;
         [SerializeField] internal string brandId;
         [SerializeField] internal HomeWork work;
         [SerializeField] internal DirtLevel dirt;

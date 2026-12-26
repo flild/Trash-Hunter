@@ -4,6 +4,9 @@ namespace TrashHunter
 {
     public sealed class FridgeDoors : ApplianceDoors
     {
+        internal const string ItemId = "fridge-a";
+        internal Vector3 FreezerPoint => freezer.position;
+
         [SerializeField] private Transform freezer;
         [SerializeField] private Transform cooler;
         [SerializeField] private float dividerHeight;

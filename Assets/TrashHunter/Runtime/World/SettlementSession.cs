@@ -711,6 +711,15 @@ namespace TrashHunter
             state.RecordHomePlayer(freeWalkPose);
         }
 
+        private HomeAppliance inspectedCache;
+
+        private void EndHomeCacheInspection()
+        {
+            if (inspectedCache == null) return;
+            inspectedCache = null;
+            hud.Inspection.Hide();
+        }
+
         private void UpdateHomeWalk(Keyboard keyboard)
         {
             if (keyboard.escapeKey.wasPressedThisFrame)
@@ -775,8 +784,14 @@ namespace TrashHunter
                     homeWater.StopJet();
             }
 
+            if (inspectedCache != null && inspectedCache != appliance)
+                EndHomeCacheInspection();
+
             if (appliance != null)
             {
+                if (!usingHose && UpdateHomeCache(keyboard, appliance, controls))
+                    return;
+
                 hud.Show(appliance.Prompt(strings), appliance.HasLiquid && !usingHose ? strings.Get("appliance.walkLiquid") : controls,
                     true, worldTarget: true);
                 if (HomeAppliance.Supports(appliance.Key) && appliance.Item is { } item &&
@@ -878,6 +893,62 @@ namespace TrashHunter
                     ShowHomeExpansion();
                     break;
             }
+        }
+
+        private bool UpdateHomeCache(Keyboard keyboard, HomeAppliance appliance, string walkControls)
+        {
+            if (appliance.Item is not { } item) return false;
+            var interact = keyboard.eKey.wasPressedThisFrame;
+            if (state.IsHomeCacheFind(item))
+            {
+                hud.Show(appliance.Prompt(strings), strings.Get("cache.pickUp") + "\n" + walkControls, true, worldTarget: true);
+                if (interact)
+                {
+                    if (state.PickUpHomeCacheFind(item, player.Capture(false)))
+                        ApplyHomeFixtures();
+                    hud.ShowError(state.Error);
+                }
+                return true;
+            }
+
+            if (appliance.Fridge is not { } fridge) return false;
+            if (keyboard.qKey.wasPressedThisFrame)
+            {
+                if (inspectedCache == appliance)
+                    EndHomeCacheInspection();
+                else
+                {
+                    inspectedCache = appliance;
+                    var entry = catalog[item.key];
+                    hud.Inspection.ShowItem(state, strings, entry, item.brandId, Describe(item, entry, entry.condition, true));
+                }
+                hud.ShowError(null);
+            }
+
+            if (inspectedCache == null)
+                hud.Show(appliance.Prompt(strings), strings.Get("story.inspectKey") + "\n" + walkControls, true, worldTarget: true);
+            else
+            {
+                var point = fridge.FreezerPoint;
+                if (interact)
+                {
+                    var hasContents = !string.IsNullOrEmpty(item.cache.contents);
+                    var floor = Vector3.zero;
+                    if (hasContents && !homePlacement.TryFindCacheDrop(item.cache.contents, viewCamera.transform, out floor))
+                        hud.ShowError(strings.Get("search.blockedPlacement"));
+                    else if (!item.cache.closed || state.OpenHomeCache(item, floor, player.Capture(false)))
+                    {
+                        fridge.Interact(point, true);
+                        if (item.cache.closed) ApplyHomeFixtures();
+                        hud.ShowFeedback(item.cache.closed && !hasContents ? strings.Get("cache.empty") : null, false);
+                    }
+                    else
+                        hud.ShowError(state.Error);
+                }
+                hud.Show(string.Empty, "E  " + strings.Get(fridge.Interact(point, false)) + "\n" +
+                    strings.Get("cache.finish"), false);
+            }
+            return true;
         }
 
         private void ApplyHomeFixtures()
@@ -992,6 +1063,7 @@ namespace TrashHunter
 
         private void EndFreeWalk()
         {
+            EndHomeCacheInspection();
             homeWater?.Return();
             freeWalkPose = player.Capture(false);
             if (AtTrader)
