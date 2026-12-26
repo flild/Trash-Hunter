@@ -38,6 +38,22 @@ public static class CheckFD210Starter
     public static void Restore() => CheckFD200Opening.Restore();
 }
 
+public static class CheckFD240
+{
+    public static object PrepareRoute() => CheckFD200Opening.Prepare("FD240");
+    public static Task<object> RunRoute() => CheckFD200Opening.Run("route", starterSeed: -64, fullRoute: true);
+    public static Task<object> RunResume() => CheckFD200Opening.Run("resume", starterSeed: -64, fullRoute: true);
+    public static void Restore() => CheckFD200Opening.Restore();
+}
+
+public static class CheckFD240Recovery
+{
+    public static object PrepareRoute() => CheckFD200Opening.Prepare("FD240Recovery");
+    public static Task<object> RunRoute() => CheckFD200Opening.Run("route", starterSeed: -64, emptyTrip: true);
+    public static Task<object> RunResume() => CheckFD200Opening.Run("resume", starterSeed: -64, emptyTrip: true);
+    public static void Restore() => CheckFD200Opening.Restore();
+}
+
 public static class CheckFD200Opening
 {
     private const string SaveDir = "TRASH_HUNTER_EDITOR_SAVE_DIR";
@@ -45,7 +61,7 @@ public static class CheckFD200Opening
     private const string RestoreKey = "TrashHunter.PileRoute.Environment";
     private const BindingFlags Members = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
 
-    public static object Prepare()
+    public static object Prepare(string prefix = "FD200")
     {
         if (EditorApplication.isPlayingOrWillChangePlaymode ||
             Environment.GetCommandLineArgs().Any(arg => arg is "-trash-hunter-save-dir" or "-trash-hunter-locale"))
@@ -58,7 +74,7 @@ public static class CheckFD200Opening
                 AssetDatabase.GetAssetPath(EditorSceneManager.playModeStartScene)
             }));
 
-        var folder = Path.GetFullPath($"Logs/ItemRoutes/FD200-{Guid.NewGuid():N}");
+        var folder = Path.GetFullPath($"Logs/ItemRoutes/{prefix}-{Guid.NewGuid():N}");
         Directory.CreateDirectory(folder);
         Environment.SetEnvironmentVariable(SaveDir, folder);
         Environment.SetEnvironmentVariable(Locale, "ru");
@@ -82,16 +98,20 @@ public static class CheckFD200Opening
     }
 
 
-    public static async Task<object> Run(string phase, int starterSeed, bool verifyLight = false)
+    public static async Task<object> Run(string phase, int starterSeed, bool verifyLight = false,
+        bool fullRoute = false, bool emptyTrip = false)
     {
         var folder = Environment.GetEnvironmentVariable(SaveDir);
+        var prefix = emptyTrip ? "FD240Recovery" : fullRoute ? "FD240" : "FD200";
         if (!Application.isPlaying || folder == null ||
-            !folder.StartsWith(Path.GetFullPath("Logs/ItemRoutes/FD200-"), StringComparison.OrdinalIgnoreCase))
-            throw new InvalidOperationException("Expected an isolated FD-200 slot.");
+            !folder.StartsWith(Path.GetFullPath($"Logs/ItemRoutes/{prefix}-"), StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException($"Expected an isolated {prefix} slot.");
 
         var slot = Path.Combine(folder, "slot.json");
         var checks = new List<string>();
         var started = Time.frameCount;
+        var startedAt = Time.realtimeSinceStartupAsDouble;
+        var milestones = new Dictionary<string, double>();
         var settings = InputSystem.settings;
         var background = settings.backgroundBehavior;
         var editorInput = settings.editorInputBehaviorInPlayMode;
@@ -106,6 +126,16 @@ public static class CheckFD200Opening
             keyboard.MakeCurrent();
             mouse.MakeCurrent();
             var resuming = phase == "resume";
+            if (resuming && fullRoute)
+            {
+                await ContinueFirstDays();
+                return Report();
+            }
+            if (resuming && emptyTrip)
+            {
+                await RecoverAfterEmptyTrip();
+                return Report();
+            }
             if (!resuming)
             {
                 var home = await WaitSettlement("Home");
@@ -118,6 +148,8 @@ public static class CheckFD200Opening
                     Check(homeBeam != null && homeBeam.enabled, "F works at home before any departure or purchase.");
                 }
                 var game = (GameState)Field(home, "state");
+                if (fullRoute)
+                    await CheckStartingHome(home, game);
                 var current = Field(game, "current");
                 var seeded = current.GetType().GetMethod("Copy", Members).Invoke(current, null);
                 seeded.GetType().GetField("runId").SetValue(seeded,
@@ -230,6 +262,17 @@ public static class CheckFD200Opening
                 await FocusFromGround(bag);
                 await Tap(Key.E);
                 Check(openingRun.HasBag && !bag.gameObject.activeSelf, "E equips the waist bag from ground level.");
+                if (emptyTrip)
+                {
+                    var emptyHome = await ReturnHome(starter);
+                    var evening = Read(slot);
+                    Check(openingRun.Expedition == 1 && openingRun.Home.Count == 0 && openingRun.Balance == 0 &&
+                          evening.Value<int>("food") == 0 && evening.Value<int>("water") == 0 &&
+                          evening.Value<bool>("needsSleep") && !evening["supplies"].Any(),
+                        "The first empty trip returns at zero cash, food, water and supplies on day one.");
+                    await Sleep(emptyHome);
+                    return Report();
+                }
                 foreach (var portion in new[] { crackers, water })
                 {
                     await FocusFromGround(portion.GetComponent<Collider>());
@@ -239,6 +282,13 @@ public static class CheckFD200Opening
                 await FocusFromGround(radio.GetComponent<Collider>());
                 await Tap(Key.E);
                 Check(openingRun.HeldItemId == radio.Id, "E takes the radio from the open bin.");
+                if (fullRoute)
+                {
+                    Mark("firstFind");
+                    await Tap(Key.Q);
+                    Check((bool)Field(starter, "inspecting"), "The first radio can be inspected before buying a workbench.");
+                    await Tap(Key.Q);
+                }
                 await Tap(Key.Tab);
                 var grid = (RectTransform)Object.FindAnyObjectByType<SearchHud>().Bag.transform.Find("BagPanel/BagGrid");
                 Canvas.ForceUpdateCanvases();
@@ -251,6 +301,8 @@ public static class CheckFD200Opening
             {
                 Object.Destroy(stand);
             }
+            if (fullRoute)
+                await FinishFirstDays(starter, openingRun);
             return Report();
 
             async Task FocusFromGround(Collider target)
@@ -293,7 +345,551 @@ public static class CheckFD200Opening
             settings.editorInputBehaviorInPlayMode = editorInput;
         }
 
-        object Report() => new { phase, folder, frames = Time.frameCount - started, passed = checks.Count, checks };
+        async Task RecoverAfterEmptyTrip()
+        {
+            var home = await WaitSettlement("Home");
+            var game = State(home);
+            Check(Mode(home) == "Continue" && !Read(slot).Value<bool>("needsSleep") && game.Expedition == 1,
+                "Cold continuation restores the morning after the empty trip and sleep.");
+            await Tap(Key.Enter);
+            var yard = await DepartService(home, game, 2);
+            var recovery = Read(slot);
+            var portions = recovery["world"].Where(row => row.Value<string>("key").StartsWith("supply-")).ToArray();
+            Check(recovery.Value<bool>("recoverySupplies") && portions.Length == 2 &&
+                  portions.All(row => row.Value<int>("foodRisk") == 0 && row.Value<int>("foodEffect") == 0) &&
+                  portions.Any(row => row.Value<string>("key") == "supply-water"),
+                "Day two generates safe food and water at zero money and supplies.");
+            if (Cursor.lockState != CursorLockMode.Locked) await Click(1);
+            foreach (var portion in portions)
+            {
+                var id = portion.Value<string>("key");
+                var item = ((SearchItem[])Field(yard, "items")).Single(find => find.Id == id && find.gameObject.activeSelf);
+                await ReachInPile(yard, item, required: true);
+                await Tap(Key.U);
+                Check(!item.gameObject.activeSelf, "U consumes the recovery portion " + id + ".");
+            }
+            var restored = Read(slot);
+            Check(restored.Value<int>("food") > 0 && restored.Value<int>("water") > 0 &&
+                  game.Balance == 0 && !restored.Value<bool>("exhaustedStart"),
+                "Both reserves recover, clearing exhaustion without spending money.");
+        }
+
+        async Task CheckStartingHome(SettlementSession home, GameState game)
+        {
+            Check(game.Expedition == 0 && game.Balance == 0 && game.Home.Count == 0 &&
+                  Read(slot).Value<int>("debtNotice") == 0 && GameObject.Find("Bank Letter") == null,
+                "The new slot starts at home with no money, stock, or debt disclosure.");
+            await UseHome(home, "Workbench notice paper", new Vector3(.3f, 0, 2.7f), "WorkbenchOffer");
+            var cashless = Read(slot);
+            await Tap(Key.Enter);
+            Check(Read(slot).Value<long>("cash") == cashless.Value<long>("cash") && !Read(slot).Value<bool>("hasWorkbench"),
+                "The 300-ruble workbench offer refuses a purchase without cash.");
+            await Tap(Key.Escape);
+            await UseHome(home, "Water tap", new Vector3(-1.53f, 0, 2.85f), "HomeWalk");
+            Check(Read(slot).Value<int>("homeWater") == 1 && game.Balance == 0 && !Read(slot).Value<bool>("hasWorkbench"),
+                "E tightens the tap for free before the first sale or workbench.");
+            await Tap(Key.E);
+            Check(Read(slot).Value<int>("homeWater") == 2, "E opens the repaired water supply.");
+        }
+
+        async Task FinishFirstDays(SearchSession starter, GameState game)
+        {
+            var home = await ReturnHome(starter);
+            Check(game.Home.Single().key == "radio-b" && Read(slot).Value<bool>("needsSleep"),
+                "The radio reaches shelter on day one and the next yard needs sleep.");
+            await OpenRoutes(home, contact: false);
+            await Tap(Key.Enter);
+            Check(Mode(home) == "Routes", "The door cannot start day two before sleep.");
+            await Tap(Key.Escape);
+
+            var trader = await VisitTrader(home);
+            Mark("firstSaleDecision");
+            await Tap(Key.Enter);
+            Check(Mode(trader) == "Sale", "Enter chooses the sale offer for the first radio.");
+            var offer = (SaleOffer)Field(trader, "offer");
+            Check(offer.Item.key == "radio-b" && offer.Price > 0 && !Read(slot)["home"][0].Value<bool>("teaBonus"),
+                "The first radio has a positive base quote without a tea bonus.");
+            await Capture("first-quote");
+            await Tap(Key.Enter);
+            Check(game.Balance == offer.Price && Read(slot).Value<bool>("hasSold") && game.Home.Count == 0,
+                $"The first unbonused sale pays {offer.Price} rubles.");
+            await Tap(Key.E);
+            home = await WaitSettlement("Home");
+
+            var beforeWater = Read(slot).Value<int>("water");
+            await BuySupply(home, game, "supply-water", 2);
+            Check(Read(slot).Value<int>("water") > beforeWater, "The kiosk sells water from the first proceeds and it restores hydration.");
+            await Sleep(home);
+
+            HomeItem rinseItem = default;
+            for (int day = 2; day <= 4; day++)
+            {
+                var yard = await DepartService(home, game, day);
+                Check(!InPile("stone-idol") && Read(slot).Value<int>("debtNotice") == 0, $"Day {day} has neither the idol nor disclosed debt.");
+                if (day == 2)
+                {
+                    var save = Read(slot);
+                    Check(save.Value<int>("goodsCount") == 12 && save.Value<int>("pileEvent") == 0,
+                        "The second day loads the larger ordinary pile with twelve goods and no random event.");
+                    await Capture("second-yard");
+                    var position = Hero(yard).transform.position;
+                    await Tap(Key.E);
+                    Check(Vector3.Distance(position, Hero(yard).transform.position) > .5f,
+                        "E at the rim climbs into the second yard's container.");
+                }
+
+                var empty = day == 4;
+                if (!empty)
+                    await CollectLargeYard(yard, game);
+                var stock = game.Home.ToArray();
+                var balance = game.Balance;
+                home = await ReturnHome(yard);
+                if (empty)
+                    Check(game.Home.SequenceEqual(stock) && game.Balance == balance && Read(slot).Value<bool>("needsSleep"),
+                        "The empty fourth trip ends normally and adds no stock or money.");
+                Check(GameObject.Find("Bank Letter") == null && Read(slot).Value<int>("debtNotice") == 0,
+                    $"Return {day} leaves the debt and its letter hidden.");
+
+                if (!empty)
+                {
+                    var dirty = game.Home.Where(item => item.expedition == day).FirstOrDefault(item =>
+                        Read(slot)["home"].Any(row => row.Value<int>("expedition") == day &&
+                            row.Value<string>("key") == item.key && row.Value<int>("dirt") > 0));
+                    if (rinseItem.key == null)
+                        rinseItem = dirty;
+                    if (Read(slot).Value<int>("food") == 0) await BuySupply(home, game, "supply-can", 1);
+                    if (Read(slot).Value<int>("water") == 0) await BuySupply(home, game, "supply-water", 2);
+                    trader = await VisitTrader(home);
+                    foreach (var item in game.Home.ToArray())
+                    {
+                        if (item.Equals(rinseItem)) continue;
+                        var quote = game.Quote(item);
+                        if (quote.Price == 0) continue;
+                        var cash = game.Balance;
+                        Check(game.Sell(quote) && game.Balance == cash + quote.Price,
+                            $"Sell {item.key} for {quote.Price} rubles through the trader at the base quote.");
+                    }
+                    await Tap(Key.E);
+                    home = await WaitSettlement("Home");
+
+                    if (!Read(slot).Value<bool>("hasWorkbench") && game.Balance >= 300)
+                    {
+                        await UseHome(home, "Workbench notice paper", new Vector3(.3f, 0, 2.7f), "WorkbenchOffer");
+                        var cash = game.Balance;
+                        await Tap(Key.Enter);
+                        Check(Read(slot).Value<bool>("hasWorkbench") && game.Balance == cash - 300 &&
+                              GameObject.Find("HomeWorkbench") != null && GameObject.Find("Workbench notice") == null,
+                            "Loot proceeds buy the installed workbench exactly once for 300 rubles.");
+                        await UseHome(home, "Bench", new Vector3(.3f, 0, 2.7f), "Workstation");
+                        await Tap(Key.Enter);
+                        Check(Mode(home) == "Toolbox", "The purchased workbench opens the toolbox.");
+                        await Tap(Key.Escape);
+                        if (Mode(home) != "HomeWalk") await Tap(Key.Escape);
+                    }
+                }
+                await Sleep(home);
+            }
+            Check(Read(slot).Value<bool>("hasWorkbench") && rinseItem.key != null,
+                "The first four trips finance the workbench and leave a dirty find for washing.");
+            await PartialRinse(home, game, rinseItem, resume: false);
+
+            var fifth = await DepartService(home, game, 5);
+            Check(InPile("stone-idol") && !Read(slot).Value<bool>("stoneIdolSeen") &&
+                  Read(slot).Value<int>("debtNotice") == 0, "Day five offers the unobserved idol before the incident.");
+            var unsold = Call(Field(game, "current"), "Copy");
+            unsold.GetType().GetField("hasSold").SetValue(unsold, false);
+            var idolRule = typeof(SearchItem).Assembly.GetType("TrashHunter.StoneIdol");
+            Check(!(bool)idolRule.GetMethod("MayAppear", BindingFlags.Static | BindingFlags.NonPublic)
+                .Invoke(null, new[] { unsold }), "The same day without a first sale cannot introduce the idol.");
+            home = await ReturnHome(fifth);
+            Check(Read(slot).Value<int>("debtNotice") == 1 && Read(slot).Value<bool>("needsSleep"),
+                "The fifth return saves the unread incident and the evening together.");
+            await UseHome(home, "Bank Letter", new Vector3(2f, 0, -2f), "DebtNotice");
+            var notice = Object.FindAnyObjectByType<SearchHud>().Expedition;
+            var body = (UnityEngine.UI.Text)Field(notice, "body");
+            Check(body.text.Contains("свежая царапина") && body.text.Contains("оборудование компании") &&
+                  body.text.Contains("600 ₽ до вылазки № 10"), "The letter connects the scratched car to the company's debt and states the first due date.");
+            Canvas.ForceUpdateCanvases();
+            Check(new[] { "heading", "body", "actions" }.All(name =>
+            {
+                var text = (UnityEngine.UI.Text)Field(notice, name);
+                return text.preferredHeight <= text.rectTransform.rect.height + 1;
+            }), "The incident heading, body, and controls fit.");
+            await Capture("fifth-return-letter");
+            await Tap(Key.Enter);
+            Check(Mode(home) == "Debt" && Read(slot).Value<int>("debtNotice") == 2, "Acknowledging the letter opens the debt on day five.");
+            await Tap(Key.Escape);
+            await Sleep(home);
+
+            var sixth = await DepartService(home, game, 6);
+            Check(InPile("stone-idol") && !Read(slot).Value<bool>("stoneIdolSeen"), "Day six offers the missed idol again.");
+            var idol = await PoseIdol(sixth, lookAside: true);
+            var eye = idol.transform.Find("Eye socket");
+            var lid = eye.Find("Upper eyelid hinge");
+            Check(Quaternion.Angle(Quaternion.identity, lid.localRotation) < 1f && !Read(slot).Value<bool>("stoneIdolSeen"),
+                "Looking off the idol leaves its eye closed.");
+            await Capture("sixth-day-idol-closed");
+            var lookStarted = Time.realtimeSinceStartupAsDouble;
+            await AimAt(Hero(sixth), eye.position);
+            await Wait.Until(() => Read(slot).Value<bool>("stoneIdolSeen") &&
+                Quaternion.Angle(Quaternion.identity, lid.localRotation) > 40f,
+                timeoutMs: 3000, because: "the aimed-at idol opens its eye and saves the observation");
+            Mark("firstStrangeness");
+            milestones.Add("lookToOpenEye", Math.Round(Time.realtimeSinceStartupAsDouble - lookStarted, 2));
+            await Capture("sixth-day-idol");
+            Check(game.Expedition == 6 && Read(slot).Value<int>("debtNotice") == 2 &&
+                  !Read(slot).Value<bool>("teaBonusPending") && Read(slot)["home"].All(row => !row.Value<bool>("teaBonus")),
+                "Observation and disclosed debt are saved on day six with no tea bonus.");
+        }
+
+        async Task ContinueFirstDays()
+        {
+            var yard = await SearchReady();
+            var game = (GameState)Field(yard, "state");
+            Check(Mode(yard) == "Continue" && game.Expedition == 6 && InPile("stone-idol") &&
+                  Read(slot).Value<bool>("stoneIdolSeen") && Read(slot).Value<int>("debtNotice") == 2,
+                "A fresh Play Mode reads the same sixth-day manifest, idol observation and disclosed debt from disk.");
+            await Tap(Key.Enter);
+            var idol = await PoseIdol(yard);
+            var lid = idol.transform.Find("Eye socket/Upper eyelid hinge");
+            Check(Quaternion.Angle(Quaternion.identity, lid.localRotation) > 40f, "The restored idol already has an open eye.");
+            await Tap(Key.E);
+            Check(game.HeldItemId == idol.Id, "E takes the idol from the ordinary pile.");
+            await Tap(Key.Q);
+            Check((bool)Field(yard, "inspecting"), "Q opens the handheld idol inspection.");
+            await Capture("idol-in-hand");
+            await Tap(Key.Q);
+            await Pack(yard, game, idol, FindSpace(game, idol).Value);
+            var home = await ReturnHome(yard);
+
+            var metadata = JObject.Parse(File.ReadAllText(Path.Combine(folder, "rinse.json")));
+            var dirty = game.Home.Single(item => item.expedition == metadata.Value<int>("day") && item.key == metadata.Value<string>("key"));
+            Check(Read(slot).Value<bool>("hasWorkbench") && Read(slot).Value<int>("homeWater") == 2 &&
+                  Read(slot).Value<int>("debtNotice") == 2 && game.Home.Any(item => item.key == idol.Id),
+                "Workbench, open water, acknowledged letter and the packed idol survive the route.");
+            await PartialRinse(home, game, dirty, resume: true);
+
+            if (Read(slot).Value<int>("food") == 0) await BuySupply(home, game, "supply-can", 1);
+            if (Read(slot).Value<int>("water") == 0) await BuySupply(home, game, "supply-water", 2);
+            var trader = await VisitTrader(home);
+            var statue = game.Home.Single(item => item.key == idol.Id);
+            var quote = game.Quote(statue);
+            var cash = game.Balance;
+            Check(quote.Price == 0 && !game.Sell(quote) && game.Balance == cash && game.Home.Contains(statue),
+                "The trader rejects a zero-price idol transaction and retains the item and balance.");
+            await Tap(Key.F);
+            Check(Mode(trader) == "Dialogue", "F opens the trader dialogue.");
+            await Tap(Key.Enter);
+            Check(Mode(trader) == "SaleTable", "The sale topic opens the trader's sale table.");
+            var table = Object.FindAnyObjectByType<SaleTableView>();
+            var rows = (List<UnityEngine.UI.Button>)Field(table, "rows");
+            var index = Array.IndexOf(game.Home.ToArray(), statue);
+            Check(rows.Count == game.Home.Count && !rows[index].interactable &&
+                  rows[index].transform.Find("Action").GetComponent<UnityEngine.UI.Text>().text.Length == 0,
+                "The idol row on the sale table has neither an available action nor a price.");
+            await Capture("idol-at-trader");
+        }
+
+        bool InPile(string key) => Read(slot)["world"].Any(row => row.Value<string>("key") == key);
+        void Mark(string name) => milestones.Add(name, Math.Round(Time.realtimeSinceStartupAsDouble - startedAt, 2));
+        string Mode(Component session) => Field(session, "mode").ToString();
+        GameState State(Component session) => (GameState)Field(session, "state");
+        SearchPlayer Hero(Component session) => (SearchPlayer)Field(session, "player");
+
+        async Task UseHome(SettlementSession home, string name, Vector3 from, string expected)
+        {
+            if (Cursor.lockState != CursorLockMode.Locked) await Click(1);
+            await FocusHome(Hero(home), name, from);
+            await Tap(Key.E);
+            Check(Mode(home) == expected, $"E at {name} opens {expected}; actual: {Mode(home)}.");
+        }
+
+        async Task OpenRoutes(SettlementSession home, bool contact)
+        {
+            await UseHome(home, "Door", new Vector3(2.4f, 0, 3f), "Routes");
+            var entries = (System.Collections.IList)Field(home, "routes");
+            for (int i = 1; contact && i < entries.Count; i++) await Tap(Key.DownArrow);
+        }
+
+        async Task<SettlementSession> VisitTrader(SettlementSession home)
+        {
+            await OpenRoutes(home, contact: true);
+            await Tap(Key.Enter);
+            var save = Read(slot);
+            Check(Mode(home) == "Departure", $"The last route offers the trader (food {save["food"]}, water {save["water"]}).");
+            await Tap(Key.Enter);
+            return await WaitSettlement("Trader");
+        }
+
+        async Task<SearchSession> DepartService(SettlementSession home, GameState game, int day)
+        {
+            await OpenRoutes(home, contact: false);
+            await Tap(Key.Enter);
+            Check(Mode(home) == "Departure" && Field(home, "departureYard").ToString() == "Service", $"The door offers the service yard for day {day}.");
+            await Tap(Key.Enter);
+            var yard = await SearchReady();
+            Check(yard.gameObject.scene.name == "ContainerSearch" && game.Expedition == day,
+                $"Day {day} starts in the ordinary large yard.");
+            return yard;
+        }
+
+        async Task<SettlementSession> ReturnHome(SearchSession yard)
+        {
+            if (Cursor.lockState != CursorLockMode.Locked) await Click(1);
+            Hero(yard).Place((Transform)Field(yard, "exit"));
+            await Frames();
+            await Tap(Key.E);
+            Check(Mode(yard) == "Return", $"The yard exit opens confirmation on day {State(yard).Expedition}.");
+            await Tap(Key.Enter);
+            return await WaitSettlement("Home");
+        }
+
+        async Task Sleep(SettlementSession home)
+        {
+            await UseHome(home, "Thin Mattress", new Vector3(-1.9f, 0, -3.35f), "HomeWalk");
+            Check(!Read(slot).Value<bool>("needsSleep"), "Sleeping opens the next departure.");
+        }
+
+        async Task BuySupply(SettlementSession home, GameState game, string id, int index)
+        {
+            var cash = game.Balance;
+            await UseHome(home, "Kiosk counter", new Vector3(2.55f, 0, 6.46f), "Shop");
+            for (int i = 0; i < index; i++) await Tap(Key.DownArrow);
+            await Tap(Key.Enter);
+            await Tap(Key.Escape);
+            var portions = Read(slot)["supplies"].ToList();
+            var portion = portions.FindIndex(row => row.Value<string>("id") == id);
+            Check(game.Balance == cash - 80 && portion >= 0 && (bool)Call(game, "ResolveSupply", portion, true, false),
+                $"The kiosk charges 80 rubles and adds a usable {id} portion.");
+        }
+
+        async Task Capture(string name)
+        {
+            var path = Path.Combine(folder, name + ".png");
+            ScreenCapture.CaptureScreenshot(path);
+            await Wait.Until(() => File.Exists(path), timeoutMs: 5000, because: "the Game view capture finishes");
+        }
+
+        BagPlacement? FindSpace(GameState game, SearchItem item)
+        {
+            for (int row = 0; row < game.Bag.Height; row++)
+            for (int column = 0; column < game.Bag.Width; column++)
+            {
+                var placement = item.Placement(column, row, 0);
+                if (game.Bag.Check(placement) == BagFit.Fits)
+                    return placement;
+            }
+            return null;
+        }
+
+        async Task Pack(SearchSession yard, GameState game, SearchItem item, BagPlacement placement)
+        {
+            await Tap(Key.Tab);
+            var grid = (RectTransform)Object.FindAnyObjectByType<SearchHud>().Bag.transform.Find("BagPanel/BagGrid");
+            Canvas.ForceUpdateCanvases();
+            var point = grid.TransformPoint(new Vector3(
+                BagView.CellSize * (placement.Column + .5f), -BagView.CellSize * (placement.Row + .5f)));
+            await Click(1, RectTransformUtility.WorldToScreenPoint(null, point));
+            Check(game.Bag.TryGetPlacement(item.Id, out _),
+                $"Bag grid packs {item.Id} at {placement.Column},{placement.Row}; held: {game.HeldItemId}.");
+            await Tap(Key.Tab);
+        }
+
+        async Task CollectLargeYard(SearchSession yard, GameState game)
+        {
+            if (Cursor.lockState != CursorLockMode.Locked) await Click(1);
+            var finds = (SearchItem[])Field(yard, "items");
+            var snapshot = Read(slot);
+            var meal = finds.FirstOrDefault(item => item.gameObject.activeSelf &&
+                item.Id is "supply-crackers" or "supply-can");
+            if (meal != null && await ReachInPile(yard, meal))
+            {
+                await Tap(Key.U);
+                Check(!meal.gameObject.activeSelf, $"The yard meal {meal.Id} is used through the normal prompt.");
+            }
+            var catalog = JObject.Parse(File.ReadAllText("Assets/TrashHunter/Resources/LootCatalog.json"));
+            var prices = catalog["models"].ToDictionary(model => model.Value<string>("id"), model => model.Value<int>("baseValue"));
+            var entries = catalog["items"].ToDictionary(entry => entry.Value<string>("id"));
+            int BasePrice(string id) => entries.TryGetValue(id, out var entry)
+                ? prices.GetValueOrDefault(entry.Value<string>("modelId") ?? "") : 0;
+            var candidates = finds.Where(item => item.gameObject.activeSelf && !item.Id.StartsWith("supply-") &&
+                    !item.Id.StartsWith("quest-") && item.Id is not ("crate-a" or "sack-a" or "parcel-a" or "cabinet-a" or "home-tag"))
+                .OrderByDescending(item => snapshot["world"].Any(row => row.Value<string>("key") == item.Id && row.Value<int>("dirt") > 0))
+                .ThenByDescending(item => BasePrice(item.Id)).ToArray();
+            foreach (var item in candidates)
+            {
+                var space = FindSpace(game, item);
+                if (space == null || !await ReachInPile(yard, item)) continue;
+                await Tap(Key.E);
+                if (game.HeldItemId != item.Id) continue;
+                await Pack(yard, game, item, space.Value);
+            }
+            Check(game.Bag.Count > 0, "The large pile yields a packed selection through E and the grid.");
+        }
+
+        async Task<bool> ReachInPile(SearchSession yard, SearchItem item, bool required = false)
+        {
+            var player = Hero(yard);
+            var floor = ((BoxCollider)Field(yard, "containerFloor")).bounds;
+            var marker = new GameObject("FD-240 verification position");
+            try
+            {
+                var collider = item.GetComponent<BoxCollider>();
+                var center = collider.bounds.center;
+                var view = player.ViewCamera.transform;
+                var offsets = new[] { Vector3.back, Vector3.right, Vector3.left, Vector3.forward,
+                    new Vector3(-.72f, 0, -.72f), new Vector3(.72f, 0, -.72f) };
+                var approaches = offsets.Select(offset => center + offset * .7f);
+                if (required)
+                {
+                    var landing = ((Transform)Field(yard, "inside")).position;
+                    approaches = new[] { landing }.Concat(new[] { 1.1f, 1.7f, 2.2f }
+                        .Select(depth => landing + new Vector3(-1.1f, 0, depth)))
+                        .Concat(approaches).Concat(offsets.Select(offset => center + offset * 1.2f));
+                }
+                var reach = required ? (float)Field(yard, "itemReach") : 2.8f;
+                var failures = new List<string>();
+                foreach (var approach in approaches)
+                {
+                    var position = new Vector3(approach.x, floor.max.y + .025f, approach.z);
+                    marker.transform.SetPositionAndRotation(position, Quaternion.identity);
+                    player.Place(marker.transform);
+                    Physics.SyncTransforms();
+                    for (int attempt = 0; attempt < (required ? 3 : 1); attempt++)
+                    {
+                        var aim = FindAim(view.position, collider);
+                        if (!aim.HasValue) break;
+                        await AimAt(player, aim.Value);
+                        if (Physics.Raycast(view.position, view.forward, out var hit, reach,
+                            Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore) && hit.collider == collider)
+                        {
+                            if (required) Check(true, "The first ray reaches " + item.Id + DescribeAimFailure(player, collider));
+                            return true;
+                        }
+                    }
+                    if (required) failures.Add(DescribeAimFailure(player, collider));
+                }
+                if (required) Check(false, "No first ray reaches " + item.Id + " for U:" + string.Concat(failures));
+                return false;
+            }
+            finally
+            {
+                Object.Destroy(marker);
+            }
+        }
+
+        async Task<SearchItem> PoseIdol(SearchSession yard, bool lookAside = false)
+        {
+            if (Cursor.lockState != CursorLockMode.Locked) await Click(1);
+            var idol = ((SearchItem[])Field(yard, "items")).Single(item => item.Id == "stone-idol" && item.gameObject.activeSelf);
+            var eye = idol.transform.Find("Eye socket");
+            var player = Hero(yard);
+            var view = player.ViewCamera.transform;
+            var floor = (BoxCollider)Field(yard, "containerFloor");
+            var marker = new GameObject("FD-240 idol approach");
+            try
+            {
+                var place = eye.position + eye.forward * .97f;
+                place.y = floor.bounds.max.y + .025f;
+                var aim = lookAside ? eye.position - eye.right * .76f : eye.position;
+                marker.transform.SetPositionAndRotation(place, Quaternion.LookRotation(aim - place -
+                    (view.position - player.transform.position)));
+                player.Place(marker.transform);
+                Physics.SyncTransforms();
+                await Frames();
+                var collider = idol.GetComponent<BoxCollider>();
+                var eyeRay = (eye.position - view.position).normalized;
+                Check(Physics.Raycast(view.position, eyeRay, out var hit, 2.8f,
+                    Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore) && hit.collider == collider,
+                    $"The first ray reaches the idol: feet {player.transform.position:F2}, camera {view.position:F2}, bounds {collider.bounds}, hit {hit.collider?.name}.");
+                if (lookAside) await Tap(Key.F);
+            }
+            finally
+            {
+                Object.Destroy(marker);
+            }
+            return idol;
+        }
+
+        async Task PartialRinse(SettlementSession home, GameState game, HomeItem item, bool resume)
+        {
+            await UseHome(home, "Storage Cabinet", new Vector3(-2.95f, 0, 2.25f), "HomeStock");
+            var index = Array.IndexOf(game.Home.ToArray(), item);
+            var selected = (int)Field(home, "selection");
+            for (int i = selected; i < index; i++) await Tap(Key.DownArrow);
+            for (int i = selected; i > index; i--) await Tap(Key.UpArrow);
+            await Tap(Key.Enter);
+            var water = (HomeWater)Field(home, "homeWater");
+            var wash = Field(water, "wash");
+            Check(Mode(home) == "HomeWalk" && wash != null &&
+                  ((HomeItem)Field(water, "rinseItem")).Equals(item), $"The cabinet stages the dirty {item.key} at the sink.");
+            object[] patches = ((Array)Field(wash, "patches")).Cast<object>().ToArray();
+            ulong[] Mask() => patches.Select(patch => (ulong)Field(patch, "cells")).ToArray();
+            var original = Mask();
+            var metadata = Path.Combine(folder, "rinse.json");
+            if (resume)
+            {
+                var before = JObject.Parse(File.ReadAllText(metadata));
+                Check(original.SequenceEqual(before["mask"].ToObject<ulong[]>()),
+                    "Cold continuation restores the original grime mask after a partial rinse.");
+                return;
+            }
+
+            await UseHome(home, "Hose dock", new Vector3(-1.53f, 0, 2.85f), "HomeWalk");
+            var player = Hero(home);
+            var view = player.ViewCamera.transform;
+            var basin = water.transform.parent.position;
+            var marker = new GameObject("FD-240 sink approach");
+            try
+            {
+                for (int turn = 0; turn < 12 && Mask().SequenceEqual(original); turn++)
+                {
+                    foreach (var side in new[] { 0f, .23f, -.24f })
+                    {
+                        var from = basin + new Vector3(side, 0, -.92f);
+                        from.y = player.transform.position.y;
+                        foreach (var patch in patches)
+                        {
+                            var surface = (Transform)Property(patch, "Surface");
+                            var centers = (Vector3[])Field(patch, "centers");
+                            var cells = (ulong)Field(patch, "cells");
+                            for (int i = 0; i < centers.Length; i++)
+                            {
+                                if ((cells & (1UL << i)) == 0) continue;
+                                var point = surface.TransformPoint(centers[i]);
+                                marker.transform.SetPositionAndRotation(from,
+                                    Quaternion.LookRotation(point - from - (view.position - player.transform.position)));
+                                player.Place(marker.transform);
+                                Physics.SyncTransforms();
+                                var args = new object[] { new Ray(view.position, view.forward), 2.5f, default(RaycastHit) };
+                                if (!ReferenceEquals(Call(wash, "HitVisible", args), surface) ||
+                                    (((RaycastHit)args[2]).point - point).sqrMagnitude >= .000004f) continue;
+                                await Click(1);
+                                if (!Mask().SequenceEqual(original)) goto Rinsed;
+                            }
+                        }
+                    }
+                    InputSystem.QueueStateEvent(mouse, new MouseState { buttons = 2, delta = new Vector2(155, 40) });
+                    await Frames();
+                    InputSystem.QueueStateEvent(mouse, new MouseState());
+                    await Frames();
+                }
+            Rinsed:
+                var after = Mask();
+                Check(!after.SequenceEqual(original) && after.Any(cell => cell != 0),
+                    $"The hose removes some grime from {item.key} while other cells remain dirty.");
+                await Capture("partial-rinse");
+                File.WriteAllText(metadata, JsonConvert.SerializeObject(new { day = item.expedition, key = item.key, mask = original }));
+            }
+            finally
+            {
+                Object.Destroy(marker);
+            }
+        }
+
+        object Report() => fullRoute
+            ? new { phase, folder, frames = Time.frameCount - started, passed = checks.Count, checks, milestones }
+            : (object)new { phase, folder, frames = Time.frameCount - started, passed = checks.Count, checks };
 
         void Check(bool success, string message)
         {
@@ -383,6 +979,11 @@ public static class CheckFD200Opening
     }
 
     private static object Field(object target, string name) => target.GetType().GetField(name, Members).GetValue(target);
+
+    private static object Property(object target, string name) => target.GetType().GetProperty(name, Members).GetValue(target);
+
+    private static object Call(object target, string name, params object[] parameters) =>
+        target.GetType().GetMethod(name, Members).Invoke(target, parameters);
 
     private static Vector3? FindAim(Vector3 origin, Collider collider)
     {

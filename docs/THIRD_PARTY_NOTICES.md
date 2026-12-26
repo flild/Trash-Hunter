@@ -21,8 +21,9 @@ Poly Haven. [CC0 1.0](https://polyhaven.com/license) разрешает комм
 местную палитру и URP/Lit. Normal GL использована для рельефа краски и металла.
 Производные файлы в `Assets/TrashHunter/Content/Models/Environment/YardContainers/`.
 
-Исходные файлы ревизии 2K для воспроизведения лежат в
-`Logs/YardContainersPolish/Source/`. Загружены из официального каталога Poly Haven.
+Для повторной генерации загрузить файлы ревизии 2K из каталога Poly Haven
+по ссылкам ниже, сверить SHA-256 и сохранить под указанными именами
+в `Logs/YardContainersPolish/Source/`.
 
 | Локальное имя | Исходный файл | SHA-256 |
 |---|---|---|

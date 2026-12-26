@@ -41,6 +41,27 @@ unity command editor status --caller plugin --skill unity-pipeline --project-pat
 unity command script run --caller plugin --skill unity-pipeline --project-path $projectPath --format json -- --file AgentScripts/Diagnostics/SetupCheck.cs --entry SetupCheck.Inspect
 ```
 
+## Сквозная приёмка FD-240
+
+```powershell
+& .\AgentScripts\Verification\RunItemRoute.ps1 -Check CheckFD240 -RunTimeoutSeconds 125
+& .\AgentScripts\Verification\RunItemRoute.ps1 -Check CheckFD240Recovery -RunTimeoutSeconds 80
+& .\AgentScripts\Verification\RunItemRoute.ps1 -Check CheckFD190Tea -RunTimeoutSeconds 80
+```
+
+[CheckFD200Opening](../AgentScripts/Verification/CheckFD200Opening.cs)
+переиспользует стартовый бак для сценариев FD-240. Каждый начинает с пустой
+папки автослота в русской локали. Основной маршрут использует один слот до
+шестой вылазки, затем продолжает его из новой Play-сессии. Позиции для
+взаимодействий и начальное зерно заданы проверкой. Первая продажа, переходы,
+укладка, покупка и мойка используют игровой ввод. Дополнительные продажи и
+употребление купленных припасов вызывают штатные операции состояния.
+
+Сценарий восстановления оставляет первую вылазку пустой, спит и проверяет
+гарантированные безопасные еду и воду после холодного продолжения. Чайная
+ветка проверяет расход бонуса пустым рейсом в отдельном слоте. JSON, автослоты
+и кадры остаются в `Logs/ItemRoutes/`.
+
 ## Проверка первой странной находки FD-230
 
 ```powershell
@@ -123,8 +144,9 @@ JSON-результаты остаются в `Logs/ItemRoutes/`.
 `AuthorYardContainers.Measure` снимает размеры контейнеров из трёх сцен
 в `Logs/YardBinsGeometry.json`. Скрипт
 [BuildYardContainerModels.py](../AgentScripts/Authoring/BuildYardContainerModels.py)
-строит корпуса и выпускает FBX и карты URP/Lit из
-[материала 2K](THIRD_PARTY_NOTICES.md#крашеная-сталь-больших-баков).
+строит корпуса и выпускает FBX и карты URP/Lit. Перед повторной генерацией
+выполнить `AuthorYardContainers.Measure` и восстановить
+[исходные карты 2K](THIRD_PARTY_NOTICES.md#крашеная-сталь-больших-баков).
 Для генерации передать Blender путь проекта после разделителя аргументов
 `--`. Развёртка использует период 1,8 м на обеих осях.
 `AuthorYardContainers.Install` импортирует меши и материалы, подключает
@@ -138,7 +160,7 @@ JSON-результаты остаются в `Logs/ItemRoutes/`.
 ```
 
 Маршруты проверяют вход, наведение, подбор и выход в локальных слотах.
-Кадры лежат в `Logs/ItemRoutes/YardContainer-*/`.
+Новый прогон сохраняет кадры в собственный каталог `Logs/ItemRoutes/YardContainer-<id>/`.
 [Отчёт](sessions/2026-12-25-yard-containers.md).
 
 ## Проверка близкого осмотра FD-040
@@ -257,8 +279,10 @@ P открывает магазин, стрелки выбирают товар,
 
 ## Проверка дня и сна FD-080
 
-[Правила C-179](design/SURVIVAL.md#день-и-сон-fd-080). Оба маршрута
-используют отдельный слот формата 12, виртуальный ввод и перезапуск Play Mode.
+[Правила C-179](design/SURVIVAL.md#день-и-сон-fd-080). Ниже сохранены команды
+этапа FD-080 для формата 12 и прежнего управления дома. При сквозной приёмке
+FD-240 используется [актуальный маршрут восстановления](#сквозная-приёмка-fd-240)
+через физическую дверь и открытый бак.
 
 ```powershell
 & .\AgentScripts\Verification\RunItemRoute.ps1 -Check CheckFD080Evening -RunTimeoutSeconds 85
