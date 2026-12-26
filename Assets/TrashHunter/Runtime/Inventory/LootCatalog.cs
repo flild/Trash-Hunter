@@ -216,7 +216,7 @@ namespace TrashHunter
                 }
                 else if (item.optionalLayout)
                     OptionalLayoutKeys.Add(item.id);
-                else if (!item.legacyLayoutOnly)
+                else if (!item.legacyLayoutOnly && !ItemCache.IsFind(item.id))
                 {
                     LayoutKeys.Add(item.id);
                     if (!item.firstYardOnly)

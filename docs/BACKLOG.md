@@ -8,7 +8,10 @@
 
 26.12.2026 · По [C-191](DECISIONS.md#особый-заказ) подготовлены 18 этапов.
 [Очередь и критерии](relay/special-order/PLAN.md) · [Подготовка](sessions/2026-12-26-special-order.md).
-[SO-010 завершён](sessions/2026-12-26-so010-fridge-cache.md). Следующий этап — SO-020.
+[SO-010 завершён](sessions/2026-12-26-so010-fridge-cache.md).
+[SO-020 завершён](sessions/2026-12-26-so020-loot-caches.md).
+[SO-030 завершён](sessions/2026-12-26-so030-lottery-tickets.md).
+[SO-040 завершён](sessions/2026-12-26-so040-ticket-scratch.md). Следующий этап — SO-050.
 
 | Этапы | Игровой результат |
 |---|---|

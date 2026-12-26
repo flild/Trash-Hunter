@@ -29,6 +29,7 @@ namespace TrashHunter
 
         private static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
         private GameObject displayed;
+        private GameObject ticketModel;
         private Quaternion displayRotation;
         private WorkbenchInspection inspection;
         private LampPowerDiagnosis powerDiagnosis;
@@ -56,6 +57,7 @@ namespace TrashHunter
         internal bool HasManualWash => lampWash != null;
         internal bool CanTuneRadio => radioTuning != null;
         internal GameObject RepairedLamp => repairedLamp;
+        internal GameObject DisplayedTicket => ticketModel;
         internal PowerDiagnosisStep PowerStep => powerDiagnosis.Step;
 
         internal bool BeginPowerDiagnosis(Camera camera)
@@ -365,6 +367,7 @@ namespace TrashHunter
                 "lamp-power-open" => intactLamp,
                 "lamp-cracked" or "lamp-a" => item.IsRepaired || item.IsScrapped ? repairedLamp : crackedLamp,
                 "turntable-rp07" => turntable,
+                LotteryTicket.Id => TicketModel(),
                 _ => FindStockModel(item.key)
             };
             if (displayed != model)
@@ -393,6 +396,8 @@ namespace TrashHunter
             ItemGrime grime = null;
             if (model != null)
             {
+                ItemCache.ShowOpened(model, item.key, item.cache.opened);
+                item.ticket.Show(model, item.key, item.expedition);
                 grime = LootVisualState.Show(model, item.key, item.Dirt, item.IsRepaired && item.key != "lamp-power-open");
                 ShowSalvageParts(model, item);
                 ItemBrandMount.Show(model, item.brandId, item.Dirt, brandUnreadable);
@@ -409,6 +414,19 @@ namespace TrashHunter
             else if (model != null && (model == repairedLamp || model == crackedLamp))
                 ApplyFinish(item.IsRepaired || item.IsScrapped ? repairedShell : crackedShell,
                     alternate ? lampEnamel : safetyPaint, item.Dirt);
+        }
+
+        private GameObject TicketModel()
+        {
+            if (ticketModel != null) return ticketModel;
+
+            ticketModel = Instantiate(LotteryTicket.Prefab(), transform, false);
+            var worktop = surface.bounds;
+            ticketModel.transform.SetPositionAndRotation(
+                new Vector3(worktop.center.x, worktop.max.y + .008f, worktop.center.z), Quaternion.identity);
+            ticketModel.GetComponent<SearchItem>().enabled = false;
+            ticketModel.GetComponent<BoxCollider>().enabled = false;
+            return ticketModel;
         }
 
         private GameObject FindStockModel(string key) =>

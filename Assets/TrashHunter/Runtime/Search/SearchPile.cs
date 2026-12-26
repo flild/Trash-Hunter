@@ -14,7 +14,9 @@ namespace TrashHunter
         public const int FoodRiskVersion = 45;
         public const int CompactStarterVersion = 47;
         public const int StoneIdolVersion = 48;
-        public const int GeneratorVersion = StoneIdolVersion;
+        public const int CacheVersion = 49;
+        public const int TicketVersion = 50;
+        public const int GeneratorVersion = TicketVersion;
         private static readonly string[] StarterGoods =
         {
             "plug-a", "plug-b", "fuse-a", "fuse-b", "dial-a", "dial-b", "bell-a", "bell-b", "tin-b"
@@ -56,14 +58,19 @@ namespace TrashHunter
                 run.pileGeneratorVersion);
             run.goodsCount = goods.Count;
             var stoneIdol = run.pileGeneratorVersion >= StoneIdolVersion && StoneIdol.MayAppear(run);
+            var ticket = LotteryTicket.Draw(run);
 
             for (Attempts = 1; Attempts <= 4; Attempts++)
             {
                 occupied.Clear();
                 placed.Clear();
-                if (TryPlace(goods, run.hasParcel, questFind, evidence, random, stoneIdol,
+                if (TryPlace(goods, run.hasParcel, questFind, evidence, random, stoneIdol, ticket,
                     run.pileGeneratorVersion >= SurvivalVersion ? Survival.Draw(run).ToArray() : System.Array.Empty<string>()))
-                    return Survival.AssignFoodRisks(run, placed.Values.ToArray());
+                {
+                    var layout = Survival.AssignFoodRisks(run, placed.Values.ToArray());
+                    ItemCache.Assign(run, layout);
+                    return layout;
+                }
             }
             throw new InvalidDataException($"Не удалось безопасно разместить навал {stage.id}.");
         }
@@ -149,7 +156,7 @@ namespace TrashHunter
         }
 
         private bool TryPlace(List<WorldItem> goods, bool large, string quest, string evidence,
-            Random random, bool stoneIdol, string[] supplies)
+            Random random, bool stoneIdol, LotteryTicket ticket, string[] supplies)
         {
             var fallback = Attempts == 4;
             float Offset() => fallback ? 0 : ((float)random.NextDouble() - .5f) * .10f;
@@ -214,7 +221,10 @@ namespace TrashHunter
                 if (!PlaceOn(item, top, crateTop) && !PlaceOn(item, front, PileSupport.FrontHeight) &&
                     !PlaceOn(item, side, sideHeight)) return false;
             }
-            return true;
+            if (ticket.condition == TicketCondition.None) return true;
+            var card = new WorldItem { key = LotteryTicket.Id, ticket = ticket };
+            return PlaceOn(card, front, PileSupport.FrontHeight) || PlaceOn(card, top, crateTop) ||
+                PlaceOn(card, side, sideHeight);
 
             bool At(string key, float x, float z, float height) => Add(new WorldItem
             {

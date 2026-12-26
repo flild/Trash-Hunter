@@ -141,6 +141,7 @@ namespace TrashHunter
         public string package;
         public string originalPackage;
         public ItemCache cache;
+        public LotteryTicket ticket;
         public string cacheSource;
         public bool opened;
         public bool crushed;
@@ -177,6 +178,7 @@ namespace TrashHunter
         public string key;
         [SerializeField] internal string partSource;
         [SerializeField] internal ItemCache cache;
+        [SerializeField] internal LotteryTicket ticket;
         [SerializeField] internal string brandId;
         [SerializeField] internal HomeWork work;
         [SerializeField] internal DirtLevel dirt;

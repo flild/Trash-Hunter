@@ -445,11 +445,43 @@ namespace TrashHunter
             return Publish(next);
         }
 
+        internal bool ScratchHeldTicket(LotteryScratch scratch)
+        {
+            if (Location != RunLocation.Search || HeldItemId != LotteryTicket.Id) return false;
+            var index = FindWorldItem(LotteryTicket.Id);
+            if (index < 0 || !current.world[index].ticket.CanScratch ||
+                !scratch.Extends(current.world[index].ticket.scratch)) return false;
+
+            var next = current.Copy();
+            next.world[index].ticket.scratch = scratch;
+            return Publish(next);
+        }
+
+        internal bool ScratchHomeTicket(HomeItem selected, LotteryScratch scratch, PlayerPose? pose, out HomeItem updated)
+        {
+            updated = selected;
+            if (!AtHome || Defeated || selected.key != LotteryTicket.Id) return false;
+            var index = Array.IndexOf(current.home, selected);
+            if (index < 0 || !selected.ticket.CanScratch || !scratch.Extends(selected.ticket.scratch)) return false;
+
+            var next = current.Copy();
+            selected.ticket.scratch = scratch;
+            next.SetHomeItem(index, selected);
+            if (pose is { } playerPose)
+            {
+                next.player = playerPose;
+                next.hasHomePlayerPose = true;
+            }
+            if (!Publish(next)) return false;
+            updated = selected;
+            return true;
+        }
+
         internal bool OpenHeldCache(Vector3 dropPosition)
         {
             var id = HeldItemId;
             var index = FindWorldItem(id);
-            if (Location != RunLocation.Search || index < 0 || !current.world[index].cache.closed)
+            if (Location != RunLocation.Search || index < 0 || !CanOpenCache(id, current.world[index].cache))
                 return false;
 
             var contents = current.world[index].cache.contents;
@@ -457,7 +489,7 @@ namespace TrashHunter
                 return false;
 
             var next = current.Copy();
-            next.world[index].cache = default;
+            next.world[index].cache = new ItemCache { opened = ItemCache.IsShell(id) };
             if (!string.IsNullOrEmpty(contents))
             {
                 Array.Resize(ref next.world, next.world.Length + 1);
@@ -476,7 +508,8 @@ namespace TrashHunter
         {
             if (!AtHome || Defeated) return false;
             var index = Array.IndexOf(current.home, selected);
-            if (index < 0 || !current.home[index].placed || !current.home[index].cache.closed)
+            if (index < 0 || !current.home[index].placed ||
+                !CanOpenCache(current.home[index].key, current.home[index].cache))
                 return false;
 
             var shell = current.home[index];
@@ -493,7 +526,7 @@ namespace TrashHunter
                 return false;
 
             var next = current.Copy();
-            shell.cache = default;
+            shell.cache = new ItemCache { opened = ItemCache.IsShell(shell.key) };
             next.SetHomeItem(index, shell);
             next.player = pose;
             next.hasHomePlayerPose = true;
@@ -509,10 +542,17 @@ namespace TrashHunter
             if (!AtHome || Defeated || !IsHomeCacheFind(item)) return false;
             var next = current.Copy();
             next.homeCacheFinds = Array.FindAll(current.homeCacheFinds, drop => !drop.Equals(item));
-            item.placed = item.installed = false;
-            item.homePosition = default;
-            item.homeQuarterTurns = 0;
-            next.home = current.home.Append(item).ToArray();
+            if (item.key == ItemCache.Cash)
+            {
+                if (!CreditCacheCash(next)) return false;
+            }
+            else
+            {
+                item.placed = item.installed = false;
+                item.homePosition = default;
+                item.homeQuarterTurns = 0;
+                next.home = current.home.Append(item).ToArray();
+            }
             next.player = pose;
             next.hasHomePlayerPose = true;
             return Publish(next);
@@ -521,13 +561,29 @@ namespace TrashHunter
         private bool HomeContains(HomeItem item) => Array.IndexOf(current.home, item) >= 0 ||
             Array.IndexOf(current.washerLoad, item) >= 0 || IsHomeCacheFind(item);
 
-        private bool ValidCache(string host, ItemCache cache) => cache.closed
-            ? host == FridgeDoors.ItemId && (string.IsNullOrEmpty(cache.contents) || ValidCacheContents(cache.contents))
-            : string.IsNullOrEmpty(cache.contents);
+        private static bool CanOpenCache(string id, ItemCache cache) =>
+            cache.closed || id == ItemCache.Tin && !cache.opened;
 
-        private bool ValidCacheContents(string id) => id != FridgeDoors.ItemId &&
-            catalog.TryGetDefinition(id, out _) && CanStore(id) &&
-            !catalog.PackageKeys.Contains(id) && !Survival.IsSupply(id) && Story.Evidence(id) == null;
+        private bool ValidCache(string host, ItemCache cache) => cache.closed
+            ? !cache.opened && (host == FridgeDoors.ItemId && string.IsNullOrEmpty(cache.contents) ||
+                ValidCacheContents(host, cache.contents))
+            : (!cache.opened || ItemCache.IsShell(host)) && string.IsNullOrEmpty(cache.contents);
+
+        private bool ValidCacheContents(string host, string id)
+        {
+            if (string.IsNullOrEmpty(id)) return false;
+            if (ItemCache.IsShell(host)) return id == ItemCache.ContentFor(host);
+            return host == FridgeDoors.ItemId && !ItemCache.IsFind(id) && id != host && id != LotteryTicket.Id &&
+                catalog.TryGetDefinition(id, out _) && CanStore(id) &&
+                !catalog.PackageKeys.Contains(id) && !Survival.IsSupply(id) && Story.Evidence(id) == null;
+        }
+
+        private static bool CreditCacheCash(RunSnapshot next)
+        {
+            if (next.cash > long.MaxValue - ItemCache.CashAmount) return false;
+            next.cash += ItemCache.CashAmount;
+            return true;
+        }
 
         internal bool Take(string id)
         {
@@ -540,6 +596,12 @@ namespace TrashHunter
                 return false;
 
             var next = current.Copy();
+            if (id == ItemCache.Cash)
+            {
+                if (next.world[index].cacheSource != ItemCache.Tin || !CreditCacheCash(next)) return false;
+                next.world = Array.FindAll(current.world, item => item.key != id);
+                return Publish(next);
+            }
             next.held = id;
             next.heldQuarterTurns = next.world[index].quarterTurns;
             next.heldInWorld = !next.world[index].packed;
@@ -644,7 +706,8 @@ namespace TrashHunter
                         brandId = item.brandId,
                         dirt = item.dirt,
                         cache = item.cache,
-                        teaBonus = current.teaBonusPending
+                        ticket = item.ticket,
+                        teaBonus = current.teaBonusPending && item.key != LotteryTicket.Id
                     });
                 }
             }
@@ -878,7 +941,7 @@ namespace TrashHunter
             _ => false
         };
 
-        private bool CanStore(string id) => id is CabinetId or "crate-a" or StoneIdol.Id ||
+        private bool CanStore(string id) => id is CabinetId or "crate-a" or StoneIdol.Id or LotteryTicket.Id ||
             Survival.IsSupply(id) || catalog[id].Definition.Price > 0;
 
         internal bool BuyWorkbench(PlayerPose pose)
@@ -1045,7 +1108,7 @@ namespace TrashHunter
 
         internal string SaleBlock(HomeItem item)
         {
-            if (item.key == StoneIdol.Id)
+            if (item.key is StoneIdol.Id or LotteryTicket.Id)
                 return "sale.table.unsellable";
 
             return TryGetHomeItem(item, out var stored) && stored.HasLiquid
@@ -1282,18 +1345,22 @@ namespace TrashHunter
                 if (!item.IsDirty || item.installed || item.placed || item.use != ApplianceUse.Idle || !ValidStoredItem(item))
                     return false;
             foreach (var item in data.homeCacheFinds)
-                if (!item.placed || !item.installed || item.cache.closed || !ValidCacheContents(item.key) || !ValidStoredItem(item))
+                if (!item.placed || !item.installed || item.cache.closed ||
+                    !ItemCache.IsFind(item.key) && !ValidCacheContents(FridgeDoors.ItemId, item.key) ||
+                    !ValidStoredItem(item, cacheDrop: true))
                     return false;
             foreach (var item in stored)
                 if (!string.IsNullOrEmpty(item.partSource) &&
                     stored.TryGetValue(new HomeItem { expedition = item.expedition, key = item.partSource }, out var donor) && !donor.IsScrapped)
                     return false;
 
-            bool ValidStoredItem(HomeItem item) =>
+            bool ValidStoredItem(HomeItem item, bool cacheDrop = false) =>
                 !string.IsNullOrEmpty(item.key) && catalog.TryGetDefinition(item.key, out var definition) &&
-                CanStore(item.key) && !Survival.IsSupply(item.key) && item.expedition > 0 && item.expedition <= data.expedition &&
+                (CanStore(item.key) || cacheDrop && item.key == ItemCache.Cash) &&
+                !Survival.IsSupply(item.key) && item.expedition > 0 && item.expedition <= data.expedition &&
                 (data.location != RunLocation.Search || item.expedition != data.expedition) && stored.Add(item) &&
                 (!item.teaBonus || !item.IsScrapped && string.IsNullOrEmpty(item.partSource)) &&
+                item.ticket.ValidFor(item.key) && (item.key != LotteryTicket.Id || item.expedition >= LotteryTicket.FirstExpedition) &&
                 ValidCache(item.key, item.cache) && catalog[item.key].AcceptsBrand(item.brandId) && ValidPartSource(item) && ValidHomeWork(item, catalog[item.key]) && HomeAppliance.Valid(item) && ValidHomePlacement(item, data.homeExpansion);
 
             var hasHand = !string.IsNullOrEmpty(data.held);
@@ -1324,20 +1391,29 @@ namespace TrashHunter
                     item.quarterTurns is < 0 or > 3 || (!item.packed && item.quarterTurns != 0) ||
                     !keys.Add(item.key) || !Finite(item.position) || !float.IsFinite(Quaternion.Dot(r, r)) ||
                     Mathf.Abs(Quaternion.Dot(r, r) - 1f) > 0.02f || !catalog[item.key].AcceptsBrand(item.brandId) ||
-                    !ValidDirt(item.dirt, catalog[item.key]) || !ValidCache(item.key, item.cache))
+                    !ValidDirt(item.dirt, catalog[item.key]) || !ValidCache(item.key, item.cache) || !item.ticket.ValidFor(item.key))
                     return false;
                 var isPackage = catalog.PackageKeys.Contains(item.key);
                 var nested = !string.IsNullOrEmpty(item.package);
+                if (item.key == LotteryTicket.Id &&
+                    (data.expedition < LotteryTicket.FirstExpedition || data.pileGeneratorVersion < SearchPile.TicketVersion ||
+                        data.starterYard || data.pileEvent != ExpeditionEvent.None || nested ||
+                        !string.IsNullOrEmpty(item.originalPackage) || !string.IsNullOrEmpty(item.cacheSource)))
+                    return false;
                 if (!string.IsNullOrEmpty(item.cacheSource))
                 {
-                    if (nested || !string.IsNullOrEmpty(item.originalPackage) || !ValidCacheContents(item.key) ||
-                        item.cacheSource != FridgeDoors.ItemId || !cacheSources.Add(item.cacheSource) ||
-                        !Array.Exists(data.world, host => host.key == item.cacheSource && !host.cache.closed))
+                    if (nested || !string.IsNullOrEmpty(item.originalPackage) || !ValidCacheContents(item.cacheSource, item.key) ||
+                        !cacheSources.Add(item.cacheSource) || !Array.Exists(data.world,
+                            host => host.key == item.cacheSource && !host.cache.closed &&
+                                (!ItemCache.IsFind(item.key) || host.cache.opened)))
                         return false;
                     cacheFinds.Add(item.key);
                 }
+                else if (ItemCache.IsFind(item.key))
+                    return false;
                 var heldPackage = isPackage && item.key == data.held;
-                if (item.consumed && (!Survival.IsSupply(item.key) || item.packed || nested || item.key == data.held || !data.hasBag) ||
+                if (item.key == ItemCache.Cash && item.key == data.held ||
+                    item.consumed && (!Survival.IsSupply(item.key) || item.packed || nested || item.key == data.held || !data.hasBag) ||
                     !Survival.ValidFood(item.key, item.foodRisk, item.foodEffect) ||
                     data.expedition == 1 && item.foodRisk != FoodRisk.Safe ||
                     data.pileGeneratorVersion < SearchPile.FoodRiskVersion && (item.foodRisk != FoodRisk.Safe || item.foodEffect != FoodEffect.None) ||

@@ -38,7 +38,7 @@ namespace TrashHunter
 
         private static bool HingeLamp(HomeItem item) => item.key is "lamp-a" or "lamp-cracked";
 
-        internal bool Supports(string key) => Array.Exists(sources,
+        internal bool Supports(string key) => ItemCache.IsFind(key) || key == LotteryTicket.Id || Array.Exists(sources,
             source => source.key == SourceKey(key));
 
         internal void ApplyExpansion(GameState state)
@@ -89,6 +89,12 @@ namespace TrashHunter
 
         internal bool TryFindCacheDrop(string key, Transform view, out Vector3 floorPoint)
         {
+            if (ItemCache.IsFind(key))
+            {
+                var halfSize = ItemCache.FindPrefab(key).GetComponent<BoxCollider>().size * .5f;
+                return ItemCache.TryFindDrop(view, halfSize, collider => Array.IndexOf(surfaces, collider) >= 0,
+                    out floorPoint);
+            }
             var index = Array.FindIndex(sources, source => source.key == SourceKey(key));
             if (index >= 0)
             {
@@ -195,7 +201,13 @@ namespace TrashHunter
             var target = new GameObject(item.key + " home " + item.expedition);
             target.transform.SetParent(transform, false);
             var view = target.AddComponent<HomeAppliance>();
-            if (HingeLamp(item) && item.IsRepaired && repairedLamp != null)
+            if (ItemCache.IsFind(item.key) || item.key == LotteryTicket.Id)
+            {
+                var prefab = item.key == LotteryTicket.Id ? LotteryTicket.Prefab() : ItemCache.FindPrefab(item.key);
+                var box = prefab.GetComponent<BoxCollider>();
+                view.Configure(item.key, prefab, Vector3.one, box.center, box.size);
+            }
+            else if (HingeLamp(item) && item.IsRepaired && repairedLamp != null)
             {
                 var original = source.prefab.GetComponent<BoxCollider>();
                 view.Configure(item.key, repairedLamp, source.prefab.transform.localScale, original.center, original.size);

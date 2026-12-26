@@ -144,7 +144,7 @@ namespace TrashHunter
             }
         }
 
-        private static AudioClip MakeImpact(string name, float duration, float fundamental, float overtone,
+        internal static AudioClip MakeImpact(string name, float duration, float fundamental, float overtone,
             float decay, float grit)
         {
             const int rate = 24000;

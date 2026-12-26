@@ -44,6 +44,7 @@ namespace TrashHunter
             stockRotation = displayed.transform.localRotation;
             stockScale = displayed.transform.localScale;
             displayed.SetActive(true);
+            ItemCache.ShowOpened(displayed, item.key, item.cache.opened);
             if (item.key == "duct-tape-a")
                 displayed.transform.localScale = stockScale * 2.5f;
             ApplyFinish(model.lampShell, item);
@@ -79,6 +80,7 @@ namespace TrashHunter
                 var copy = Instantiate(model.view, transform, false);
                 tableModels.Add(copy);
                 copy.SetActive(true);
+                ItemCache.ShowOpened(copy, item.key, item.cache.opened);
                 LootVisualState.Show(copy, item.key, item.Dirt, item.IsRepaired && item.key != HomeAppliance.FoldingLamp);
                 Workbench.ShowSalvageParts(copy, item);
                 if (model.lampShell.Length > 0)

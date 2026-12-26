@@ -248,6 +248,8 @@ namespace TrashHunter
             }
             if (TryGetComponent<RetroMobileAntenna>(out var antenna))
                 antenna.SetFolded(item.antennaFolded, immediately: true);
+            ItemCache.ShowOpened(gameObject, Id, item.cache.opened);
+            item.ticket.Show(gameObject, Id, state.Expedition);
             brandId = item.brandId;
             dirt = item.dirt;
             LootVisualState.Show(gameObject, Id, dirt, false);

@@ -121,6 +121,8 @@ namespace TrashHunter
             if (model == null) CreateModel();
             model.SetActive(true);
             var stored = item.Value;
+            ItemCache.ShowOpened(model, key, stored.cache.opened);
+            stored.ticket.Show(model, stored.key, stored.expedition);
             LootVisualState.Show(model, stored.key, stored.Dirt, stored.IsRepaired && stored.key != FoldingLamp);
             ItemBrandMount.Show(model, stored.brandId, stored.Dirt, catalog[stored.key].brandMarkingUnreadable);
             if (lamp != null) lamp.SetLight(powered && stored.use == ApplianceUse.On);

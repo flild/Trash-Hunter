@@ -10,7 +10,7 @@ namespace TrashHunter
     {
         private enum Mode { Search, Paint, Return, Pause, Continue, LoadError, Journal, DebtImpact, DebtEncounter }
         private enum YardAction { None, Food, Item, OpenPackage, ResumeGrip, DropItem, FuseBox, GripCart, ReleaseCart, Exit, CartMissing, HandsBusy, Climb, InspectItem }
-        private enum ItemUse { None, Consume, Television, Lamp, Door, Antenna, Squeeze, Crush, Inspect, TuneRadio, FlipEvidence, Tool }
+        private enum ItemUse { None, Consume, Television, Lamp, Door, Antenna, Squeeze, Crush, Inspect, TuneRadio, FlipEvidence, Tool, Cache }
         private const float DebtImpactDuration = 2.2f;
         private const float HandTapDuration = .4f;
 
@@ -76,6 +76,9 @@ namespace TrashHunter
         private float inspectionExitStarted = -1f;
         private RadioInspection radioInspection;
         private string cacheInspectionNotice;
+        private CacheInspection cacheInspection;
+        private LotteryScratchStroke ticketStroke;
+        private float cashPickedUpUntil;
         private StoryEvidence inspectedEvidence;
         private StoryFact visibleEvidence;
         private Mode mode;
@@ -199,9 +202,18 @@ namespace TrashHunter
 
             if (!items.Any(item => Survival.IsSupply(item.Id))) AddSupplyViews(displayOnTable: false);
             if (!items.Any(item => item.Id == "lamp-power-open")) AddPowerFaultView(displayOnTable: false);
+            if (gameObject.scene.name != "ItemTest")
+            {
+                items = items.Concat(new[] { ItemCache.Cash, ItemCache.Jewelry }.Select(id =>
+                    Instantiate(ItemCache.FindPrefab(id), transform, false).GetComponent<SearchItem>()))
+                    .Append(Instantiate(LotteryTicket.Prefab(), transform, false).GetComponent<SearchItem>()).ToArray();
+            }
             var views = items.ToDictionary(item => item.Id, StringComparer.Ordinal);
             foreach (var item in items)
+            {
                 item.Bind(catalog[item.Id], views);
+                if (ItemCache.IsFind(item.Id) || item.Id == LotteryTicket.Id) item.CacheLayout();
+            }
             searchPrepared = true;
         }
 
@@ -390,7 +402,7 @@ namespace TrashHunter
                     Pause();
                 return;
             }
-            if (Cursor.lockState != CursorLockMode.Locked)
+            if (ticketStroke == null && Cursor.lockState != CursorLockMode.Locked)
             {
                 CancelHandPress();
                 inspectedSqueeze?.Hold(false);
@@ -433,6 +445,11 @@ namespace TrashHunter
             }
             if (inspecting)
             {
+                if (ticketStroke != null)
+                {
+                    InspectTicket(mouse, delta);
+                    return;
+                }
                 if (Survival.IsSupply(held.Id) && keyboard?.uKey.wasPressedThisFrame == true)
                 {
                     EatSupply(held);
@@ -440,6 +457,16 @@ namespace TrashHunter
                 }
                 inspectRotation = Quaternion.Euler(delta.y * 0.55f, -delta.x * 0.55f, 0f) * inspectRotation;
                 inspectionFraming.Zoom(mouse?.scroll.ReadValue().y ?? 0f);
+                var squeezePressed = keyboard?.rKey.isPressed == true || activeSqueeze != null && activeSqueeze == inspectedSqueeze;
+                if (cacheInspection != null && state.TryGetWorldItem(held.Id, out var cacheShell))
+                {
+                    if (held.Id == ItemCache.Tin && cacheShell.cache.closed)
+                        cacheInspection.TurnTin(delta, held.transform.position);
+                    if (held.Id == ItemCache.Bear)
+                        cacheInspection.Squeeze(inspectedSqueeze, squeezePressed, cacheShell.cache.closed);
+                }
+                else
+                    inspectedSqueeze?.Hold(squeezePressed);
                 if (radioInspection != null && keyboard != null)
                     radioInspection.Tune((keyboard.rightArrowKey.wasPressedThisFrame ? 1 : 0) -
                         (keyboard.leftArrowKey.wasPressedThisFrame ? 1 : 0));
@@ -466,7 +493,6 @@ namespace TrashHunter
                     UpdateError();
                     return;
                 }
-                inspectedSqueeze?.Hold(keyboard?.rKey.isPressed == true || activeSqueeze == inspectedSqueeze);
                 ShowInspectionControls();
                 InspectEvidence();
                 return;
@@ -646,6 +672,7 @@ namespace TrashHunter
                 action += $" · {strings.Get(Survival.SignsKey(portion.foodRisk))}";
             }
             var nearby = Time.unscaledTime < blockedUntil ? strings.Get("search.blockedPlacement") :
+                Time.unscaledTime < cashPickedUpUntil ? string.Format(strings.Get("cache.cashTaken"), ItemCache.CashAmount) :
                 Time.unscaledTime < cartHintUntil ? strings.Get("cart.approach") : EventLabel;
             var controlsKey = "search.controlsWithBag";
             if (held != null)
@@ -789,6 +816,9 @@ namespace TrashHunter
         private (ItemUse Kind, string Hint) ResolveItemUse(SearchItem item, Vector3 point)
         {
             if (item == null) return default;
+            if (inspecting && cacheInspection != null && state.TryGetWorldItem(item.Id, out var shell) &&
+                cacheInspection.OpenAction(item.Id, shell.cache) is { } cacheAction)
+                return (ItemUse.Cache, cacheAction);
             if (Survival.IsSupply(item.Id)) return (ItemUse.Consume, "search.useConsume");
             if (item.TryGetComponent<VintageCRTDisplay>(out var tv))
                 return (ItemUse.Television, tv.IsPlaying ? "search.useStopFilm" : "search.usePlayFilm");
@@ -847,6 +877,15 @@ namespace TrashHunter
                 case ItemUse.Squeeze:
                     activeSqueeze = item.GetComponent<SqueezableLoot>();
                     activeSqueeze.Hold(true);
+                    break;
+                case ItemUse.Cache:
+                    if (state.TryGetWorldItem(item.Id, out var shellItem) && OpenInspectedCache(shellItem.cache))
+                    {
+                        ItemCache.ShowOpened(item.gameObject, item.Id, true);
+                        cacheInspectionNotice ??= item.Id == ItemCache.Bear ? "cache.seamOpen" : null;
+                        cacheInspection = new CacheInspection();
+                        ShowInspectionControls();
+                    }
                     break;
                 case ItemUse.Crush:
                     CaptureWorld();
@@ -927,6 +966,16 @@ namespace TrashHunter
 
         private void GrabWorldItem(SearchItem target, RaycastHit hit, bool latch)
         {
+            if (target.Id == ItemCache.Cash)
+            {
+                CaptureWorld();
+                if (state.Take(target.Id))
+                {
+                    target.Store();
+                    cashPickedUpUntil = Time.unscaledTime + 2.5f;
+                }
+                return;
+            }
             if (!TakeInHand(target)) return;
             target.GetComponent<ApplianceDoors>()?.CloseForPickup();
             localGrip = target.transform.InverseTransformPoint(hit.point);
@@ -1032,6 +1081,7 @@ namespace TrashHunter
 
             inspecting = true;
             cacheInspectionNotice = null;
+            cacheInspection = ItemCache.IsShell(held.Id) ? new CacheInspection() : null;
             inspectedEvidence = state.Story.Evidence(held.Id);
             visibleEvidence = null;
             inspectRotation = held == idolItem ? stoneIdol.InspectionFront :
@@ -1044,6 +1094,11 @@ namespace TrashHunter
             held.BeginInspection();
             inspectedSqueeze = held.GetComponent<SqueezableLoot>();
             inspectedAntenna = held.GetComponent<RetroMobileAntenna>();
+            if (held.Id == LotteryTicket.Id)
+            {
+                ticketStroke = new LotteryScratchStroke();
+                UnlockCursor();
+            }
             if (radioInspectionPrefab != null && RadioInspection.AppliesTo(held.Id))
             {
                 radioInspection = new RadioInspection(radioInspectionPrefab, held);
@@ -1058,13 +1113,44 @@ namespace TrashHunter
 
         private void ShowInspectionControls()
         {
+            if (ticketStroke != null)
+            {
+                if (state.TryGetWorldItem(held.Id, out var item))
+                    hud.Show(item.ticket.ResultText is { } result ? strings.Get(result) : string.Empty,
+                        strings.Get("ticket.rotate") + "\n" +
+                        (item.ticket.CanScratch ? strings.Get("ticket.scratch") + "\n" : string.Empty) +
+                        strings.Get("ticket.yardFinish"), false);
+                return;
+            }
             var controls = radioInspection?.CanTune == true ? "search.radioControls" :
                 inspectedEvidence?.Back != null ? "story.tagControls" : "search.inspectControls";
             var hints = strings.Get(controls);
             var use = ResolveItemUse(held, ItemUsePoint(held, default));
+            if (held.Id == ItemCache.Bear)
+                hints += "\n" + strings.Get("cache.squeeze");
             if (use.Kind != ItemUse.None)
                 hints += "\n" + UseLabel(use.Hint);
-            hud.Show(cacheInspectionNotice == null ? string.Empty : strings.Get(cacheInspectionNotice), hints, false);
+            var notice = cacheInspectionNotice ?? cacheInspection?.Clue;
+            hud.Show(notice == null ? string.Empty : strings.Get(notice), hints, false);
+        }
+
+        private void InspectTicket(Mouse mouse, Vector2 delta)
+        {
+            if (!state.TryGetWorldItem(held.Id, out var item)) return;
+            if (mouse?.rightButton.isPressed == true)
+                inspectRotation = Quaternion.Euler(delta.y * .55f, -delta.x * .55f, 0f) * inspectRotation;
+            inspectionFraming.Zoom(mouse?.scroll.ReadValue().y ?? 0f);
+            var scratch = ticketStroke.Read(item.ticket, held.transform, player.ViewCamera, mouse);
+            if (scratch.Equals(item.ticket.scratch)) return;
+
+            CaptureWorld();
+            if (state.ScratchHeldTicket(scratch))
+            {
+                item.ticket.scratch = scratch;
+                item.ticket.Show(held.gameObject, held.Id, state.Expedition);
+                ShowInspectionControls();
+            }
+            UpdateError();
         }
 
         private void InspectEvidence()
@@ -1127,6 +1213,11 @@ namespace TrashHunter
             inspectedSqueeze?.ResetCompression();
             inspectedSqueeze = null;
             inspectedAntenna = null;
+            if (ticketStroke != null)
+            {
+                ticketStroke = null;
+                LockCursor();
+            }
             held.EndInspection();
             hud.Inspection.Hide();
         }

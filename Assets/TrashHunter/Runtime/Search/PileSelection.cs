@@ -31,7 +31,7 @@ namespace TrashHunter
             foreach (var item in items.OrderBy(view => view.Id, StringComparer.Ordinal))
             {
                 var entry = item.Entry;
-                if (item.OptionalLayout || item.LegacyLayoutOnly || item.IsPackage ||
+                if (item.OptionalLayout || item.LegacyLayoutOnly || item.IsPackage || ItemCache.IsFind(item.Id) ||
                     entry.introducedInPile > pileVersion || entry.Definition.Price <= 0) continue;
                 var group = rules.Category(entry.modelId);
                 if (group < 0 || profile.categories[group] == 0) continue;

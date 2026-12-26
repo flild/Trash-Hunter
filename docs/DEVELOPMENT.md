@@ -41,6 +41,37 @@ unity command editor status --caller plugin --skill unity-pipeline --project-pat
 unity command script run --caller plugin --skill unity-pipeline --project-path $projectPath --format json -- --file AgentScripts/Diagnostics/SetupCheck.cs --entry SetupCheck.Inspect
 ```
 
+## Проверка стирания билета SO-040
+
+Маршруты `CheckSO040Loss`, `CheckSO040Win` и `CheckSO040Jackpot`
+запускаются через [RunItemRoute.ps1](../AgentScripts/Verification/RunItemRoute.ps1)
+с фазами route и resume. Фиксированные ID прохождения дают штатные билеты
+с тремя исходами. Фаза resume открывает тот же слот в отдельной Play-сессии.
+`CheckSO030Used` и `CheckSO030Torn` проверяют отказ в стирании у использованного
+билета и билета с надорванным номером. Файл сценариев —
+`AgentScripts/Verification/CheckSO030.cs`.
+
+## Проверка лотерейных билетов SO-030
+
+[Команды и результаты SO-030](sessions/2026-12-26-so030-lottery-tickets.md#проверки).
+`CheckSO030.InspectGeneration` проверяет штатные раскладки в Edit Mode
+при закрытой сцене ContainerSearch. Сценарии `CheckSO030Intact`,
+`CheckSO030Used` и `CheckSO030Torn` запускаются через `RunItemRoute.ps1`
+с фазами route и resume. Runner записывает один кадр домашнего осмотра
+в каталоге отчёта каждого сценария.
+
+Текстуру пересобирает `AgentScripts/Authoring/BuildLotteryTicketTexture.py`
+через Pillow, модель и префаб сохраняет `AuthorLotteryTicket.Install`
+через Unity Pipeline. Сцены менять не требуется.
+
+## Проверка тайников SO-020
+
+[Команды и результаты SO-020](sessions/2026-12-26-so020-loot-caches.md#проверки).
+Проверка генерации запускается в Edit Mode, когда сцена ContainerSearch
+закрыта. Маршруты через `RunItemRoute.ps1` используют отдельные автослоты
+и фиксированные ID прохождения, найденные штатным генератором. Для
+проверок продолжения фаза resume запускается после route на том же слоте.
+
 ## Сквозная приёмка FD-240
 
 ```powershell

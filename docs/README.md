@@ -12,6 +12,9 @@
 [План](relay/special-order/PLAN.md) · [Контекст](relay/special-order/CONTEXT.md) ·
 [Передача](relay/special-order/HANDOFF.md) · [Временные файлы](relay/special-order/FILES.md).
 [SO-010](sessions/2026-12-26-so010-fridge-cache.md) — вскрытие тайника холодильника и проверка продолжения.
+[SO-020](sessions/2026-12-26-so020-loot-caches.md) — тайники в обычных раскладках.
+[SO-030](sessions/2026-12-26-so030-lottery-tickets.md) — состояния лотерейных билетов и сохранение исхода.
+[SO-040](sessions/2026-12-26-so040-ticket-scratch.md) — стирание защитного слоя и раскрытие комбинации.
 
 26.12.2026 · Эстафета **«Первые дни»** (FD-010–FD-240) закрыта по команде владельца.
 [Итоги закрытия](sessions/2026-12-26-first-days-closure.md) ·

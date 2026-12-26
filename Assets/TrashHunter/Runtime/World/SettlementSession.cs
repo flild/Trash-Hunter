@@ -328,6 +328,7 @@ namespace TrashHunter
                     if (cancel || keyboard.qKey.wasPressedThisFrame)
                     {
                         workbench.EndInspection();
+                        ticketStroke = null;
                         waitForBenchClick = Mouse.current?.leftButton.isPressed == true;
                         mode = Mode.Bench;
                         ShowBench();
@@ -712,11 +713,30 @@ namespace TrashHunter
         }
 
         private HomeAppliance inspectedCache;
+        private CacheInspection homeCacheClues;
+        private WorkbenchInspection homeCacheFraming;
+        private SqueezableLoot homeCacheBear;
+        private LotteryScratchStroke ticketStroke;
+        private float homeCacheHold;
+        private string homeCacheNotice;
 
         private void EndHomeCacheInspection()
         {
             if (inspectedCache == null) return;
+            homeCacheFraming?.Restore();
+            homeCacheFraming = null;
+            if (homeCacheBear != null) homeCacheBear.enabled = false;
+            homeCacheBear = null;
+            homeCacheClues = null;
+            homeCacheHold = 0f;
+            homeCacheNotice = null;
             inspectedCache = null;
+            if (ticketStroke != null)
+            {
+                ticketStroke = null;
+                Cursor.lockState = CursorLockMode.Locked;
+                Cursor.visible = false;
+            }
             hud.Inspection.Hide();
         }
 
@@ -736,7 +756,7 @@ namespace TrashHunter
             }
 
             var mouse = Mouse.current;
-            if (Cursor.lockState != CursorLockMode.Locked)
+            if (ticketStroke == null && Cursor.lockState != CursorLockMode.Locked)
             {
                 homeWater?.StopJet();
                 if (mouse?.leftButton.wasPressedThisFrame == true)
@@ -747,6 +767,11 @@ namespace TrashHunter
                 return;
             }
             player.UpdateFlashlight(keyboard);
+            if (homeCacheFraming != null)
+            {
+                UpdateSmallCacheInspection(keyboard, mouse);
+                return;
+            }
             homeWater?.CheckRinseItem(state);
             homeWater?.CheckReach();
             var turning = homeWater?.CanTurnItem == true && mouse?.rightButton.isPressed == true;
@@ -905,9 +930,51 @@ namespace TrashHunter
                 if (interact)
                 {
                     if (state.PickUpHomeCacheFind(item, player.Capture(false)))
+                    {
                         ApplyHomeFixtures();
-                    hud.ShowError(state.Error);
+                        if (item.key == ItemCache.Cash)
+                            hud.ShowFeedback(string.Format(strings.Get("cache.cashTaken"), ItemCache.CashAmount), false);
+                    }
+                    else
+                        hud.ShowError(state.Error);
                 }
+                return true;
+            }
+
+            if (item.key == LotteryTicket.Id)
+            {
+                hud.Show(appliance.Prompt(strings), strings.Get("story.inspectKey") + "\n" + walkControls,
+                    true, worldTarget: true);
+                if (keyboard.qKey.wasPressedThisFrame)
+                {
+                    inspectedCache = appliance;
+                    homeCacheFraming = new WorkbenchInspection(appliance.Model.transform, viewCamera);
+                    ticketStroke = new LotteryScratchStroke();
+                    Cursor.lockState = CursorLockMode.None;
+                    Cursor.visible = true;
+                    var entry = catalog[item.key];
+                    hud.Inspection.ShowItem(state, strings, entry, item.brandId, string.Empty);
+                    ShowTicketInspection(item.ticket, "ticket.homeFinish");
+                }
+                return true;
+            }
+
+            if (ItemCache.IsShell(item.key))
+            {
+                if (!keyboard.qKey.wasPressedThisFrame)
+                {
+                    hud.Show(appliance.Prompt(strings), strings.Get("story.inspectKey") + "\n" + walkControls,
+                        true, worldTarget: true);
+                    return true;
+                }
+                inspectedCache = appliance;
+                homeCacheClues = new CacheInspection();
+                homeCacheFraming = new WorkbenchInspection(appliance.Model.transform, viewCamera);
+                homeCacheBear = appliance.Model.GetComponent<SqueezableLoot>();
+                if (homeCacheBear != null) homeCacheBear.enabled = true;
+                var entry = catalog[item.key];
+                hud.Inspection.ShowItem(state, strings, entry, item.brandId, Describe(item, entry, entry.condition, true));
+                hud.ShowError(null);
                 return true;
             }
 
@@ -949,6 +1016,67 @@ namespace TrashHunter
                     strings.Get("cache.finish"), false);
             }
             return true;
+        }
+
+        private void UpdateSmallCacheInspection(Keyboard keyboard, Mouse mouse)
+        {
+            if (keyboard.qKey.wasPressedThisFrame || inspectedCache.Item is not { } item)
+            {
+                EndHomeCacheInspection();
+                return;
+            }
+
+            var delta = mouse?.delta.ReadValue() ?? Vector2.zero;
+            if (item.key == LotteryTicket.Id)
+            {
+                homeCacheFraming.Move(mouse?.rightButton.isPressed == true ? delta : Vector2.zero, false,
+                    mouse?.scroll.ReadValue().y ?? 0f);
+                if (ScratchHomeTicket(item, inspectedCache.Model, mouse, player.Capture(false), out var updated))
+                {
+                    inspectedCache.Apply(updated, power: false, catalog);
+                    ShowTicketInspection(updated.ticket, "ticket.homeFinish");
+                }
+                return;
+            }
+
+            homeCacheFraming.Move(delta, false, mouse?.scroll.ReadValue().y ?? 0f);
+            if (item.key == ItemCache.Tin && item.cache.closed)
+                homeCacheClues.TurnTin(delta, inspectedCache.Model.transform.position);
+            if (homeCacheBear != null)
+                homeCacheClues.Squeeze(homeCacheBear, keyboard.rKey.isPressed, item.cache.closed);
+
+            var action = homeCacheClues.OpenAction(item.key, item.cache);
+            if (!keyboard.eKey.isPressed || action == null)
+                homeCacheHold = 0f;
+            else if (homeCacheHold >= 0f)
+            {
+                homeCacheHold += Time.unscaledDeltaTime;
+                if (homeCacheHold >= .4f)
+                {
+                    homeCacheHold = -1f;
+                    var hasContents = !string.IsNullOrEmpty(item.cache.contents);
+                    var floor = Vector3.zero;
+                    if (hasContents && !homePlacement.TryFindCacheDrop(item.cache.contents, viewCamera.transform, out floor))
+                        homeCacheNotice = "search.blockedPlacement";
+                    else if (state.OpenHomeCache(item, floor, player.Capture(false)))
+                    {
+                        ApplyHomeFixtures();
+                        hud.ShowError(null);
+                        homeCacheNotice = !hasContents ? "cache.empty" :
+                            item.key == ItemCache.Bear ? "cache.seamOpen" : null;
+                        homeCacheClues = new CacheInspection();
+                        action = null;
+                    }
+                    else
+                        hud.ShowError(state.Error);
+                }
+            }
+
+            var hints = strings.Get("cache.rotate") + "\n" + strings.Get("cache.finish");
+            if (homeCacheBear != null) hints += "\n" + strings.Get("cache.squeeze");
+            if (action != null) hints += "\n" + string.Format(strings.Get("search.holdUse"), strings.Get(action));
+            var notice = homeCacheNotice ?? homeCacheClues.Clue;
+            hud.Show(notice == null ? string.Empty : strings.Get(notice), hints, false);
         }
 
         private void ApplyHomeFixtures()
@@ -1112,6 +1240,12 @@ namespace TrashHunter
             if (keyboard.qKey.wasPressedThisFrame && workbench.BeginInspection(viewCamera))
             {
                 mode = Mode.BenchInspect;
+                if (benchItem.key == LotteryTicket.Id)
+                {
+                    ticketStroke = new LotteryScratchStroke();
+                    ShowTicketInspection(benchItem.ticket, "ticket.benchFinish");
+                    return;
+                }
                 var controls = strings.Get("bench.inspectControls");
                 if (workbench.CanTuneRadio)
                     controls += "     " + strings.Get("bench.tuneRadio");
@@ -1228,8 +1362,35 @@ namespace TrashHunter
             var delta = mouse?.rightButton.isPressed == true ? mouse.delta.ReadValue() : Vector2.zero;
             var roll = keyboard.leftShiftKey.isPressed || keyboard.rightShiftKey.isPressed;
             workbench.MoveInspection(delta, roll, mouse?.scroll.ReadValue().y ?? 0f);
+            if (ticketStroke != null)
+            {
+                var model = workbench.DisplayedTicket;
+                if (ScratchHomeTicket(benchItem, model, mouse, null, out var updated))
+                {
+                    benchItem = updated;
+                    updated.ticket.Show(model, updated.key, updated.expedition);
+                    if (updated.placed) ApplyHomeAppliances();
+                    ShowTicketInspection(updated.ticket, "ticket.benchFinish");
+                }
+                return;
+            }
             TuneRadio(keyboard);
         }
+
+        private bool ScratchHomeTicket(HomeItem item, GameObject model, Mouse mouse, PlayerPose? pose, out HomeItem updated)
+        {
+            updated = item;
+            var scratch = ticketStroke.Read(item.ticket, model.transform, viewCamera, mouse);
+            if (scratch.Equals(item.ticket.scratch)) return false;
+            var saved = state.ScratchHomeTicket(item, scratch, pose, out updated);
+            hud.ShowError(state.Error);
+            return saved;
+        }
+
+        private void ShowTicketInspection(LotteryTicket ticket, string finish) =>
+            hud.Show(ticket.ResultText is { } result ? strings.Get(result) : string.Empty,
+                strings.Get("ticket.rotate") + "\n" +
+                (ticket.CanScratch ? strings.Get("ticket.scratch") + "\n" : string.Empty) + strings.Get(finish), false);
 
         private void TuneRadio(Keyboard keyboard) =>
             workbench.TuneRadio((keyboard.rightArrowKey.wasPressedThisFrame ? 1 : 0) -

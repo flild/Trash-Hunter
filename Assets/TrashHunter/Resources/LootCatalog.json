@@ -101,9 +101,14 @@
     {"id": "search-sack", "baseValue": 0, "outsideTiers": true},
     {"id": "cardboard-box", "baseValue": 0, "outsideTiers": true},
     {"id": "home-tag", "baseValue": 50, "outsideTiers": true},
-    {"id": "stone-idol", "baseValue": 0, "outsideTiers": true}
+    {"id": "stone-idol", "baseValue": 0, "outsideTiers": true},
+    {"id": "cache-cash", "baseValue": 0, "outsideTiers": true},
+    {"id": "cache-jewelry", "baseValue": 120},
+    {"id": "lottery-ticket", "baseValue": 0, "outsideTiers": true}
   ],
   "items": [
+    {"id": "cache-cash", "modelId": "cache-cash", "name": "Деньги", "tier": 0, "condition": "", "size": {"x": 1, "y": 1}},
+    {"id": "cache-jewelry", "modelId": "cache-jewelry", "name": "Брошь", "tier": 1, "condition": "Потёртая бижутерия.", "size": {"x": 1, "y": 1}},
     {"id": "supply-crackers", "modelId": "supply", "name": "Сухари", "tier": 0, "condition": "Порция еды", "size": {"x": 1, "y": 1},
       "packingShape": ["###", "###"],
       "packingEuler": {"x": 0, "y": 0, "z": 0}, "optionalLayout": true, "introducedInPile": 44},
@@ -1427,6 +1432,18 @@
       "packingShape": ["#####", "#####", "#####", "#####"],
       "packingEuler": {"x": 0, "y": 0, "z": 0},
       "optionalLayout": true
+    },
+    {
+      "id": "lottery-ticket",
+      "modelId": "lottery-ticket",
+      "name": "Лотерейный билет",
+      "tier": 0,
+      "condition": "",
+      "size": {"x": 1, "y": 1},
+      "packingShape": ["###", "###"],
+      "inspectionEuler": {"x": -90, "y": 0, "z": 0},
+      "optionalLayout": true,
+      "introducedInPile": 50
     },
     {
       "id": "stone-idol",
