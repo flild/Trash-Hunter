@@ -589,12 +589,18 @@ FD-120 проверяет обе секции и сохранение разме
 
 ## Проверка света дворов FD-210
 
-`AuthorFD210Yards.Apply` задаёт материал неба и свет в четырёх сценах
+`Survey` проверяет сохранённые сцены и снимает кадры в `Logs/YardStudy/`.
+Для повторной генерации заменить `Survey` на `Apply` в команде ниже.
+Нужна одна сохранённая сцена без правок. Метод заменит корни `After the rain`,
+материалы, меши и карты отражений дворов. Не запускать старый
+`AuthorFD210Yards.Apply` поверх новой отделки.
+
+С 27.12.2026 [AuthorCourtyards](../AgentScripts/Authoring/AuthorCourtyards.cs) задаёт окружение и свет в четырёх сценах
 через Unity Editor. Параметры прожектора игрока хранятся в `SearchPlayer`.
 Маршруты запускать последовательно в Edit Mode.
 
 ```powershell
-unity command script run --caller plugin --skill unity-pipeline --project-path 'F:\UnityProjects\Trash-Hunter' --format json -- --file AgentScripts/Authoring/AuthorFD210Yards.cs --entry AuthorFD210Yards.Apply --timeout 60
+unity command script run --caller plugin --skill unity-pipeline --project-path 'F:\UnityProjects\Trash-Hunter' --format json -- --file AgentScripts/Authoring/AuthorCourtyards.cs --entry AuthorCourtyards.Survey --timeout 120
 & .\AgentScripts\Verification\RunItemRoute.ps1 -Check CheckFD210Starter -RunTimeoutSeconds 80
 & .\AgentScripts\Verification\RunItemRoute.ps1 -Check CheckFD210Service -Phases route -RunTimeoutSeconds 80
 & .\AgentScripts\Verification\RunItemRoute.ps1 -Check CheckFD210Workshop -Phases route -RunTimeoutSeconds 80

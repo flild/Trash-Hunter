@@ -1026,3 +1026,26 @@ Lewie, itch.io upload 16841027. В ITM-490 использованы меши `Ge
 | `weathered_brown_planks_nor_gl_2k.jpg` | `1c4882afd62de8da66b6e0730894e1a08db1e0cdd2370bd8bce77a6935d8812b` |
 | `worn_plaster_wall_diff_2k.jpg` | `1cf28fcd1a0aa5873055fbfaf791e4a1528e03d3eeea8f66af23aba651e71f54` |
 | `worn_plaster_wall_nor_gl_2k.jpg` | `ffc110c57a6f98416a9cec390aeee80e1c6a3e6be627cfabfa041a55ccf96546` |
+
+## Дворы после дождя
+
+Для `Assets/TrashHunter/Content/Courtyards/` взяты карты цвета и нормалей
+OpenGL, JPG 2K. [Лицензия Poly Haven](https://polyhaven.com/license) —
+[CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Разрешено
+коммерческое использование и изменение. Атрибуция добровольная.
+
+- [Worn Asphalt](https://polyhaven.com/a/worn_asphalt) и [Broken Brick Wall](https://polyhaven.com/a/broken_brick_wall) — Amal Kumar.
+- [Rusty Corrugated Iron](https://polyhaven.com/a/rusty_corrugated_iron) — Charlotte Baglioni.
+
+Также использованы доски и штукатурка из [отделки помещений](#отделка-помещений-27122026)
+и [панорама дворов](#пасмурное-небо-дворов-fd-210). Ревизия от 27.12.2026
+зафиксирована по исходным файлам.
+
+| Файл | SHA-256 |
+|---|---|
+| `broken_brick_wall_diff_2k.jpg` | `eb5ce41b37272e3f24e07514b8498002ab4fb0fb19a65a5ace7d977718ab453e` |
+| `broken_brick_wall_nor_gl_2k.jpg` | `fe0c21fadac6afc91585964f968d49e7b4c3c13a35104ae8c167895a2cbcbbb4` |
+| `rusty_corrugated_iron_diff_2k.jpg` | `fe43b2ea9e4a13974e5fbbba677ae2a09b8883066dab7106e2cc090b2835b433` |
+| `rusty_corrugated_iron_nor_gl_2k.jpg` | `3bcffce440cf608f086ac0a00874da4927a5d5fdbd9a05bebaa768b9c5f6095c` |
+| `worn_asphalt_diff_2k.jpg` | `8313d3f8d25515d6ef0be59d461cdeb0feb484694eae385711ecf688c0afa4de` |
+| `worn_asphalt_nor_gl_2k.jpg` | `114db3391e7d74c03758b06c8af2901a2c9392cf4cb37e7a8a3254a3235ce63e` |

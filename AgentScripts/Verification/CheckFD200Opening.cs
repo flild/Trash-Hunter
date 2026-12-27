@@ -331,7 +331,7 @@ public static class CheckFD200Opening
                 Check(Field(home, "mode").ToString() == "Routes", "The home door opens the route menu.");
                 while ((int)Field(home, "menuSelection") > 0) await Tap(Key.UpArrow);
                 await Tap(Key.Enter);
-                Check(Field(home, "departureYard").ToString() == yard && Field(home, "mode").ToString() == "Departure",
+                Check(OffersYard(home, yard),
                     $"The trip confirmation offers {yard}.");
                 await Tap(Key.Enter);
             }
@@ -625,7 +625,7 @@ public static class CheckFD200Opening
         {
             await OpenRoutes(home, contact: false);
             await Tap(Key.Enter);
-            Check(Mode(home) == "Departure" && Field(home, "departureYard").ToString() == "Service", $"The door offers the service yard for day {day}.");
+            Check(OffersYard(home, "Service"), $"The door offers the service yard for day {day}.");
             await Tap(Key.Enter);
             var yard = await SearchReady();
             Check(yard.gameObject.scene.name == "ContainerSearch" && game.Expedition == day,
@@ -976,6 +976,13 @@ public static class CheckFD200Opening
         var yardType = typeof(GameState).Assembly.GetType("TrashHunter.SearchYard", true);
         return Convert.ToInt32(rules.GetType().GetMethod("RollEvent", Members).Invoke(rules,
             new[] { (object)seed, expedition, Enum.ToObject(yardType,yard) }));
+    }
+
+    private static bool OffersYard(SettlementSession home, string yard)
+    {
+        if (Field(home, "mode").ToString() != "Departure") return false;
+        var route = Field(home, "departure");
+        return Field(route, "Location").ToString() == "Search" && Field(route, "Yard").ToString() == yard;
     }
 
     private static object Field(object target, string name) => target.GetType().GetField(name, Members).GetValue(target);
