@@ -41,6 +41,45 @@ unity command editor status --caller plugin --skill unity-pipeline --project-pat
 unity command script run --caller plugin --skill unity-pipeline --project-path $projectPath --format json -- --file AgentScripts/Diagnostics/SetupCheck.cs --entry SetupCheck.Inspect
 ```
 
+## Проверка направления в ломбард SO-070
+
+```powershell
+& .\AgentScripts\Verification\RunItemRoute.ps1 -Check CheckSO070 -RunTimeoutSeconds 55 -SetupTimeoutSeconds 55
+```
+
+[CheckSO070](../AgentScripts/Verification/CheckSO070.cs) начинает с изолированного
+слота после первой продажи в сцене старьёвщика. Поручение, предъявление,
+наводку по метке и урок подтверждает через кнопки действующего окна диалога.
+В той же сессии проверяет отказ записи, ремонт и сюжетный запрет продажи.
+В отдельной Play-сессии открывает тот же слот и повторно читает направление.
+
+## Проверка рулетки и счётчика SO-060
+
+```powershell
+& .\AgentScripts\Verification\RunItemRoute.ps1 -Check CheckSO060 -RunTimeoutSeconds 80 -SetupTimeoutSeconds 85
+```
+
+[Маршрут](../AgentScripts/Verification/CheckSO060.cs) выбирает обычную
+партию с обеими находками, проверяет удержание E, габариты, переноску,
+отказ записи, перевозку, домашнее размещение и продажу после запуска
+новой Play-сессии. Скрипт [авторинга](../AgentScripts/Authoring/AuthorMechanicalFinds.cs)
+создаёт исходные префабы в `Resources/MechanicalFinds`. В `ItemTest` обе
+вещи появляются рядом с ручкой настройки. Сцены обновлять не требуется.
+
+## Проверка выплаты в киоске SO-050
+
+```powershell
+& .\AgentScripts\Verification\RunItemRoute.ps1 -Check CheckSO050 -RunTimeoutSeconds 60
+& .\AgentScripts\Verification\RunItemRoute.ps1 -Check CheckSO050English -Phases route -RunTimeoutSeconds 60
+```
+
+Сценарии в [CheckSO030.cs](../AgentScripts/Verification/CheckSO030.cs)
+создают отдельный автослот с несколькими билетами и идут к киоску через
+игровое взаимодействие. Проверяют формулу дня находки, отказ записи,
+повторное предъявление, покупку за выигрыш и поля графика долга. Русский
+маршрут продолжает тот же слот в отдельной Play-сессии. Английский
+маршрут проверяет тексты и размеры в окне предъявления.
+
 ## Проверка стирания билета SO-040
 
 Маршруты `CheckSO040Loss`, `CheckSO040Win` и `CheckSO040Jackpot`

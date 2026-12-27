@@ -13,6 +13,8 @@ namespace TrashHunter
 
     public sealed class QuestJournal
     {
+        internal const string PawnshopOwnerContact = "pawnshop-owner";
+
         private readonly GameState state;
         private readonly QuestCatalog catalog;
 
@@ -50,8 +52,11 @@ namespace TrashHunter
                 hasItem ? "quest.goal.present" : "quest.goal.find");
         }
 
+        // The RP-07 completion also records the referral in slots saved before SO-070.
         public bool HasContact(string id) =>
-            state.HasRun && !string.IsNullOrWhiteSpace(id) && Array.IndexOf(state.Snapshot.contacts, id) >= 0;
+            state.HasRun && !string.IsNullOrWhiteSpace(id) &&
+            (id == PawnshopOwnerContact ? IsComplete(QuestCatalog.TraderTurntable) :
+                Array.IndexOf(state.Snapshot.contacts, id) >= 0);
 
         public bool Accept(string id)
         {

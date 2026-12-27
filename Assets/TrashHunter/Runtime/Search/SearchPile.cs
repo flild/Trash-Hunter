@@ -16,7 +16,8 @@ namespace TrashHunter
         public const int StoneIdolVersion = 48;
         public const int CacheVersion = 49;
         public const int TicketVersion = 50;
-        public const int GeneratorVersion = TicketVersion;
+        public const int MechanicalFindVersion = 51;
+        public const int GeneratorVersion = MechanicalFindVersion;
         private static readonly string[] StarterGoods =
         {
             "plug-a", "plug-b", "fuse-a", "fuse-b", "dial-a", "dial-b", "bell-a", "bell-b", "tin-b"

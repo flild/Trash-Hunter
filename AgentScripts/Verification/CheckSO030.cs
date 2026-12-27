@@ -66,6 +66,21 @@ public static class CheckSO040Jackpot
     public static void Restore() => CheckSO030.Restore();
 }
 
+public static class CheckSO050
+{
+    public static object PrepareRoute() => CheckSO030.PreparePayout("ru");
+    public static Task<object> RunRoute() => CheckSO030.RunPayout(false);
+    public static Task<object> RunResume() => CheckSO030.RunPayout(true);
+    public static void Restore() => CheckSO030.Restore();
+}
+
+public static class CheckSO050English
+{
+    public static object PrepareRoute() => CheckSO030.PreparePayout("en");
+    public static Task<object> RunRoute() => CheckSO030.RunPayout(false);
+    public static void Restore() => CheckSO030.Restore();
+}
+
 public static class CheckSO030
 {
     private const string Id = "lottery-ticket";
@@ -159,18 +174,56 @@ public static class CheckSO030
 
     public static object Prepare(string runId, string condition, string result = null)
     {
+        var fixture = Fixture(runId);
+        fixture["hasWorkbench"] = true;
+        return PrepareSlot(fixture, result == null ? $"SO030-{condition}" : $"SO040-{result}", "ru");
+    }
+
+    public static object PreparePayout(string locale)
+    {
+        var fixture = Fixture("b2c42045000000000000000000000000");
+        fixture["expedition"] = 12;
+        fixture["cash"] = 0;
+        fixture["debtNextDue"] = 14;
+        fixture["debtRevenue"] = 100;
+        fixture["home"] = new JArray(
+            Ticket(2, "Used", 1, 0), Ticket(3, "Intact", 1, 1), Ticket(4, "Intact", 500, 3),
+            Ticket(5, "TornEdge", 1, 3), Ticket(10, "Intact", 1000, 3));
+        return PrepareSlot(fixture, $"SO050-{locale}", locale);
+
+        static JObject Ticket(int day, string condition, int code, int revealedFields)
+        {
+            const int fullField = (1 << 24) - 1;
+            return new JObject
+            {
+                ["key"] = Id,
+                ["expedition"] = day,
+                ["ticket"] = new JObject
+                {
+                    ["condition"] = Convert.ToInt32(Enum.Parse(Runtime("TicketCondition"), condition)),
+                    ["outcomeCode"] = code,
+                    ["scratch"] = new JObject
+                    {
+                        ["first"] = revealedFields > 0 ? fullField : 0,
+                        ["second"] = revealedFields > 1 ? fullField : 0,
+                        ["third"] = revealedFields > 2 ? fullField : 0
+                    }
+                }
+            };
+        }
+    }
+
+    private static object PrepareSlot(JObject fixture, string prefix, string locale)
+    {
         Require(!EditorApplication.isPlayingOrWillChangePlaymode &&
             !Environment.GetCommandLineArgs().Any(arg => arg is "-trash-hunter-save-dir" or "-trash-hunter-locale"),
             "The route needs an isolated slot in Edit Mode.");
-        var fixture = Fixture(runId);
-        fixture["hasWorkbench"] = true;
         var payload = fixture.ToString(Formatting.None);
         SessionState.SetString(RestoreKey, JsonConvert.SerializeObject(new[]
         {
             Environment.GetEnvironmentVariable(SaveDir), Environment.GetEnvironmentVariable(Locale),
             AssetDatabase.GetAssetPath(EditorSceneManager.playModeStartScene)
         }));
-        var prefix = result == null ? $"SO030-{condition}" : $"SO040-{result}";
         var folder = Path.GetFullPath($"Logs/ItemRoutes/{prefix}-{Guid.NewGuid():N}");
         Directory.CreateDirectory(folder);
         using var hash = SHA256.Create();
@@ -180,7 +233,7 @@ public static class CheckSO030
             ["checksum"] = Convert.ToBase64String(hash.ComputeHash(Encoding.UTF8.GetBytes(payload)))
         }.ToString(Formatting.None));
         Environment.SetEnvironmentVariable(SaveDir, folder);
-        Environment.SetEnvironmentVariable(Locale, "ru");
+        Environment.SetEnvironmentVariable(Locale, locale);
         EditorSceneManager.playModeStartScene =
             AssetDatabase.LoadAssetAtPath<SceneAsset>("Assets/TrashHunter/Scenes/Startup.unity");
         return new { folder };
@@ -197,6 +250,175 @@ public static class CheckSO030
         EditorSceneManager.playModeStartScene = string.IsNullOrEmpty(previous[2])
             ? null : AssetDatabase.LoadAssetAtPath<SceneAsset>(previous[2]);
         SessionState.EraseString(RestoreKey);
+    }
+
+    public static async Task<object> RunPayout(bool resume)
+    {
+        var folder = Environment.GetEnvironmentVariable(SaveDir);
+        Require(Application.isPlaying && folder != null &&
+            folder.StartsWith(Path.GetFullPath("Logs/ItemRoutes/SO050-"), StringComparison.OrdinalIgnoreCase),
+            "Expected an isolated payout slot.");
+        var slot = Path.Combine(folder, "slot.json");
+        var english = Environment.GetEnvironmentVariable(Locale) == "en";
+        var paidLabel = english ? "Paid" : "Выплачено";
+        var started = Time.frameCount;
+        var checks = new List<string>();
+        var settings = InputSystem.settings;
+        var background = settings.backgroundBehavior;
+        var editorInput = settings.editorInputBehaviorInPlayMode;
+        var hardware = InputSystem.devices.Where(device => device.enabled && device is (Keyboard or Mouse)).ToArray();
+        settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+        settings.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+        foreach (var device in hardware) InputSystem.DisableDevice(device);
+        var keyboard = InputSystem.AddDevice<Keyboard>();
+        var mouse = InputSystem.AddDevice<Mouse>();
+        keyboard.MakeCurrent();
+        mouse.MakeCurrent();
+
+        try
+        {
+            var home = await Ready<SettlementSession>("Home");
+            await Press(Key.Enter);
+            var state = State(home);
+            var view = Field(home, "view");
+            Check(state.Error == null && state.RecoveryNotice == null && state.Expedition == 12 && state.Home.Count == 5,
+                "Loaded five distinct tickets in the day-13 home stock from the isolated slot.");
+            Check(Convert.ToInt64(Property(state, "Day")) == 13L, "The presentation day differs from both winning tickets' find days.");
+            var prior = Read(slot);
+
+            if (Cursor.lockState != CursorLockMode.Locked)
+            {
+                InputSystem.QueueStateEvent(mouse, new MouseState { buttons = 1 });
+                await Frames(3);
+                InputSystem.QueueStateEvent(mouse, new MouseState());
+                await Frames(3);
+            }
+            var hero = (SearchPlayer)Field(home, "player");
+            var camera = (Camera)Property(hero, "ViewCamera");
+            var counter = GameObject.Find("Kiosk counter").GetComponent<Collider>();
+            var stand = new GameObject("SO-050 kiosk test stand");
+            try
+            {
+                stand.transform.position = new Vector3(2.55f, 0f, 6.46f);
+                hero.Place(stand.transform);
+                stand.transform.rotation = Quaternion.LookRotation(counter.bounds.center - camera.transform.position);
+                hero.Place(stand.transform);
+                await Frames(3);
+                Physics.Raycast(camera.transform.position, camera.transform.forward, out var first, 2.5f,
+                    Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+                Check(first.collider == counter && Cursor.lockState == CursorLockMode.Locked,
+                    $"Kiosk ray from {camera.transform.position:F3} toward {camera.transform.forward:F3}, bounds {counter.bounds}, first hit {first.collider?.name}, cursor {Cursor.lockState}.");
+            }
+            finally { Object.Destroy(stand); }
+
+            await Press(Key.E);
+            Check(Mode() == "Shop", "E at the kiosk opens the supply menu.");
+            Check(Text("body").text.Contains(english ? "Lottery tickets" : "Лотерейные билеты"), "The kiosk lists the lottery action.");
+            for (var index = 0; index < 4; index++) await Press(Key.DownArrow);
+            await Press(Key.Enter);
+            Check(Mode() == "ShopTickets", "Enter on the lottery row opens ticket presentation.");
+
+            if (!resume)
+            {
+                var invalidLabels = english
+                    ? new[] { "Ticket cannot be played", "Scratch area is only partly revealed", "No prize" }
+                    : new[] { "Билет не подходит для игры", "Игровое поле раскрыто не полностью", "Без выигрыша" };
+                var initialSlot = File.ReadAllText(slot);
+                for (var index = 0; index < invalidLabels.Length; index++)
+                {
+                    Check(Text("body").text.Contains(invalidLabels[index]), $"Ticket {index + 2} explains why payout is unavailable.");
+                    Check(!(bool)Call(state, "ClaimLotteryPrize", state.Home[index], 0L), $"State rejects ticket {index + 2}.");
+                    await Press(Key.Enter);
+                    Check(state.Balance == 0 && File.ReadAllText(slot) == initialSlot, $"Enter on ticket {index + 2} does not pay or write.");
+                    await Press(Key.DownArrow);
+                }
+
+                var winner = state.Home[3];
+                CheckOffer(5, 15);
+                using (new FileStream(Path.Combine(folder, "slot.pending"), FileMode.Create, FileAccess.ReadWrite, FileShare.None))
+                    await Press(Key.Enter);
+                Check(state.Balance == 0 && !Paid(5) && state.Error != null && File.ReadAllText(slot) == initialSlot &&
+                    Text("body").text.Contains("15 ₽") && Text("feedback").text == state.Error,
+                    "Blocked write leaves the wallet, ticket and persisted slot unchanged and reports failure.");
+
+                await Press(Key.Enter);
+                Check(state.Balance == 15 && Paid(5) && !Paid(10) && Text("body").text.Contains(paidLabel) &&
+                    Text("feedback").text == "+15 ₽", "Retry pays 15 rubles and marks only the day-5 ticket paid.");
+                Check(!(bool)Call(state, "ClaimLotteryPrize", winner, 0L), "The state rejects a stale copy of the already paid ticket.");
+                await CheckRepeated(15);
+
+                await Press(Key.DownArrow);
+                CheckOffer(10, 100);
+                await Press(Key.Enter);
+                Check(state.Balance == 115 && Paid(5) && Paid(10) && state.Home.Count == 5 && Text("body").text.Contains(paidLabel),
+                    "Pays 100 rubles for the day-10 ticket and keeps both physical tickets.");
+                await CheckRepeated(115);
+                await Press(Key.Escape);
+                for (var index = 0; index < 4; index++) await Press(Key.UpArrow);
+                await Press(Key.Enter);
+                Check(Mode() == "Shop" && state.Balance == 15 && Read(slot)["supplies"].Single().Value<string>("id") == "supply-crackers",
+                    "Bought 100-ruble crackers with the proceeds using the ordinary kiosk menu.");
+            }
+            else
+            {
+                Check(state.Balance == 15 && Paid(5) && Paid(10) && Read(slot)["supplies"].Single().Value<string>("id") == "supply-crackers",
+                    "Cold load restores the two paid tickets, the remaining balance and the purchased supply.");
+                for (var index = 0; index < 3; index++) await Press(Key.DownArrow);
+                Check(Text("body").text.Contains("000005") && Text("body").text.Contains(paidLabel), "Ticket 000005 shows its paid mark after loading.");
+                await CheckRepeated(15);
+                await Press(Key.DownArrow);
+                Check(Text("body").text.Contains("000010") && Text("body").text.Contains(paidLabel), "Ticket 000010 shows its paid mark after loading.");
+                await CheckRepeated(15);
+            }
+
+            var snapshot = Read(slot);
+            Check(prior.Properties().Where(p => p.Name.StartsWith("debt", StringComparison.Ordinal)).All(p => JToken.DeepEquals(p.Value, snapshot[p.Name])) &&
+                snapshot.Value<long>("debtRevenue") == 100 && snapshot.Value<long>("debtPayment") == 600,
+                "Lottery and supply purchase leave debt revenue, payment, due day and arrears unchanged.");
+            return new { phase = resume ? "resume" : "route", english, folder, frames = Time.frameCount - started, passed = checks.Count, checks };
+
+            string Mode() => Field(home, "mode").ToString();
+            UnityEngine.UI.Text Text(string name) => (UnityEngine.UI.Text)Field(view, name);
+            bool Paid(int day) => Read(slot)["home"].Single(item => item.Value<int>("expedition") == day)["ticket"].Value<bool?>("paid") == true;
+            void CheckOffer(int day, int amount)
+            {
+                Check(Text("body").text.Contains(day.ToString("D6")) && Text("body").text.Contains($"{amount} ₽") &&
+                    Text("actions").text.Contains(english ? "Claim" : "Предъявить"), $"The kiosk offers {amount} rubles for ticket {day:D6}.");
+                var body = Text("body");
+                var actions = Text("actions");
+                Check(body.preferredHeight <= body.rectTransform.rect.height + 1f &&
+                    actions.preferredWidth <= actions.rectTransform.rect.width + 1f &&
+                    actions.preferredHeight <= actions.rectTransform.rect.height + 1f, "Ticket text and controls fit their allocated bounds.");
+            }
+            async Task CheckRepeated(long balance)
+            {
+                var written = File.ReadAllText(slot);
+                await Press(Key.Enter);
+                Check(state.Balance == balance && File.ReadAllText(slot) == written, "Repeating presentation does not pay or add a revision.");
+            }
+        }
+        finally
+        {
+            InputSystem.RemoveDevice(mouse);
+            InputSystem.RemoveDevice(keyboard);
+            foreach (var device in hardware) InputSystem.EnableDevice(device);
+            settings.backgroundBehavior = background;
+            settings.editorInputBehaviorInPlayMode = editorInput;
+        }
+
+        void Check(bool success, string message)
+        {
+            Require(success, string.Join("\n", checks.Append("FAILED: " + message)));
+            checks.Add(message);
+        }
+
+        async Task Press(Key key)
+        {
+            InputSystem.QueueStateEvent(keyboard, new KeyboardState(key));
+            await Frames(3);
+            InputSystem.QueueStateEvent(keyboard, new KeyboardState());
+            await Frames(3);
+        }
     }
 
     public static async Task<object> Run(string condition, bool resume, string result = null)

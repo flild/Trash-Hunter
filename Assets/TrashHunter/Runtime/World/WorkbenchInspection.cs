@@ -25,6 +25,8 @@ namespace TrashHunter
                 model.rotation = camera.transform.rotation * idol.InspectionFront;
             else if (model.GetComponent<SearchItem>() is { Id: LotteryTicket.Id })
                 model.rotation = camera.transform.rotation * LotteryTicket.InspectionFront;
+            else if (model.TryGetComponent<MechanicalFind>(out _))
+                model.rotation = camera.transform.rotation * MechanicalFind.InspectionFront;
             framing.Frame();
         }
 
@@ -75,6 +77,12 @@ namespace TrashHunter
             this.depth = depth;
             this.fit = fit;
             restScale = model.localScale;
+            if (model.TryGetComponent<MechanicalFind>(out var mechanical) && mechanical.IsTape)
+            {
+                center = MechanicalFind.TapeInspectionBounds.center;
+                radius = MechanicalFind.TapeInspectionBounds.extents.magnitude;
+                return;
+            }
             var renderers = model.GetComponentsInChildren<Renderer>()
                 .Where(renderer => renderer.enabled && renderer is MeshRenderer or SkinnedMeshRenderer).ToArray();
             var bounds = renderers.Length == 0 ? new Bounds(model.position, Vector3.one * .1f) : renderers[0].bounds;

@@ -327,6 +327,26 @@ namespace TrashHunter
             return Publish(next);
         }
 
+        internal bool ClaimLotteryPrize(HomeItem selected, out long prize)
+        {
+            prize = 0;
+            if (!AtHome || Defeated) return false;
+            var index = Array.IndexOf(current.home, selected);
+            if (index < 0) return false;
+            var stored = current.home[index];
+            var amount = stored.ticket.Prize(stored.expedition);
+            if (!LotteryTicket.CanPresent(stored) || stored.ticket.paid || amount <= 0 || Balance > long.MaxValue - amount)
+                return false;
+
+            var next = current.Copy();
+            stored.ticket.paid = true;
+            next.SetHomeItem(index, stored);
+            next.cash += amount;
+            if (!Publish(next)) return false;
+            prize = amount;
+            return true;
+        }
+
         internal bool ResolveSupply(int index, bool consume, bool store = false)
         {
             if (!AtHome || index < 0 || index >= current.supplies.Length ||
@@ -466,6 +486,40 @@ namespace TrashHunter
 
             var next = current.Copy();
             selected.ticket.scratch = scratch;
+            next.SetHomeItem(index, selected);
+            if (pose is { } playerPose)
+            {
+                next.player = playerPose;
+                next.hasHomePlayerPose = true;
+            }
+            if (!Publish(next)) return false;
+            updated = selected;
+            return true;
+        }
+
+        internal bool IncrementHeldCounter(out int tally)
+        {
+            tally = 0;
+            if (Location != RunLocation.Search || HeldItemId != MechanicalFind.Counter) return false;
+            var index = FindWorldItem(MechanicalFind.Counter);
+            if (index < 0) return false;
+
+            var next = current.Copy();
+            tally = (next.world[index].tally + 1) % MechanicalFind.CounterCapacity;
+            next.world[index].tally = tally;
+            return Publish(next);
+        }
+
+        internal bool IncrementHomeCounter(HomeItem selected, PlayerPose? pose, out HomeItem updated)
+        {
+            updated = selected;
+            if (!AtHome || Defeated || selected.key != MechanicalFind.Counter) return false;
+            var index = Array.IndexOf(current.home, selected);
+            if (index < 0 || current.home[index].IsScrapped) return false;
+
+            var next = current.Copy();
+            selected = current.home[index];
+            selected.tally = (selected.tally + 1) % MechanicalFind.CounterCapacity;
             next.SetHomeItem(index, selected);
             if (pose is { } playerPose)
             {
@@ -707,6 +761,7 @@ namespace TrashHunter
                         dirt = item.dirt,
                         cache = item.cache,
                         ticket = item.ticket,
+                        tally = item.tally,
                         teaBonus = current.teaBonusPending && item.key != LotteryTicket.Id
                     });
                 }
@@ -1360,6 +1415,7 @@ namespace TrashHunter
                 !Survival.IsSupply(item.key) && item.expedition > 0 && item.expedition <= data.expedition &&
                 (data.location != RunLocation.Search || item.expedition != data.expedition) && stored.Add(item) &&
                 (!item.teaBonus || !item.IsScrapped && string.IsNullOrEmpty(item.partSource)) &&
+                MechanicalFind.ValidTally(item.key, item.tally) &&
                 item.ticket.ValidFor(item.key) && (item.key != LotteryTicket.Id || item.expedition >= LotteryTicket.FirstExpedition) &&
                 ValidCache(item.key, item.cache) && catalog[item.key].AcceptsBrand(item.brandId) && ValidPartSource(item) && ValidHomeWork(item, catalog[item.key]) && HomeAppliance.Valid(item) && ValidHomePlacement(item, data.homeExpansion);
 
@@ -1391,13 +1447,14 @@ namespace TrashHunter
                     item.quarterTurns is < 0 or > 3 || (!item.packed && item.quarterTurns != 0) ||
                     !keys.Add(item.key) || !Finite(item.position) || !float.IsFinite(Quaternion.Dot(r, r)) ||
                     Mathf.Abs(Quaternion.Dot(r, r) - 1f) > 0.02f || !catalog[item.key].AcceptsBrand(item.brandId) ||
-                    !ValidDirt(item.dirt, catalog[item.key]) || !ValidCache(item.key, item.cache) || !item.ticket.ValidFor(item.key))
+                    !ValidDirt(item.dirt, catalog[item.key]) || !ValidCache(item.key, item.cache) || !item.ticket.ValidFor(item.key) ||
+                    !MechanicalFind.ValidTally(item.key, item.tally))
                     return false;
                 var isPackage = catalog.PackageKeys.Contains(item.key);
                 var nested = !string.IsNullOrEmpty(item.package);
                 if (item.key == LotteryTicket.Id &&
                     (data.expedition < LotteryTicket.FirstExpedition || data.pileGeneratorVersion < SearchPile.TicketVersion ||
-                        data.starterYard || data.pileEvent != ExpeditionEvent.None || nested ||
+                        data.starterYard || data.pileEvent != ExpeditionEvent.None || nested || item.ticket.paid ||
                         !string.IsNullOrEmpty(item.originalPackage) || !string.IsNullOrEmpty(item.cacheSource)))
                     return false;
                 if (!string.IsNullOrEmpty(item.cacheSource))

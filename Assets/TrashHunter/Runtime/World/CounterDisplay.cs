@@ -21,6 +21,7 @@ namespace TrashHunter
         [SerializeField] private Material safetyPaint;
 
         private GameObject displayed;
+        private readonly Dictionary<string, GameObject> mechanicalModels = new();
         private readonly List<GameObject> tableModels = new();
         private Vector3 stockPosition;
         private Quaternion stockRotation;
@@ -45,6 +46,7 @@ namespace TrashHunter
             stockScale = displayed.transform.localScale;
             displayed.SetActive(true);
             ItemCache.ShowOpened(displayed, item.key, item.cache.opened);
+            if (displayed.TryGetComponent<MechanicalFind>(out var mechanical)) mechanical.Restore(item.tally);
             if (item.key == "duct-tape-a")
                 displayed.transform.localScale = stockScale * 2.5f;
             ApplyFinish(model.lampShell, item);
@@ -81,6 +83,7 @@ namespace TrashHunter
                 tableModels.Add(copy);
                 copy.SetActive(true);
                 ItemCache.ShowOpened(copy, item.key, item.cache.opened);
+                if (copy.TryGetComponent<MechanicalFind>(out var mechanical)) mechanical.Restore(item.tally);
                 LootVisualState.Show(copy, item.key, item.Dirt, item.IsRepaired && item.key != HomeAppliance.FoldingLamp);
                 Workbench.ShowSalvageParts(copy, item);
                 if (model.lampShell.Length > 0)
@@ -122,6 +125,17 @@ namespace TrashHunter
                     model = candidate;
                     return true;
                 }
+            }
+
+            if (MechanicalFind.Supports(key))
+            {
+                if (!mechanicalModels.TryGetValue(key, out var view))
+                {
+                    view = MechanicalFind.DisplayOn(key, transform, surface.bounds);
+                    mechanicalModels.Add(key, view);
+                }
+                model = new Model { key = key, view = view, lampShell = Array.Empty<Renderer>() };
+                return true;
             }
 
             model = default;

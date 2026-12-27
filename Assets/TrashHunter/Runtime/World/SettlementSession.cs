@@ -10,7 +10,7 @@ namespace TrashHunter
         private const int VisibleRows = 5;
         private const string QuestId = QuestCatalog.TraderTurntable;
         private const string TurntableOffer = "trader-turntable-offer";
-        private enum Mode { HomeStock, Trader, Sale, SaleTable, Pause, Continue, Journal, Bench, BenchInspect, BenchDiagnosis, BenchParts, Repair, Backpack, Evidence, Dialogue, Washer, Paint, ResidentialAccess, Cart, Departure, Supplies, Shop, DebtNotice, Debt, DebtPayment, Defeat, NewGame, HomeWalk, HomePlace, HomeExpansion, BenchExtract, Toolbox, Routes, Workstation, WorkbenchOffer }
+        private enum Mode { HomeStock, Trader, Sale, SaleTable, Pause, Continue, Journal, Bench, BenchInspect, BenchDiagnosis, BenchParts, Repair, Backpack, Evidence, Dialogue, Washer, Paint, ResidentialAccess, Cart, Departure, Supplies, Shop, ShopTickets, DebtNotice, Debt, DebtPayment, Defeat, NewGame, HomeWalk, HomePlace, HomeExpansion, BenchExtract, Toolbox, Routes, Workstation, WorkbenchOffer }
 
         [SerializeField] private Workbench workbench;
         [SerializeField] private GameObject[] workbenchFurniture = System.Array.Empty<GameObject>();
@@ -55,6 +55,8 @@ namespace TrashHunter
         private int selection;
         private int supplySelection;
         private int shopSelection;
+        private readonly List<HomeItem> shopTickets = new();
+        private int ticketSelection;
         private int menuSelection;
         private readonly List<SearchYard?> routes = new();
         private bool fullDebtPayment;
@@ -328,6 +330,7 @@ namespace TrashHunter
                     if (cancel || keyboard.qKey.wasPressedThisFrame)
                     {
                         workbench.EndInspection();
+                        homeCacheHold = 0f;
                         ticketStroke = null;
                         waitForBenchClick = Mouse.current?.leftButton.isPressed == true;
                         mode = Mode.Bench;
@@ -426,6 +429,10 @@ namespace TrashHunter
                     if (cancel) ShowStock();
                     else UpdateShop(keyboard, confirm);
                     break;
+                case Mode.ShopTickets:
+                    if (cancel) ShowShop();
+                    else UpdateShopTickets(keyboard, confirm);
+                    break;
                 case Mode.Cart:
                     if (cancel)
                         ShowStock();
@@ -479,7 +486,7 @@ namespace TrashHunter
             if (hud != null)
             {
                 hud.UpdateGoals(state, strings, scenes.HasControl &&
-                    mode is Mode.HomeStock or Mode.HomeWalk or Mode.Trader or Mode.Evidence or Mode.Bench or Mode.BenchInspect or Mode.Supplies or Mode.Shop);
+                    mode is Mode.HomeStock or Mode.HomeWalk or Mode.Trader or Mode.Evidence or Mode.Bench or Mode.BenchInspect or Mode.Supplies or Mode.Shop or Mode.ShopTickets);
                 if (state.HasRun && player != null)
                     player.PresentSurvival(state.Snapshot, mode != Mode.Pause && hud.SwayEnabled, mode != Mode.Pause && hud.VomitSceneEnabled);
             }
@@ -723,6 +730,7 @@ namespace TrashHunter
         private void EndHomeCacheInspection()
         {
             if (inspectedCache == null) return;
+            if (inspectedCache.Model.TryGetComponent<MechanicalFind>(out var mechanical)) mechanical.ResetTape();
             homeCacheFraming?.Restore();
             homeCacheFraming = null;
             if (homeCacheBear != null) homeCacheBear.enabled = false;
@@ -959,6 +967,21 @@ namespace TrashHunter
                 return true;
             }
 
+            if (MechanicalFind.Supports(item.key))
+            {
+                hud.Show(appliance.Prompt(strings), strings.Get("story.inspectKey") + "\n" + walkControls,
+                    true, worldTarget: true);
+                if (keyboard.qKey.wasPressedThisFrame)
+                {
+                    inspectedCache = appliance;
+                    homeCacheFraming = new WorkbenchInspection(appliance.Model.transform, viewCamera);
+                    var entry = catalog[item.key];
+                    hud.Inspection.ShowItem(state, strings, entry, item.brandId, Describe(item, entry, entry.condition, true));
+                    ShowMechanicalControls(appliance.Model.GetComponent<MechanicalFind>(), false);
+                }
+                return true;
+            }
+
             if (ItemCache.IsShell(item.key))
             {
                 if (!keyboard.qKey.wasPressedThisFrame)
@@ -1040,6 +1063,13 @@ namespace TrashHunter
             }
 
             homeCacheFraming.Move(delta, false, mouse?.scroll.ReadValue().y ?? 0f);
+            if (inspectedCache.Model.TryGetComponent<MechanicalFind>(out var mechanical))
+            {
+                if (UseMechanical(keyboard, mechanical, item, player.Capture(false), out var updated))
+                    inspectedCache.ShowCount(updated, mechanical);
+                ShowMechanicalControls(mechanical, false);
+                return;
+            }
             if (item.key == ItemCache.Tin && item.cache.closed)
                 homeCacheClues.TurnTin(delta, inspectedCache.Model.transform.position);
             if (homeCacheBear != null)
@@ -1246,6 +1276,12 @@ namespace TrashHunter
                     ShowTicketInspection(benchItem.ticket, "ticket.benchFinish");
                     return;
                 }
+                if (workbench.DisplayedMechanical is { } mechanical)
+                {
+                    homeCacheHold = 0f;
+                    ShowMechanicalControls(mechanical, true);
+                    return;
+                }
                 var controls = strings.Get("bench.inspectControls");
                 if (workbench.CanTuneRadio)
                     controls += "     " + strings.Get("bench.tuneRadio");
@@ -1362,6 +1398,17 @@ namespace TrashHunter
             var delta = mouse?.rightButton.isPressed == true ? mouse.delta.ReadValue() : Vector2.zero;
             var roll = keyboard.leftShiftKey.isPressed || keyboard.rightShiftKey.isPressed;
             workbench.MoveInspection(delta, roll, mouse?.scroll.ReadValue().y ?? 0f);
+            if (workbench.DisplayedMechanical is { } mechanical)
+            {
+                if (UseMechanical(keyboard, mechanical, benchItem, null, out var updated))
+                {
+                    benchItem = updated;
+                    mechanical.ShowCount(updated.tally);
+                    if (updated.placed) ApplyHomeAppliances();
+                }
+                ShowMechanicalControls(mechanical, true);
+                return;
+            }
             if (ticketStroke != null)
             {
                 var model = workbench.DisplayedTicket;
@@ -1375,6 +1422,34 @@ namespace TrashHunter
                 return;
             }
             TuneRadio(keyboard);
+        }
+
+        private bool UseMechanical(Keyboard keyboard, MechanicalFind find, HomeItem item, PlayerPose? pose, out HomeItem updated)
+        {
+            updated = item;
+            if (!keyboard.eKey.isPressed)
+            {
+                homeCacheHold = 0f;
+                return false;
+            }
+            if (homeCacheHold < 0f) return false;
+            homeCacheHold += Time.unscaledDeltaTime;
+            if (homeCacheHold < .4f) return false;
+            homeCacheHold = -1f;
+            if (find.IsTape)
+            {
+                find.ToggleTape();
+                return false;
+            }
+            var saved = state.IncrementHomeCounter(item, pose, out updated);
+            hud.ShowError(state.Error);
+            return saved;
+        }
+
+        private void ShowMechanicalControls(MechanicalFind find, bool atBench)
+        {
+            var controls = atBench ? strings.Get("bench.inspectControls") : strings.Get("cache.rotate") + "\n" + strings.Get("cache.finish");
+            hud.Show(string.Empty, controls + "\n" + string.Format(strings.Get("search.holdUse"), strings.Get(find.Hint)), false);
         }
 
         private bool ScratchHomeTicket(HomeItem item, GameObject model, Mouse mouse, PlayerPose? pose, out HomeItem updated)
@@ -2142,8 +2217,15 @@ namespace TrashHunter
         private void ShowShop(string message = null, bool warning = false)
         {
             mode = Mode.Shop;
+            shopTickets.Clear();
+            foreach (var item in state.Home)
+                if (LotteryTicket.CanPresent(item)) shopTickets.Add(item);
+
+            var supplyRows = Survival.ShopIds.Length;
+            if (shopTickets.Count == 0) shopSelection = Mathf.Min(shopSelection, supplyRows - 1);
+            var ticketsSelected = shopSelection == supplyRows;
             var rows = new StringBuilder();
-            for (var i = 0; i < Survival.ShopIds.Length; i++)
+            for (var i = 0; i < supplyRows; i++)
             {
                 var id = Survival.ShopIds[i];
                 var label = id == Survival.Tea
@@ -2152,19 +2234,31 @@ namespace TrashHunter
                         Survival.Refill(id), Survival.ShopPrice(id));
                 rows.AppendLine(i == shopSelection ? $"<color=#F0C776>›  {label}</color>" : $"    {label}");
             }
+            if (shopTickets.Count > 0)
+            {
+                var label = strings.Get("shop.tickets");
+                rows.AppendLine(ticketsSelected ? $"<color=#F0C776>›  {label}</color>" : $"    {label}");
+            }
             var summary = $"{BalanceLabel()} · {string.Format(strings.Get("survival.stockCount"), state.SupplyCount, Survival.StockLimit)}";
-            var unavailable = ShopUnavailable(Survival.ShopIds[shopSelection]);
+            var unavailable = ticketsSelected ? null : ShopUnavailable(Survival.ShopIds[shopSelection]);
+            var actions = ticketsSelected ? "shop.ticketChoose" : unavailable == null ? "shop.actions" : "shop.browse";
             view.Show(strings.Get("shop.title"), summary, rows.ToString().TrimEnd(),
-                strings.Get(unavailable == null ? "shop.actions" : "shop.browse"),
-                message ?? unavailable, warning || message == null && unavailable != null);
+                strings.Get(actions), message ?? unavailable, warning || message == null && unavailable != null);
         }
 
         private void UpdateShop(Keyboard keyboard, bool confirm)
         {
             if (keyboard.upArrowKey.wasPressedThisFrame) shopSelection = Mathf.Max(0, shopSelection - 1);
-            else if (keyboard.downArrowKey.wasPressedThisFrame) shopSelection = Mathf.Min(Survival.ShopIds.Length - 1, shopSelection + 1);
+            else if (keyboard.downArrowKey.wasPressedThisFrame)
+                shopSelection = Mathf.Min(Survival.ShopIds.Length - (shopTickets.Count == 0 ? 1 : 0), shopSelection + 1);
             else if (confirm)
             {
+                if (shopSelection == Survival.ShopIds.Length)
+                {
+                    ticketSelection = 0;
+                    ShowShopTickets();
+                    return;
+                }
                 var id = Survival.ShopIds[shopSelection];
                 var unavailable = ShopUnavailable(id);
                 if (unavailable != null) ShowShop(unavailable, true);
@@ -2174,6 +2268,45 @@ namespace TrashHunter
             }
             else return;
             ShowShop();
+        }
+
+        private void ShowShopTickets(string message = null, bool warning = false)
+        {
+            if (!state.TryGetHomeItem(shopTickets[ticketSelection], out var item))
+            {
+                ShowShop();
+                return;
+            }
+
+            mode = Mode.ShopTickets;
+            var number = string.Format(strings.Get("shop.ticketNumber"), item.expedition, ticketSelection + 1, shopTickets.Count);
+            var prize = item.ticket.Prize(item.expedition);
+            var status = strings.Get(item.ticket.ResultText ?? "ticket.incomplete");
+            var payable = prize > 0 && !item.ticket.paid;
+            var details = payable ? $"{number}\n{status} · {prize} ₽" : $"{number}\n{status}";
+            view.Show(strings.Get("shop.tickets"), BalanceLabel(), details,
+                strings.Get(payable ? "shop.ticketClaim" : "shop.browse"), message, warning);
+        }
+
+        private void UpdateShopTickets(Keyboard keyboard, bool confirm)
+        {
+            if (keyboard.upArrowKey.wasPressedThisFrame)
+                ticketSelection = Mathf.Max(0, ticketSelection - 1);
+            else if (keyboard.downArrowKey.wasPressedThisFrame)
+                ticketSelection = Mathf.Min(shopTickets.Count - 1, ticketSelection + 1);
+            else if (confirm)
+            {
+                if (!state.TryGetHomeItem(shopTickets[ticketSelection], out var item) ||
+                    item.ticket.paid || item.ticket.Prize(item.expedition) <= 0) return;
+
+                if (state.ClaimLotteryPrize(item, out var prize))
+                    ShowShopTickets($"+{prize} ₽");
+                else
+                    ShowShopTickets(state.Error ?? strings.Get("shop.ticketUnavailable"), true);
+                return;
+            }
+            else return;
+            ShowShopTickets();
         }
 
         private void Travel(RunLocation destination)

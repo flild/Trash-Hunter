@@ -104,7 +104,9 @@
     {"id": "stone-idol", "baseValue": 0, "outsideTiers": true},
     {"id": "cache-cash", "baseValue": 0, "outsideTiers": true},
     {"id": "cache-jewelry", "baseValue": 120},
-    {"id": "lottery-ticket", "baseValue": 0, "outsideTiers": true}
+    {"id": "lottery-ticket", "baseValue": 0, "outsideTiers": true},
+    {"id": "tape-measure", "baseValue": 110},
+    {"id": "hand-counter", "baseValue": 90}
   ],
   "items": [
     {"id": "cache-cash", "modelId": "cache-cash", "name": "Деньги", "tier": 0, "condition": "", "size": {"x": 1, "y": 1}},
@@ -1444,6 +1446,30 @@
       "inspectionEuler": {"x": -90, "y": 0, "z": 0},
       "optionalLayout": true,
       "introducedInPile": 50
+    },
+    {
+      "id": "tape-measure-a",
+      "modelId": "tape-measure",
+      "name": "Рулетка",
+      "tier": 1,
+      "condition": "Потёртый корпус, лента цела.",
+      "size": {"x": 2, "y": 2},
+      "packingShape": ["##", "##"],
+      "inspectionEuler": {"x": -90, "y": 0, "z": 0},
+      "introducedInPile": 51,
+      "introducedInStoryPile": 51
+    },
+    {
+      "id": "hand-counter-a",
+      "modelId": "hand-counter",
+      "name": "Ручной счётчик",
+      "tier": 1,
+      "condition": "Потёртая кнопка, цифры читаются.",
+      "size": {"x": 2, "y": 2},
+      "packingShape": ["##", "##"],
+      "inspectionEuler": {"x": -90, "y": 0, "z": 0},
+      "introducedInPile": 51,
+      "introducedInStoryPile": 51
     },
     {
       "id": "stone-idol",

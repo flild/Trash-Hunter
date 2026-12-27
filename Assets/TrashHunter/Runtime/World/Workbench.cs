@@ -30,6 +30,8 @@ namespace TrashHunter
         private static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
         private GameObject displayed;
         private GameObject ticketModel;
+        private GameObject tapeMeasureModel;
+        private GameObject handCounterModel;
         private Quaternion displayRotation;
         private WorkbenchInspection inspection;
         private LampPowerDiagnosis powerDiagnosis;
@@ -58,6 +60,7 @@ namespace TrashHunter
         internal bool CanTuneRadio => radioTuning != null;
         internal GameObject RepairedLamp => repairedLamp;
         internal GameObject DisplayedTicket => ticketModel;
+        internal MechanicalFind DisplayedMechanical => displayed != null ? displayed.GetComponent<MechanicalFind>() : null;
         internal PowerDiagnosisStep PowerStep => powerDiagnosis.Step;
 
         internal bool BeginPowerDiagnosis(Camera camera)
@@ -368,6 +371,8 @@ namespace TrashHunter
                 "lamp-cracked" or "lamp-a" => item.IsRepaired || item.IsScrapped ? repairedLamp : crackedLamp,
                 "turntable-rp07" => turntable,
                 LotteryTicket.Id => TicketModel(),
+                MechanicalFind.Tape => MechanicalModel(MechanicalFind.Tape, ref tapeMeasureModel),
+                MechanicalFind.Counter => MechanicalModel(MechanicalFind.Counter, ref handCounterModel),
                 _ => FindStockModel(item.key)
             };
             if (displayed != model)
@@ -398,6 +403,7 @@ namespace TrashHunter
             {
                 ItemCache.ShowOpened(model, item.key, item.cache.opened);
                 item.ticket.Show(model, item.key, item.expedition);
+                if (model.TryGetComponent<MechanicalFind>(out var mechanical)) mechanical.Restore(item.tally);
                 grime = LootVisualState.Show(model, item.key, item.Dirt, item.IsRepaired && item.key != "lamp-power-open");
                 ShowSalvageParts(model, item);
                 ItemBrandMount.Show(model, item.brandId, item.Dirt, brandUnreadable);
@@ -427,6 +433,12 @@ namespace TrashHunter
             ticketModel.GetComponent<SearchItem>().enabled = false;
             ticketModel.GetComponent<BoxCollider>().enabled = false;
             return ticketModel;
+        }
+
+        private GameObject MechanicalModel(string id, ref GameObject model)
+        {
+            if (model == null) model = MechanicalFind.DisplayOn(id, transform, surface.bounds);
+            return model;
         }
 
         private GameObject FindStockModel(string key) =>

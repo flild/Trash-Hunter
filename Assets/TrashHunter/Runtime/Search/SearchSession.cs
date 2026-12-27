@@ -10,7 +10,7 @@ namespace TrashHunter
     {
         private enum Mode { Search, Paint, Return, Pause, Continue, LoadError, Journal, DebtImpact, DebtEncounter }
         private enum YardAction { None, Food, Item, OpenPackage, ResumeGrip, DropItem, FuseBox, GripCart, ReleaseCart, Exit, CartMissing, HandsBusy, Climb, InspectItem }
-        private enum ItemUse { None, Consume, Television, Lamp, Door, Antenna, Squeeze, Crush, Inspect, TuneRadio, FlipEvidence, Tool, Cache }
+        private enum ItemUse { None, Consume, Television, Lamp, Door, Antenna, Squeeze, Crush, Inspect, TuneRadio, FlipEvidence, Tool, Cache, Mechanical }
         private const float DebtImpactDuration = 2.2f;
         private const float HandTapDuration = .4f;
 
@@ -125,6 +125,7 @@ namespace TrashHunter
             {
                 AddSupplyViews(displayOnTable: true);
                 AddPowerFaultView(displayOnTable: true);
+                AddMechanicalViews(displayOnTable: true);
             }
             foreach (var item in items)
             {
@@ -202,6 +203,7 @@ namespace TrashHunter
 
             if (!items.Any(item => Survival.IsSupply(item.Id))) AddSupplyViews(displayOnTable: false);
             if (!items.Any(item => item.Id == "lamp-power-open")) AddPowerFaultView(displayOnTable: false);
+            if (!items.Any(item => item.Id == MechanicalFind.Tape)) AddMechanicalViews(displayOnTable: false);
             if (gameObject.scene.name != "ItemTest")
             {
                 items = items.Concat(new[] { ItemCache.Cash, ItemCache.Jewelry }.Select(id =>
@@ -212,9 +214,30 @@ namespace TrashHunter
             foreach (var item in items)
             {
                 item.Bind(catalog[item.Id], views);
-                if (ItemCache.IsFind(item.Id) || item.Id == LotteryTicket.Id) item.CacheLayout();
+                if (ItemCache.IsFind(item.Id) || item.Id == LotteryTicket.Id || MechanicalFind.Supports(item.Id)) item.CacheLayout();
             }
             searchPrepared = true;
+        }
+
+        private void AddMechanicalViews(bool displayOnTable)
+        {
+            var tape = Instantiate(MechanicalFind.Prefab(MechanicalFind.Tape), transform, false).GetComponent<SearchItem>();
+            var counter = Instantiate(MechanicalFind.Prefab(MechanicalFind.Counter), transform, false).GetComponent<SearchItem>();
+            if (displayOnTable)
+            {
+                var reference = items.First(item => item.Id == "dial-a");
+                var tableY = reference.GetComponent<BoxCollider>().bounds.min.y;
+                tape.transform.position = reference.transform.position + new Vector3(.24f, 0f, .29f);
+                counter.transform.position = reference.transform.position + new Vector3(.44f, 0f, .29f);
+                foreach (var item in new[] { tape, counter })
+                {
+                    var box = item.GetComponent<BoxCollider>();
+                    var position = item.transform.position;
+                    position.y = tableY + box.size.y * .5f - box.center.y + .008f;
+                    item.transform.position = position;
+                }
+            }
+            items = items.Append(tape).Append(counter).ToArray();
         }
 
         private void AddPowerFaultView(bool displayOnTable)
@@ -834,6 +857,7 @@ namespace TrashHunter
                 return (ItemUse.Crush, "search.useCrush");
             if (inspecting)
             {
+                if (item.TryGetComponent<MechanicalFind>(out var mechanical)) return (ItemUse.Mechanical, mechanical.Hint);
                 if (radioInspection?.CanTune == true) return (ItemUse.TuneRadio, "search.useTune");
                 if (inspectedEvidence?.Back != null) return (ItemUse.FlipEvidence, "search.useFlip");
             }
@@ -907,6 +931,18 @@ namespace TrashHunter
                     break;
                 case ItemUse.TuneRadio:
                     radioInspection.Step();
+                    break;
+                case ItemUse.Mechanical:
+                    var find = item.GetComponent<MechanicalFind>();
+                    if (find.IsTape)
+                        find.ToggleTape();
+                    else
+                    {
+                        CaptureWorld();
+                        if (state.IncrementHeldCounter(out var tally)) find.ShowCount(tally);
+                        UpdateError();
+                    }
+                    ShowInspectionControls();
                     break;
                 case ItemUse.FlipEvidence:
                     inspectRotation = Vector3.Dot(inspectRotation * Vector3.forward, Vector3.forward) >= 0
@@ -1213,6 +1249,7 @@ namespace TrashHunter
             inspectedSqueeze?.ResetCompression();
             inspectedSqueeze = null;
             inspectedAntenna = null;
+            if (held.TryGetComponent<MechanicalFind>(out var mechanical)) mechanical.ResetTape();
             if (ticketStroke != null)
             {
                 ticketStroke = null;

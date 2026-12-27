@@ -38,7 +38,7 @@ namespace TrashHunter
 
         private static bool HingeLamp(HomeItem item) => item.key is "lamp-a" or "lamp-cracked";
 
-        internal bool Supports(string key) => ItemCache.IsFind(key) || key == LotteryTicket.Id || Array.Exists(sources,
+        internal bool Supports(string key) => ItemCache.IsFind(key) || key == LotteryTicket.Id || MechanicalFind.Supports(key) || Array.Exists(sources,
             source => source.key == SourceKey(key));
 
         internal void ApplyExpansion(GameState state)
@@ -201,9 +201,10 @@ namespace TrashHunter
             var target = new GameObject(item.key + " home " + item.expedition);
             target.transform.SetParent(transform, false);
             var view = target.AddComponent<HomeAppliance>();
-            if (ItemCache.IsFind(item.key) || item.key == LotteryTicket.Id)
+            if (ItemCache.IsFind(item.key) || item.key == LotteryTicket.Id || MechanicalFind.Supports(item.key))
             {
-                var prefab = item.key == LotteryTicket.Id ? LotteryTicket.Prefab() : ItemCache.FindPrefab(item.key);
+                var prefab = item.key == LotteryTicket.Id ? LotteryTicket.Prefab() : MechanicalFind.Supports(item.key)
+                    ? MechanicalFind.Prefab(item.key) : ItemCache.FindPrefab(item.key);
                 var box = prefab.GetComponent<BoxCollider>();
                 view.Configure(item.key, prefab, Vector3.one, box.center, box.size);
             }

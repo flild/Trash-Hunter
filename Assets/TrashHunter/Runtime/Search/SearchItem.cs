@@ -250,6 +250,7 @@ namespace TrashHunter
                 antenna.SetFolded(item.antennaFolded, immediately: true);
             ItemCache.ShowOpened(gameObject, Id, item.cache.opened);
             item.ticket.Show(gameObject, Id, state.Expedition);
+            if (TryGetComponent<MechanicalFind>(out var mechanical)) mechanical.Restore(item.tally);
             brandId = item.brandId;
             dirt = item.dirt;
             LootVisualState.Show(gameObject, Id, dirt, false);

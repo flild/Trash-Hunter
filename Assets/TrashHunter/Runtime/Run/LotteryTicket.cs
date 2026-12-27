@@ -16,17 +16,29 @@ namespace TrashHunter
         public TicketCondition condition;
         public int outcomeCode;
         public LotteryScratch scratch;
+        public bool paid;
 
         internal bool CanPlay => condition is TicketCondition.Intact or TicketCondition.TornEdge;
         internal bool CanScratch => CanPlay && !scratch.Complete;
         internal TicketResult Result => CanPlay && scratch.Complete ? Outcome : TicketResult.Pending;
         internal string ResultText => Result switch
         {
+            _ when paid => "ticket.paid",
             TicketResult.Loss => "ticket.loss",
             TicketResult.Win => "ticket.win",
             TicketResult.Jackpot => "ticket.jackpot",
             _ => CanPlay ? null : "ticket.unplayable"
         };
+
+        internal static bool CanPresent(HomeItem item) => item.key == Id && !item.placed && !item.installed;
+
+        internal long Prize(int foundDay) => Result switch
+        {
+            TicketResult.Win => foundDay * 3L,
+            TicketResult.Jackpot => foundDay * 10L,
+            _ => 0L
+        };
+
         private const int OutcomeBuckets = 1000;
         private const int WinningBuckets = 100;
         private const int SymbolCount = 6;
@@ -75,8 +87,8 @@ namespace TrashHunter
 
         internal bool ValidFor(string key) => key == Id
             ? condition is >= TicketCondition.Intact and <= TicketCondition.TornNumber && outcomeCode > 0 &&
-                scratch.Valid && (CanPlay || scratch.Empty)
-            : condition == TicketCondition.None && outcomeCode == 0 && scratch.Empty;
+                scratch.Valid && (CanPlay || scratch.Empty) && (!paid || Result is TicketResult.Win or TicketResult.Jackpot)
+            : condition == TicketCondition.None && outcomeCode == 0 && scratch.Empty && !paid;
 
         internal void Show(GameObject model, string key, int expedition)
         {

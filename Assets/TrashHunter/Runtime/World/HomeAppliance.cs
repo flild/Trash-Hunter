@@ -36,6 +36,11 @@ namespace TrashHunter
         internal FridgeDoors Fridge => model.GetComponent<FridgeDoors>();
         internal string Key => key;
         internal HomeItem? Item => current;
+        internal void ShowCount(HomeItem item, MechanicalFind find)
+        {
+            current = item;
+            find.ShowCount(item.tally);
+        }
         internal void Configure(string itemKey, GameObject source, Vector3 scale, Vector3 center, Vector3 size)
         {
             key = itemKey;
@@ -123,6 +128,7 @@ namespace TrashHunter
             var stored = item.Value;
             ItemCache.ShowOpened(model, key, stored.cache.opened);
             stored.ticket.Show(model, stored.key, stored.expedition);
+            if (model.TryGetComponent<MechanicalFind>(out var mechanical)) mechanical.Restore(stored.tally);
             LootVisualState.Show(model, stored.key, stored.Dirt, stored.IsRepaired && stored.key != FoldingLamp);
             ItemBrandMount.Show(model, stored.brandId, stored.Dirt, catalog[stored.key].brandMarkingUnreadable);
             if (lamp != null) lamp.SetLight(powered && stored.use == ApplianceUse.On);
@@ -145,7 +151,7 @@ namespace TrashHunter
             {
                 model.transform.localRotation = Quaternion.identity;
                 foreach (var behaviour in model.GetComponentsInChildren<MonoBehaviour>(true))
-                    if (behaviour is not LootVisualState and not ItemBrandMount and not DeskLamp and not LavaLampEffect)
+                    if (behaviour is not LootVisualState and not ItemBrandMount and not DeskLamp and not LavaLampEffect and not MechanicalFind)
                         behaviour.enabled = false;
             }
             model.SetActive(true);

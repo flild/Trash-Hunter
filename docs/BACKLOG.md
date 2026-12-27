@@ -11,7 +11,11 @@
 [SO-010 завершён](sessions/2026-12-26-so010-fridge-cache.md).
 [SO-020 завершён](sessions/2026-12-26-so020-loot-caches.md).
 [SO-030 завершён](sessions/2026-12-26-so030-lottery-tickets.md).
-[SO-040 завершён](sessions/2026-12-26-so040-ticket-scratch.md). Следующий этап — SO-050.
+[SO-040 завершён](sessions/2026-12-26-so040-ticket-scratch.md).
+[SO-050 завершён](sessions/2026-12-26-so050-agreement.md).
+[SO-060 завершён](sessions/2026-12-26-so060-mechanical-finds.md).
+[SO-070 завершён](sessions/2026-12-27-so070-pawnshop-referral.md).
+Следующий этап — [SO-080](relay/special-order/HANDOFF.md).
 
 | Этапы | Игровой результат |
 |---|---|
