@@ -20,6 +20,8 @@ namespace TrashHunter
         public bool pawnshopTripPaid;
         public bool repairShopTripPaid;
         public bool repairShopUnlocked;
+        public bool appraiserUnlocked;
+        public bool appraiserTripPaid;
         public int pileSeed;
         public int pileGeneratorVersion;
         public string pileStage;
@@ -138,6 +140,7 @@ namespace TrashHunter
     {
         public string key;
         public string brandId;
+        public bool rareSeries;
         public DirtLevel dirt;
         public Vector3 position;
         public Quaternion rotation;
@@ -185,6 +188,10 @@ namespace TrashHunter
         [SerializeField] internal LotteryTicket ticket;
         [SerializeField] internal int tally;
         [SerializeField] internal string brandId;
+        [SerializeField] internal bool rareSeries;
+        [SerializeField] internal bool seriesChecked;
+
+        internal bool ConfirmedRare => seriesChecked && rareSeries && !IsScrapped;
         [SerializeField] internal HomeWork work;
         [SerializeField] internal DirtLevel dirt;
         [SerializeField] internal bool teaBonus;
@@ -221,6 +228,7 @@ namespace TrashHunter
     {
         internal const int TeaBonusPercent = 5;
         internal const int PawnshopBonusPercent = 25;
+        internal const int RareSeriesBonus = 200;
 
         public HomeItem Item { get; }
         public string Name { get; }
@@ -258,6 +266,8 @@ namespace TrashHunter
             Appraisal = item.IsScrapped ? entry.scrapValue : Mathf.Max(0, baseValue - conditionDiscount - entry.DirtDiscount(item.Dirt));
             var bonusPercent = buyer == RunLocation.Pawnshop ? PawnshopBonusPercent : item.teaBonus ? TeaBonusPercent : 0;
             Price = (int)((Appraisal * (100L + bonusPercent) + 50) / 100);
+            if (buyer == RunLocation.Pawnshop && item.ConfirmedRare && entry.modelId == "sv17")
+                Price += RareSeriesBonus;
             Condition = item.IsScrapped ? "Корпус на лом." : condition;
         }
     }

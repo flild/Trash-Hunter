@@ -79,6 +79,7 @@ namespace TrashHunter
             playerPrefab != null && hudPrefab != null &&
             (location == RunLocation.Search ? session.HasSearchSetup : settlement != null &&
                 (location != RunLocation.Pawnshop || settlement.HasPawnshopSetup) &&
+                (location != RunLocation.Appraiser || settlement.HasAppraiserSetup) &&
                 (location != RunLocation.RepairShop || settlement.HasRepairShopSetup));
     }
 }

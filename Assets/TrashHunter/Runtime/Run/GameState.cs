@@ -6,7 +6,7 @@ using UnityEngine;
 
 namespace TrashHunter
 {
-    public enum RunLocation { Search = 0, Home = 1, Trader = 2, Pawnshop = 3, RepairShop = 4 }
+    public enum RunLocation { Search = 0, Home = 1, Trader = 2, Pawnshop = 3, RepairShop = 4, Appraiser = 5 }
     internal enum SearchYard { Service, Workshop, Residential, Starter }
 
     public sealed partial class GameState : IDisposable
@@ -79,6 +79,7 @@ namespace TrashHunter
         }
         internal bool CanVisitContact => HasRun && !Survival.NeedsRecovery(current);
         internal bool HasPawnshopReferral => Quests.HasContact(QuestJournal.PawnshopOwnerContact);
+        internal bool HasAppraiserAccess => current?.appraiserUnlocked == true;
         internal bool HasRepairShopAccess => current?.repairShopUnlocked == true;
 
         internal int ContactTripCost(RunLocation contact)
@@ -87,6 +88,7 @@ namespace TrashHunter
             {
                 RunLocation.Pawnshop => current.pawnshopTripPaid,
                 RunLocation.RepairShop => current.repairShopTripPaid,
+                RunLocation.Appraiser => current.appraiserTripPaid,
                 _ => current.traderTripPaid
             };
             return paid ? 0 : Survival.ContactCost;
@@ -780,6 +782,7 @@ namespace TrashHunter
                         cache = item.cache,
                         ticket = item.ticket,
                         tally = item.tally,
+                        rareSeries = item.rareSeries,
                         teaBonus = current.teaBonusPending && item.key != LotteryTicket.Id
                     });
                 }
@@ -815,16 +818,18 @@ namespace TrashHunter
             next.traderTripPaid = false;
             next.pawnshopTripPaid = false;
             next.repairShopTripPaid = false;
+            next.appraiserTripPaid = false;
             return Publish(next);
         }
 
         internal bool TravelBetweenSettlements(RunLocation destination)
         {
-            var outbound = Location == RunLocation.Home && (destination is RunLocation.Trader or RunLocation.Pawnshop or RunLocation.RepairShop);
-            var returning = (Location is RunLocation.Trader or RunLocation.Pawnshop or RunLocation.RepairShop) && destination == RunLocation.Home;
+            var outbound = Location == RunLocation.Home && (destination is RunLocation.Trader or RunLocation.Pawnshop or RunLocation.RepairShop or RunLocation.Appraiser);
+            var returning = (Location is RunLocation.Trader or RunLocation.Pawnshop or RunLocation.RepairShop or RunLocation.Appraiser) && destination == RunLocation.Home;
             if (DebtNoticePending || !HasBag || (!outbound && !returning)) return false;
             if (outbound && (!CanVisitContact || destination == RunLocation.Pawnshop && !HasPawnshopReferral ||
-                destination == RunLocation.RepairShop && !HasRepairShopAccess))
+                destination == RunLocation.RepairShop && !HasRepairShopAccess ||
+                destination == RunLocation.Appraiser && !HasAppraiserAccess))
                 return false;
 
             var next = current.Copy();
@@ -834,6 +839,7 @@ namespace TrashHunter
                 if (cost > 0) Survival.Spend(next, cost, cost);
                 if (destination == RunLocation.Pawnshop) next.pawnshopTripPaid = true;
                 else if (destination == RunLocation.RepairShop) next.repairShopTripPaid = true;
+                else if (destination == RunLocation.Appraiser) next.appraiserTripPaid = true;
                 else next.traderTripPaid = true;
             }
             next.location = destination;
@@ -956,6 +962,29 @@ namespace TrashHunter
             var next = current.Copy();
             next.SetHomeItem(itemIndex, stored);
             next.RemoveHomeItem(partIndex);
+            return Publish(next);
+        }
+
+        internal bool UnlockAppraiser()
+        {
+            if (Location != RunLocation.Pawnshop || !HasPawnshopReferral || HasAppraiserAccess ||
+                !Array.Exists(current.home, item => Trade.Quote(item, Location, out var block).Price > 0 && block == null))
+                return false;
+            var next = current.Copy();
+            next.appraiserUnlocked = true;
+            return Publish(next);
+        }
+
+        internal bool CheckSeries(HomeItem item)
+        {
+            var price = Trade.SeriesFee(item);
+            if (price <= 0 || Balance < price) return false;
+            var index = Array.IndexOf(current.home, item);
+            var stored = current.home[index];
+            stored.seriesChecked = true;
+            var next = current.Copy();
+            next.SetHomeItem(index, stored);
+            next.cash -= price;
             return Publish(next);
         }
 
@@ -1183,6 +1212,7 @@ namespace TrashHunter
             if (DebtAvailable && next.debtRemaining > 0)
                 next.debtRevenue = total > long.MaxValue - next.debtRevenue ? long.MaxValue : next.debtRevenue + total;
             next.hasSold = true;
+            if (Location == RunLocation.Pawnshop) next.appraiserUnlocked = true;
             foreach (var offer in offers)
                 if (!offer.Item.IsScrapped && !Quests.ApplyFact(next, QuestAction.Sell, offer.Item.key))
                     return false;
@@ -1378,7 +1408,9 @@ namespace TrashHunter
         {
             if (data.format != RunSnapshot.CurrentFormat || !Guid.TryParseExact(data.runId, "N", out _) ||
                 data.revision <= 0 || data.utcTicks <= 0 || data.utcTicks > DateTime.MaxValue.Ticks ||
-                data.location is not (RunLocation.Search or RunLocation.Home or RunLocation.Trader or RunLocation.Pawnshop or RunLocation.RepairShop) ||
+                data.location is not (RunLocation.Search or RunLocation.Home or RunLocation.Trader or RunLocation.Pawnshop or RunLocation.RepairShop or RunLocation.Appraiser) ||
+                data.appraiserTripPaid && !data.appraiserUnlocked ||
+                data.location == RunLocation.Appraiser && !data.appraiserTripPaid ||
                 data.location == RunLocation.RepairShop && (!data.repairShopUnlocked || !data.repairShopTripPaid) ||
                 data.heldQuarterTurns is < 0 or > 3 || data.expedition < 0 || data.cash < 0 || data.home == null || data.world == null ||
                 data.needsSleep && (data.expedition == 0 || data.location == RunLocation.Search) ||
@@ -1444,6 +1476,8 @@ namespace TrashHunter
                 !Survival.IsSupply(item.key) && item.expedition > 0 && item.expedition <= data.expedition &&
                 (data.location != RunLocation.Search || item.expedition != data.expedition) && stored.Add(item) &&
                 (!item.teaBonus || !item.IsScrapped && string.IsNullOrEmpty(item.partSource)) &&
+                (!(item.rareSeries || item.seriesChecked) || catalog[item.key].modelId == "sv17") &&
+                (!item.seriesChecked || data.appraiserUnlocked) &&
                 MechanicalFind.ValidTally(item.key, item.tally) &&
                 item.ticket.ValidFor(item.key) && (item.key != LotteryTicket.Id || item.expedition >= LotteryTicket.FirstExpedition) &&
                 ValidCache(item.key, item.cache) && catalog[item.key].AcceptsBrand(item.brandId) && ValidPartSource(item) && ValidHomeWork(item, catalog[item.key]) && HomeAppliance.Valid(item) && ValidHomePlacement(item, data.homeExpansion);
@@ -1477,6 +1511,7 @@ namespace TrashHunter
                     !keys.Add(item.key) || !Finite(item.position) || !float.IsFinite(Quaternion.Dot(r, r)) ||
                     Mathf.Abs(Quaternion.Dot(r, r) - 1f) > 0.02f || !catalog[item.key].AcceptsBrand(item.brandId) ||
                     !ValidDirt(item.dirt, catalog[item.key]) || !ValidCache(item.key, item.cache) || !item.ticket.ValidFor(item.key) ||
+                    item.rareSeries && catalog[item.key].modelId != "sv17" ||
                     !MechanicalFind.ValidTally(item.key, item.tally))
                     return false;
                 var isPackage = catalog.PackageKeys.Contains(item.key);

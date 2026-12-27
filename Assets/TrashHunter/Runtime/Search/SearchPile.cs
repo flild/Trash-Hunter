@@ -17,7 +17,8 @@ namespace TrashHunter
         public const int CacheVersion = 49;
         public const int TicketVersion = 50;
         public const int MechanicalFindVersion = 51;
-        public const int GeneratorVersion = MechanicalFindVersion;
+        public const int SeriesVersion = 52;
+        public const int GeneratorVersion = SeriesVersion;
         private static readonly string[] StarterGoods =
         {
             "plug-a", "plug-b", "fuse-a", "fuse-b", "dial-a", "dial-b", "bell-a", "bell-b", "tin-b"
@@ -46,6 +47,23 @@ namespace TrashHunter
 
         internal WorldItem[] Generate(RunSnapshot run, PileRules rules, string questFind, string evidence,
             int forcedClass = -1)
+        {
+            var layout = GenerateLayout(run, rules, questFind, evidence, forcedClass);
+            if (run.pileGeneratorVersion >= SeriesVersion)
+                AssignSeries(layout, run.pileSeed);
+            return layout;
+        }
+
+        internal static void AssignSeries(WorldItem[] layout, int seed)
+        {
+            // Keep the series draw independent of loot selection and placement retries.
+            var random = new Random(seed ^ 0x51A7B3);
+            for (var i = 0; i < layout.Length; i++)
+                if (layout[i].key is "radio-a" or "radio-b" or "radio-c")
+                    layout[i].rareSeries = random.Next(5) == 0;
+        }
+
+        private WorldItem[] GenerateLayout(RunSnapshot run, PileRules rules, string questFind, string evidence, int forcedClass)
         {
             if (run.starterYard) return Survival.AssignFoodRisks(run, GenerateStarter(run));
             var stage = rules.Resolve(run);

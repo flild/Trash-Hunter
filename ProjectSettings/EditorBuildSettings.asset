@@ -32,5 +32,8 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/TrashHunter/Scenes/RepairShop.unity
     guid: b7be4788aa37eb841b752e50a8849c90
+  - enabled: 1
+    path: Assets/TrashHunter/Scenes/Appraiser.unity
+    guid: 5a05a93dde4de904eb1d28db2cdb3ad4
   m_configObjects:
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}

@@ -22,6 +22,7 @@ namespace TrashHunter
             [RunLocation.Home] = "Assets/TrashHunter/Scenes/Home.unity",
             [RunLocation.Trader] = "Assets/TrashHunter/Scenes/Trader.unity",
             [RunLocation.Pawnshop] = "Assets/TrashHunter/Scenes/Pawnshop.unity",
+            [RunLocation.Appraiser] = "Assets/TrashHunter/Scenes/Appraiser.unity",
             [RunLocation.RepairShop] = "Assets/TrashHunter/Scenes/RepairShop.unity"
         };
 

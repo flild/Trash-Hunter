@@ -117,6 +117,8 @@ namespace TrashHunter
             confirm.interactable = tableCount > 0;
         }
 
+        internal void ShowReferral() => feedback.text = strings.Get("appraiser.referral");
+
         internal void ShowFailure() => feedback.text = strings.Get("trade.saveFailed");
 
         internal void Hide()

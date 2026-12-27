@@ -41,6 +41,22 @@ unity command editor status --caller plugin --skill unity-pipeline --project-pat
 unity command script run --caller plugin --skill unity-pipeline --project-path $projectPath --format json -- --file AgentScripts/Diagnostics/SetupCheck.cs --entry SetupCheck.Inspect
 ```
 
+## Проверка оценщика SO-110
+
+~~~powershell
+.\AgentScripts\Verification\RunItemRoute.ps1 -Check CheckSO110 -RunTimeoutSeconds 90 -SetupTimeoutSeconds 65
+.\AgentScripts\Verification\RunItemRoute.ps1 -Check CheckSO110English -Phases route -RunTimeoutSeconds 90 -SetupTimeoutSeconds 65
+~~~
+
+[CheckSO110](../AgentScripts/Verification/CheckSO110.cs) использует отдельный
+слот в `Logs/SO110/` и двух одинаковых SV-17 из разных вылазок. На RU
+проверяются розыгрыш серии, открытие адреса в ломбарде, дверь дома,
+поездка, проверка и возврат. Продолжение загружает кабинет, затем сравнивает
+цены и проверяет продажу. На EN проверяются условия и результат услуги.
+Кадр кабинета и результаты остаются в Logs/ItemRoutes/CheckSO110*/.
+[Сценарий создания](../AgentScripts/Authoring/AuthorAppraiser.cs)
+предназначен для однократного создания отдельной сцены.
+
 ## Проверка мастерской электрика SO-100
 
 ```powershell

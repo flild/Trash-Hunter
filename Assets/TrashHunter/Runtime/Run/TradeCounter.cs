@@ -51,6 +51,16 @@ namespace TrashHunter
         public bool Deliver(string questId, string stepId, HomeItem item) =>
             state.Quests.Confirm(questId, stepId, QuestAction.Deliver, item);
 
+        internal int SeriesFee(HomeItem item)
+        {
+            if (state.Location != RunLocation.Appraiser || !state.HasAppraiserAccess ||
+                !state.TryGetHomeItem(item, out var stored) || stored.seriesChecked || stored.IsScrapped ||
+                catalog[stored.key].modelId != "sv17")
+                return 0;
+
+            return System.Math.Max(1, (Quote(stored).Appraisal + 5) / 10);
+        }
+
         public int RepairPrice(HomeItem item)
         {
             if (state.Location is not (RunLocation.Trader or RunLocation.RepairShop) ||
