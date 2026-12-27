@@ -241,6 +241,41 @@ public static class CheckFD200Opening
             var stand = new GameObject("FD-200 ground position");
             try
             {
+                if (verifyLight)
+                {
+                    var foliage = Object.FindAnyObjectByType<YardLeaves>();
+                    var mesh = foliage.GetComponent<MeshFilter>().sharedMesh;
+                    var before = mesh.vertices;
+                    stand.transform.SetPositionAndRotation(new Vector3(0, 0, -2.72f), Quaternion.Euler(-27, 0, 0));
+                    hero.Place(stand.transform);
+                    await Frames();
+                    ScreenCapture.CaptureScreenshot(Path.Combine(folder, "courtyard-line-a.png"));
+                    var startWind = Time.time;
+                    await Wait.Until(() => Time.time - startWind > .73f, timeoutMs: 4000);
+                    ScreenCapture.CaptureScreenshot(Path.Combine(folder, "courtyard-line-b.png"));
+                    await Frames();
+                    stand.transform.SetPositionAndRotation(new Vector3(-.48f, 0, -1.32f), Quaternion.Euler(12, 180, 0));
+                    hero.Place(stand.transform);
+                    await Frames();
+                    InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.W));
+                    await Wait.Until(() => hero.transform.position.z < -3.95f, timeoutMs: 4000);
+                    InputSystem.QueueStateEvent(keyboard, new KeyboardState());
+                    await Frames();
+                    var foot = hero.transform.position;
+                    var after = mesh.vertices;
+                    int moved = 0;
+                    for (int i = 0; i < before.Length; i += YardLeaves.VerticesPerLeaf)
+                        if (Vector3.Distance(before[i], after[i]) > .012f) moved++;
+                    Check(moved > 0 && foot.z > -4.48f, $"Walking to the fence displaced {moved} leaves at {foot:F3}.");
+                    ScreenCapture.CaptureScreenshot(Path.Combine(folder, "courtyard-gate.png"));
+                    await Frames();
+                    await Tap(Key.Space);
+                    await Wait.Until(() => hero.transform.position.y > .56f, timeoutMs: 3000);
+                    ScreenCapture.CaptureScreenshot(Path.Combine(folder, "courtyard-jump.png"));
+                    Check(hero.ViewCamera.transform.position.y > 2, $"Gate jump camera {hero.ViewCamera.transform.position:F3}.");
+                    await Wait.Until(() => hero.transform.position.y < .12f, timeoutMs: 3000);
+                    stand.transform.rotation = Quaternion.identity;
+                }
                 stand.transform.position = floor.bounds.center + Vector3.back * 1.05f;
                 stand.transform.position = new Vector3(stand.transform.position.x, 0, stand.transform.position.z);
                 hero.Place(stand.transform);
