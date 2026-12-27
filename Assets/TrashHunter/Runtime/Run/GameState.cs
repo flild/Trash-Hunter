@@ -1261,9 +1261,11 @@ namespace TrashHunter
             return Publish(next);
         }
 
+        internal bool HasStockLamp => HasRun && Array.Exists(current.home,
+            item => !item.IsScrapped && catalog[item.key].modelId == "sv04");
+
         internal bool CanLearnSkill(SkillDefinition skill) =>
-            Location == skill.TeacherLocation && Quests.IsComplete(skill.RequiredQuestId) &&
-            !HasLearnedSkill(skill.Id);
+            Location == skill.TeacherLocation && !HasLearnedSkill(skill.Id) && skill.Requirement(this);
 
         internal bool TryLearnSkill(SkillDefinition skill)
         {
@@ -1441,8 +1443,11 @@ namespace TrashHunter
 
             var skills = new HashSet<string>(StringComparer.Ordinal);
             foreach (var id in data.learnedSkills)
-                if (id != SkillDefinition.ItemAppraisal.Id || !skills.Add(id))
-                    return false;
+            {
+                if (!skills.Add(id)) return false;
+                if (id == SkillDefinition.ItemAppraisal.Id) continue;
+                if (id != SkillDefinition.LampDiagnosis.Id || !data.repairShopUnlocked) return false;
+            }
 
             if (data.washerLoad == null || (data.washerLoad.Length == 0
                     ? data.washerReadyUtcTicks != 0

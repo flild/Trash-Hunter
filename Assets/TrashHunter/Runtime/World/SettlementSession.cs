@@ -296,6 +296,11 @@ namespace TrashHunter
                 case Mode.RepairShopStock:
                     if (cancel)
                         ShowStock();
+                    else if (keyboard.lKey.wasPressedThisFrame && state.CanLearnSkill(SkillDefinition.LampDiagnosis))
+                    {
+                        var saved = state.TryLearnSkill(SkillDefinition.LampDiagnosis);
+                        ShowRepairShopStock(strings.Get(saved ? "skill.lamp.learned" : "skill.recognition.saveFailed"), !saved);
+                    }
                     else if (TryMoveSelection(keyboard, ref repairSelection, repairCandidates.Count))
                         ShowRepairShopStock();
                     else if (confirm && repairCandidates.Count > 0)
@@ -2912,7 +2917,7 @@ namespace TrashHunter
                 strings.Get(enough ? "appraiser.pay" : "trade.cancel"), warning, warning != null);
         }
 
-        private void ShowRepairShopStock(string message = null)
+        private void ShowRepairShopStock(string message = null, bool warning = false)
         {
             mode = Mode.RepairShopStock;
             repairCandidates.Clear();
@@ -2922,8 +2927,15 @@ namespace TrashHunter
                     repairCandidates.Add(item);
             }
             repairSelection = Mathf.Clamp(repairSelection, 0, Mathf.Max(0, repairCandidates.Count - 1));
+            var actions = strings.Get(repairCandidates.Count > 0 ? "home.menuChoose" : "trade.cancel");
+            if (!state.HasLearnedSkill(SkillDefinition.LampDiagnosis.Id))
+            {
+                message ??= strings.Get("skill.lamp.offer");
+                if (state.CanLearnSkill(SkillDefinition.LampDiagnosis))
+                    actions = $"{strings.Get("skill.lamp.show")}\n{actions}";
+            }
             view.Show(Title, BalanceLabel(), StockRows(repairCandidates, repairSelection, "repairShop.empty"),
-                strings.Get(repairCandidates.Count > 0 ? "home.menuChoose" : "trade.cancel"), message, homeStock: true);
+                actions, message, warning, homeStock: true);
         }
 
         private void ShowRepair(bool saveFailed = false)

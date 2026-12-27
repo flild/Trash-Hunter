@@ -62,6 +62,16 @@ namespace TrashHunter
         internal static string VisibleCondition(UiStrings strings, LootCatalog.Entry entry) =>
             strings.Get($"item.{entry.id}.condition", strings.Get($"item.{entry.id}.saleCondition", entry.condition));
 
+        internal static string ExpeditionCondition(GameState state, UiStrings strings, LootCatalog.Entry entry)
+        {
+            var visible = VisibleCondition(strings, entry);
+            if (entry.modelId != "sv04" || entry.benchCheck != BenchCheck.LampPower ||
+                !state.HasLearnedSkill(SkillDefinition.LampDiagnosis.Id))
+                return visible;
+
+            return $"{visible}\n{strings.Get("bench.powerBroken")}";
+        }
+
         internal void ShowEvidence(GameState state, UiStrings strings, LootCatalog.Entry entry, string brandId,
             StoryFact face, string condition)
         {

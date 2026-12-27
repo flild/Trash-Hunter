@@ -41,6 +41,24 @@ unity command editor status --caller plugin --skill unity-pipeline --project-pat
 unity command script run --caller plugin --skill unity-pipeline --project-path $projectPath --format json -- --file AgentScripts/Diagnostics/SetupCheck.cs --entry SetupCheck.Inspect
 ```
 
+## Проверка диагностики SV-04 SO-120
+
+~~~powershell
+.\AgentScripts\Verification\RunItemRoute.ps1 -Check CheckSO120 -RunTimeoutSeconds 90 -SetupTimeoutSeconds 65
+.\AgentScripts\Verification\RunItemRoute.ps1 -Check CheckSO120English -Phases route -RunTimeoutSeconds 90 -SetupTimeoutSeconds 65
+.\AgentScripts\Verification\RunItemRoute.ps1 -Check CheckSO070 -RunTimeoutSeconds 90 -SetupTimeoutSeconds 65
+~~~
+
+[CheckSO120](../AgentScripts/Verification/CheckSO120.cs) использует отдельный
+слот в Logs/SO120/. В обычном дворе на шестой день генератор v52 выдаёт
+лампу с обрывом. После осмотра, возврата и урока у электрика проверка
+воспроизводит копию той же вылазки с полученными навыками. Сравниваются
+текст осмотра и массив world. Для положительной проверки C-126 временно
+включается признак автомойки в памяти. Вторая Play-сессия читает записанный
+слот с лампой в руке. Обе фазы заканчиваются с открытым осмотром.
+Английский вариант повторяет маршрут. CheckSO070 проверяет прежний урок.
+Результаты сохраняются в Logs/ItemRoutes/.
+
 ## Проверка оценщика SO-110
 
 ~~~powershell

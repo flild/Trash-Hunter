@@ -1216,7 +1216,7 @@ namespace TrashHunter
                 return;
 
             var entry = catalog[item.key];
-            var condition = ItemInspectionView.VisibleCondition(strings, entry);
+            var condition = ItemInspectionView.ExpeditionCondition(state, strings, entry);
             if (Survival.IsSupply(item.key))
                 condition = strings.Get(Survival.SignsKey(item.foodRisk));
             if (item.dirt != DirtLevel.Clean)
@@ -1920,7 +1920,8 @@ namespace TrashHunter
         private void OnDisable()
         {
             CancelHandPress();
-            inspectionFraming?.RestoreScale();
+            // The inspected object may already be gone during scene teardown.
+            if (held != null) inspectionFraming?.RestoreScale();
             CloseRadioInspection();
             SetAimHighlight(null);
         }
