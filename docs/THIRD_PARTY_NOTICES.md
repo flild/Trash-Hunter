@@ -1003,3 +1003,26 @@ Lewie, itch.io upload 16841027. В ITM-490 использованы меши `Ge
 - [CC0 1.0 Universal](https://creativecommons.org/publicdomain/zero/1.0/).
   Лицензия допускает коммерческое использование, переработку и распространение.
   Атрибуция добровольная.
+
+## Отделка помещений 27.12.2026
+
+Карты цвета и нормалей OpenGL в формате JPG 2K из Poly Haven для
+`Assets/TrashHunter/Content/Interiors/`. [Лицензия Poly Haven](https://polyhaven.com/license)
+для ассетов — [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
+Коммерческая адаптация и распространение разрешены, атрибуция добровольная.
+
+- [Old Mosaic Floor](https://polyhaven.com/a/old_mosaic_floor) — Amal Kumar.
+- [Weathered Brown Planks](https://polyhaven.com/a/weathered_brown_planks) — Dimitrios Savva и Rico Cilliers.
+- [Worn Plaster Wall](https://polyhaven.com/a/worn_plaster_wall) — Dimitrios Savva.
+
+Ревизия от 27.12.2026 зафиксирована по исходным файлам. Цвет, масштаб и
+рельеф настроены в материалах Unity, исходные изображения сохранены.
+
+| Файл | SHA-256 |
+|---|---|
+| `old_mosaic_floor_diff_2k.jpg` | `902e128679cb1fa2edcc33683e128350f668abca7d950970ae474c03b451edbf` |
+| `old_mosaic_floor_nor_gl_2k.jpg` | `2c0bc58bfda87fd56cfeba8c99fed396571be5bb52c7fdf2d50ec742fc1f4d80` |
+| `weathered_brown_planks_diff_2k.jpg` | `070ebc4c56a6729ca73a791f7cd3bab7670eb03bfa9ac0218864a554228bcc30` |
+| `weathered_brown_planks_nor_gl_2k.jpg` | `1c4882afd62de8da66b6e0730894e1a08db1e0cdd2370bd8bce77a6935d8812b` |
+| `worn_plaster_wall_diff_2k.jpg` | `1cf28fcd1a0aa5873055fbfaf791e4a1528e03d3eeea8f66af23aba651e71f54` |
+| `worn_plaster_wall_nor_gl_2k.jpg` | `ffc110c57a6f98416a9cec390aeee80e1c6a3e6be627cfabfa041a55ccf96546` |

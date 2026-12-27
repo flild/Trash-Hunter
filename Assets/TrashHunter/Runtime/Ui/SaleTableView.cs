@@ -44,19 +44,19 @@ namespace TrashHunter
         private Action<SaleOffer, bool> move;
 
         internal void Open(UiStrings uiStrings, IReadOnlyList<Item> items, string balanceLabel,
-            Action<SaleOffer, bool> onMove, Action<long> onConfirm, Action onCancel)
+            Action<SaleOffer, bool> onMove, Action<long> onConfirm, Action onCancel, bool pawnshop)
         {
             strings = uiStrings;
             move = onMove;
             totalPrice = 0;
             tableCount = 0;
             gameObject.SetActive(true);
-            inventoryTitle.text = strings.Get("sale.table.inventory");
+            inventoryTitle.text = strings.Get(pawnshop ? "pawnshop.inventory" : "sale.table.inventory");
             tableTitle.text = strings.Get("sale.table.title");
             balance.text = balanceLabel;
-            emptyTable.text = strings.Get("sale.table.empty");
+            emptyTable.text = strings.Get(pawnshop ? "pawnshop.requirements" : "sale.table.empty");
             confirm.GetComponentInChildren<Text>().text = strings.Get("sale.table.confirm");
-            cancel.GetComponentInChildren<Text>().text = strings.Get("sale.table.cancel");
+            cancel.GetComponentInChildren<Text>().text = strings.Get(pawnshop ? "pawnshop.close" : "sale.table.cancel");
             confirm.onClick.RemoveAllListeners();
             cancel.onClick.RemoveAllListeners();
             confirm.onClick.AddListener(() => onConfirm(totalPrice));

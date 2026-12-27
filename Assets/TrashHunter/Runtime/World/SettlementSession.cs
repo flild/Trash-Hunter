@@ -9,8 +9,21 @@ namespace TrashHunter
     {
         private const int VisibleRows = 5;
         private const string QuestId = QuestCatalog.TraderTurntable;
+        private readonly struct Route
+        {
+            internal readonly RunLocation Location;
+            internal readonly SearchYard Yard;
+
+            internal Route(RunLocation location, SearchYard yard = default)
+            {
+                Location = location;
+                Yard = yard;
+            }
+
+            internal bool IsResidential => Location == RunLocation.Search && Yard == SearchYard.Residential;
+        }
         private const string TurntableOffer = "trader-turntable-offer";
-        private enum Mode { HomeStock, Trader, Sale, SaleTable, Pause, Continue, Journal, Bench, BenchInspect, BenchDiagnosis, BenchParts, Repair, Backpack, Evidence, Dialogue, Washer, Paint, ResidentialAccess, Cart, Departure, Supplies, Shop, ShopTickets, DebtNotice, Debt, DebtPayment, Defeat, NewGame, HomeWalk, HomePlace, HomeExpansion, BenchExtract, Toolbox, Routes, Workstation, WorkbenchOffer }
+        private enum Mode { HomeStock, Trader, Sale, SaleTable, Pause, Continue, Journal, Bench, BenchInspect, BenchDiagnosis, BenchParts, Repair, Backpack, Evidence, Dialogue, Washer, Paint, ResidentialAccess, Cart, Departure, Supplies, Shop, ShopTickets, DebtNotice, Debt, DebtPayment, Defeat, NewGame, HomeWalk, HomePlace, HomeExpansion, BenchExtract, Toolbox, Routes, Workstation, WorkbenchOffer, PawnshopWalk, RepairShopWalk, RepairShopStock }
 
         [SerializeField] private Workbench workbench;
         [SerializeField] private GameObject[] workbenchFurniture = System.Array.Empty<GameObject>();
@@ -58,11 +71,14 @@ namespace TrashHunter
         private readonly List<HomeItem> shopTickets = new();
         private int ticketSelection;
         private int menuSelection;
-        private readonly List<SearchYard?> routes = new();
+        private readonly List<Route> routes = new();
         private bool fullDebtPayment;
-        private SearchYard? departureYard;
+        private Route departure;
         private SaleOffer offer;
         private readonly List<SaleOffer> tableOffers = new();
+        private HomeItem repairItem;
+        private readonly List<HomeItem> repairCandidates = new();
+        private int repairSelection;
         private string receipt;
         private bool reverseEvidence;
         private bool quitting;
@@ -82,8 +98,22 @@ namespace TrashHunter
         private int washerCursor;
         private bool washerReadyShown;
 
+        [SerializeField] private Transform pawnshopExit;
+        [SerializeField] private Transform pawnshopCounter;
+        [SerializeField] private Transform repairShopExit;
+        [SerializeField] private Transform repairShopBench;
+        internal bool HasPawnshopSetup => pawnshopExit != null && pawnshopCounter != null;
+        internal bool HasRepairShopSetup => repairShopExit != null && repairShopBench != null;
+
         private bool AtTrader => location == RunLocation.Trader;
-        private string Title => strings.Get(AtTrader ? "trader.title" : "home.title");
+        private bool AtRepairShop => location == RunLocation.RepairShop;
+        private string Title => strings.Get(location switch
+        {
+            RunLocation.Trader => "trader.title",
+            RunLocation.Pawnshop => "pawnshop.title",
+            RunLocation.RepairShop => "repairShop.title",
+            _ => "home.title"
+        });
 
         internal void Initialize(GameState gameState, LootCatalog lootCatalog, SceneCoordinator coordinator,
             RunLocation sceneLocation, PlayerPose spawn, SearchPlayer player, SearchHud searchHud,
@@ -148,7 +178,7 @@ namespace TrashHunter
                 else if (!AtTrader && state.AtHome && state.Expedition > 0 &&
                     state.Snapshot.medicalAidExpedition == state.Expedition)
                     hud.ShowFeedback(string.Format(strings.Get("survival.medicalAid"), state.Snapshot.medicalAidPaid), false);
-                else if (!AtTrader)
+                else if (state.AtHome)
                     hud.ShowFeedback(EventLeadLabel(), false);
             }
         }
@@ -234,6 +264,21 @@ namespace TrashHunter
                     break;
                 case Mode.HomeWalk:
                     UpdateHomeWalk(keyboard);
+                    break;
+                case Mode.PawnshopWalk:
+                case Mode.RepairShopWalk:
+                    UpdateContactWalk(keyboard);
+                    break;
+                case Mode.RepairShopStock:
+                    if (cancel)
+                        ShowStock();
+                    else if (TryMoveSelection(keyboard, ref repairSelection, repairCandidates.Count))
+                        ShowRepairShopStock();
+                    else if (confirm && repairCandidates.Count > 0)
+                    {
+                        repairItem = repairCandidates[repairSelection];
+                        ShowRepair();
+                    }
                     break;
                 case Mode.HomeStock:
                     UpdateHomeStock(keyboard, cancel);
@@ -377,13 +422,27 @@ namespace TrashHunter
                     break;
                 case Mode.Repair:
                     if (cancel)
-                        ShowSale();
-                    else if (confirm && state.Balance >= state.Trade.RepairPrice(offer.Item))
                     {
-                        if (state.Trade.Repair(offer.Item))
+                        if (AtRepairShop) ShowRepairShopStock();
+                        else ShowSale();
+                    }
+                    else if (confirm)
+                    {
+                        var price = state.Trade.RepairPrice(repairItem);
+                        if (price <= 0 || state.Balance < price) break;
+                        var alreadyUnlocked = state.HasRepairShopAccess;
+                        if (state.Trade.Repair(repairItem))
                         {
-                            offer = state.Trade.Quote(offer.Item);
-                            ShowSale(strings.Get($"item.{offer.Item.key}.repairReturned"));
+                            var returned = strings.Get($"item.{repairItem.key}.repairReturned");
+                            if (AtRepairShop)
+                                ShowRepairShopStock(returned);
+                            else
+                            {
+                                offer = state.Trade.Quote(repairItem);
+                                if (!alreadyUnlocked && state.HasRepairShopAccess)
+                                    returned += "\n" + strings.Get("repairShop.unlocked");
+                                ShowSale(returned);
+                            }
                         }
                         else
                             ShowRepair(state.Error != null);
@@ -473,7 +532,10 @@ namespace TrashHunter
                     else if (keyboard.qKey.wasPressedThisFrame && CanInspectStock(offer.Item))
                         BeginStockInspection();
                     else if (keyboard.mKey.wasPressedThisFrame && state.Trade.RepairPrice(offer.Item) > 0)
+                    {
+                        repairItem = offer.Item;
                         ShowRepair();
+                    }
                     break;
                 default:
                     UpdateStock(keyboard, confirm, cancel);
@@ -486,7 +548,7 @@ namespace TrashHunter
             if (hud != null)
             {
                 hud.UpdateGoals(state, strings, scenes.HasControl &&
-                    mode is Mode.HomeStock or Mode.HomeWalk or Mode.Trader or Mode.Evidence or Mode.Bench or Mode.BenchInspect or Mode.Supplies or Mode.Shop or Mode.ShopTickets);
+                    mode is Mode.HomeStock or Mode.HomeWalk or Mode.PawnshopWalk or Mode.RepairShopWalk or Mode.Trader or Mode.Evidence or Mode.Bench or Mode.BenchInspect or Mode.Supplies or Mode.Shop or Mode.ShopTickets);
                 if (state.HasRun && player != null)
                     player.PresentSurvival(state.Snapshot, mode != Mode.Pause && hud.SwayEnabled, mode != Mode.Pause && hud.VomitSceneEnabled);
             }
@@ -652,6 +714,59 @@ namespace TrashHunter
             aimedFixture = null;
             hud.ShowError(error);
             hud.Show(string.Empty, strings.Get("home.walkControls"), true);
+        }
+
+        private void UpdateContactWalk(Keyboard keyboard)
+        {
+            if (keyboard.escapeKey.wasPressedThisFrame)
+            {
+                EndFreeWalk();
+                Pause();
+                return;
+            }
+            if (keyboard.f5Key.wasPressedThisFrame)
+            {
+                EndFreeWalk();
+                if (!scenes.SaveAndTravel(state.Save)) ShowStock();
+                return;
+            }
+
+            var mouse = Mouse.current;
+            if (Cursor.lockState != CursorLockMode.Locked)
+            {
+                if (mouse?.leftButton.wasPressedThisFrame == true)
+                {
+                    Cursor.lockState = CursorLockMode.Locked;
+                    Cursor.visible = false;
+                }
+                return;
+            }
+
+            player.UpdateFlashlight(keyboard);
+            player.Move(keyboard, mouse?.delta.ReadValue() ?? Vector2.zero);
+            Transform target = null;
+            if (Physics.Raycast(viewCamera.transform.position, viewCamera.transform.forward, out var hit,
+                    2.5f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+                target = hit.collider.transform;
+
+            var atExit = target != null && target.IsChildOf(AtRepairShop ? repairShopExit : pawnshopExit);
+            var atCounter = target != null && target.IsChildOf(AtRepairShop ? repairShopBench : pawnshopCounter);
+            var action = atExit ? strings.Get("pawnshop.return")
+                : atCounter ? strings.Get(AtRepairShop ? "repairShop.bench" : "pawnshop.counter") : string.Empty;
+            hud.Show(action, strings.Get("home.walkControls"), true, worldTarget: atExit || atCounter);
+            if (!keyboard.eKey.wasPressedThisFrame) return;
+
+            if (atExit)
+            {
+                EndFreeWalk();
+                Travel(RunLocation.Home);
+            }
+            else if (atCounter)
+            {
+                EndFreeWalk();
+                if (AtRepairShop) ShowRepairShopStock();
+                else BeginSale();
+            }
         }
 
         private void BeginHomePlacement()
@@ -1229,7 +1344,7 @@ namespace TrashHunter
                 player.Restore(stockPose);
                 viewCamera.transform.SetPositionAndRotation(stockCameraPosition, stockCameraRotation);
             }
-            else
+            else if (state.AtHome)
                 state.RecordHomePlayer(freeWalkPose);
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;
@@ -2026,18 +2141,23 @@ namespace TrashHunter
         {
             mode = Mode.Routes;
             routes.Clear();
-            if (state.CanVisitYard(SearchYard.Service)) routes.Add(SearchYard.Service);
-            routes.Add(SearchYard.Starter);
-            if (state.CanVisitSecondYard) routes.Add(SearchYard.Workshop);
-            if (!state.BeforeFirstDeparture) routes.Add(SearchYard.Residential);
-            if (state.HasBag) routes.Add(null);
+            if (state.CanVisitYard(SearchYard.Service)) routes.Add(new Route(RunLocation.Search, SearchYard.Service));
+            routes.Add(new Route(RunLocation.Search, SearchYard.Starter));
+            if (state.CanVisitSecondYard) routes.Add(new Route(RunLocation.Search, SearchYard.Workshop));
+            if (!state.BeforeFirstDeparture) routes.Add(new Route(RunLocation.Search, SearchYard.Residential));
+            if (state.HasBag)
+            {
+                routes.Add(new Route(RunLocation.Trader));
+                if (state.HasPawnshopReferral) routes.Add(new Route(RunLocation.Pawnshop));
+                if (state.HasRepairShopAccess) routes.Add(new Route(RunLocation.RepairShop));
+            }
             menuSelection = Mathf.Clamp(menuSelection, 0, routes.Count - 1);
 
             var rows = new StringBuilder();
             for (var i = 0; i < routes.Count; i++)
             {
                 var label = strings.Get(DestinationKey(routes[i]));
-                if (routes[i] == SearchYard.Residential && !state.HasResidentialAccess)
+                if (routes[i].IsResidential && !state.HasResidentialAccess)
                     label = string.Format(strings.Get("home.routeUnlock"), label, GameState.ResidentialAccessPrice);
                 AppendMenuRow(rows, i == menuSelection, label);
             }
@@ -2046,11 +2166,16 @@ namespace TrashHunter
                 strings.Get(block == null ? "home.menuChoose" : "home.menuBrowse"), message ?? block, block != null);
         }
 
-        private string RouteBlock(SearchYard? yard)
+        private string RouteBlock(Route route)
         {
             if (state.DebtNoticePending) return strings.Get("home.readLetterFirst");
-            if (!yard.HasValue) return state.CanVisitContact ? null : strings.Get("survival.contactBlock");
-            if (yard == SearchYard.Residential && !state.HasResidentialAccess) return null;
+            if (route.Location != RunLocation.Search) return state.CanVisitContact ? null : strings.Get(route.Location switch
+            {
+                RunLocation.Pawnshop => "pawnshop.block",
+                RunLocation.RepairShop => "repairShop.block",
+                _ => "survival.contactBlock"
+            });
+            if (route.Yard == SearchYard.Residential && !state.HasResidentialAccess) return null;
             return state.NeedsSleep ? strings.Get("home.sleepRequired") : null;
         }
 
@@ -2060,44 +2185,47 @@ namespace TrashHunter
                 ShowRoutes();
             else if (confirm)
             {
-                var yard = routes[menuSelection];
-                if (RouteBlock(yard) != null) return;
-                if (yard == SearchYard.Residential && !state.HasResidentialAccess)
+                var route = routes[menuSelection];
+                if (RouteBlock(route) != null) return;
+                if (route.IsResidential && !state.HasResidentialAccess)
                     ShowResidentialAccess();
                 else
-                    ShowDeparture(yard);
+                    ShowDeparture(route);
             }
         }
 
-        private static string DestinationKey(SearchYard? yard) => yard switch
+        private static string DestinationKey(Route route) => route switch
         {
-            SearchYard.Starter => "yard.starter",
-            SearchYard.Residential => "yard.residential",
-            SearchYard.Workshop => "story.yard",
-            SearchYard.Service => "event.yard.service",
-            _ => "trader.title"
+            { Location: RunLocation.Trader } => "trader.title",
+            { Location: RunLocation.Pawnshop } => "pawnshop.title",
+            { Location: RunLocation.RepairShop } => "repairShop.title",
+            { Yard: SearchYard.Starter } => "yard.starter",
+            { Yard: SearchYard.Residential } => "yard.residential",
+            { Yard: SearchYard.Workshop } => "story.yard",
+            _ => "event.yard.service"
         };
 
-        private void ShowDeparture(SearchYard? yard)
+        private void ShowDeparture(Route route)
         {
-            if (yard.HasValue && state.HasSupplyOverflow)
+            var goingToYard = route.Location == RunLocation.Search;
+            if (goingToYard && state.HasSupplyOverflow)
             {
                 supplySelection = 0;
                 ShowSupplies(strings.Get("survival.overflowBlock"));
                 return;
             }
 
-            departureYard = yard;
+            departure = route;
             mode = Mode.Departure;
-            var contactCost = state.ContactTripCost;
-            var food = yard.HasValue ? Survival.YardFoodCost : Mathf.Min(state.Food, contactCost);
-            var water = yard.HasValue ? Survival.YardWaterCost : Mathf.Min(state.Water, contactCost);
-            var exhausted = yard.HasValue && state.NextDepartureExhausted;
-            var cost = !yard.HasValue && contactCost == 0 ? strings.Get("survival.contactPaid") :
+            var contactCost = goingToYard ? 0 : state.ContactTripCost(route.Location);
+            var food = goingToYard ? Survival.YardFoodCost : Mathf.Min(state.Food, contactCost);
+            var water = goingToYard ? Survival.YardWaterCost : Mathf.Min(state.Water, contactCost);
+            var exhausted = goingToYard && state.NextDepartureExhausted;
+            var cost = !goingToYard && contactCost == 0 ? strings.Get("survival.contactPaid") :
                 string.Format(strings.Get("survival.departCost"), food, water);
-            if (yard.HasValue && state.DebtAvailable)
+            if (goingToYard && state.DebtAvailable)
                 cost += "\n\n" + DebtSummary() + "\n" + DebtWarning();
-            view.Show(strings.Get(DestinationKey(yard)), NeedsLabel(), cost, strings.Get("survival.departActions"),
+            view.Show(strings.Get(DestinationKey(route)), NeedsLabel(), cost, strings.Get("survival.departActions"),
                 exhausted ? strings.Get("survival.exhaustedWarning") : state.Error,
                 exhausted || state.Error != null, homeStock: true);
         }
@@ -2107,13 +2235,18 @@ namespace TrashHunter
 
         private void ConfirmDeparture()
         {
-            switch (departureYard)
+            if (departure.Location != RunLocation.Search)
+            {
+                Travel(departure.Location);
+                return;
+            }
+
+            switch (departure.Yard)
             {
                 case SearchYard.Starter: scenes.DepartStarter(); break;
                 case SearchYard.Residential: scenes.DepartResidential(); break;
                 case SearchYard.Workshop: scenes.Depart(secondYard: true); break;
                 case SearchYard.Service: scenes.Depart(); break;
-                default: Travel(RunLocation.Trader); break;
             }
         }
 
@@ -2330,6 +2463,14 @@ namespace TrashHunter
             }
             counter?.Hide();
             selection = Mathf.Clamp(selection, 0, Mathf.Max(0, state.Home.Count - 1));
+            if (location is RunLocation.Pawnshop or RunLocation.RepairShop)
+            {
+                BeginFreeWalk();
+                mode = AtRepairShop ? Mode.RepairShopWalk : Mode.PawnshopWalk;
+                hud.ShowError(error ?? state.Error);
+                hud.Show(string.Empty, strings.Get("home.walkControls"), true);
+                return;
+            }
             if (!AtTrader)
             {
                 ApplyHomeFixtures();
@@ -2363,14 +2504,16 @@ namespace TrashHunter
                 error ?? receipt ?? EventLeadLabel(), error != null, homeStock: counter != null);
         }
 
-        private string StockRows()
+        private string StockRows() => StockRows(state.Home, selection, "home.empty");
+
+        private string StockRows(IReadOnlyList<HomeItem> items, int selected, string emptyKey)
         {
-            var count = state.Home.Count;
-            var first = Mathf.Clamp(selection - VisibleRows / 2, 0, Mathf.Max(0, count - VisibleRows));
+            var count = items.Count;
+            var first = Mathf.Clamp(selected - VisibleRows / 2, 0, Mathf.Max(0, count - VisibleRows));
             var rows = new StringBuilder();
             for (var i = first; i < Mathf.Min(first + VisibleRows, count); i++)
-                AppendMenuRow(rows, i == selection, StockLabel(state.Home[i]));
-            return count == 0 ? strings.Get("home.empty") : rows.ToString().TrimEnd();
+                AppendMenuRow(rows, i == selected, StockLabel(items[i]));
+            return count == 0 ? strings.Get(emptyKey) : rows.ToString().TrimEnd();
         }
 
         private string SelectedToolAction() => SelectedFuel != null ? strings.Get(SelectedFuel + ".equip") :
@@ -2593,7 +2736,8 @@ namespace TrashHunter
 
         private void BeginSale()
         {
-            if (state.Home.Count == 0)
+            var pawnshop = location == RunLocation.Pawnshop;
+            if (!pawnshop && state.Home.Count == 0)
             {
                 hud.TraderDialogue.ShowReply(strings.Get("dialogue.sale"), strings.Get("home.empty"),
                     strings.Get("dialogue.trader.back"));
@@ -2606,15 +2750,22 @@ namespace TrashHunter
             var items = new List<SaleTableView.Item>();
             foreach (var item in state.Home)
             {
-                var quote = state.Trade.Quote(item);
-                var block = state.Trade.SaleBlock(item);
+                var quote = state.Trade.Quote(item, location, out var block);
+                var entry = catalog[item.key];
+                var canSell = block == null && quote.Price > 0;
                 var info = block != null ? strings.Get(block)
-                    : quote.Price <= 0 ? strings.Get("sale.table.unsellable")
-                    : Describe(item, catalog[item.key], quote.Condition, false);
-                items.Add(new SaleTableView.Item(quote, ItemLabel(item), info, block == null && quote.Price > 0));
+                    : !canSell ? strings.Get(pawnshop ? "pawnshop.unsellable" : "sale.table.unsellable")
+                    : Describe(item, entry, quote.Condition, false);
+                if (pawnshop && canSell)
+                {
+                    var discount = entry.BaseValueFor(item.brandId) - quote.Appraisal;
+                    info += "\n" + string.Format(strings.Get("pawnshop.appraisal"),
+                        quote.Appraisal, discount, SaleOffer.PawnshopBonusPercent);
+                }
+                items.Add(new SaleTableView.Item(quote, ItemLabel(item), info, canSell));
             }
 
-            hud.SaleTable.Open(strings, items, BalanceLabel(), MoveTableItem, ConfirmTableSale, CancelTableSale);
+            hud.SaleTable.Open(strings, items, BalanceLabel(), MoveTableItem, ConfirmTableSale, CancelTableSale, pawnshop);
         }
 
         private void MoveTableItem(SaleOffer quote, bool toTable)
@@ -2638,10 +2789,18 @@ namespace TrashHunter
 
             receipt = string.Format(strings.Get("sale.table.receipt"), total);
             ShowStock();
+            if (location == RunLocation.Pawnshop)
+                hud.ShowFeedback(receipt, false);
         }
 
         private void CancelTableSale()
         {
+            if (location == RunLocation.Pawnshop)
+            {
+                ShowStock();
+                return;
+            }
+
             CloseTableSale();
             OpenDialogue();
         }
@@ -2677,12 +2836,27 @@ namespace TrashHunter
                 keys, state.Error ?? message, state.Error != null, homeStock: counter != null);
         }
 
+        private void ShowRepairShopStock(string message = null)
+        {
+            mode = Mode.RepairShopStock;
+            repairCandidates.Clear();
+            foreach (var item in state.Home)
+            {
+                if (state.Trade.RepairPrice(item) > 0)
+                    repairCandidates.Add(item);
+            }
+            repairSelection = Mathf.Clamp(repairSelection, 0, Mathf.Max(0, repairCandidates.Count - 1));
+            view.Show(Title, BalanceLabel(), StockRows(repairCandidates, repairSelection, "repairShop.empty"),
+                strings.Get(repairCandidates.Count > 0 ? "home.menuChoose" : "trade.cancel"), message, homeStock: true);
+        }
+
         private void ShowRepair(bool saveFailed = false)
         {
-            var price = state.Trade.RepairPrice(offer.Item);
+            var price = state.Trade.RepairPrice(repairItem);
             if (price <= 0)
             {
-                ShowStock();
+                if (AtRepairShop) ShowRepairShopStock();
+                else ShowStock();
                 return;
             }
 
@@ -2690,9 +2864,18 @@ namespace TrashHunter
             var enough = state.Balance >= price;
             var message = saveFailed ? strings.Get("trade.saveFailed") :
                 enough ? null : strings.Get("trade.insufficient");
-            var item = offer.Item;
-            view.Show(strings.Get($"item.{item.key}.repairTitle"), $"{price} ₽  ·  {BalanceLabel()}",
-                $"{ItemLabel(item)}\n{strings.Get($"item.{item.key}.repairDetail")}",
+            var item = repairItem;
+            var key = $"item.{item.key}";
+            var work = strings.Get(key + ".repairDetail");
+            var details = $"{ItemLabel(item)}\n{work}";
+            if (AtRepairShop)
+            {
+                var defect = item.key == "lamp-power-open" ? strings.Get("repairShop.lampDefect")
+                    : strings.Get(key + ".saleCondition", strings.Get(key + ".condition", catalog[item.key].condition));
+                details = $"{ItemLabel(item)}\n{string.Format(strings.Get("repairShop.diagnosis"), defect)}\n{work}";
+            }
+            view.Show(strings.Get(key + ".repairTitle"), $"{price} ₽  ·  {BalanceLabel()}",
+                details,
                 strings.Get(enough ? "repair.actions" : "trade.cancel"), message,
                 message != null, homeStock: counter != null);
         }
@@ -2788,7 +2971,13 @@ namespace TrashHunter
             counter?.Hide();
             mode = Mode.Pause;
             view.Show(strings.Get("pause.title"), string.Empty,
-                strings.Get(AtTrader ? "pause.trader" : "pause.home"), strings.Get("pause.actions") + "\n" + hud.ComfortActions(strings),
+                strings.Get(location switch
+                {
+                    RunLocation.Trader => "pause.trader",
+                    RunLocation.Pawnshop => "pause.pawnshop",
+                    RunLocation.RepairShop => "pause.repairShop",
+                    _ => "pause.home"
+                }), strings.Get("pause.actions") + "\n" + hud.ComfortActions(strings),
                 state.Error, state.Error != null);
         }
 
@@ -2818,7 +3007,7 @@ namespace TrashHunter
                 {
                     EndHomePlacement();
                 }
-                else if (mode == Mode.HomeWalk)
+                else if (mode is Mode.HomeWalk or Mode.PawnshopWalk or Mode.RepairShopWalk)
                 {
                     EndFreeWalk();
                     ShowStock();

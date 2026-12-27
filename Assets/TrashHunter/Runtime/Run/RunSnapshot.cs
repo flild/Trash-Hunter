@@ -17,6 +17,9 @@ namespace TrashHunter
         // Armed at brewing, consumed on return from the next expedition.
         public bool teaBonusPending;
         public bool traderTripPaid;
+        public bool pawnshopTripPaid;
+        public bool repairShopTripPaid;
+        public bool repairShopUnlocked;
         public int pileSeed;
         public int pileGeneratorVersion;
         public string pileStage;
@@ -217,15 +220,19 @@ namespace TrashHunter
     public readonly struct SaleOffer
     {
         internal const int TeaBonusPercent = 5;
+        internal const int PawnshopBonusPercent = 25;
 
         public HomeItem Item { get; }
         public string Name { get; }
         public int Price { get; }
         public string Condition { get; }
-        internal bool HasTeaBonus => Price > 0 && Item.teaBonus;
+        internal RunLocation Buyer { get; }
+        internal int Appraisal { get; }
+        internal bool HasTeaBonus => Price > 0 && Buyer == RunLocation.Trader && Item.teaBonus;
 
-        internal SaleOffer(HomeItem item, LootCatalog.Entry entry)
+        internal SaleOffer(HomeItem item, LootCatalog.Entry entry, RunLocation buyer)
         {
+            Buyer = buyer;
             Item = item;
             Name = entry.name;
             var baseValue = entry.BaseValueFor(item.brandId);
@@ -248,8 +255,9 @@ namespace TrashHunter
                 }
             }
 
-            var price = item.IsScrapped ? entry.scrapValue : Mathf.Max(0, baseValue - conditionDiscount - entry.DirtDiscount(item.Dirt));
-            Price = item.teaBonus ? (int)((price * (100L + TeaBonusPercent) + 50) / 100) : price;
+            Appraisal = item.IsScrapped ? entry.scrapValue : Mathf.Max(0, baseValue - conditionDiscount - entry.DirtDiscount(item.Dirt));
+            var bonusPercent = buyer == RunLocation.Pawnshop ? PawnshopBonusPercent : item.teaBonus ? TeaBonusPercent : 0;
+            Price = (int)((Appraisal * (100L + bonusPercent) + 50) / 100);
             Condition = item.IsScrapped ? "Корпус на лом." : condition;
         }
     }

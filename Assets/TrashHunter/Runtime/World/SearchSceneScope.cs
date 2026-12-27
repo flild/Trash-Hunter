@@ -77,6 +77,8 @@ namespace TrashHunter
         internal bool IsConfiguredFor(RunLocation expected) =>
             location == expected && isActiveAndEnabled && eventSystems.Count <= 1 && Entry != null &&
             playerPrefab != null && hudPrefab != null &&
-            (location == RunLocation.Search ? session.HasSearchSetup : settlement != null);
+            (location == RunLocation.Search ? session.HasSearchSetup : settlement != null &&
+                (location != RunLocation.Pawnshop || settlement.HasPawnshopSetup) &&
+                (location != RunLocation.RepairShop || settlement.HasRepairShopSetup));
     }
 }

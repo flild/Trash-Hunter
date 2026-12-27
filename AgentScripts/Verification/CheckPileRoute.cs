@@ -1143,6 +1143,13 @@ internal static class CheckPileRoute
                 var game = (GameState)Field(shelter, "state");
                 SearchPlayer Hero() => (SearchPlayer)Field(shelter, "player");
                 string Mode() => Field(shelter, "mode").ToString();
+                bool DepartingFor(string location, string yard = null)
+                {
+                    if (Mode() != "Departure") return false;
+                    var route = Field(shelter, "departure");
+                    return Field(route, "Location").ToString() == location &&
+                        (yard == null || Field(route, "Yard").ToString() == yard);
+                }
                 var englishHome = Environment.GetEnvironmentVariable(Locale) == "en";
                 string Copy(string russian, string englishText) => englishHome ? englishText : russian;
                 bool LetterVisible() => GameObject.Find("Bank Letter") != null;
@@ -1265,11 +1272,11 @@ internal static class CheckPileRoute
                 Check(((System.Collections.IList)Field(shelter, "routes")).Count == 5, "Door lists all four yards and the trader.");
                 await RouteIndex(1);
                 await Tap(Key.Enter);
-                Check(Mode() == "Departure" && Field(shelter, "departureYard").ToString() == "Starter", "Return to the starter yard remains available.");
+                Check(DepartingFor("Search", "Starter"), "Return to the starter yard remains available.");
                 await Tap(Key.Escape);
                 await RouteIndex(2);
                 await Tap(Key.Enter);
-                Check(Mode() == "Departure" && Field(shelter, "departureYard").ToString() == "Workshop", "Workshop yard routes through the door.");
+                Check(DepartingFor("Search", "Workshop"), "Workshop yard routes through the door.");
                 await Tap(Key.Escape);
                 await RouteIndex(3);
                 await Tap(Key.Enter);
@@ -1278,7 +1285,7 @@ internal static class CheckPileRoute
                 Check(Mode() == "Routes" && (bool)Read(slot)["hasResidentialAccess"] && game.Balance == 27000,
                     "Access purchase charges 5000 and returns to routes.");
                 await Tap(Key.Enter);
-                Check(Mode() == "Departure" && Field(shelter, "departureYard").ToString() == "Residential", "Purchased residential yard can be selected.");
+                Check(DepartingFor("Search", "Residential"), "Purchased residential yard can be selected.");
                 await Tap(Key.Escape);
                 await Tap(Key.Escape);
                 Check(Walking() && Vector3.Distance(Hero().transform.position, doorStand) < .10f,
@@ -1360,7 +1367,7 @@ internal static class CheckPileRoute
                 await Use("Door", doorStand, "Routes");
                 await RouteIndex(4);
                 await Tap(Key.Enter);
-                Check(Mode() == "Departure" && Field(shelter, "departureYard") == null, "Door reaches the trader.");
+                Check(DepartingFor("Trader"), "Door reaches the trader.");
                 await Tap(Key.Enter);
                 shelter = await WaitSettlement("Trader");
                 await Tap(Key.E);
@@ -1369,7 +1376,7 @@ internal static class CheckPileRoute
 
                 await Use("Door", doorStand, "Routes");
                 await Tap(Key.Enter);
-                Check(Mode() == "Departure" && Field(shelter, "departureYard").ToString() == "Service", "Service yard is the first route after the introduction.");
+                Check(DepartingFor("Search", "Service"), "Service yard is the first route after the introduction.");
                 await Tap(Key.Enter);
                 var search = await SearchReady();
                 Check(game.Expedition == 5 && search.gameObject.scene.name == "ContainerSearch", "Door departs to the fifth expedition.");

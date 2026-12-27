@@ -20,7 +20,9 @@ namespace TrashHunter
         {
             [RunLocation.Search] = "Assets/TrashHunter/Scenes/ContainerSearch.unity",
             [RunLocation.Home] = "Assets/TrashHunter/Scenes/Home.unity",
-            [RunLocation.Trader] = "Assets/TrashHunter/Scenes/Trader.unity"
+            [RunLocation.Trader] = "Assets/TrashHunter/Scenes/Trader.unity",
+            [RunLocation.Pawnshop] = "Assets/TrashHunter/Scenes/Pawnshop.unity",
+            [RunLocation.RepairShop] = "Assets/TrashHunter/Scenes/RepairShop.unity"
         };
 
         private GameState state;

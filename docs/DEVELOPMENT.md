@@ -41,6 +41,64 @@ unity command editor status --caller plugin --skill unity-pipeline --project-pat
 unity command script run --caller plugin --skill unity-pipeline --project-path $projectPath --format json -- --file AgentScripts/Diagnostics/SetupCheck.cs --entry SetupCheck.Inspect
 ```
 
+## Проверка мастерской электрика SO-100
+
+```powershell
+.\AgentScripts\Verification\RunItemRoute.ps1 -Check CheckSO100 -RunTimeoutSeconds 70 -SetupTimeoutSeconds 55
+.\AgentScripts\Verification\RunItemRoute.ps1 -Check CheckSO100English -Phases route -SetupTimeoutSeconds 55
+```
+
+Сценарий открывает отдельный слот в `Logs/SO100/`. Он проводит предъявление
+РП-07, ранний ремонт у старьёвщика и изучение записи кассетника, затем
+проверяет доступ и проезд из дома, диагностику и оплату у верстака. Фаза
+продолжения загружает мастерскую при нулевых остатках, проверяет возврат
+после отказа записи и блокировку нового выезда при нуле каждой шкалы.
+Английская фаза отдельно проверяет текст и размеры предложения по
+кассетнику при нехватке денег. Результаты и кадр помещения сохраняются
+под `Logs/ItemRoutes/CheckSO100*/`.
+
+Сцену создал Editor entrypoint `AuthorRepairShop.Create`. В ней повторно
+использованы верстак, шкаф, предметные модели, материалы и светильник
+из проекта. Интерактивные цели двери и верстака привязаны к
+`SettlementSession`, игрок и HUD подключены через `SearchSceneScope`.
+
+## Проверка скупки в ломбарде SO-090
+
+~~~powershell
+.\AgentScripts\Verification\RunItemRoute.ps1 -Check CheckSO090 -RunTimeoutSeconds 60 -SetupTimeoutSeconds 55
+.\AgentScripts\Verification\RunItemRoute.ps1 -Check CheckSO090English -Phases route -RunTimeoutSeconds 60 -SetupTimeoutSeconds 55
+~~~
+
+[CheckSO090](../AgentScripts/Verification/CheckSO090.cs) создаёт слот
+в `Logs/SO090/` и сравнивает цену одного РП-07 у двух покупателей до
+и после ремонта. В ломбарде открывает окно через E у прилавка, проверяет
+отказы приёмки, отмену, отказ записи и подтверждение с клавиатуры.
+Фаза `resume` проверяет сохранение продажи в новой Play-сессии.
+Сценарий восстанавливает параметры Editor и возвращает аппаратный ввод.
+`AuthorPawnshop.AddSaleInput` добавляет корневой EventSystem из сцены
+старьёвщика через Editor к уже созданному ломбарду.
+
+## Проверка визита в ломбард SO-080
+
+```powershell
+.\AgentScripts\Verification\RunItemRoute.ps1 -Check CheckSO080 -RunTimeoutSeconds 55 -SetupTimeoutSeconds 55
+```
+
+Сценарий создаёт изолированный слот в `Logs/SO080/`. Первая сессия
+проверяет доступ до и после показа РП-07, путь через домашнюю дверь,
+расход, повтор, прилавок, возврат, сон и ограничение списания по остатку.
+Вторая сессия загружает визит при 0/0, проверяет повтор выхода после отказа
+записи и блокировку нового визита при нуле каждой шкалы. В
+`Logs/ItemRoutes/CheckSO080-*/` остаются результаты двух фаз, команды
+и кадры помещения и витрины. Результат зафиксирован в
+[отчёте SO-080](sessions/2026-12-27-so080-pawnshop.md).
+
+Сцена создана через Editor entrypoint `AuthorPawnshop.Create`.
+Она использует существующие материалы убежища, прилавок и шкаф
+старьёвщика и модели находок. Геометрия решётки, витрин и табличек
+собрана в Unity. `AuthorPawnshop.UpdateLayout` выставляет фасады на
+существующей сцене. Исходники сценариев находятся в `AgentScripts/`.
+
 ## Проверка направления в ломбард SO-070
 
 ```powershell

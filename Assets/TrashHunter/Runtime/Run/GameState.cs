@@ -6,7 +6,7 @@ using UnityEngine;
 
 namespace TrashHunter
 {
-    public enum RunLocation { Search = 0, Home = 1, Trader = 2 }
+    public enum RunLocation { Search = 0, Home = 1, Trader = 2, Pawnshop = 3, RepairShop = 4 }
     internal enum SearchYard { Service, Workshop, Residential, Starter }
 
     public sealed partial class GameState : IDisposable
@@ -78,7 +78,19 @@ namespace TrashHunter
             if (HasRun) Survival.Tick(current, seconds);
         }
         internal bool CanVisitContact => HasRun && !Survival.NeedsRecovery(current);
-        internal int ContactTripCost => current.traderTripPaid ? 0 : Survival.ContactCost;
+        internal bool HasPawnshopReferral => Quests.HasContact(QuestJournal.PawnshopOwnerContact);
+        internal bool HasRepairShopAccess => current?.repairShopUnlocked == true;
+
+        internal int ContactTripCost(RunLocation contact)
+        {
+            var paid = contact switch
+            {
+                RunLocation.Pawnshop => current.pawnshopTripPaid,
+                RunLocation.RepairShop => current.repairShopTripPaid,
+                _ => current.traderTripPaid
+            };
+            return paid ? 0 : Survival.ContactCost;
+        }
         internal bool NextDepartureExhausted => !BeforeFirstDeparture && Survival.NeedsRecovery(current);
         internal bool HasSupplyOverflow => Survival.HasOverflow(current);
         internal IReadOnlyList<SupplyPortion> Supplies => current.supplies;
@@ -159,6 +171,12 @@ namespace TrashHunter
                     Survival.InitializeLegacy(current);
                     // A resumed visit to the trader has already been paid for.
                     if (Location == RunLocation.Trader) current.traderTripPaid = true;
+                    if (!HasRepairShopAccess && Quests.HasContact(TradeCounter.RepairerContact))
+                    {
+                        // Older slots can attest a paid repair while the repaired item remains in stock.
+                        current.repairShopUnlocked = Array.Exists(current.home,
+                            item => item.IsRepaired && catalog[item.key].specialistFee > 0);
+                    }
                     if (Expedition == 1)
                     {
                         current.exhaustedStart = false;
@@ -795,21 +813,28 @@ namespace TrashHunter
             var next = current.Copy();
             next.needsSleep = false;
             next.traderTripPaid = false;
+            next.pawnshopTripPaid = false;
+            next.repairShopTripPaid = false;
             return Publish(next);
         }
 
         internal bool TravelBetweenSettlements(RunLocation destination)
         {
-            if (DebtNoticePending || !HasBag || !((Location == RunLocation.Home && destination == RunLocation.Trader) ||
-                (Location == RunLocation.Trader && destination == RunLocation.Home)))
+            var outbound = Location == RunLocation.Home && (destination is RunLocation.Trader or RunLocation.Pawnshop or RunLocation.RepairShop);
+            var returning = (Location is RunLocation.Trader or RunLocation.Pawnshop or RunLocation.RepairShop) && destination == RunLocation.Home;
+            if (DebtNoticePending || !HasBag || (!outbound && !returning)) return false;
+            if (outbound && (!CanVisitContact || destination == RunLocation.Pawnshop && !HasPawnshopReferral ||
+                destination == RunLocation.RepairShop && !HasRepairShopAccess))
                 return false;
 
-            if (destination == RunLocation.Trader && !CanVisitContact) return false;
             var next = current.Copy();
-            if (destination == RunLocation.Trader && !next.traderTripPaid)
+            if (outbound)
             {
-                Survival.Spend(next, ContactTripCost, ContactTripCost);
-                next.traderTripPaid = true;
+                var cost = ContactTripCost(destination);
+                if (cost > 0) Survival.Spend(next, cost, cost);
+                if (destination == RunLocation.Pawnshop) next.pawnshopTripPaid = true;
+                else if (destination == RunLocation.RepairShop) next.repairShopTripPaid = true;
+                else next.traderTripPaid = true;
             }
             next.location = destination;
             next.player = default;
@@ -948,6 +973,8 @@ namespace TrashHunter
             var next = current.Copy();
             next.SetHomeItem(index, repaired);
             next.cash -= price;
+            if (Location == RunLocation.Trader)
+                next.repairShopUnlocked = true;
             return Publish(next);
         }
 
@@ -1130,7 +1157,8 @@ namespace TrashHunter
 
         internal bool CompleteSale(IReadOnlyList<SaleOffer> offers)
         {
-            if (Location != RunLocation.Trader || offers.Count == 0)
+            if (offers.Count == 0 || Location is not (RunLocation.Trader or RunLocation.Pawnshop) ||
+                Location == RunLocation.Pawnshop && !HasPawnshopReferral)
                 return false;
 
             var sold = new HashSet<HomeItem>();
@@ -1350,7 +1378,8 @@ namespace TrashHunter
         {
             if (data.format != RunSnapshot.CurrentFormat || !Guid.TryParseExact(data.runId, "N", out _) ||
                 data.revision <= 0 || data.utcTicks <= 0 || data.utcTicks > DateTime.MaxValue.Ticks ||
-                data.location is not (RunLocation.Search or RunLocation.Home or RunLocation.Trader) ||
+                data.location is not (RunLocation.Search or RunLocation.Home or RunLocation.Trader or RunLocation.Pawnshop or RunLocation.RepairShop) ||
+                data.location == RunLocation.RepairShop && (!data.repairShopUnlocked || !data.repairShopTripPaid) ||
                 data.heldQuarterTurns is < 0 or > 3 || data.expedition < 0 || data.cash < 0 || data.home == null || data.world == null ||
                 data.needsSleep && (data.expedition == 0 || data.location == RunLocation.Search) ||
                 data.stoneIdolSeen && (!data.hasSold || data.expedition < StoneIdol.FirstDay) ||

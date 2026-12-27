@@ -7,7 +7,7 @@ namespace TrashHunter
         internal const int BackpackPrice = 450;
         internal const int CartPrice = 1000;
         internal const int AutoWasherPrice = 10000;
-        private const string RepairerContact = "repairer";
+        internal const string RepairerContact = "repairer";
         private readonly GameState state;
         private readonly LootCatalog catalog;
 
@@ -17,9 +17,33 @@ namespace TrashHunter
             this.catalog = catalog;
         }
 
-        public SaleOffer Quote(HomeItem item) => state.TryGetHomeItem(item, out var stored)
-            ? new SaleOffer(stored, catalog[stored.key])
-            : default;
+        public SaleOffer Quote(HomeItem item) => Quote(item, RunLocation.Trader, out _);
+
+        internal SaleOffer Quote(HomeItem item, RunLocation buyer, out string block)
+        {
+            block = "sale.table.unsellable";
+            if (!state.TryGetHomeItem(item, out var stored))
+                return default;
+
+            var entry = catalog[stored.key];
+            block = state.SaleBlock(stored);
+            if (buyer == RunLocation.Pawnshop)
+                block = block == "sale.table.unsellable" ? "pawnshop.unsellable" : block ?? PawnshopBlock(stored, entry);
+            return new SaleOffer(stored, entry, buyer);
+        }
+
+        private static string PawnshopBlock(HomeItem item, LootCatalog.Entry entry)
+        {
+            if (entry.modelId is not ("rp07" or "sv17" or "sv04"))
+                return "pawnshop.outsideProfile";
+            if (item.IsScrapped)
+                return "pawnshop.scrap";
+
+            var needsRepair = entry.conditionDiscount > 0 && !item.IsRepaired;
+            if (item.IsDirty)
+                return needsRepair ? "pawnshop.washAndRepair" : "pawnshop.wash";
+            return needsRepair ? "pawnshop.repair" : null;
+        }
 
         public bool Present(string questId, string stepId, HomeItem item) =>
             state.Quests.Confirm(questId, stepId, QuestAction.Present, item);
@@ -29,11 +53,16 @@ namespace TrashHunter
 
         public int RepairPrice(HomeItem item)
         {
-            if (state.Location != RunLocation.Trader || !state.Quests.HasContact(RepairerContact) ||
+            if (state.Location is not (RunLocation.Trader or RunLocation.RepairShop) ||
+                !state.Quests.HasContact(RepairerContact) ||
                 !state.TryGetHomeItem(item, out var stored) || stored.IsRepaired || stored.IsScrapped)
                 return 0;
 
-            return catalog[stored.key].specialistFee;
+            var entry = catalog[stored.key];
+            if (state.Location == RunLocation.RepairShop &&
+                (!state.HasRepairShopAccess || entry.modelId is "toolbox" or "wrench"))
+                return 0;
+            return entry.specialistFee;
         }
 
         public bool Repair(HomeItem item) => state.CompleteRepair(item, RepairPrice(item));
@@ -48,10 +77,14 @@ namespace TrashHunter
 
         internal bool SellTogether(IReadOnlyList<SaleOffer> offers)
         {
+            var buyer = state.Location;
             foreach (var offer in offers)
             {
-                var current = Quote(offer.Item);
-                if (current.Price <= 0 || current.Price != offer.Price ||
+                if (offer.Buyer != buyer)
+                    return false;
+
+                var current = Quote(offer.Item, buyer, out var block);
+                if (block != null || current.Price <= 0 || current.Price != offer.Price ||
                     current.Item.brandId != offer.Item.brandId || current.Item.work != offer.Item.work ||
                     current.Item.Dirt != offer.Item.Dirt)
                     return false;
