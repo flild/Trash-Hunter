@@ -42,6 +42,35 @@ namespace TrashHunter
         private int tableCount;
         private GameObject revealedSelection;
         private Action<SaleOffer, bool> move;
+        private UnityEngine.UI.Button orderButton;
+        private Vector2 originalTableTop;
+
+        internal void ShowOrder(string text, Action onClick, long? confirmation = null)
+        {
+            if (orderButton == null)
+            {
+                var area = table.GetComponent<RectTransform>();
+                originalTableTop = area.offsetMax;
+                orderButton = Instantiate(confirm, area.parent);
+                orderButton.name = "PawnshopOrder";
+                var rect = (RectTransform)orderButton.transform;
+                rect.anchorMin = new Vector2(area.anchorMin.x, area.anchorMax.y);
+                rect.anchorMax = area.anchorMax;
+                rect.offsetMin = new Vector2(area.offsetMin.x, originalTableTop.y - 86);
+                rect.offsetMax = originalTableTop;
+                area.offsetMax = originalTableTop - Vector2.up * 92;
+                orderButton.GetComponentInChildren<Text>().fontSize = 17;
+            }
+
+            if (feedback.text == strings.Get("trade.saveFailed")) feedback.text = string.Empty;
+            orderButton.GetComponentInChildren<Text>().text = text;
+            orderButton.onClick.RemoveAllListeners();
+            orderButton.interactable = onClick != null;
+            if (onClick != null) orderButton.onClick.AddListener(() => onClick());
+            confirm.interactable = tableCount > 0 && !confirmation.HasValue;
+            total.text = string.Format(strings.Get("sale.table.total"), confirmation ?? totalPrice);
+            cancel.GetComponentInChildren<Text>().text = strings.Get(confirmation.HasValue ? "order.cancel" : "pawnshop.close");
+        }
 
         internal void Open(UiStrings uiStrings, IReadOnlyList<Item> items, string balanceLabel,
             Action<SaleOffer, bool> onMove, Action<long> onConfirm, Action onCancel, bool pawnshop)
@@ -134,6 +163,14 @@ namespace TrashHunter
                 Destroy(row.gameObject);
             }
             rows.Clear();
+            if (orderButton != null)
+            {
+                table.GetComponent<RectTransform>().offsetMax = originalTableTop;
+                orderButton.onClick.RemoveAllListeners();
+                orderButton.gameObject.SetActive(false);
+                Destroy(orderButton.gameObject);
+                orderButton = null;
+            }
             move = null;
             confirm.onClick.RemoveAllListeners();
             cancel.onClick.RemoveAllListeners();

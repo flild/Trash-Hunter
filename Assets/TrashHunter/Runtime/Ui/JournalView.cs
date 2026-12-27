@@ -46,6 +46,8 @@ namespace TrashHunter
                 requestHeading.text = strings.Get("journal.request");
                 requestTitle.text = strings.Get(request.TitleKey);
                 requestBody.text = strings.Get(request.TextKey);
+                foreach (var order in journal.Orders)
+                    requestBody.text += $"\n\n{order.Terms(strings)}\n{order.Progress(strings)}";
             }
 
             var hasGoal = !string.IsNullOrEmpty(journal.StoryGoalKey);

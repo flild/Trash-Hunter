@@ -9,6 +9,7 @@ namespace TrashHunter
         public string id;
         public string step;
         public int acceptedExpedition;
+        public long orderPayment;
     }
 
     public sealed class QuestJournal
@@ -26,7 +27,8 @@ namespace TrashHunter
 
         public bool IsAvailable(string id) =>
             state.HasRun && catalog.TryGet(id, out var quest) &&
-            (!quest.requiresSale || state.Snapshot.hasSold) && Find(state.Snapshot, id) < 0;
+            (!quest.requiresSale || state.Snapshot.hasSold) && (!quest.IsOrder || state.HasPawnshopReferral) &&
+            Find(state.Snapshot, id) < 0;
 
         public bool TryGetProgress(string id, out string nextStep)
         {
@@ -60,7 +62,8 @@ namespace TrashHunter
 
         public bool Accept(string id)
         {
-            if (!IsAvailable(id) || state.Location != RunLocation.Trader || !catalog.TryGet(id, out var quest))
+            if (!IsAvailable(id) || !catalog.TryGet(id, out var quest) ||
+                state.Location != (quest.IsOrder ? RunLocation.Pawnshop : RunLocation.Trader))
                 return false;
 
             var next = state.Snapshot.Copy();
@@ -70,6 +73,38 @@ namespace TrashHunter
             };
             next.quests = progress.ToArray();
             return state.Publish(next);
+        }
+
+        internal QuestDefinition CounterOrder()
+        {
+            if (state.Location != RunLocation.Pawnshop || !state.HasPawnshopReferral) return null;
+            QuestDefinition available = null;
+            foreach (var quest in catalog.Definitions)
+            {
+                if (!quest.IsOrder) continue;
+                if (IsActive(quest.id)) return quest;
+                if (IsAvailable(quest.id)) available ??= quest;
+            }
+            return available;
+        }
+
+        internal IReadOnlyList<JournalOrder> ReadOrders()
+        {
+            if (!state.HasRun || state.Snapshot.quests.Length == 0) return Array.Empty<JournalOrder>();
+            var result = new List<JournalOrder>();
+            foreach (var progress in state.Snapshot.quests)
+                if (catalog.TryGet(progress.id, out var quest) && quest.IsOrder)
+                    result.Add(state.Trade.DescribeOrder(quest, progress.orderPayment));
+            return result;
+        }
+
+        internal bool CompleteOrder(RunSnapshot next, QuestDefinition order, long payment)
+        {
+            var index = Find(next, order.id);
+            if (index < 0 || !order.IsOrder || next.quests[index].step != order.steps[0].id) return false;
+            next.quests[index].step = string.Empty;
+            next.quests[index].orderPayment = payment;
+            return true;
         }
 
         internal bool IsActive(string id) =>
@@ -164,6 +199,15 @@ namespace TrashHunter
                     progress.acceptedExpedition > snapshot.expedition ||
                     (!string.IsNullOrEmpty(quest.searchItem) && progress.acceptedExpedition == 0))
                     return false;
+                if (quest.IsOrder && !Array.Exists(snapshot.quests, q =>
+                        q.id == QuestCatalog.TraderTurntable && string.IsNullOrEmpty(q.step)))
+                    return false;
+                if (quest.IsOrder && string.IsNullOrEmpty(progress.step))
+                {
+                    if (progress.orderPayment != quest.reward && progress.orderPayment != quest.OrderPrice(true))
+                        return false;
+                }
+                else if (progress.orderPayment != 0) return false;
                 if (string.IsNullOrEmpty(progress.step))
                 {
                     if (!string.IsNullOrWhiteSpace(quest.contact))

@@ -109,7 +109,7 @@ namespace TrashHunter
         internal bool HasHomePlayerPose => current?.hasHomePlayerPose == true;
         internal double LastWriteMs { get; private set; }
 
-        internal JournalState ReadJournal() => new(Quests.ReadRequest(), IntroductionGoal() ?? Story.JournalGoal(current), ReadJournalClues());
+        internal JournalState ReadJournal() => new(Quests.ReadRequest(), Quests.ReadOrders(), IntroductionGoal() ?? Story.JournalGoal(current), ReadJournalClues());
 
         internal string IntroductionGoal()
         {
@@ -1199,6 +1199,22 @@ namespace TrashHunter
                 total += offer.Price;
             }
 
+            return PublishSale(sold, total);
+        }
+
+        internal bool SubmitOrder(string id, HomeItem item, long expectedPrice)
+        {
+            var order = Quests.CounterOrder();
+            if (order == null || order.id != id || !Quests.IsActive(id) ||
+                !TryGetHomeItem(item, out var stored) || !Trade.MatchesOrder(order, stored) ||
+                order.OrderPrice(stored.teaBonus) != expectedPrice)
+                return false;
+
+            return PublishSale(new HashSet<HomeItem> { stored }, expectedPrice, order);
+        }
+
+        private bool PublishSale(HashSet<HomeItem> sold, long total, QuestDefinition order = null)
+        {
             if (Balance > long.MaxValue - total)
                 return false;
 
@@ -1213,8 +1229,10 @@ namespace TrashHunter
                 next.debtRevenue = total > long.MaxValue - next.debtRevenue ? long.MaxValue : next.debtRevenue + total;
             next.hasSold = true;
             if (Location == RunLocation.Pawnshop) next.appraiserUnlocked = true;
-            foreach (var offer in offers)
-                if (!offer.Item.IsScrapped && !Quests.ApplyFact(next, QuestAction.Sell, offer.Item.key))
+            if (order != null && !Quests.CompleteOrder(next, order, total))
+                return false;
+            foreach (var item in sold)
+                if (!item.IsScrapped && !Quests.ApplyFact(next, QuestAction.Sell, item.key))
                     return false;
             return Publish(next);
         }

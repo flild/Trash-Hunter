@@ -45,6 +45,25 @@ namespace TrashHunter
             return needsRepair ? "pawnshop.repair" : null;
         }
 
+        internal bool MatchesOrder(QuestDefinition order, HomeItem item) =>
+            order.steps[0].Matches(QuestAction.PawnshopOrder, item.key) &&
+            Quote(item, RunLocation.Pawnshop, out var block).Price > 0 && block == null;
+
+        internal JournalOrder DescribeOrder(QuestDefinition order, long payment = 0)
+        {
+            var progress = payment > 0 ? "order.paid" : "order.find";
+            if (payment == 0)
+                foreach (var item in state.Home)
+                {
+                    if (!order.steps[0].Matches(QuestAction.PawnshopOrder, item.key) || item.IsScrapped) continue;
+                    progress = "order.prepare";
+                    if (!MatchesOrder(order, item)) continue;
+                    progress = "order.ready";
+                    break;
+                }
+            return new JournalOrder(catalog[order.steps[0].items[0]].ModelCode, order.reward, progress, payment);
+        }
+
         public bool Present(string questId, string stepId, HomeItem item) =>
             state.Quests.Confirm(questId, stepId, QuestAction.Present, item);
 

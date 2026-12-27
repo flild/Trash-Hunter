@@ -41,6 +41,24 @@ unity command editor status --caller plugin --skill unity-pipeline --project-pat
 unity command script run --caller plugin --skill unity-pipeline --project-path $projectPath --format json -- --file AgentScripts/Diagnostics/SetupCheck.cs --entry SetupCheck.Inspect
 ```
 
+## Проверка заказов SO-130
+
+~~~powershell
+.\AgentScripts\Verification\RunItemRoute.ps1 -Check CheckSO130 -RunTimeoutSeconds 90 -SetupTimeoutSeconds 65
+.\AgentScripts\Verification\RunItemRoute.ps1 -Check CheckSO130English -RunTimeoutSeconds 90 -SetupTimeoutSeconds 65
+.\AgentScripts\Verification\RunItemRoute.ps1 -Check CheckSO090 -RunTimeoutSeconds 90 -SetupTimeoutSeconds 65
+~~~
+
+[CheckSO130](../AgentScripts/Verification/CheckSO130.cs) подготавливает
+слот формата 13 в Logs/SO130/ с завершённым показом проигрывателя.
+Расширенный каталог передаётся через SessionState по ключу с путём слота.
+Restore удаляет ключ. В обычной игре проверочной заявки нет.
+Нужны обе фазы каждого варианта. RU сдаёт вещь с чаем в первой сессии
+и загружает выполненный заказ. EN загружает активный заказ и сдаёт вещь
+без чая. Проверяются движение кадров, луч на прилавок, кнопки, тексты и
+размеры полей, журнал, сон, сохранение, отказ записи и повторное подтверждение.
+CheckSO090 использует штатный каталог. Отчёты остаются в Logs/ItemRoutes/.
+
 ## Проверка диагностики SV-04 SO-120
 
 ~~~powershell

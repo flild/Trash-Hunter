@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace TrashHunter
 {
-    internal enum QuestAction { Inspect = 1, Present, Deliver, Sell }
+    internal enum QuestAction { Inspect = 1, Present, Deliver, Sell, PawnshopOrder }
 
     [Serializable]
     internal sealed class QuestStep
@@ -26,6 +26,8 @@ namespace TrashHunter
         public string contact;
         public int reward;
         public string searchItem;
+        public bool IsOrder => steps[0].action == QuestAction.PawnshopOrder;
+        public long OrderPrice(bool tea) => (reward * (100L + (tea ? SaleOffer.TeaBonusPercent : 0)) + 50) / 100;
     }
 
     internal sealed class QuestCatalog
@@ -39,6 +41,8 @@ namespace TrashHunter
         }
 
         private readonly Dictionary<string, QuestDefinition> definitions = new(StringComparer.Ordinal);
+
+        public IEnumerable<QuestDefinition> Definitions => definitions.Values;
 
         private QuestCatalog(QuestDefinition[] quests, LootCatalog loot)
         {
@@ -58,16 +62,35 @@ namespace TrashHunter
                         !Enum.IsDefined(typeof(QuestAction), step.action) || step.items is not { Length: > 0 })
                         throw new InvalidOperationException($"Invalid step in quest '{quest.id}'.");
 
+                    if (step.action == QuestAction.PawnshopOrder &&
+                        (quest.steps.Length != 1 || quest.reward <= 0 ||
+                         !string.IsNullOrEmpty(quest.searchItem) || !string.IsNullOrEmpty(quest.contact)))
+                        throw new InvalidOperationException($"Invalid pawnshop order '{quest.id}'.");
+
                     foreach (var item in step.items)
+                    {
                         if (string.IsNullOrEmpty(item) || !loot.TryGetDefinition(item, out var definition) ||
                             loot.PackageKeys.Contains(item) || (step.action != QuestAction.Inspect && definition.Price <= 0))
                             throw new InvalidOperationException($"Invalid item '{item}' in quest '{quest.id}'.");
+                        if (step.action == QuestAction.PawnshopOrder &&
+                            (string.IsNullOrEmpty(loot[item].ModelCode) || loot[item].modelId != loot[step.items[0]].modelId))
+                            throw new InvalidOperationException($"Expected one model in order '{quest.id}'.");
+                    }
                 }
             }
         }
 
-        internal static QuestCatalog Load(LootCatalog loot) =>
-            Parse(Resources.Load<TextAsset>("QuestCatalog")?.text, loot);
+        internal static QuestCatalog Load(LootCatalog loot)
+        {
+            var json = Resources.Load<TextAsset>("QuestCatalog")?.text;
+#if UNITY_EDITOR
+            // An isolated route can supply its own catalog across Play Mode reloads.
+            var folder = GameState.ResolveExplicitSlotFolder();
+            if (!string.IsNullOrEmpty(folder))
+                json = UnityEditor.SessionState.GetString("TrashHunter.QuestCatalog." + folder, json);
+#endif
+            return Parse(json, loot);
+        }
 
         internal static QuestCatalog Parse(string json, LootCatalog loot)
         {

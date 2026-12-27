@@ -76,6 +76,7 @@ namespace TrashHunter
         private Route departure;
         private SaleOffer offer;
         private readonly List<SaleOffer> tableOffers = new();
+        private bool confirmingOrder;
         private HomeItem repairItem;
         private readonly List<HomeItem> repairCandidates = new();
         private int repairSelection;
@@ -2813,6 +2814,7 @@ namespace TrashHunter
             }
 
             hud.SaleTable.Open(strings, items, BalanceLabel(), MoveTableItem, ConfirmTableSale, CancelTableSale, pawnshop);
+            if (pawnshop) RefreshOrder();
             if (pawnshop && !state.HasAppraiserAccess && items.Exists(item => item.CanSell))
             {
                 if (state.UnlockAppraiser()) hud.SaleTable.ShowReferral();
@@ -2827,11 +2829,61 @@ namespace TrashHunter
             else
                 tableOffers.Remove(quote);
             counter?.ShowTable(tableOffers, catalog);
+            if (location == RunLocation.Pawnshop) RefreshOrder();
+        }
+
+        private void RefreshOrder()
+        {
+            confirmingOrder = false;
+            var order = state.Quests.CounterOrder();
+            if (order == null) return;
+
+            var description = state.Trade.DescribeOrder(order);
+            var terms = description.Terms(strings) + "\n";
+            var table = hud.SaleTable;
+            if (!state.Quests.IsActive(order.id))
+            {
+                table.ShowOrder(terms + strings.Get("order.accept"), () =>
+                {
+                    if (state.Quests.Accept(order.id)) RefreshOrder();
+                    else table.ShowFailure();
+                });
+                return;
+            }
+
+            if (tableOffers.Count != 1 || !state.Trade.MatchesOrder(order, tableOffers[0].Item))
+            {
+                table.ShowOrder(terms + (tableOffers.Count == 0 ? description.Progress(strings) :
+                    strings.Get(tableOffers.Count > 1 ? "order.single" : "order.wrong")), null);
+                return;
+            }
+
+            var item = tableOffers[0].Item;
+            var price = order.OrderPrice(item.teaBonus);
+            table.ShowOrder(terms + string.Format(strings.Get("order.submit"), price), () =>
+            {
+                confirmingOrder = true;
+                var prompt = string.Format(strings.Get("order.confirm"), ItemLabel(item), price);
+                table.ShowOrder(prompt, () => ConfirmOrder(order.id, item, price), price);
+            });
+        }
+
+        private void ConfirmOrder(string id, HomeItem item, long price)
+        {
+            if (mode != Mode.SaleTable || !confirmingOrder || tableOffers.Count != 1 ||
+                !tableOffers[0].Item.Equals(item)) return;
+            if (!state.SubmitOrder(id, item, price))
+            {
+                hud.SaleTable.ShowFailure();
+                return;
+            }
+            ShowStock();
+            hud.ShowFeedback(string.Format(strings.Get("order.paid"), price), false);
         }
 
         private void ConfirmTableSale(long total)
         {
-            if (mode != Mode.SaleTable || tableOffers.Count == 0)
+            if (mode != Mode.SaleTable || confirmingOrder || tableOffers.Count == 0)
                 return;
             if (!state.Trade.SellTogether(tableOffers))
             {
@@ -2847,6 +2899,11 @@ namespace TrashHunter
 
         private void CancelTableSale()
         {
+            if (confirmingOrder)
+            {
+                RefreshOrder();
+                return;
+            }
             if (location == RunLocation.Pawnshop)
             {
                 ShowStock();
@@ -2861,6 +2918,7 @@ namespace TrashHunter
         {
             if (mode != Mode.SaleTable)
                 return;
+            confirmingOrder = false;
             hud.SaleTable.Hide();
             tableOffers.Clear();
             counter?.Hide();
