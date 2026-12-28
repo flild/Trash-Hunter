@@ -41,6 +41,30 @@ unity command editor status --caller plugin --skill unity-pipeline --project-pat
 unity command script run --caller plugin --skill unity-pipeline --project-path $projectPath --format json -- --file AgentScripts/Diagnostics/SetupCheck.cs --entry SetupCheck.Inspect
 ```
 
+## Сквозная приёмка SO-180
+
+В Edit Mode при закрытой ContainerSearch из корня проекта выполнить
+
+~~~powershell
+unity command script run --caller plugin --skill unity-pipeline --project-path 'F:\UnityProjects\Trash-Hunter' --format json -- --file AgentScripts/Verification/CheckSO180.cs --entry CheckSO180.Survey --timeout 100
+foreach ($case in 'CheckSO180','CheckFD240Recovery','CheckSO020CashHome','CheckSO040Jackpot','CheckSO050','CheckSO170') {
+    & .\AgentScripts\Verification\RunItemRoute.ps1 -Check $case -RunTimeoutSeconds 160 -SetupTimeoutSeconds 65
+}
+~~~
+
+Survey использует отдельное состояние перед шестой вылазкой для 256 раскладок.
+Проверить также список skipped. [CheckSO180Opening](../AgentScripts/Verification/CheckFD200Opening.cs)
+открывает пустую папку слота, проходит начало FD-240 с зерном −64 и оставляет
+игрока в стартовом дворе с упакованным радио. [CheckSO180](../AgentScripts/Verification/CheckSO180.cs)
+в той же Play-сессии проходит до трёх выплат. Вторая сессия загружает
+ломбард и проверяет выезд № 10. Условия зависят от раскладок v52 и цен.
+При расхождении сверить операции с игровыми правилами и фактическим слотом.
+
+В Logs/ItemRoutes/CheckSO180-* смотреть StartOpening в commands.log и ledger
+в результатах route и resume. Слева номер вылазки и операция, справа остаток
+денег, еда/вода, выручка взносного периода и платёж со сроком. До письма
+отображаются начальные значения полей слота. [Отчёт и ограничения](sessions/2026-12-28-so180-acceptance.md).
+
 ## Проверка трансляции SO-170
 
 ~~~powershell

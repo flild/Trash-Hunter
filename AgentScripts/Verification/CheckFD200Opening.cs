@@ -54,6 +54,13 @@ public static class CheckFD240Recovery
     public static void Restore() => CheckFD200Opening.Restore();
 }
 
+public static class CheckSO180Opening
+{
+    public static object PrepareRoute() => CheckFD200Opening.Prepare("SO180");
+    public static Task<object> StartOpening() => CheckFD200Opening.Run("route", starterSeed: -64, specialOrder: true);
+    public static void Restore() => CheckFD200Opening.Restore();
+}
+
 public static class CheckFD200Opening
 {
     private const string SaveDir = "TRASH_HUNTER_EDITOR_SAVE_DIR";
@@ -99,10 +106,10 @@ public static class CheckFD200Opening
 
 
     public static async Task<object> Run(string phase, int starterSeed, bool verifyLight = false,
-        bool fullRoute = false, bool emptyTrip = false)
+        bool fullRoute = false, bool emptyTrip = false, bool specialOrder = false)
     {
         var folder = Environment.GetEnvironmentVariable(SaveDir);
-        var prefix = emptyTrip ? "FD240Recovery" : fullRoute ? "FD240" : "FD200";
+        var prefix = specialOrder ? "SO180" : emptyTrip ? "FD240Recovery" : fullRoute ? "FD240" : "FD200";
         if (!Application.isPlaying || folder == null ||
             !folder.StartsWith(Path.GetFullPath($"Logs/ItemRoutes/{prefix}-"), StringComparison.OrdinalIgnoreCase))
             throw new InvalidOperationException($"Expected an isolated {prefix} slot.");
@@ -148,7 +155,7 @@ public static class CheckFD200Opening
                     Check(homeBeam != null && homeBeam.enabled, "F works at home before any departure or purchase.");
                 }
                 var game = (GameState)Field(home, "state");
-                if (fullRoute)
+                if (fullRoute || specialOrder)
                     await CheckStartingHome(home, game);
                 var current = Field(game, "current");
                 var seeded = current.GetType().GetMethod("Copy", Members).Invoke(current, null);
