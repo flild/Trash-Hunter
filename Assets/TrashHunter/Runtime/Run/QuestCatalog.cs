@@ -23,6 +23,7 @@ namespace TrashHunter
         public string id;
         public bool requiresSale;
         public string requiresPaidOrder;
+        public bool requiresRareSeries;
         public QuestStep[] steps;
         public string contact;
         public int reward;
@@ -62,6 +63,9 @@ namespace TrashHunter
                      !TryGet(quest.requiresPaidOrder, out var previous) || !previous.IsOrder))
                     throw new InvalidOperationException($"Invalid prerequisite for order '{quest.id}'.");
 
+                if (quest.requiresRareSeries && !quest.IsOrder)
+                    throw new InvalidOperationException($"Only pawnshop orders can require a rare series: '{quest.id}'.");
+
                 var stepIds = new HashSet<string>(StringComparer.Ordinal);
                 foreach (var step in quest.steps)
                 {
@@ -79,6 +83,8 @@ namespace TrashHunter
                         if (string.IsNullOrEmpty(item) || !loot.TryGetDefinition(item, out var definition) ||
                             loot.PackageKeys.Contains(item) || (step.action != QuestAction.Inspect && definition.Price <= 0))
                             throw new InvalidOperationException($"Invalid item '{item}' in quest '{quest.id}'.");
+                        if (quest.requiresRareSeries && loot[item].modelId != "sv17")
+                            throw new InvalidOperationException($"Series appraisal unavailable for '{item}' in '{quest.id}'.");
                         if (step.action == QuestAction.PawnshopOrder &&
                             (string.IsNullOrEmpty(loot[item].ModelCode) || loot[item].modelId != loot[step.items[0]].modelId))
                             throw new InvalidOperationException($"Expected one model in order '{quest.id}'.");

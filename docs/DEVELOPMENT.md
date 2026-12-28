@@ -41,6 +41,20 @@ unity command editor status --caller plugin --skill unity-pipeline --project-pat
 unity command script run --caller plugin --skill unity-pipeline --project-path $projectPath --format json -- --file AgentScripts/Diagnostics/SetupCheck.cs --entry SetupCheck.Inspect
 ```
 
+## Проверка редкой серии SO-160
+
+~~~powershell
+.\AgentScripts\Verification\RunItemRoute.ps1 -Check CheckSO160 -RunTimeoutSeconds 100 -SetupTimeoutSeconds 65
+.\AgentScripts\Verification\RunItemRoute.ps1 -Check CheckSO160English -RunTimeoutSeconds 100 -SetupTimeoutSeconds 65
+~~~
+
+Оба входа в [CheckSO140.cs](../AgentScripts/Verification/CheckSO140.cs)
+используют штатный каталог, слот после двух выплат и 1000 ₽. RU проверяет
+установку ручки у электрика и оценку того же radio-b, EN — целый radio-a
+с чаем. Проверить обе фазы, отказы для обычной и непроверенной серии,
+три записи в журнале и отсутствие заявки после загрузки. Слоты в Logs/SO160/,
+результаты в Logs/ItemRoutes/. Переход после SV-04 проверяет CheckSO150.
+
 ## Проверка заказа SV-04 SO-150
 
 ~~~powershell

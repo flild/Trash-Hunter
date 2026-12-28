@@ -5,6 +5,7 @@ namespace TrashHunter
     public sealed class TradeCounter
     {
         internal const int BackpackPrice = 450;
+        private const int RadioDialFee = 100;
         internal const int CartPrice = 1000;
         internal const int AutoWasherPrice = 10000;
         internal const string RepairerContact = "repairer";
@@ -47,6 +48,7 @@ namespace TrashHunter
 
         internal bool MatchesOrder(QuestDefinition order, HomeItem item) =>
             order.steps[0].Matches(QuestAction.PawnshopOrder, item.key) &&
+            (!order.requiresRareSeries || item.ConfirmedRare) &&
             Quote(item, RunLocation.Pawnshop, out var block).Price > 0 && block == null;
 
         internal JournalOrder DescribeOrder(QuestDefinition order, long payment = 0)
@@ -56,12 +58,13 @@ namespace TrashHunter
                 foreach (var item in state.Home)
                 {
                     if (!order.steps[0].Matches(QuestAction.PawnshopOrder, item.key) || item.IsScrapped) continue;
+                    if (order.requiresRareSeries && item.seriesChecked && !item.ConfirmedRare) continue;
                     progress = "order.prepare";
                     if (!MatchesOrder(order, item)) continue;
                     progress = "order.ready";
                     break;
                 }
-            return new JournalOrder(catalog[order.steps[0].items[0]].ModelCode, order.reward, progress, payment);
+            return new JournalOrder(catalog[order.steps[0].items[0]].ModelCode, order, progress, payment);
         }
 
         public bool Present(string questId, string stepId, HomeItem item) =>
@@ -91,6 +94,9 @@ namespace TrashHunter
             if (state.Location == RunLocation.RepairShop &&
                 (!state.HasRepairShopAccess || entry.modelId is "toolbox" or "wrench"))
                 return 0;
+            // A replacement knob is supplied only at the workshop. Home installation still uses a loose part.
+            if (state.Location == RunLocation.RepairShop && entry.benchCheck == BenchCheck.RadioDial)
+                return RadioDialFee;
             return entry.specialistFee;
         }
 

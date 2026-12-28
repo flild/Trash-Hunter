@@ -21,20 +21,22 @@ namespace TrashHunter
     internal readonly struct JournalOrder
     {
         private readonly string model;
+        private readonly string termsKey;
         private readonly int price;
         private readonly string progress;
         private readonly long payment;
 
-        internal JournalOrder(string model, int price, string progress, long payment)
+        internal JournalOrder(string model, QuestDefinition order, string progress, long payment)
         {
             this.model = model;
-            this.price = price;
+            price = order.reward;
+            termsKey = order.requiresRareSeries ? "order.terms.rare" : $"order.terms.{model}";
             this.progress = progress;
             this.payment = payment;
         }
 
         internal string Terms(UiStrings strings) =>
-            string.Format(strings.Get($"order.terms.{model}", strings.Get("order.terms")),
+            string.Format(strings.Get(termsKey, strings.Get("order.terms")),
                 model, price, SaleOffer.TeaBonusPercent);
 
         internal string Progress(UiStrings strings) => string.Format(strings.Get(progress), payment);

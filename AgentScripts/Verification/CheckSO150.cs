@@ -54,6 +54,7 @@ public static class CheckSO150
     private const string SaveDir = "TRASH_HUNTER_EDITOR_SAVE_DIR";
     private const string Locale = "TRASH_HUNTER_LOCALE";
     private const string RestoreKey = "TrashHunter.SO150.Environment";
+    private const string RareOrder = "pawnshop-sv17-rare";
     private const string Order = "pawnshop-sv04";
 
     public static object PrepareRoute() => Prepare(Hinge);
@@ -159,8 +160,9 @@ public static class CheckSO150
                 Check(Paid(), "Cold load restores completed order, balance, revenue and remaining scrap.");
                 await Journal("order.paid");
                 var closed = await ApproachCounter(room);
-                Check(Field(closed, "orderButton") == null && !state.Quests.Accept(Order) &&
-                    !Submit(state.Home[0], price), "Both orders stay closed.");
+                Check(Caption(OrderButton(closed)).Contains("900 ₽") && state.Quests.IsAvailable(RareOrder) &&
+                    !state.Quests.Accept(Order) && !Submit(state.Home[0], price),
+                    "The rare radio is offered after loading both payments. The lamp stays closed.");
                 return Result();
             }
 
@@ -170,6 +172,7 @@ public static class CheckSO150
             var terms = string.Format(Label(room, "order.terms.SV-04"), "SV-04", 650, 5);
             Check(terms.Contains(english ? "lamp" : "лампа") && Caption(offer).Contains(terms) &&
                 Caption(offer).Contains(Label(room, "order.accept")) && Fits(offer.GetComponentInChildren<Text>()) &&
+                !state.Quests.IsAvailable(RareOrder) && !state.Quests.Accept(RareOrder) &&
                 state.Quests.IsAvailable(Order) && !state.Quests.TryGetProgress(Order, out _),
                 "SV-04 requires manual acceptance after the SV-17 payment.");
             await Click(offer);
@@ -233,11 +236,11 @@ public static class CheckSO150
             Check(Caption(order).Contains(price + " ₽") && !Button(table, "confirm").interactable &&
                 Fits(order.GetComponentInChildren<Text>()), "Order confirmation shows the exact price.");
             using (BlockWrite()) await Click(order);
-            Check(Active() && Failed(table, room) && File.ReadAllText(slot) == unpaid &&
+            Check(Active() && !state.Quests.Accept(RareOrder) && Failed(table, room) && File.ReadAllText(slot) == unpaid &&
                 state.Home.Contains(chosen) && state.Balance == 2000 - expense, "Failed payment leaves the lamp and money intact.");
             await Click(order);
             var paid = Saved();
-            Check(Paid() && !Submit(chosen, price) && JToken.DeepEquals(paid, Saved()),
+            Check(Paid() && state.Quests.IsAvailable(RareOrder) && !Submit(chosen, price) && JToken.DeepEquals(paid, Saved()),
                 $"Paid once: {price} less {expense} expenses = {price - expense} net. Full payment counts for debt.");
             var food = power ? 50 : 60;
             Check(paid.Value<int>("food") == food && paid.Value<int>("water") == food - 5,

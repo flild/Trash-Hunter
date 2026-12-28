@@ -23,6 +23,15 @@
         { "id": "hand-in", "action": 5, "items": ["lamp-intact", "lamp-cracked", "lamp-power-open", "lamp-a"] }
       ],
       "reward": 650
+    },
+    {
+      "id": "pawnshop-sv17-rare",
+      "requiresPaidOrder": "pawnshop-sv04",
+      "requiresRareSeries": true,
+      "steps": [
+        { "id": "hand-in", "action": 5, "items": ["radio-a", "radio-b", "radio-c"] }
+      ],
+      "reward": 900
     }
   ]
 }
