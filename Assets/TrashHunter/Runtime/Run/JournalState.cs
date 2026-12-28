@@ -34,7 +34,8 @@ namespace TrashHunter
         }
 
         internal string Terms(UiStrings strings) =>
-            string.Format(strings.Get("order.terms"), model, price, SaleOffer.TeaBonusPercent);
+            string.Format(strings.Get($"order.terms.{model}", strings.Get("order.terms")),
+                model, price, SaleOffer.TeaBonusPercent);
 
         internal string Progress(UiStrings strings) => string.Format(strings.Get(progress), payment);
     }

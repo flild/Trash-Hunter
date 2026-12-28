@@ -389,6 +389,7 @@
     {"key": "trader.title", "value": "Trader"},
     {"key": "pawnshop.title", "value": "Pawnshop"},
     {"key": "order.terms", "value": "Pawnshop order · {0} · {1} ₽ (+{2}% for tea)\nClean, at least partially restored"},
+    {"key": "order.terms.SV-17", "value": "Pawnshop order · {0} · {1} ₽ (+{2}% for tea)\nClean working radio with a knob. Any series."},
     {"key": "order.accept", "value": "Accept order"},
     {"key": "order.find", "value": "Find one and bring it home."},
     {"key": "order.prepare", "value": "Prepare the item in stock."},

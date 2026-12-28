@@ -41,6 +41,24 @@ unity command editor status --caller plugin --skill unity-pipeline --project-pat
 unity command script run --caller plugin --skill unity-pipeline --project-path $projectPath --format json -- --file AgentScripts/Diagnostics/SetupCheck.cs --entry SetupCheck.Inspect
 ```
 
+## Проверка заказа SV-17 SO-140
+
+~~~powershell
+.\AgentScripts\Verification\RunItemRoute.ps1 -Check CheckSO140 -RunTimeoutSeconds 100 -SetupTimeoutSeconds 65
+.\AgentScripts\Verification\RunItemRoute.ps1 -Check CheckSO140Repair -RunTimeoutSeconds 100 -SetupTimeoutSeconds 65
+.\AgentScripts\Verification\RunItemRoute.ps1 -Check CheckSO140English -RunTimeoutSeconds 100 -SetupTimeoutSeconds 65
+~~~
+
+[CheckSO140](../AgentScripts/Verification/CheckSO140.cs) начинает дома после
+пятой вылазки с направлением в ломбард. Во всех трёх случаях каталог штатный.
+Слоты в Logs/SO140/, отчёты в Logs/ItemRoutes/. Проверить обе фазы.
+RU проходит повторный поиск и оценку редкого radio-a, Repair — установку
+dial-b на radio-b с бонусом чая, English — сдачу обычного radio-c.
+При изменении генератора для подбора примеров можно отдельно вызвать
+CheckSO140.FindSamples через script run в Edit Mode при закрытой ContainerSearch.
+Метод открывает двор аддитивно, закрывает без сохранения и возвращает
+подходящие номера примеров и пропуски генерации.
+
 ## Проверка заказов SO-130
 
 ~~~powershell
@@ -51,7 +69,8 @@ unity command script run --caller plugin --skill unity-pipeline --project-path $
 
 [CheckSO130](../AgentScripts/Verification/CheckSO130.cs) подготавливает
 слот формата 13 в Logs/SO130/ с завершённым показом проигрывателя.
-Расширенный каталог передаётся через SessionState по ключу с путём слота.
+В копии каталога игровые заказы заменены проверочным РП-07. Копия
+передаётся через SessionState по ключу с путём слота.
 Restore удаляет ключ. В обычной игре проверочной заявки нет.
 Нужны обе фазы каждого варианта. RU сдаёт вещь с чаем в первой сессии
 и загружает выполненный заказ. EN загружает активный заказ и сдаёт вещь

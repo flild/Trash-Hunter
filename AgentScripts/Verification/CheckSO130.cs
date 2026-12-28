@@ -60,7 +60,11 @@ public static class CheckSO130
         snapshot["home"] = new JArray(Player(1), Player(2, locale == "ru"), Player(3, broken: true),
             dirtyLamp, Stock("radio-a", "radioolly"));
         var catalog = JObject.Parse(File.ReadAllText("Assets/TrashHunter/Resources/QuestCatalog.json"));
-        ((JArray)catalog["quests"]).Add(new JObject
+        // Keep this single-order fixture independent of the live pawnshop catalog.
+        var quests = (JArray)catalog["quests"];
+        foreach (var order in quests.Where(q => (int)q["steps"][0]["action"] == 5).ToArray())
+            order.Remove();
+        quests.Add(new JObject
         {
             ["id"] = Order, ["reward"] = 300,
             ["steps"] = new JArray(new JObject

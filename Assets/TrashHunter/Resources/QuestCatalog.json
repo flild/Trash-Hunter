@@ -8,6 +8,13 @@
       ],
       "contact": "repairer",
       "searchItem": "turntable-rp07"
+    },
+    {
+      "id": "pawnshop-sv17",
+      "steps": [
+        { "id": "hand-in", "action": 5, "items": ["radio-a", "radio-b", "radio-c"] }
+      ],
+      "reward": 450
     }
   ]
 }

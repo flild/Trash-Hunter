@@ -21,10 +21,11 @@
 [SO-110 завершён](sessions/2026-12-28-so110-appraiser.md).
 [SO-120 завершён](sessions/2026-12-28-so120-lamp-diagnosis.md).
 [SO-130 завершён](sessions/2026-12-28-so130-orders.md).
+[SO-140 завершён](sessions/2026-12-28-so140-radio.md).
 Вне эстафеты выполнено обновление дома, лавки старьёвщика, ломбарда и мастерской. [Интерьеры четырёх помещений](sessions/2026-12-27-interiors.md).
 Вне эстафеты завершены [оформление четырёх дворов](sessions/2026-12-27-courtyards.md) и [доработка для осмотра в движении](sessions/2026-12-27-yard-walk.md).
 
-Следующий этап — [SO-140](relay/special-order/HANDOFF.md).
+Следующий этап — [SO-150](relay/special-order/HANDOFF.md).
 
 | Этапы | Игровой результат |
 |---|---|
