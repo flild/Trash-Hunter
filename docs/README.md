@@ -6,11 +6,11 @@
 
 ## Порядок чтения
 
-28.12.2026 · Все этапы **«Особого заказа»** (SO-010–SO-180) выполнены. Закрытие по отдельной команде.
+28.12.2026 · Эстафета **«Особый заказ»** (SO-010–SO-180) закрыта по команде владельца.
 [Начало сессии](NEXT_SESSION.md) · [Решения](DECISIONS.md#особый-заказ) ·
 [Границы](BACKLOG.md#особый-заказ) · [Подготовка](sessions/2026-12-26-special-order.md).
-[План](relay/special-order/PLAN.md) · [Контекст](relay/special-order/CONTEXT.md) ·
-[Передача](relay/special-order/HANDOFF.md) · [Временные файлы](relay/special-order/FILES.md).
+[Итоги закрытия](sessions/2026-12-28-special-order-closure.md) ·
+[Команды приёмки](DEVELOPMENT.md#сквозная-приёмка-so-180).
 [SO-010](sessions/2026-12-26-so010-fridge-cache.md) — вскрытие тайника холодильника и проверка продолжения.
 [SO-020](sessions/2026-12-26-so020-loot-caches.md) — тайники в обычных раскладках.
 [SO-030](sessions/2026-12-26-so030-lottery-tickets.md) — состояния лотерейных билетов и сохранение исхода.

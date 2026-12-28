@@ -41,6 +41,33 @@ unity command editor status --caller plugin --skill unity-pipeline --project-pat
 unity command script run --caller plugin --skill unity-pipeline --project-path $projectPath --format json -- --file AgentScripts/Diagnostics/SetupCheck.cs --entry SetupCheck.Inspect
 ```
 
+## Сохранение состояния «Особого заказа»
+
+Для [правил C-191–208](DECISIONS.md#особый-заказ) использованы формат слота 13
+и генератор v52. При проверке продолжения сверять следующие данные.
+
+- [RunSnapshot](../Assets/TrashHunter/Runtime/Run/RunSnapshot.cs) переносит
+  из `WorldItem` в `HomeItem` тайник, билет, показание `tally` и признак
+  `rareSeries`. На вылазке `cacheSource` отличает содержимое тайника от исходных
+  товаров кучи. Дома выдача до подбора хранится в `homeCacheFinds`.
+  Билет хранит исход, след стирания и отметку о выплате. Для суммы важен
+  день находки `HomeItem.expedition`.
+- [GameState](../Assets/TrashHunter/Runtime/Run/GameState.cs) сохраняет поездки
+  к каждому контакту отдельно. Сон сбрасывает признаки оплаты дороги.
+  У `radio-b` значение `specialistFee` остаётся нулевым. При загрузке
+  старого слота ремонт дома не должен открывать мастерскую. Установку ручки
+  у электрика учитывает `TradeCounter.RepairPrice`.
+- [Каталог](../Assets/TrashHunter/Resources/QuestCatalog.json) связывает три заказа
+  через `requiresPaidOrder`. Только последний требует `requiresRareSeries`.
+  `QuestJournal.CounterOrder` отдаёт приоритет активной заявке. Пустой шаг
+  и `orderPayment` фиксируют оплату. `GameState.SubmitOrder` сверяет заявку,
+  вещь и сумму перед записью сделки. Заказ РП-07 есть только в копии для SO-130.
+
+Для повторной проверки сохранять [дворы](sessions/2026-12-27-yard-walk.md),
+включая SecondYard из `fa9fb9b`, [помещения](sessions/2026-12-27-interiors.md)
+и [кабинет оценщика](sessions/2026-12-28-so110-appraiser.md).
+Старые сценарии генерации сцен не запускать.
+
 ## Сквозная приёмка SO-180
 
 В Edit Mode при закрытой ContainerSearch из корня проекта выполнить

@@ -1,6 +1,6 @@
 # SO-040 · Стирание лотерейного билета
 
-26.12.2026 · [«Особый заказ»](../relay/special-order/PLAN.md) ·
+26.12.2026 · [«Особый заказ»](../BACKLOG.md#особый-заказ) ·
 [C-195](../DECISIONS.md#особый-заказ)
 
 ## Результат
@@ -58,5 +58,4 @@ unity command script run --caller plugin --skill unity-pipeline --project-path '
 
 ## Передача
 
-Следующий этап — SO-050, выдача выигрыша в киоске.
-[Текущая передача](../relay/special-order/HANDOFF.md).
+[SO-050](2026-12-26-so050-agreement.md) — выдача выигрыша в киоске.

@@ -2,7 +2,7 @@
 
 27.12.2026 · [C-200](../DECISIONS.md#особый-заказ) ·
 [Правила скупки](../design/PROGRESSION_AND_ECONOMY.md#скупка-техники-so-090) ·
-[Передача](../relay/special-order/HANDOFF.md).
+[Этапы «Особого заказа»](../BACKLOG.md#особый-заказ).
 
 ## Результат
 
