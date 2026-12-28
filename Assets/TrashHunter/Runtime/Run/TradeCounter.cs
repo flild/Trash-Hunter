@@ -4,10 +4,10 @@ namespace TrashHunter
 {
     public sealed class TradeCounter
     {
-        internal const int BackpackPrice = 450;
-        private const int RadioDialFee = 100;
-        internal const int CartPrice = 1000;
-        internal const int AutoWasherPrice = 10000;
+        internal const int BackpackPrice = EconomyPrices.Backpack;
+        private const int RadioDialFee = EconomyPrices.RadioDial;
+        internal const int CartPrice = EconomyPrices.Cart;
+        internal const int AutoWasherPrice = EconomyPrices.Washer;
         internal const string RepairerContact = "repairer";
         private readonly GameState state;
         private readonly LootCatalog catalog;
@@ -80,7 +80,7 @@ namespace TrashHunter
                 catalog[stored.key].modelId != "sv17")
                 return 0;
 
-            return System.Math.Max(1, (Quote(stored).Appraisal + 5) / 10);
+            return System.Math.Max(10, SaleOffer.WithPercent(Quote(stored).Appraisal, 10));
         }
 
         public int RepairPrice(HomeItem item)

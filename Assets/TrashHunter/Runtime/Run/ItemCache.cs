@@ -10,7 +10,7 @@ namespace TrashHunter
         internal const string Bear = "teddy-bear-a";
         internal const string Cash = "cache-cash";
         internal const string Jewelry = "cache-jewelry";
-        internal const int CashAmount = 50;
+        internal const int CashAmount = EconomyPrices.Cache;
 
         public bool closed;
         public bool opened;

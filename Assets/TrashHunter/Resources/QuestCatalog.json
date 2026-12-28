@@ -14,7 +14,7 @@
       "steps": [
         { "id": "hand-in", "action": 5, "items": ["radio-a", "radio-b", "radio-c"] }
       ],
-      "reward": 450
+      "reward": 430
     },
     {
       "id": "pawnshop-sv04",
@@ -22,7 +22,7 @@
       "steps": [
         { "id": "hand-in", "action": 5, "items": ["lamp-intact", "lamp-cracked", "lamp-power-open", "lamp-a"] }
       ],
-      "reward": 650
+      "reward": 640
     },
     {
       "id": "pawnshop-sv17-rare",
@@ -31,7 +31,7 @@
       "steps": [
         { "id": "hand-in", "action": 5, "items": ["radio-a", "radio-b", "radio-c"] }
       ],
-      "reward": 900
+      "reward": 830
     }
   ]
 }

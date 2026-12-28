@@ -228,7 +228,10 @@ namespace TrashHunter
     {
         internal const int TeaBonusPercent = 5;
         internal const int PawnshopBonusPercent = 25;
-        internal const int RareSeriesBonus = 200;
+        internal const int RareSeriesBonus = EconomyPrices.Rare;
+
+        internal static int WithPercent(int value, int percent) =>
+            (int)((value * (long)percent + 500) / 1000 * 10);
 
         public HomeItem Item { get; }
         public string Name { get; }
@@ -265,7 +268,7 @@ namespace TrashHunter
 
             Appraisal = item.IsScrapped ? entry.scrapValue : Mathf.Max(0, baseValue - conditionDiscount - entry.DirtDiscount(item.Dirt));
             var bonusPercent = buyer == RunLocation.Pawnshop ? PawnshopBonusPercent : item.teaBonus ? TeaBonusPercent : 0;
-            Price = (int)((Appraisal * (100L + bonusPercent) + 50) / 100);
+            Price = WithPercent(Appraisal, 100 + bonusPercent);
             if (buyer == RunLocation.Pawnshop && item.ConfirmedRare && entry.modelId == "sv17")
                 Price += RareSeriesBonus;
             Condition = item.IsScrapped ? "Корпус на лом." : condition;

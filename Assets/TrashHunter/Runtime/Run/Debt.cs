@@ -15,7 +15,7 @@ namespace TrashHunter
     internal static class Debt
     {
         internal const long Principal = 5_000_000;
-        internal const long InitialInstallment = 600;
+        internal const long InitialInstallment = EconomyPrices.FirstPayment;
         internal const int IncidentReturn = 5;
         internal const int FirstDue = 10;
         internal const int InstallmentInterval = 4;

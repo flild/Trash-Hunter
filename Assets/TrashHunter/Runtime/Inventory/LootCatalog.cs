@@ -147,7 +147,7 @@ namespace TrashHunter
                         throw new InvalidOperationException($"Invalid alternate brand '{brandId}' on loot model '{id}'.");
 
                     var scaled = (decimal)baseValue * percentages[brand.tier - 2] / percentages[reference.tier - 2];
-                    var value = (int)Math.Round(scaled, MidpointRounding.AwayFromZero);
+                    var value = 10 * (int)Math.Round(scaled / 10, MidpointRounding.AwayFromZero);
                     variants.Add(brandId, (brand, value));
                 }
             }

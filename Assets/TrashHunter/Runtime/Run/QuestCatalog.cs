@@ -29,7 +29,12 @@ namespace TrashHunter
         public int reward;
         public string searchItem;
         public bool IsOrder => steps[0].action == QuestAction.PawnshopOrder;
-        public long OrderPrice(bool tea) => (reward * (100L + (tea ? SaleOffer.TeaBonusPercent : 0)) + 50) / 100;
+        public long OrderPrice(bool tea) => SaleOffer.WithPercent(reward, 100 + (tea ? SaleOffer.TeaBonusPercent : 0));
+
+        // Paid orders in format 13 retain the exact historical receipt, including tea.
+        internal bool AcceptsReceipt(long payment) => payment == reward || payment == OrderPrice(true) ||
+            (id, payment) is ("pawnshop-sv17", 450 or 473) or ("pawnshop-sv04", 650 or 683)
+                or ("pawnshop-sv17-rare", 900 or 945);
     }
 
     internal sealed class QuestCatalog

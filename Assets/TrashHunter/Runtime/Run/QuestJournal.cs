@@ -209,7 +209,7 @@ namespace TrashHunter
                     return false;
                 if (quest.IsOrder && string.IsNullOrEmpty(progress.step))
                 {
-                    if (progress.orderPayment != quest.reward && progress.orderPayment != quest.OrderPrice(true))
+                    if (!quest.AcceptsReceipt(progress.orderPayment))
                         return false;
                 }
                 else if (progress.orderPayment != 0) return false;

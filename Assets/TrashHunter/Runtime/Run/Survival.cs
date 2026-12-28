@@ -30,7 +30,7 @@ namespace TrashHunter
         internal const int YardFoodCost = 20;
         internal const int YardWaterCost = 25;
         internal const int ContactCost = 10;
-        internal const int MedicalAidPrice = 600;
+        internal const int MedicalAidPrice = EconomyPrices.MedicalAid;
         internal const float PoisonDuration = 20f;
         internal const float VomitDuration = 2f;
         internal const float HallucinationDuration = 6f;
@@ -54,9 +54,10 @@ namespace TrashHunter
         internal static bool IsSupply(string id) => Refill(id) > 0;
         internal static int ShopPrice(string id) => id switch
         {
-            Crackers => 100,
-            CannedFood or Water => 80,
-            Tea => 20,
+            Crackers => EconomyPrices.Crackers,
+            CannedFood => EconomyPrices.Can,
+            Water => EconomyPrices.Water,
+            Tea => EconomyPrices.Tea,
             _ => 0
         };
 

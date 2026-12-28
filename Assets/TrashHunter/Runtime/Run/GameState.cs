@@ -12,8 +12,8 @@ namespace TrashHunter
     public sealed partial class GameState : IDisposable
     {
         private const string CabinetId = "cabinet-a";
-        internal const int ResidentialAccessPrice = 5000;
-        internal const int WorkbenchPrice = 300;
+        internal const int ResidentialAccessPrice = EconomyPrices.Residential;
+        internal const int WorkbenchPrice = EconomyPrices.Workbench;
         private static readonly string[] LegacyLayout = { "crate-a", "lamp-a", "radio-a", "strip-a", "dial-a" };
         private readonly LootCatalog catalog;
         private PileRules pileRules;
