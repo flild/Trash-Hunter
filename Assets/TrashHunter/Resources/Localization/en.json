@@ -433,7 +433,7 @@
     {"key": "appraiser.desk", "value": "E — Show a radio to the collector"},
     {"key": "appraiser.empty", "value": "Bring an SV-17 radio for appraisal. Scrap casings are ineligible."},
     {"key": "appraiser.pay", "value": "Enter  Pay for appraisal     Esc  Cancel"},
-    {"key": "appraiser.offer", "value": "Series check costs 10% of the {0} ₽ valuation, minimum 1 ₽.\nThe pawnshop pays {1} ₽ extra for a rare series. The fee applies to either result."},
+    {"key": "appraiser.offer", "value": "Series check costs 10% of the {0} ₽ valuation, rounded to the nearest 10 ₽ with a 10 ₽ minimum.\nThe pawnshop pays {1} ₽ extra for a rare series. The fee applies to either result."},
     {"key": "appraiser.rare", "value": "rare series"},
     {"key": "appraiser.common", "value": "standard series"},
     {"key": "appraiser.confirmed", "value": "Rare series. The pawnshop pays an extra {0} ₽."},

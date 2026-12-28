@@ -10,13 +10,13 @@ namespace TrashHunter
         internal const int MedicalAid = 640;
         internal const int FirstPayment = 600;
         internal const int Backpack = 190;
-        internal const int Cart = 820;
+        internal const int Cart = 800;
         internal const int Workbench = 120;
         internal const int RadioDial = 30;
-        internal const int Washer = 1200;
-        internal const int Residential = 580;
+        internal const int Washer = 1180;
+        internal const int Residential = 600;
         internal const int Shelf = 400;
-        internal const int Room = 1200;
+        internal const int Room = 1180;
         internal const int Rare = 300;
         internal const int Cache = 50;
     }

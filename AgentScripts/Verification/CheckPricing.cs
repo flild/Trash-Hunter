@@ -30,13 +30,29 @@ public static class CheckPricing
         var loot = Call(Runtime("LootCatalog"), "Load");
         using var state = Create(loot);
         typeof(GameState).GetProperty("IsItemTest", Flags).SetValue(state, true);
-        foreach (var name in new[] { "Backpack", "Cart" })
+        var costs = new Dictionary<string, int>();
+        var pose = Activator.CreateInstance(Runtime("PlayerPose"));
+        var supplies = (string[])Runtime("Survival").GetField("ShopIds", Flags).GetValue(null);
+        foreach (var name in new[] { "Backpack", "Cart", "Workbench", "Washer", "Residential", "Shelf", "Room" }.Concat(supplies))
         {
-            long price = (int)typeof(TradeCounter).GetField(name + "Price", Flags).GetRawConstantValue();
-            bool Buy() => name == "Backpack" ? state.Trade.BuyBackpack() : (bool)Call(state, "BuyCart");
+            bool supply = supplies.Contains(name);
+            var priceKey = supply ? name.Substring(7, 1).ToUpperInvariant() + name.Substring(8) : name;
+            long price = costs[priceKey] = (int)Runtime("EconomyPrices").GetField(priceKey, Flags).GetRawConstantValue();
+            bool Buy() => name switch
+            {
+                "Backpack" => state.Trade.BuyBackpack(),
+                "Cart" => (bool)Call(state, "BuyCart"),
+                "Workbench" => (bool)Call(state, "BuyWorkbench", pose),
+                "Washer" => (bool)Call(state.Trade, "BuyAutoWasher"),
+                "Residential" => (bool)Call(state, "BuyResidentialAccess"),
+                "Shelf" or "Room" => (bool)Call(state, "BuyHomeExpansion"),
+                _ => (bool)Call(state, "BuySupply", name)
+            };
             var run = Activator.CreateInstance(Runtime("RunSnapshot"));
             Set(state, "current", run);
-            Set(run, "location", RunLocation.Trader);
+            Set(run, "location", name is "Backpack" or "Cart" or "Washer" ? RunLocation.Trader : RunLocation.Home);
+            Set(run, "home", Array.Empty<HomeItem>());
+            if (name == "Room") Set(run, "homeExpansion", 1);
             Set(run, "world", Array.CreateInstance(Runtime("WorldItem"), 0));
             Set(run, "hasBag", true);
             Set(run, "cash", price - 1);
@@ -44,17 +60,32 @@ public static class CheckPricing
             Set(run, "cash", price);
             if (!Buy() || state.Balance != 0) throw new InvalidOperationException("Exact payment " + name);
             run = Field(state, "current");
+            if (supply)
+            {
+                if (((Array)Field(run, "supplies")).Length != 1) throw new InvalidOperationException(name);
+                continue;
+            }
+            if (name is "Shelf" or "Room")
+            {
+                if ((int)Field(run, "homeExpansion") != (name == "Shelf" ? 1 : 2))
+                    throw new InvalidOperationException(name);
+                if (name == "Shelf") continue;
+            }
+            else if (!(bool)Field(run, name switch {
+                "Residential" => "hasResidentialAccess", "Washer" => "hasAutoWasher", _ => "has" + name }))
+                throw new InvalidOperationException("Missing upgrade " + name);
             Set(run, "cash", price);
             if (Buy() || state.Balance != price) throw new InvalidOperationException("Duplicate " + name);
+            if (name is not ("Cart" or "Backpack")) continue;
             Set(run, "location", RunLocation.Home);
             if (!(bool)Call(state, "SelectCarrier", Enum.Parse(Runtime("Carrier"), name)))
                 throw new InvalidOperationException("Selection " + name);
         }
         var quests = Call(Runtime("QuestCatalog"), "Load", loot);
         var receipts = new Dictionary<string, long[]> {
-            ["pawnshop-sv17"] = new long[] { 450, 473 },
-            ["pawnshop-sv04"] = new long[] { 650, 683 },
-            ["pawnshop-sv17-rare"] = new long[] { 900, 945 }
+            ["pawnshop-sv17"] = new long[] { 430, 450, 473 },
+            ["pawnshop-sv04"] = new long[] { 640, 650, 670, 683 },
+            ["pawnshop-sv17-rare"] = new long[] { 830, 870, 900, 945 }
         };
         var checkedOrders = new List<object>();
         foreach (var quest in (System.Collections.IEnumerable)quests.GetType().GetProperty("Definitions").GetValue(quests))
@@ -69,7 +100,101 @@ public static class CheckPricing
             checkedOrders.Add(new { id, normal, tea });
         }
         if (checkedOrders.Count != receipts.Count) throw new InvalidOperationException("Missing order");
-        return new { carriers = 2, checkedOrders };
+        int Constant(string type, string field) => Convert.ToInt32(Runtime(type).GetField(field, Flags).GetRawConstantValue());
+        costs["FirstPayment"] = Constant("Debt", "InitialInstallment");
+        costs["Cache"] = Constant("ItemCache", "CashAmount");
+        costs["MedicalAid"] = Constant("Survival", "MedicalAidPrice");
+        costs["Rare"] = Constant("SaleOffer", "RareSeriesBonus");
+        var radio = Activator.CreateInstance(Runtime("RunSnapshot"));
+        Set(state, "current", radio);
+        Set(radio, "location", RunLocation.RepairShop);
+        Set(radio, "contacts", new[] { "repairer" });
+        Set(radio, "repairShopUnlocked", true);
+        Set(radio, "world", Array.CreateInstance(Runtime("WorldItem"), 0));
+        Set(radio, "home", new[] { new HomeItem { key = "radio-b", expedition = 1 } });
+        costs["RadioDial"] = state.Trade.RepairPrice(state.Home[0]);
+        Set(radio, "cash", (long)costs["RadioDial"]);
+        if (!state.Trade.Repair(state.Home[0]) || state.Balance != 0 || state.Trade.RepairPrice(state.Home[0]) != 0)
+            throw new InvalidOperationException("Installation");
+        Directory.CreateDirectory("Logs");
+        File.WriteAllText("Logs/pricing-purchases.json", JsonConvert.SerializeObject(new { costs, checkedOrders }));
+        return new { costs, checkedOrders };
+    }
+
+    public static object Catalog()
+    {
+        if (EditorApplication.isPlayingOrWillChangePlaymode) throw new InvalidOperationException("Edit Mode only.");
+        var loot = Call(Runtime("LootCatalog"), "Load");
+        using var state = Create(loot);
+        typeof(GameState).GetProperty("IsItemTest", Flags).SetValue(state, true);
+        var quote = typeof(TradeCounter).GetMethods(Flags).Single(m => m.Name == "Quote" && m.GetParameters().Length == 3);
+        var run = Activator.CreateInstance(Runtime("RunSnapshot"));
+        Set(state, "current", run);
+        Set(run, "location", RunLocation.Appraiser);
+        Set(run, "appraiserUnlocked", true);
+        Set(run, "world", Array.CreateInstance(Runtime("WorldItem"), 0));
+        Set(run, "hasWorkbench", true);
+        var rows = new List<object>();
+        int installations = 0;
+        foreach (var item in JObject.Parse(Resources.Load<TextAsset>("LootCatalog").text)["items"])
+        {
+            string key = (string)item["id"];
+            var entry = Entry(loot, key);
+            foreach (var brand in (IEnumerable<string>)Call(entry, "Brands"))
+            foreach (var dirt in Enum.GetValues(Runtime("DirtLevel")))
+            {
+                object boxed = new HomeItem { key = key, expedition = 1 };
+                Set(boxed, "brandId", brand);
+                Set(boxed, "dirt", dirt);
+                int Offer(bool tea, string work)
+                {
+                    Set(boxed, "teaBonus", tea);
+                    Set(boxed, "work", Enum.Parse(Runtime("HomeWork"), work));
+                    Set(run, "home", new[] { (HomeItem)boxed });
+                    return state.Quote(state.Home[0]).Price;
+                }
+                int normal = Offer(false, "None");
+                var appraisal = (int)Call(state.Trade, "SeriesFee", state.Home[0]);
+                int tea = Offer(true, "None");
+                int? repaired = (int)Field(entry, "specialistFee") > 0 || (int?)item["benchCheck"] is 2 or 4
+                    ? Offer(false, "Repaired") : null;
+                int? Pawnshop(bool rare)
+                {
+                    Set(boxed, "seriesChecked", rare);
+                    Set(boxed, "rareSeries", rare);
+                    Offer(false, repaired.HasValue ? "Repaired" : "None");
+                    var args = new object[] { state.Home[0], RunLocation.Pawnshop, null };
+                    var offer = (SaleOffer)quote.Invoke(state.Trade, args);
+                    return args[2] == null ? offer.Price : null;
+                }
+                var pawn = Pawnshop(false);
+                int? rare = (string)item["modelId"] == "sv17" ? Pawnshop(true) : null;
+                int? scrap = item["salvagePart"] != null ? Offer(false, "Scrapped") : null;
+                rows.Add(new { key, brand, dirt = (int)dirt, normal, tea, appraisal, repaired, scrap, pawn, rare });
+                if ((int)dirt != 0 || (int?)item["benchCheck"] is not (2 or 4)) continue;
+                bool lamp = (int)item["benchCheck"] == 2;
+                foreach (var part in lamp ? new[] { (string)item["repairPart"] } : new[] { "dial-a", "dial-b" })
+                {
+                    Set(state, "current", run);
+                    Set(run, "location", RunLocation.Home);
+                    Set(boxed, "seriesChecked", false);
+                    Set(boxed, "rareSeries", false);
+                    Offer(false, "Diagnosed");
+                    var component = new HomeItem { key = part, expedition = 2 };
+                    Set(run, "home", new[] { (HomeItem)boxed, component });
+                    var separate = normal + state.Quote(component).Price;
+                    if (!(bool)Call(state, lamp ? "InstallLampMount" : "InstallRadioDial", (HomeItem)boxed, component) ||
+                        state.Home.Count != 1 || state.Quote(state.Home[0]).Price != repaired || repaired <= separate)
+                        throw new InvalidOperationException($"Bench repair {key} + {part}");
+                    installations++;
+                    Set(state, "current", run);
+                    Set(run, "location", RunLocation.Appraiser);
+                }
+            }
+        }
+        Directory.CreateDirectory("Logs");
+        File.WriteAllText("Logs/pricing-catalog.json", JsonConvert.SerializeObject(rows));
+        return new { variants = rows.Count, installations };
     }
 
     public static object Repairs()

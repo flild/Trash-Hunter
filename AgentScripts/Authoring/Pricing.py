@@ -19,10 +19,7 @@ CARRIERS = ("bag", "backpack", "cart")
 KIT = 100
 # Два комплекта после резерва в 50%: текущий рейс и один пустой.
 TARGET = KIT * 2 * 2
-# Физические признаки, которых нет в отдельном поле каталога.
-WORN = set("""vhs-tape-a duct-tape-a coffee-tin-a teddy-bear-a roly-poly-doll-a ceramic-mug-a
-spray-paint-ochre spray-paint-blue spray-paint-red tin-b""".split())
-BROKEN = set("""lamp-a lamp-power-open strip-a plug-b fuse-b bell-b spring-toy-crushed turntable-rp07""".split())
+LOSSES = {"intact": 0, "worn": 25, "broken": 50}
 
 
 def read(path):
@@ -103,20 +100,47 @@ def pack(goods, dims):
 def quote(unit, cells, factor, state="intact", dirt=0):
     # Геометрическое среднее цены за штуку и цены за площадь.
     base = ten(unit * math.sqrt(cells) * factor / 100)
-    loss = {"intact": 0, "worn": 25, "broken": 50}[state]
+    loss = LOSSES[state]
     return base, ten(base * loss / 100), ten(base * dirt / 10)
 
 
-def catalog_prices(data, unit):
+def check_inputs(data, sample):
     rules = read(GAME / "Resources/PileGeneration.json")
-    broken = BROKEN.union(rules["damaged"])
-    worn = WORN.union(rules["worn"])
+    for section in ("models", "items", "brands"):
+        if len({r["id"] for r in data[section]}) != len(data[section]):
+            raise ValueError(f"Повторный id в {section}")
+    models = {m["id"]: m for m in data["models"]}
+    if set(models) != {i["modelId"] for i in data["items"]}:
+        raise ValueError("Список моделей расходится с предметами")
+    for item in data["items"]:
+        key, state = item["id"], item.get("priceState")
+        if state not in LOSSES and state != "excluded":
+            raise ValueError(f"{key} — укажите priceState (intact, worn, broken или excluded)")
+        if (key in rules["damaged"] and state != "broken") or (key in rules["worn"] and state != "worn"):
+            raise ValueError(f"{key} — состояние расходится с PileGeneration")
+        for group in (("specialistCondition", "specialistFee", "specialistSaleValue"),
+                      ("lightDirtDiscount", "heavyDirtDiscount"), ("salvagePart", "scrapValue")):
+            if 0 < sum(field in item for field in group) < len(group):
+                raise ValueError(f"{key} — неполные данные {group}")
+        if state == "excluded":
+            if not models[item["modelId"]].get("outsideTiers") or any(
+                    f in item for f in ("specialistFee", "salvagePart", "lightDirtDiscount")):
+                raise ValueError(f"{key} — проверьте исключение из продажи")
+            continue
+        if not item["tier"] or (state == "intact" and "specialistFee" in item):
+            raise ValueError(f"{key} — неверное состояние или тир")
+        rows = shape(item)
+        if not any("#" in row for row in rows) or not placements(rows, *sample["settings"]["cart"]):
+            raise ValueError(f"{key} — проверьте форму и возможность вывоза")
+
+
+def catalog_prices(data, unit):
     tiers = {b["id"]: b["tier"] for b in data["brands"]}
     factors = [0, 64, *data["brandTierPercentages"]]
     models = {m["id"]: tiers.get(m.get("referenceBrandId"), 1) for m in data["models"]}
     areas = {}
     for i in data["items"]:
-        if i["tier"] and i["modelId"] != "stone-idol":
+        if i["priceState"] != "excluded":
             areas.setdefault(i["modelId"], set()).add(sum(r.count("#") for r in shape(i)))
     bases = {k: quote(unit, median(areas[k]), factors[t])[0] if k in areas else 0
              for k, t in models.items()}
@@ -124,11 +148,14 @@ def catalog_prices(data, unit):
     for i in data["items"]:
         key, model = i["id"], i["modelId"]
         base = bases[model]
-        if not base:
+        if i["priceState"] == "excluded":
+            if base:
+                raise ValueError(f"{key} — исключение с платной моделью")
+            if "conditionDiscount" in i:
+                fields[key] = {"conditionDiscount": 0}
             continue
-        damaged = key in broken
-        repair = "specialistFee" in i
-        loss = 50 if damaged else 25 if key in worn or repair else 0
+        repair = "specialistCondition" in i
+        loss = LOSSES[i["priceState"]]
         discount = max(30 if repair else 0, ten(base * loss / 100))
         price = {"conditionDiscount": discount} if discount or "conditionDiscount" in i else {}
         for degree, field in enumerate(("lightDirtDiscount", "heavyDirtDiscount"), 1):
@@ -144,8 +171,9 @@ def catalog_prices(data, unit):
         if i.get("salvagePart"):
             price["scrapValue"] = ten(base / 10)
         fields[key] = price
-        for tier in range(1, 6):
-            scaled = ten(Fraction(base * factors[tier], factors[models[model]]))
+        for tier in range(6):
+            # Вещдок home-tag вне шкалы брендов сохраняет базу модели.
+            scaled = ten(Fraction(base * factors[tier or 1], factors[models[model]]))
             for dirt, field in enumerate(("", "lightDirtDiscount", "heavyDirtDiscount")):
                 offers[f"{key}:{tier}:{dirt}"] = (max(0, scaled - discount - price.get(field, 0)), key, shape(i))
     return bases, fields, offers
@@ -171,6 +199,7 @@ def percentile(values, p):
 
 
 def calculate(data, sample):
+    check_inputs(data, sample)
     # Зафиксировать масштаб по медиане поясной сумки. Пересортировка после
     # округления может менять укладку, выбираем ближайший проверенный вариант.
     def trial(unit):
@@ -180,7 +209,7 @@ def calculate(data, sample):
 
     scale = 1000 * TARGET / trial(1000)[0]
     best = min((trial(round(scale + offset / 10, 1)) for offset in range(-20, 21)),
-               key=lambda result: (abs(result[0] - TARGET), abs(result[1] - scale)))
+               key=lambda result: (abs(result[0] - TARGET), result[0] < TARGET, abs(result[1] - scale)))
     typical, unit, bases, fields, offers, gross = best
     s = sample["settings"]
     period = s["period"]
@@ -193,11 +222,16 @@ def calculate(data, sample):
     if not free[0] or not upgrade(1) or upgrade(2) <= upgrade(1):
         raise ValueError("Нет достаточной прибавки от переноски")
     radio = bases["sv17"]
-    best_radio = max(offers[f"radio-a:{t}:0"][0] for t in (2, 3, 4))
+    radio_model = next(m for m in data["models"] if m["id"] == "sv17")
+    brands = {radio_model["referenceBrandId"], *radio_model["alternateBrandIds"]}
+    best_radio = max(offers[f"radio-a:{b['tier']}:0"][0] for b in data["brands"] if b["id"] in brands)
     rare = 2 * 5 * ten(best_radio / 10)
     order = ten(best_radio * 1.25) + KIT
     rewards = {"pawnshop-sv17": order, "pawnshop-sv04": ten(bases["sv04"] * 1.25) + KIT,
                "pawnshop-sv17-rare": order + rare + 5 * ten(radio / 10)}
+    paid = {q["id"] for q in read(QUESTS)["quests"] if "reward" in q or q["steps"][0]["action"] == 5}
+    if paid != rewards.keys():
+        raise ValueError(f"Нужно сверить формулы заказов {paid.symmetric_difference(rewards)}")
     prices = dict(Crackers=crackers, Water=bottle, Can=can, Tea=ten(typical * .05 / 2),
                   MedicalAid=ten(2 * 100 * (can / s["can"] + bottle / s["bottle"])),
                   FirstPayment=(period - 1) * TARGET // 2, Backpack=upgrade(1), Cart=upgrade(2),
@@ -319,6 +353,68 @@ def check_pricing(data, sample, calculated):
             item[field] = 99999
     if calculate(altered, sample) != calculated:
         raise ValueError("Расчёт зависит от исходных сумм каталога")
+    # Обычные константы цен и прямые списания должны брать сумму из расчёта.
+    literal = re.compile(r"\b(?:const\s+|static\s+readonly\s+)?(?:int|long)\s+\w*(?:Price|Fee|Reward)\s*=\s*>?\s*[1-9]"
+                         r"|\.cash\s*[-+]=\s*[1-9]", re.I)
+    for path in (GAME / "Runtime").rglob("*.cs"):
+        if path != GENERATED and literal.search(path.read_text(encoding="utf-8-sig")):
+            raise ValueError(f"Фиксированная сумма вне расчёта — {path}")
+
+
+def catalog_quotes(data, calculated):
+    _, bases, fields, offers, _, _, prices, _ = calculated
+    models = {m["id"]: m for m in data["models"]}
+    tiers = {b["id"]: b["tier"] for b in data["brands"]}
+    result = {}
+    for item in data["items"]:
+        key, model = item["id"], item["modelId"]
+        row = models[model]
+        price = fields.get(key, {})
+        brands = [item.get("brandId") or row.get("referenceBrandId")]
+        if not item.get("fixedBrand"):
+            brands = [row.get("referenceBrandId"), *row.get("alternateBrandIds", [])]
+        for brand in brands:
+            tier = tiers[brand] if brand else 1
+            for dirt in range(3):
+                normal = tea = appraisal = 0
+                repaired = None
+                if item["priceState"] != "excluded":
+                    normal = offers[f"{key}:{tier}:{dirt}"][0]
+                    if normal <= 0:
+                        raise ValueError(f"{key} — нулевая продажа для {brand}, грязь {dirt}")
+                    tea = ten(Fraction(normal * 105, 100))
+                    if model == "sv17":
+                        appraisal = max(10, ten(Fraction(normal, 10)))
+                    if "specialistFee" in price or item.get("benchCheck") in (2, 4):
+                        repaired = normal + price["conditionDiscount"] - (
+                            bases[model] - price.get("specialistSaleValue", bases[model]))
+                        fee = price.get("specialistFee", prices["RadioDial"] if item.get("benchCheck") == 4 else 0)
+                        if fee and service(normal, repaired)[1] != fee:
+                            raise ValueError(f"{key} — неверный тариф для {brand}, грязь {dirt}")
+                pawn = rare = None
+                if not dirt and model in ("sv17", "sv04", "rp07"):
+                    pawn = ten(Fraction((repaired or normal) * 125, 100))
+                    if model == "sv17":
+                        rare = pawn + prices["Rare"]
+                result[key, brand or "", dirt] = (normal, tea, appraisal, repaired, price.get("scrapValue"), pawn, rare)
+    return result
+
+
+def check_catalog(expected, prices, rewards):
+    rows = read(ROOT / "Logs/pricing-catalog.json")
+    actual = {(r["key"], r["brand"] or "", r["dirt"]):
+              (r["normal"], r["tea"], r["appraisal"], r["repaired"], r["scrap"], r["pawn"], r["rare"]) for r in rows}
+    for k in expected.keys() | actual.keys():
+        if expected.get(k) != actual.get(k):
+            raise ValueError(f"{k} — расчёт {expected.get(k)}, Unity {actual.get(k)}")
+    if len(rows) != len(expected):
+        raise ValueError("Повторные строки проверки продаж")
+    purchases = read(ROOT / "Logs/pricing-purchases.json")
+    if purchases["costs"] != prices:
+        raise ValueError("Набор тарифов или суммы покупок расходятся с Unity")
+    orders = {r["id"]: (r["normal"], r["tea"]) for r in purchases["checkedOrders"]}
+    if orders != {k: (v, ten(Fraction(v * 105, 100))) for k, v in rewards.items()}:
+        raise ValueError("Выплаты за заказы расходятся с Unity")
 
 
 def check_unity(sample, revenues_by_name, data, fields, offers):
@@ -416,6 +512,7 @@ def run():
         sub.add_argument("--cost", type=amount, default=0, help="новые прямые затраты за применение")
     commands.add_parser("report", help="доход и доступность переносок")
     commands.add_parser("capture", help="обновить состав партий из Logs после CheckPricing")
+    commands.add_parser("audit", help="проверить весь каталог и тарифы без подключения к Unity")
     commands.add_parser("verify", help="сверить расчёт с игровыми файлами и замерами Unity")
     build = commands.add_parser("build", help="пересчитать цены игровых файлов")
     build.add_argument("--write", action="store_true", help="записать результат в проект")
@@ -456,13 +553,18 @@ def run():
             for path, result in files(bases, fields, prices, rewards).items():
                 if path.exists() and path.read_text(encoding="utf-8") == result:
                     continue
-                if args.command == "verify":
+                if args.command in ("verify", "audit"):
                     raise ValueError(f"Прайс устарел — {path}")
                 print(path)
                 if args.write:
                     path.write_text(result, encoding="utf-8", newline="\n")
-            if args.command == "verify":
+            if args.command in ("verify", "audit"):
                 check_pricing(data, sample, calculated)
+                expected = catalog_quotes(data, calculated)
+                print(f"Предметов — {len(data['items'])}, моделей — {len(bases)}, вариантов — {len(expected)}, "
+                      f"тарифов — {len(prices)}, заказов — {len(rewards)}.")
+            if args.command == "verify":
+                check_catalog(expected, prices, rewards)
                 check_unity(sample, daily_rows(sample, offers, first, gross), data, fields, offers)
     except (ValueError, OSError, ZeroDivisionError) as exc:
         parser.error(str(exc))

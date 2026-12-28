@@ -39,16 +39,16 @@
     {"id": "plug", "baseValue": 100},
     {"id": "fuse", "baseValue": 80},
     {"id": "tin", "baseValue": 150},
-    {"id": "bell", "baseValue": 130},
+    {"id": "bell", "baseValue": 120},
     {"id": "strip", "baseValue": 150},
     {"id": "dial", "baseValue": 70},
-    {"id": "motor", "baseValue": 190, "referenceBrandId": "shurup"},
-    {"id": "adapter", "baseValue": 160, "referenceBrandId": "perekhodov"},
-    {"id": "pack", "baseValue": 210, "referenceBrandId": "amperia"},
+    {"id": "motor", "baseValue": 180, "referenceBrandId": "shurup"},
+    {"id": "adapter", "baseValue": 150, "referenceBrandId": "perekhodov"},
+    {"id": "pack", "baseValue": 200, "referenceBrandId": "amperia"},
     {"id": "flashlight", "baseValue": 100, "referenceBrandId": "lampochkin"},
     {"id": "handheld-radio", "baseValue": 90, "referenceBrandId": "nasvyasi"},
     {"id": "retro-mobile", "baseValue": 90, "referenceBrandId": "nasvyasi"},
-    {"id": "vintage-crt", "baseValue": 280, "referenceBrandId": "nasvyasi"},
+    {"id": "vintage-crt", "baseValue": 270, "referenceBrandId": "nasvyasi"},
     {"id": "vhs-camcorder", "baseValue": 150, "referenceBrandId": "jivisi"},
     {"id": "sv17", "code": "SV-17", "baseValue": 210, "referenceBrandId": "radioolly", "alternateBrandIds": ["nasvyasi", "grundel"]},
     {"id": "microwave", "baseValue": 280, "referenceBrandId": "samsunduk"},
@@ -57,44 +57,44 @@
     {"id": "rotary-phone", "baseValue": 150, "referenceBrandId": "zvonko"},
     {"id": "vhs-tape", "baseValue": 80},
     {"id": "vcr", "baseValue": 280, "referenceBrandId": "jivisi"},
-    {"id": "crt-monitor", "baseValue": 350, "referenceBrandId": "samsunduk"},
-    {"id": "desktop-computer", "baseValue": 340, "referenceBrandId": "samsunduk"},
+    {"id": "crt-monitor", "baseValue": 340, "referenceBrandId": "samsunduk"},
+    {"id": "desktop-computer", "baseValue": 330, "referenceBrandId": "samsunduk"},
     {"id": "toaster", "baseValue": 170, "referenceBrandId": "samsunduk"},
     {"id": "lava-lamp", "baseValue": 140, "referenceBrandId": "lampochkin"},
     {"id": "toolbox", "baseValue": 210, "referenceBrandId": "shurup"},
     {"id": "wrench", "baseValue": 60, "referenceBrandId": "shurup"},
     {"id": "tire-wrench", "baseValue": 60},
     {"id": "wooden-hammer", "baseValue": 70},
-    {"id": "oven", "baseValue": 590, "referenceBrandId": "samsunduk"},
-    {"id": "washer", "baseValue": 580, "referenceBrandId": "samsunduk"},
-    {"id": "desk-lamp", "baseValue": 170, "referenceBrandId": "lampochkin"},
-    {"id": "generator", "baseValue": 480, "referenceBrandId": "samsunduk"},
-    {"id": "fridge", "baseValue": 790, "referenceBrandId": "samsunduk"},
+    {"id": "oven", "baseValue": 570, "referenceBrandId": "samsunduk"},
+    {"id": "washer", "baseValue": 560, "referenceBrandId": "samsunduk"},
+    {"id": "desk-lamp", "baseValue": 160, "referenceBrandId": "lampochkin"},
+    {"id": "generator", "baseValue": 470, "referenceBrandId": "samsunduk"},
+    {"id": "fridge", "baseValue": 770, "referenceBrandId": "samsunduk"},
     {"id": "gas-can", "baseValue": 190},
-    {"id": "lighter", "baseValue": 50},
+    {"id": "lighter", "baseValue": 40},
     {"id": "fire-extinguisher", "baseValue": 130},
     {"id": "bow-saw", "baseValue": 100},
     {"id": "scissors", "baseValue": 70},
     {"id": "padlock", "baseValue": 30},
-    {"id": "duct-tape", "baseValue": 50},
-    {"id": "coffee-tin", "baseValue": 60},
-    {"id": "ceramic-mug", "baseValue": 60},
+    {"id": "duct-tape", "baseValue": 40},
+    {"id": "coffee-tin", "baseValue": 50},
+    {"id": "ceramic-mug", "baseValue": 50},
     {"id": "roly-poly-doll", "baseValue": 90},
     {"id": "teddy-bear", "baseValue": 100},
     {"id": "spring-toy", "baseValue": 80},
     {"id": "spray-paint", "baseValue": 70},
-    {"id": "espresso-machine", "baseValue": 340, "referenceBrandId": "samsunduk"},
-    {"id": "table-blender", "baseValue": 180, "referenceBrandId": "samsunduk"},
+    {"id": "espresso-machine", "baseValue": 330, "referenceBrandId": "samsunduk"},
+    {"id": "table-blender", "baseValue": 170, "referenceBrandId": "samsunduk"},
     {"id": "electric-kettle", "baseValue": 170, "referenceBrandId": "samsunduk"},
-    {"id": "desk-fan", "baseValue": 180, "referenceBrandId": "shurup"},
+    {"id": "desk-fan", "baseValue": 170, "referenceBrandId": "shurup"},
     {"id": "wall-clock", "baseValue": 190, "referenceBrandId": "budil"},
     {"id": "alarm-clock", "baseValue": 100, "referenceBrandId": "budil"},
     {"id": "tv-remote", "baseValue": 100, "referenceBrandId": "samsunduk"},
-    {"id": "speaker", "baseValue": 290, "referenceBrandId": "radioolly"},
-    {"id": "typewriter", "baseValue": 340, "referenceBrandId": "seikol"},
-    {"id": "boombox", "baseValue": 360, "referenceBrandId": "radioolly"},
-    {"id": "sv04", "code": "SV-04", "baseValue": 430, "referenceBrandId": "filipych"},
-    {"id": "rp07", "code": "РП-07", "baseValue": 350, "referenceBrandId": "technoshik"},
+    {"id": "speaker", "baseValue": 280, "referenceBrandId": "radioolly"},
+    {"id": "typewriter", "baseValue": 330, "referenceBrandId": "seikol"},
+    {"id": "boombox", "baseValue": 350, "referenceBrandId": "radioolly"},
+    {"id": "sv04", "code": "SV-04", "baseValue": 410, "referenceBrandId": "filipych"},
+    {"id": "rp07", "code": "РП-07", "baseValue": 340, "referenceBrandId": "technoshik"},
     {"id": "cassette-recorder", "baseValue": 120, "referenceBrandId": "nasvyasi", "alternateBrandIds": ["jivisi", "pionecho"]},
     {"id": "wooden-crate", "baseValue": 0, "outsideTiers": true},
     {"id": "metal-cabinet", "baseValue": 0, "outsideTiers": true},
@@ -103,25 +103,25 @@
     {"id": "home-tag", "baseValue": 100, "outsideTiers": true},
     {"id": "stone-idol", "baseValue": 0, "outsideTiers": true},
     {"id": "cache-cash", "baseValue": 0, "outsideTiers": true},
-    {"id": "cache-jewelry", "baseValue": 50},
+    {"id": "cache-jewelry", "baseValue": 40},
     {"id": "lottery-ticket", "baseValue": 0, "outsideTiers": true},
-    {"id": "tape-measure", "baseValue": 50},
-    {"id": "hand-counter", "baseValue": 50}
+    {"id": "tape-measure", "baseValue": 40},
+    {"id": "hand-counter", "baseValue": 40}
   ],
   "items": [
-    {"id": "cache-cash", "modelId": "cache-cash", "name": "Деньги", "tier": 0, "condition": "", "size": {"x": 1, "y": 1}},
-    {"id": "cache-jewelry", "modelId": "cache-jewelry", "name": "Брошь", "tier": 1, "condition": "Потёртая бижутерия.", "size": {"x": 1, "y": 1}},
-    {"id": "supply-crackers", "modelId": "supply", "name": "Сухари", "tier": 0, "condition": "Порция еды", "size": {"x": 1, "y": 1},
+    {"id": "cache-cash", "priceState": "excluded", "modelId": "cache-cash", "name": "Деньги", "tier": 0, "condition": "", "size": {"x": 1, "y": 1}},
+    {"id": "cache-jewelry", "priceState": "worn", "conditionDiscount": 10, "modelId": "cache-jewelry", "name": "Брошь", "tier": 1, "condition": "Потёртая бижутерия.", "size": {"x": 1, "y": 1}},
+    {"id": "supply-crackers", "priceState": "excluded", "modelId": "supply", "name": "Сухари", "tier": 0, "condition": "Порция еды", "size": {"x": 1, "y": 1},
       "packingShape": ["###", "###"],
       "packingEuler": {"x": 0, "y": 0, "z": 0}, "optionalLayout": true, "introducedInPile": 44},
-    {"id": "supply-can", "modelId": "supply", "name": "Консервы", "tier": 0, "condition": "Порция еды", "size": {"x": 1, "y": 1},
+    {"id": "supply-can", "priceState": "excluded", "modelId": "supply", "name": "Консервы", "tier": 0, "condition": "Порция еды", "size": {"x": 1, "y": 1},
       "packingShape": ["##", "##"],
       "packingEuler": {"x": 0, "y": 0, "z": 0}, "optionalLayout": true, "introducedInPile": 44},
-    {"id": "supply-water", "modelId": "supply", "name": "Бутылка воды", "tier": 0, "condition": "Питьевая вода", "size": {"x": 1, "y": 1},
+    {"id": "supply-water", "priceState": "excluded", "modelId": "supply", "name": "Бутылка воды", "tier": 0, "condition": "Питьевая вода", "size": {"x": 1, "y": 1},
       "packingShape": ["##", "##", "##", "##", "##"],
       "packingEuler": {"x": 90, "y": 0, "z": 0}, "optionalLayout": true, "introducedInPile": 44},
     {
-      "id": "flashlight-a",
+      "id": "flashlight-a", "priceState": "worn",
       "modelId": "flashlight",
       "firstYardOnly": true,
       "introducedInPile": 4,
@@ -142,7 +142,7 @@
       "packingEuler": {"x": 0, "y": 0, "z": 0}
     },
     {
-      "id": "handheld-radio-a",
+      "id": "handheld-radio-a", "priceState": "broken",
       "modelId": "handheld-radio",
       "firstYardOnly": true,
       "introducedInPile": 5,
@@ -163,7 +163,7 @@
       "packingEuler": {"x": 90, "y": 0, "z": 0}
     },
     {
-      "id": "vhs-camcorder-a",
+      "id": "vhs-camcorder-a", "priceState": "broken",
       "modelId": "vhs-camcorder",
       "firstYardOnly": true,
       "introducedInPile": 6,
@@ -184,7 +184,7 @@
       "packingEuler": {"x": 0, "y": 90, "z": 90}
     },
     {
-      "id": "microwave-a",
+      "id": "microwave-a", "priceState": "worn",
       "modelId": "microwave",
       "firstYardOnly": true,
       "introducedInPile": 7,
@@ -202,7 +202,7 @@
       "packingEuler": {"x": 0, "y": 0, "z": 0}
     },
     {
-      "id": "power-drill-a",
+      "id": "power-drill-a", "priceState": "broken",
       "modelId": "power-drill",
       "firstYardOnly": true,
       "introducedInPile": 8,
@@ -220,7 +220,7 @@
       "packingEuler": {"x": 90, "y": 0, "z": 0}
     },
     {
-      "id": "portable-cassette-player-a",
+      "id": "portable-cassette-player-a", "priceState": "broken",
       "modelId": "portable-cassette-player",
       "firstYardOnly": true,
       "introducedInPile": 9,
@@ -238,7 +238,7 @@
       "packingEuler": {"x": 90, "y": 0, "z": 0}
     },
     {
-      "id": "rotary-phone-a",
+      "id": "rotary-phone-a", "priceState": "broken",
       "modelId": "rotary-phone",
       "firstYardOnly": true,
       "introducedInPile": 10,
@@ -256,7 +256,7 @@
       "packingEuler": {"x": 0, "y": 0, "z": 0}
     },
     {
-      "id": "vhs-tape-a",
+      "id": "vhs-tape-a", "priceState": "worn",
       "modelId": "vhs-tape",
       "firstYardOnly": true,
       "introducedInPile": 11,
@@ -270,7 +270,7 @@
       "packingEuler": {"x": 0, "y": 0, "z": 0}
     },
     {
-      "id": "vcr-a",
+      "id": "vcr-a", "priceState": "broken",
       "modelId": "vcr",
       "firstYardOnly": true,
       "introducedInPile": 12,
@@ -289,17 +289,17 @@
       "packingEuler": {"x": 0, "y": 0, "z": 0}
     },
     {
-      "id": "crt-monitor-a",
+      "id": "crt-monitor-a", "priceState": "worn",
       "modelId": "crt-monitor",
       "firstYardOnly": true,
       "introducedInPile": 13,
       "name": "ЭЛТ-монитор",
       "tier": 3,
       "conditionDiscount": 90,
-      "lightDirtDiscount": 40,
+      "lightDirtDiscount": 30,
       "heavyDirtDiscount": 70,
       "specialistFee": 20,
-      "specialistSaleValue": 350,
+      "specialistSaleValue": 340,
       "specialistCondition": "Крышка разъёмов заменена.",
       "condition": "Крышка разъёмов сломана.",
       "inspectionEuler": { "x": 12, "y": 167, "z": 0 },
@@ -308,17 +308,17 @@
       "packingEuler": {"x": 0, "y": 90, "z": 90}
     },
     {
-      "id": "desktop-computer-a",
+      "id": "desktop-computer-a", "priceState": "worn",
       "modelId": "desktop-computer",
       "firstYardOnly": true,
       "introducedInPile": 14,
       "name": "Системный блок",
       "tier": 3,
-      "conditionDiscount": 90,
+      "conditionDiscount": 80,
       "lightDirtDiscount": 30,
       "heavyDirtDiscount": 70,
       "specialistFee": 20,
-      "specialistSaleValue": 340,
+      "specialistSaleValue": 330,
       "specialistCondition": "Боковая крышка заменена.",
       "condition": "Боковая крышка сломана.",
       "inspectionEuler": { "x": 12, "y": 193, "z": 0 },
@@ -327,7 +327,7 @@
       "packingEuler": {"x": 0, "y": 0, "z": 0}
     },
     {
-      "id": "boombox-a",
+      "id": "boombox-a", "priceState": "worn",
       "modelId": "boombox",
       "firstYardOnly": true,
       "introducedInPile": 15,
@@ -337,7 +337,7 @@
       "lightDirtDiscount": 40,
       "heavyDirtDiscount": 70,
       "specialistFee": 20,
-      "specialistSaleValue": 360,
+      "specialistSaleValue": 350,
       "specialistCondition": "Антенна заменена.",
       "condition": "Антенна сломана.",
       "inspectionEuler": { "x": 17, "y": 188, "z": 0 },
@@ -346,7 +346,7 @@
       "packingEuler": {"x": 90, "y": 0, "z": 0}
     },
     {
-      "id": "typewriter-a",
+      "id": "typewriter-a", "priceState": "broken",
       "modelId": "typewriter",
       "firstYardOnly": true,
       "introducedInPile": 16,
@@ -356,7 +356,7 @@
       "lightDirtDiscount": 30,
       "heavyDirtDiscount": 70,
       "specialistFee": 40,
-      "specialistSaleValue": 340,
+      "specialistSaleValue": 330,
       "specialistCondition": "Рычаг каретки заменён.",
       "condition": "Рычаг каретки сломан.",
       "inspectionEuler": { "x": 18, "y": 192, "z": 0 },
@@ -365,7 +365,7 @@
       "packingEuler": {"x": 90, "y": 0, "z": 0}
     },
     {
-      "id": "speaker-a",
+      "id": "speaker-a", "priceState": "worn",
       "modelId": "speaker",
       "firstYardOnly": true,
       "introducedInPile": 17,
@@ -375,7 +375,7 @@
       "lightDirtDiscount": 30,
       "heavyDirtDiscount": 60,
       "specialistFee": 20,
-      "specialistSaleValue": 290,
+      "specialistSaleValue": 280,
       "specialistCondition": "Тканевая решётка заменена.",
       "condition": "Ткань на решётке порвана.",
       "inspectionEuler": { "x": 5, "y": 188, "z": 0 },
@@ -384,7 +384,7 @@
       "packingEuler": {"x": 90, "y": 0, "z": 0}
     },
     {
-      "id": "tv-remote-a",
+      "id": "tv-remote-a", "priceState": "worn",
       "modelId": "tv-remote",
       "firstYardOnly": true,
       "introducedInPile": 18,
@@ -403,7 +403,7 @@
       "packingEuler": {"x": 0, "y": 0, "z": 0}
     },
     {
-      "id": "alarm-clock-a",
+      "id": "alarm-clock-a", "priceState": "worn",
       "modelId": "alarm-clock",
       "firstYardOnly": true,
       "introducedInPile": 19,
@@ -422,7 +422,7 @@
       "packingEuler": {"x": 90, "y": 0, "z": 0}
     },
     {
-      "id": "wall-clock-a",
+      "id": "wall-clock-a", "priceState": "worn",
       "modelId": "wall-clock",
       "firstYardOnly": true,
       "introducedInPile": 20,
@@ -441,17 +441,17 @@
       "packingEuler": {"x": 90, "y": 0, "z": 0}
     },
     {
-      "id": "desk-fan-a",
+      "id": "desk-fan-a", "priceState": "worn",
       "modelId": "desk-fan",
       "firstYardOnly": true,
       "introducedInPile": 21,
       "name": "Настольный вентилятор",
       "tier": 2,
-      "conditionDiscount": 50,
+      "conditionDiscount": 40,
       "lightDirtDiscount": 20,
-      "heavyDirtDiscount": 40,
+      "heavyDirtDiscount": 30,
       "specialistFee": 10,
-      "specialistSaleValue": 180,
+      "specialistSaleValue": 170,
       "specialistCondition": "Крепление решётки заменено.",
       "condition": "Верхнее крепление решётки сломано.",
       "inspectionEuler": { "x": 17, "y": 192, "z": 0 },
@@ -460,7 +460,7 @@
       "packingEuler": {"x": 90, "y": 0, "z": 0}
     },
     {
-      "id": "electric-kettle-a",
+      "id": "electric-kettle-a", "priceState": "worn",
       "modelId": "electric-kettle",
       "firstYardOnly": true,
       "introducedInPile": 22,
@@ -479,7 +479,7 @@
       "packingEuler": {"x": 90, "y": 0, "z": 0}
     },
     {
-      "id": "toaster-a",
+      "id": "toaster-a", "priceState": "broken",
       "modelId": "toaster",
       "firstYardOnly": true,
       "introducedInPile": 23,
@@ -498,7 +498,7 @@
       "packingEuler": {"x": 0, "y": 90, "z": 90}
     },
     {
-      "id": "table-blender-a",
+      "id": "table-blender-a", "priceState": "broken",
       "modelId": "table-blender",
       "firstYardOnly": true,
       "introducedInPile": 24,
@@ -506,9 +506,9 @@
       "tier": 3,
       "conditionDiscount": 90,
       "lightDirtDiscount": 20,
-      "heavyDirtDiscount": 40,
+      "heavyDirtDiscount": 30,
       "specialistFee": 20,
-      "specialistSaleValue": 180,
+      "specialistSaleValue": 170,
       "specialistCondition": "Крышка чаши установлена.",
       "condition": "На чаше нет крышки.",
       "inspectionEuler": { "x": 24, "y": 188, "z": 0 },
@@ -517,7 +517,7 @@
       "packingEuler": {"x": 90, "y": 0, "z": 0}
     },
     {
-      "id": "espresso-machine-a",
+      "id": "espresso-machine-a", "priceState": "broken",
       "modelId": "espresso-machine",
       "firstYardOnly": true,
       "introducedInPile": 25,
@@ -527,7 +527,7 @@
       "lightDirtDiscount": 30,
       "heavyDirtDiscount": 70,
       "specialistFee": 40,
-      "specialistSaleValue": 340,
+      "specialistSaleValue": 330,
       "specialistCondition": "Поддон установлен.",
       "condition": "Не хватает поддона для капель.",
       "inspectionEuler": { "x": 22, "y": 191, "z": 0 },
@@ -536,7 +536,7 @@
       "packingEuler": {"x": 0, "y": 90, "z": 90}
     },
     {
-      "id": "lava-lamp-a",
+      "id": "lava-lamp-a", "priceState": "worn",
       "modelId": "lava-lamp",
       "firstYardOnly": true,
       "introducedInPile": 26,
@@ -555,7 +555,7 @@
       "packingEuler": {"x": 90, "y": 0, "z": 0}
     },
     {
-      "id": "toolbox-a",
+      "id": "toolbox-a", "priceState": "worn",
       "modelId": "toolbox",
       "firstYardOnly": true,
       "introducedInPile": 27,
@@ -574,7 +574,7 @@
       "packingEuler": {"x": 90, "y": 0, "z": 0}
     },
     {
-      "id": "wrench-a",
+      "id": "wrench-a", "priceState": "broken",
       "modelId": "wrench",
       "firstYardOnly": true,
       "introducedInPile": 28,
@@ -593,7 +593,7 @@
       "packingEuler": {"x": 90, "y": 0, "z": 0}
     },
     {
-      "id": "tire-wrench-a",
+      "id": "tire-wrench-a", "priceState": "intact",
       "modelId": "tire-wrench",
       "introducedInPile": 29,
       "introducedInStoryPile": 4,
@@ -606,7 +606,7 @@
       "packingEuler": {"x": 0, "y": 0, "z": 0}
     },
     {
-      "id": "wooden-hammer-a",
+      "id": "wooden-hammer-a", "priceState": "intact",
       "modelId": "wooden-hammer",
       "introducedInPile": 30,
       "introducedInStoryPile": 5,
@@ -619,7 +619,7 @@
       "packingEuler": {"x": 90, "y": 0, "z": 0}
     },
     {
-      "id": "fridge-a",
+      "id": "fridge-a", "priceState": "intact",
       "modelId": "fridge",
       "introducedInPile": 41,
       "introducedInStoryPile": 41,
@@ -633,7 +633,7 @@
       "packingEuler": {"x": 90, "y": 0, "z": 0}
     },
     {
-      "id": "oven-a",
+      "id": "oven-a", "priceState": "intact",
       "modelId": "oven",
       "introducedInPile": 41,
       "introducedInStoryPile": 41,
@@ -647,7 +647,7 @@
       "packingEuler": {"x": 90, "y": 0, "z": 0}
     },
     {
-      "id": "washer-a",
+      "id": "washer-a", "priceState": "intact",
       "modelId": "washer",
       "introducedInPile": 41,
       "introducedInStoryPile": 41,
@@ -661,7 +661,7 @@
       "packingEuler": {"x": 0, "y": 90, "z": 90}
     },
     {
-      "id": "vintage-crt-a",
+      "id": "vintage-crt-a", "priceState": "intact",
       "modelId": "vintage-crt",
       "introducedInPile": 42,
       "introducedInStoryPile": 42,
@@ -677,7 +677,7 @@
       "packingEuler": {"x": 90, "y": 0, "z": 0}
     },
     {
-      "id": "desk-lamp-a",
+      "id": "desk-lamp-a", "priceState": "intact",
       "modelId": "desk-lamp",
       "introducedInPile": 41,
       "introducedInStoryPile": 41,
@@ -691,7 +691,7 @@
       "packingEuler": {"x": 0, "y": 90, "z": 90}
     },
     {
-      "id": "retro-mobile-a",
+      "id": "retro-mobile-a", "priceState": "intact",
       "modelId": "retro-mobile",
       "introducedInPile": 41,
       "introducedInStoryPile": 41,
@@ -704,7 +704,7 @@
       "packingEuler": {"x": 0, "y": 90, "z": 90}
     },
     {
-      "id": "generator-a",
+      "id": "generator-a", "priceState": "intact",
       "modelId": "generator",
       "introducedInPile": 41,
       "introducedInStoryPile": 41,
@@ -718,7 +718,7 @@
       "packingEuler": {"x": 90, "y": 0, "z": 0}
     },
     {
-      "id": "gas-can-a",
+      "id": "gas-can-a", "priceState": "intact",
       "modelId": "gas-can",
       "introducedInPile": 41,
       "introducedInStoryPile": 41,
@@ -732,7 +732,7 @@
       "packingEuler": {"x": 90, "y": 0, "z": 0}
     },
     {
-      "id": "lighter-a",
+      "id": "lighter-a", "priceState": "intact",
       "modelId": "lighter",
       "introducedInPile": 41,
       "introducedInStoryPile": 41,
@@ -746,7 +746,7 @@
       "packingEuler": {"x": 0, "y": 0, "z": 0}
     },
     {
-      "id": "fire-extinguisher-a",
+      "id": "fire-extinguisher-a", "priceState": "intact",
       "modelId": "fire-extinguisher",
       "introducedInPile": 41,
       "introducedInStoryPile": 41,
@@ -760,7 +760,7 @@
       "packingEuler": {"x": 90, "y": 0, "z": 0}
     },
     {
-      "id": "bow-saw-a",
+      "id": "bow-saw-a", "priceState": "intact",
       "modelId": "bow-saw",
       "introducedInPile": 31,
       "introducedInStoryPile": 6,
@@ -773,7 +773,7 @@
       "packingEuler": {"x": 90, "y": 0, "z": 0}
     },
     {
-      "id": "scissors-a",
+      "id": "scissors-a", "priceState": "worn",
       "modelId": "scissors",
       "introducedInPile": 32,
       "introducedInStoryPile": 7,
@@ -787,7 +787,7 @@
       "packingEuler": {"x": 0, "y": 0, "z": 0}
     },
     {
-      "id": "padlock-a",
+      "id": "padlock-a", "priceState": "broken",
       "modelId": "padlock",
       "introducedInPile": 33,
       "firstYardOnly": true,
@@ -801,7 +801,7 @@
       "packingEuler": {"x": 90, "y": 0, "z": 0}
     },
     {
-      "id": "duct-tape-a",
+      "id": "duct-tape-a", "priceState": "worn",
       "modelId": "duct-tape",
       "introducedInPile": 34,
       "firstYardOnly": true,
@@ -815,13 +815,13 @@
       "packingEuler": {"x": 0, "y": 0, "z": 0}
     },
     {
-      "id": "coffee-tin-a",
+      "id": "coffee-tin-a", "priceState": "worn",
       "modelId": "coffee-tin",
       "introducedInPile": 36,
       "firstYardOnly": true,
       "name": "Кофейная банка",
       "tier": 1,
-      "conditionDiscount": 20,
+      "conditionDiscount": 10,
       "condition": "На крышке вмятина.",
       "inspectionEuler": { "x": 32, "y": 180, "z": 0 },
       "size": { "x": 1, "y": 1 },
@@ -829,7 +829,7 @@
       "packingEuler": {"x": 90, "y": 0, "z": 0}
     },
     {
-      "id": "teddy-bear-a",
+      "id": "teddy-bear-a", "priceState": "worn",
       "modelId": "teddy-bear",
       "introducedInPile": 40,
       "firstYardOnly": true,
@@ -843,7 +843,7 @@
       "packingEuler": {"x": 90, "y": 0, "z": 0}
     },
     {
-      "id": "spring-toy-a",
+      "id": "spring-toy-a", "priceState": "intact",
       "modelId": "spring-toy",
       "introducedInPile": 39,
       "firstYardOnly": true,
@@ -857,7 +857,7 @@
       "packingEuler": {"x": 90, "y": 0, "z": 0}
     },
     {
-      "id": "spring-toy-crushed",
+      "id": "spring-toy-crushed", "priceState": "broken",
       "modelId": "spring-toy",
       "introducedInPile": 39,
       "firstYardOnly": true,
@@ -871,7 +871,7 @@
       "packingEuler": {"x": 90, "y": 0, "z": 0}
     },
     {
-      "id": "roly-poly-doll-a",
+      "id": "roly-poly-doll-a", "priceState": "worn",
       "modelId": "roly-poly-doll",
       "introducedInPile": 38,
       "firstYardOnly": true,
@@ -885,13 +885,13 @@
       "packingEuler": {"x": 90, "y": 0, "z": 0}
     },
     {
-      "id": "ceramic-mug-a",
+      "id": "ceramic-mug-a", "priceState": "worn",
       "modelId": "ceramic-mug",
       "introducedInPile": 37,
       "firstYardOnly": true,
       "name": "Керамическая кружка",
       "tier": 1,
-      "conditionDiscount": 20,
+      "conditionDiscount": 10,
       "condition": "На ободке скол.",
       "inspectionEuler": { "x": 32, "y": 180, "z": 0 },
       "size": { "x": 1, "y": 1 },
@@ -899,7 +899,7 @@
       "packingEuler": {"x": 90, "y": 0, "z": 0}
     },
     {
-      "id": "spray-paint-ochre",
+      "id": "spray-paint-ochre", "priceState": "worn",
       "modelId": "spray-paint",
       "sprayColor": 1,
       "introducedInPile": 35,
@@ -914,7 +914,7 @@
       "packingEuler": {"x": 0, "y": 90, "z": 90}
     },
     {
-      "id": "spray-paint-blue",
+      "id": "spray-paint-blue", "priceState": "worn",
       "modelId": "spray-paint",
       "sprayColor": 2,
       "introducedInPile": 35,
@@ -929,7 +929,7 @@
       "packingEuler": {"x": 0, "y": 90, "z": 90}
     },
     {
-      "id": "spray-paint-red",
+      "id": "spray-paint-red", "priceState": "worn",
       "modelId": "spray-paint",
       "sprayColor": 3,
       "introducedInPile": 35,
@@ -944,7 +944,7 @@
       "packingEuler": {"x": 0, "y": 90, "z": 90}
     },
     {
-      "id": "crate-a",
+      "id": "crate-a", "priceState": "excluded",
       "modelId": "wooden-crate",
       "name": "Деревянный ящик",
       "tier": 0,
@@ -960,7 +960,7 @@
       "contents": []
     },
     {
-      "id": "lamp-intact",
+      "id": "lamp-intact", "priceState": "intact",
       "salvagePart": "strip-b",
       "scrapValue": 40,
       "modelId": "sv04",
@@ -969,7 +969,7 @@
       "tier": 3,
       "conditionDiscount": 0,
       "lightDirtDiscount": 40,
-      "heavyDirtDiscount": 90,
+      "heavyDirtDiscount": 80,
       "benchCheck": 1,
       "condition": "Крепление целое, плафон держится.",
       "size": {
@@ -982,14 +982,14 @@
       "contents": []
     },
     {
-      "id": "lamp-cracked",
+      "id": "lamp-cracked", "priceState": "broken",
       "salvagePart": "strip-b",
       "scrapValue": 40,
       "modelId": "sv04",
       "firstYardOnly": true,
       "name": "Складная лампа",
       "tier": 3,
-      "conditionDiscount": 220,
+      "conditionDiscount": 210,
       "benchCheck": 2,
       "repairPart": "strip-b",
       "condition": "Ушко треснуло, плафон болтается.",
@@ -1003,17 +1003,17 @@
       "contents": []
     },
     {
-      "id": "lamp-power-open",
+      "id": "lamp-power-open", "priceState": "broken",
       "salvagePart": "strip-b",
       "scrapValue": 40,
       "modelId": "sv04",
       "firstYardOnly": true,
       "name": "Складная лампа",
       "tier": 3,
-      "conditionDiscount": 220,
+      "conditionDiscount": 210,
       "benchCheck": 5,
-      "specialistFee": 60,
-      "specialistSaleValue": 430,
+      "specialistFee": 50,
+      "specialistSaleValue": 410,
       "specialistCondition": "Контакт восстановлен. Лампа включается.",
       "condition": "Корпус и крепление целы.",
       "introducedInPile": 46,
@@ -1027,7 +1027,7 @@
       "contents": []
     },
     {
-      "id": "radio-a",
+      "id": "radio-a", "priceState": "intact",
       "salvagePart": "dial-a",
       "scrapValue": 20,
       "modelId": "sv17",
@@ -1045,7 +1045,7 @@
       "contents": []
     },
     {
-      "id": "strip-a",
+      "id": "strip-a", "priceState": "broken",
       "modelId": "strip",
       "name": "Металлическая рейка",
       "tier": 1,
@@ -1061,7 +1061,7 @@
       "contents": []
     },
     {
-      "id": "dial-a",
+      "id": "dial-a", "priceState": "intact",
       "modelId": "dial",
       "name": "Запасная ручка настройки",
       "tier": 1,
@@ -1077,7 +1077,7 @@
       "contents": []
     },
     {
-      "id": "plug-a",
+      "id": "plug-a", "priceState": "intact",
       "modelId": "plug",
       "name": "Вилка",
       "tier": 1,
@@ -1093,7 +1093,7 @@
       "contents": []
     },
     {
-      "id": "plug-b",
+      "id": "plug-b", "priceState": "broken",
       "modelId": "plug",
       "name": "Вилка",
       "tier": 1,
@@ -1109,7 +1109,7 @@
       "contents": []
     },
     {
-      "id": "motor-a",
+      "id": "motor-a", "priceState": "intact",
       "modelId": "motor",
       "name": "Моторчик",
       "tier": 2,
@@ -1125,11 +1125,11 @@
       "contents": []
     },
     {
-      "id": "motor-b",
+      "id": "motor-b", "priceState": "broken",
       "modelId": "motor",
       "name": "Моторчик",
       "tier": 2,
-      "conditionDiscount": 100,
+      "conditionDiscount": 90,
       "condition": "Вал погнут.",
       "size": {
         "x": 2,
@@ -1141,7 +1141,7 @@
       "contents": []
     },
     {
-      "id": "adapter-a",
+      "id": "adapter-a", "priceState": "intact",
       "modelId": "adapter",
       "name": "Адаптер",
       "tier": 2,
@@ -1157,7 +1157,7 @@
       "contents": []
     },
     {
-      "id": "adapter-b",
+      "id": "adapter-b", "priceState": "broken",
       "modelId": "adapter",
       "name": "Адаптер",
       "tier": 2,
@@ -1173,7 +1173,7 @@
       "contents": []
     },
     {
-      "id": "fuse-a",
+      "id": "fuse-a", "priceState": "intact",
       "modelId": "fuse",
       "name": "Держатель",
       "tier": 1,
@@ -1189,7 +1189,7 @@
       "contents": []
     },
     {
-      "id": "fuse-b",
+      "id": "fuse-b", "priceState": "broken",
       "modelId": "fuse",
       "name": "Держатель",
       "tier": 1,
@@ -1205,7 +1205,7 @@
       "contents": []
     },
     {
-      "id": "tin-a",
+      "id": "tin-a", "priceState": "intact",
       "modelId": "tin",
       "name": "Коробка",
       "tier": 1,
@@ -1221,7 +1221,7 @@
       "contents": []
     },
     {
-      "id": "tin-b",
+      "id": "tin-b", "priceState": "worn",
       "modelId": "tin",
       "name": "Коробка",
       "tier": 1,
@@ -1237,7 +1237,7 @@
       "contents": []
     },
     {
-      "id": "bell-a",
+      "id": "bell-a", "priceState": "intact",
       "modelId": "bell",
       "name": "Звонок",
       "tier": 1,
@@ -1253,11 +1253,11 @@
       "contents": []
     },
     {
-      "id": "bell-b",
+      "id": "bell-b", "priceState": "broken",
       "modelId": "bell",
       "name": "Звонок",
       "tier": 1,
-      "conditionDiscount": 70,
+      "conditionDiscount": 60,
       "condition": "Кнопки нет.",
       "size": {
         "x": 1,
@@ -1269,7 +1269,7 @@
       "contents": []
     },
     {
-      "id": "pack-a",
+      "id": "pack-a", "priceState": "intact",
       "modelId": "pack",
       "name": "Блок питания",
       "tier": 2,
@@ -1285,11 +1285,11 @@
       "contents": []
     },
     {
-      "id": "pack-b",
+      "id": "pack-b", "priceState": "broken",
       "modelId": "pack",
       "name": "Блок питания",
       "tier": 2,
-      "conditionDiscount": 110,
+      "conditionDiscount": 100,
       "condition": "На клеммах окисел.",
       "size": {
         "x": 3,
@@ -1301,7 +1301,7 @@
       "contents": []
     },
     {
-      "id": "radio-b",
+      "id": "radio-b", "priceState": "broken",
       "salvagePart": "dial-a",
       "scrapValue": 20,
       "modelId": "sv17",
@@ -1320,7 +1320,7 @@
       "contents": []
     },
     {
-      "id": "radio-c",
+      "id": "radio-c", "priceState": "intact",
       "salvagePart": "dial-a",
       "scrapValue": 20,
       "modelId": "sv17",
@@ -1339,7 +1339,7 @@
       "contents": []
     },
     {
-      "id": "strip-b",
+      "id": "strip-b", "priceState": "intact",
       "modelId": "strip",
       "name": "Металлическая рейка",
       "tier": 1,
@@ -1355,7 +1355,7 @@
       "contents": []
     },
     {
-      "id": "dial-b",
+      "id": "dial-b", "priceState": "intact",
       "modelId": "dial",
       "name": "Запасная ручка настройки",
       "tier": 1,
@@ -1371,13 +1371,13 @@
       "contents": []
     },
     {
-      "id": "lamp-a",
+      "id": "lamp-a", "priceState": "broken",
       "salvagePart": "strip-b",
       "scrapValue": 40,
       "modelId": "sv04",
       "name": "Складная лампа",
       "tier": 3,
-      "conditionDiscount": 220,
+      "conditionDiscount": 210,
       "benchCheck": 2,
       "repairPart": "strip-b",
       "condition": "Ушко треснуло, плафон болтается.",
@@ -1391,7 +1391,7 @@
       "contents": []
     },
     {
-      "id": "cabinet-a",
+      "id": "cabinet-a", "priceState": "excluded",
       "modelId": "metal-cabinet",
       "name": "Шкаф",
       "tier": 0,
@@ -1407,15 +1407,15 @@
       "contents": []
     },
     {
-      "id": "turntable-rp07",
+      "id": "turntable-rp07", "priceState": "broken",
       "modelId": "rp07",
       "fixedBrand": true,
       "name": "Проигрыватель РП-07",
       "tier": 3,
-      "conditionDiscount": 180,
+      "conditionDiscount": 170,
       "benchCheck": 3,
       "specialistFee": 20,
-      "specialistSaleValue": 260,
+      "specialistSaleValue": 250,
       "specialistCondition": "Мотор вращает диск. Один режим скорости не работает.",
       "condition": "Диск не вращается.",
       "size": { "x": 2, "y": 2 },
@@ -1425,7 +1425,7 @@
       "contents": []
     },
     {
-      "id": "home-tag",
+      "id": "home-tag", "priceState": "intact",
       "modelId": "home-tag",
       "name": "Домашняя метка",
       "tier": 1,
@@ -1436,7 +1436,7 @@
       "optionalLayout": true
     },
     {
-      "id": "lottery-ticket",
+      "id": "lottery-ticket", "priceState": "excluded",
       "modelId": "lottery-ticket",
       "name": "Лотерейный билет",
       "tier": 0,
@@ -1448,7 +1448,7 @@
       "introducedInPile": 50
     },
     {
-      "id": "tape-measure-a",
+      "id": "tape-measure-a", "priceState": "worn", "conditionDiscount": 10,
       "modelId": "tape-measure",
       "name": "Рулетка",
       "tier": 1,
@@ -1460,7 +1460,7 @@
       "introducedInStoryPile": 51
     },
     {
-      "id": "hand-counter-a",
+      "id": "hand-counter-a", "priceState": "worn", "conditionDiscount": 10,
       "modelId": "hand-counter",
       "name": "Ручной счётчик",
       "tier": 1,
@@ -1472,7 +1472,7 @@
       "introducedInStoryPile": 51
     },
     {
-      "id": "stone-idol",
+      "id": "stone-idol", "priceState": "excluded",
       "modelId": "stone-idol",
       "name": "Каменный идол",
       "tier": 1,
@@ -1482,7 +1482,7 @@
       "optionalLayout": true
     },
     {
-      "id": "batch-recorder",
+      "id": "batch-recorder", "priceState": "worn",
       "modelId": "cassette-recorder",
       "fixedBrand": true,
       "name": "Повреждённый кассетник",
@@ -1498,7 +1498,7 @@
       "optionalLayout": true
     },
     {
-      "id": "sack-a",
+      "id": "sack-a", "priceState": "excluded",
       "modelId": "search-sack",
       "name": "Мешок",
       "tier": 0,
@@ -1515,7 +1515,7 @@
       ]
     },
     {
-      "id": "parcel-a",
+      "id": "parcel-a", "priceState": "excluded",
       "modelId": "cardboard-box",
       "name": "Картонная коробка",
       "tier": 0,

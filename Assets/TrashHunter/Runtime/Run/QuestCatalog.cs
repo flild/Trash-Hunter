@@ -33,8 +33,8 @@ namespace TrashHunter
 
         // Paid orders in format 13 retain the exact historical receipt, including tea.
         internal bool AcceptsReceipt(long payment) => payment == reward || payment == OrderPrice(true) ||
-            (id, payment) is ("pawnshop-sv17", 450 or 473) or ("pawnshop-sv04", 650 or 683)
-                or ("pawnshop-sv17-rare", 900 or 945);
+            (id, payment) is ("pawnshop-sv17", 430 or 450 or 473) or ("pawnshop-sv04", 640 or 650 or 670 or 683)
+                or ("pawnshop-sv17-rare", 830 or 870 or 900 or 945);
     }
 
     internal sealed class QuestCatalog

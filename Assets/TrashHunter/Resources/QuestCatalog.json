@@ -22,7 +22,7 @@
       "steps": [
         { "id": "hand-in", "action": 5, "items": ["lamp-intact", "lamp-cracked", "lamp-power-open", "lamp-a"] }
       ],
-      "reward": 640
+      "reward": 610
     },
     {
       "id": "pawnshop-sv17-rare",
