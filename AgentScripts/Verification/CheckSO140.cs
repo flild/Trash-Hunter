@@ -199,8 +199,9 @@ public static class CheckSO140
                 Check(Paid(), "Cold load restores completed order, balance, revenue and remaining scrap.");
                 await Journal("order.paid");
                 var closed = await ApproachCounter(room);
-                Check(Field(closed, "orderButton") == null && !state.Quests.Accept(Order) &&
-                    !Submit(state.Home[0], price), "Paid order is gone and cannot be accepted or paid again.");
+                Check(Caption(OrderButton(closed)).Contains("SV-04") && state.Quests.IsAvailable("pawnshop-sv04") &&
+                    !state.Quests.Accept(Order) && !Submit(state.Home[0], price),
+                    "The lamp is offered after loading the radio payment. The radio cannot be paid twice.");
                 return Result();
             }
 
@@ -210,6 +211,7 @@ public static class CheckSO140
             var terms = string.Format(Label(room, "order.terms.SV-17"), "SV-17", 450, 5);
             Check(terms.Contains(english ? "knob" : "ручкой") && Caption(offer).Contains(terms) &&
                 Caption(offer).Contains(Label(room, "order.accept")) && Fits(offer.GetComponentInChildren<Text>()) &&
+                !state.Quests.IsAvailable("pawnshop-sv04") && !state.Quests.Accept("pawnshop-sv04") &&
                 !state.Quests.IsAvailable("check-rp07"), "First offer shows radio terms and price in the production catalog.");
             await Click(offer);
             Check(Active() && !Rows(table).Single().interactable && !Submit(state.Home.Single(), 450) &&
@@ -280,11 +282,11 @@ public static class CheckSO140
             Check(Caption(order).Contains(price + " ₽") && !Button(table, "confirm").interactable &&
                 Fits(order.GetComponentInChildren<Text>()), "Order confirmation shows the exact price.");
             using (BlockWrite()) await Click(order);
-            Check(Active() && Failed(table, room) && File.ReadAllText(slot) == unpaid &&
+            Check(Active() && !state.Quests.Accept("pawnshop-sv04") && Failed(table, room) && File.ReadAllText(slot) == unpaid &&
                 state.Home.Contains(chosen) && state.Balance == 1000 - expense, "Failed payment leaves the radio and money intact.");
             await Click(order);
             var paid = Saved();
-            Check(Paid() && !Submit(chosen, price) && JToken.DeepEquals(paid, Saved()),
+            Check(Paid() && state.Quests.IsAvailable("pawnshop-sv04") && !Submit(chosen, price) && JToken.DeepEquals(paid, Saved()),
                 $"Paid once: {price} less {expense} expenses = {price - expense} net. Full payment counts for debt.");
             var food = rare ? 30 : 70;
             var water = rare ? 20 : 65;

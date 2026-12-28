@@ -28,7 +28,11 @@ namespace TrashHunter
         public bool IsAvailable(string id) =>
             state.HasRun && catalog.TryGet(id, out var quest) &&
             (!quest.requiresSale || state.Snapshot.hasSold) && (!quest.IsOrder || state.HasPawnshopReferral) &&
-            Find(state.Snapshot, id) < 0;
+            HasRequiredPayment(state.Snapshot, quest) && Find(state.Snapshot, id) < 0;
+
+        private static bool HasRequiredPayment(RunSnapshot snapshot, QuestDefinition quest) =>
+            string.IsNullOrEmpty(quest.requiresPaidOrder) || Array.Exists(snapshot.quests, q =>
+                q.id == quest.requiresPaidOrder && string.IsNullOrEmpty(q.step) && q.orderPayment > 0);
 
         public bool TryGetProgress(string id, out string nextStep)
         {
@@ -195,7 +199,8 @@ namespace TrashHunter
             foreach (var progress in snapshot.quests)
             {
                 if (!catalog.TryGet(progress.id, out var quest) || !ids.Add(progress.id) ||
-                    (quest.requiresSale && !snapshot.hasSold) || progress.acceptedExpedition < 0 ||
+                    (quest.requiresSale && !snapshot.hasSold) || !HasRequiredPayment(snapshot, quest) ||
+                    progress.acceptedExpedition < 0 ||
                     progress.acceptedExpedition > snapshot.expedition ||
                     (!string.IsNullOrEmpty(quest.searchItem) && progress.acceptedExpedition == 0))
                     return false;

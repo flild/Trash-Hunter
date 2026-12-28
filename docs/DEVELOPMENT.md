@@ -41,6 +41,21 @@ unity command editor status --caller plugin --skill unity-pipeline --project-pat
 unity command script run --caller plugin --skill unity-pipeline --project-path $projectPath --format json -- --file AgentScripts/Diagnostics/SetupCheck.cs --entry SetupCheck.Inspect
 ```
 
+## Проверка заказа SV-04 SO-150
+
+~~~powershell
+.\AgentScripts\Verification\RunItemRoute.ps1 -Check CheckSO150 -RunTimeoutSeconds 100 -SetupTimeoutSeconds 65
+.\AgentScripts\Verification\RunItemRoute.ps1 -Check CheckSO150Power -RunTimeoutSeconds 100 -SetupTimeoutSeconds 65
+.\AgentScripts\Verification\RunItemRoute.ps1 -Check CheckSO150English -RunTimeoutSeconds 100 -SetupTimeoutSeconds 65
+~~~
+
+[CheckSO150](../AgentScripts/Verification/CheckSO150.cs) начинает дома после
+пятой вылазки с оплаченной заявкой SV-17, открытой мастерской и 2000 ₽.
+В каждом маршруте проверить route и resume. По порядку проверяются
+трещина и рейка с чаем, ремонт питания у электрика и целая лампа на EN.
+Слоты в Logs/SO150/, результаты в Logs/ItemRoutes/. Переход от активного
+SV-17 к предложению SV-04 проверяет CheckSO140Repair ниже.
+
 ## Проверка заказа SV-17 SO-140
 
 ~~~powershell

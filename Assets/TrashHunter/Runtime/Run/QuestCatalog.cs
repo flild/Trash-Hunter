@@ -22,6 +22,7 @@ namespace TrashHunter
     {
         public string id;
         public bool requiresSale;
+        public string requiresPaidOrder;
         public QuestStep[] steps;
         public string contact;
         public int reward;
@@ -54,6 +55,12 @@ namespace TrashHunter
 
                 if (!string.IsNullOrEmpty(quest.searchItem) && !loot.OptionalLayoutKeys.Contains(quest.searchItem))
                     throw new InvalidOperationException($"Invalid search item in quest '{quest.id}'.");
+
+                // A prerequisite must precede its dependent order in the catalog.
+                if (!string.IsNullOrEmpty(quest.requiresPaidOrder) &&
+                    (!quest.IsOrder || quest.requiresPaidOrder == quest.id ||
+                     !TryGet(quest.requiresPaidOrder, out var previous) || !previous.IsOrder))
+                    throw new InvalidOperationException($"Invalid prerequisite for order '{quest.id}'.");
 
                 var stepIds = new HashSet<string>(StringComparer.Ordinal);
                 foreach (var step in quest.steps)
