@@ -41,6 +41,7 @@ namespace TrashHunter
         private SearchItem held;
         private SearchItem idolItem;
         private StoneIdol stoneIdol;
+        private VintageCRTDisplay playingTelevision;
         private float retryIdolSaveAt;
         private SprayPaintSurface paintSurface;
         private FoamSpray foamSpray;
@@ -676,7 +677,7 @@ namespace TrashHunter
             if (yardAction == YardAction.Food) action = strings.Get("intro.eatFood");
             var television = aimedItem?.GetComponent<VintageCRTDisplay>();
             if (television != null && keyboard?.rKey.wasPressedThisFrame == true)
-                television.Toggle();
+                ToggleTelevision(television);
             if (aimedItem != null && doors != null && keyboard?.rKey.wasPressedThisFrame == true)
                 doors.Interact(hit.point, true);
             var lamp = (held != null ? held : aimedItem)?.GetComponent<DeskLamp>();
@@ -872,6 +873,12 @@ namespace TrashHunter
 
         private string UseLabel(string hint) => string.Format(strings.Get("search.holdUse"), strings.Get(hint));
 
+        private void ToggleTelevision(VintageCRTDisplay television)
+        {
+            television.Toggle(state.Snapshot.stoneIdolSeen);
+            playingTelevision = television.IsPlaying ? television : null;
+        }
+
         private void UseItem(SearchItem item, ItemUse use, Vector3 point, RaycastHit hit)
         {
             switch (use)
@@ -880,7 +887,7 @@ namespace TrashHunter
                     EatSupply(item);
                     break;
                 case ItemUse.Television:
-                    item.GetComponent<VintageCRTDisplay>().Toggle();
+                    ToggleTelevision(item.GetComponent<VintageCRTDisplay>());
                     break;
                 case ItemUse.Lamp:
                     ToggleLamp(item.GetComponent<DeskLamp>());
@@ -1903,6 +1910,8 @@ namespace TrashHunter
                 SetAimHighlight(aimedItem);
             PresentHand();
             UpdateStoneIdol();
+            if (playingTelevision != null && mode == Mode.Search && scenes.HasControl)
+                playingTelevision.AdvanceBroadcast(Time.deltaTime);
         }
 
         private void SetAimHighlight(SearchItem item)

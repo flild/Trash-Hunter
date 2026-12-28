@@ -12,24 +12,19 @@ namespace TrashHunter
         private Material runtimeMaterial;
         private RenderTexture texture;
         private VideoPlayer player;
-        private bool playing;
+        private const float LeadIn = 2f;
+        private const float Duration = 6f;
+        private static readonly int Elapsed = Shader.PropertyToID("_Elapsed");
+        private float seconds;
+        private bool scheduled;
 
-        public bool IsPlaying => playing;
+        public bool IsPlaying => runtimeMaterial != null;
 
-        internal void Toggle()
+        internal void Toggle(bool stoneIdolSeen)
         {
             if (IsPlaying)
             {
-                player.Stop();
-                playing = false;
-                screen.sharedMaterial = screenMaterial;
-                player.targetTexture = null;
-                player.clip = null;
-                DestroyRuntime(runtimeMaterial);
-                runtimeMaterial = null;
-                texture.Release();
-                DestroyRuntime(texture);
-                texture = null;
+                Stop();
                 return;
             }
 
@@ -43,8 +38,19 @@ namespace TrashHunter
                 filterMode = FilterMode.Bilinear,
                 wrapMode = TextureWrapMode.Clamp
             };
-            runtimeMaterial ??= new Material(screenMaterial) { name = "Vintage CRT playing screen" };
+            runtimeMaterial = new Material(Resources.Load<Shader>("CrtBroadcast")) { name = "Vintage CRT playing screen" };
+            // The cabinet uses an atlas. Project the whole picture across the curved glass instead.
+            var bounds = screen.localBounds;
+            runtimeMaterial.SetVector("_Glass", new Vector4(-1 / bounds.size.x, 1 / bounds.size.z,
+                bounds.max.x / bounds.size.x, -bounds.min.z / bounds.size.z));
             runtimeMaterial.mainTexture = texture;
+            seconds = 0;
+            scheduled = stoneIdolSeen && Random.Range(0, 4) == 0;
+            if (scheduled)
+            {
+                runtimeMaterial.SetTexture("_Room", Resources.Load<Texture2D>("CrtShelter"));
+                runtimeMaterial.SetTexture("_Visitor", Resources.Load<Texture2D>("CrtVisitor"));
+            }
             screen.sharedMaterial = runtimeMaterial;
             player.playOnAwake = false;
             player.isLooping = true;
@@ -54,17 +60,37 @@ namespace TrashHunter
             player.targetTexture = texture;
             player.audioOutputMode = VideoAudioOutputMode.None;
             player.Play();
-            playing = true;
         }
 
-        private void OnDestroy()
+        internal void AdvanceBroadcast(float deltaTime)
         {
+            if (!scheduled || !player.isPlaying || player.frame < 0)
+                return;
+            seconds += deltaTime;
+            if (seconds < LeadIn) return;
+            // The silent film keeps running behind the signal, including when it loops.
+            scheduled = seconds < LeadIn + Duration;
+            runtimeMaterial.SetFloat(Elapsed, scheduled ? seconds - LeadIn : -1f);
+        }
+
+        private void OnDisable() => Stop();
+
+        private void Stop()
+        {
+            if (!IsPlaying) return;
+            scheduled = false;
             if (player != null)
+            {
                 player.Stop();
-            playing = false;
-            if (texture != null)
-                texture.Release();
+                player.targetTexture = null;
+                player.clip = null;
+            }
+            if (screen != null) screen.sharedMaterial = screenMaterial;
             DestroyRuntime(runtimeMaterial);
+            runtimeMaterial = null;
+            texture.Release();
+            DestroyRuntime(texture);
+            texture = null;
         }
 
         private static void DestroyRuntime(Object value)

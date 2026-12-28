@@ -41,6 +41,24 @@ unity command editor status --caller plugin --skill unity-pipeline --project-pat
 unity command script run --caller plugin --skill unity-pipeline --project-path $projectPath --format json -- --file AgentScripts/Diagnostics/SetupCheck.cs --entry SetupCheck.Inspect
 ```
 
+## Проверка трансляции SO-170
+
+~~~powershell
+.\AgentScripts\Verification\RunItemRoute.ps1 -Check CheckSO170 -RunTimeoutSeconds 125
+~~~
+
+[CheckSO170](../AgentScripts/Verification/CheckSO170.cs) подбирает обычную
+раскладку шестого дня с телевизором, идолом и домашней меткой. Для подбора
+ContainerSearch должна быть закрыта. В изолированном слоте проверяет R,
+удержание E, встречу с идолом, оба исхода, паузу, повтор и сохранение во время
+эпизода. После загрузки проверяет выключенный экран, новый розыгрыш и чтение
+метки. Число переключений меняется. Результаты в Logs/ItemRoutes/CheckSO170-*,
+кадры room.png, visitor.png и film.png в указанном в результате каталоге SO170-*.
+Для съёмки двух исходных изображений служит
+[AuthorCrtBroadcast.Shoot](../AgentScripts/Authoring/AuthorCrtBroadcast.cs).
+Он открывает Home для предпросмотра без сохранения сцены. Для проверки
+игры переснимать кадры не требуется.
+
 ## Проверка редкой серии SO-160
 
 ~~~powershell
