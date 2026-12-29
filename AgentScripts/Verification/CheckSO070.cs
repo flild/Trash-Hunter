@@ -14,6 +14,8 @@ using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.UI;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
 
 public static class CheckSO070
 {
@@ -27,7 +29,9 @@ public static class CheckSO070
     private const string Lead = "trader-home-tag";
     private const BindingFlags Members = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
 
-    public static object PrepareRoute()
+    public static object PrepareRoute() => Prepare(false);
+
+    internal static object Prepare(bool counter)
     {
         if (EditorApplication.isPlayingOrWillChangePlaymode || Environment.GetCommandLineArgs()
             .Any(arg => arg is "-trash-hunter-save-dir" or "-trash-hunter-locale"))
@@ -47,7 +51,9 @@ public static class CheckSO070
         snapshot["location"] = (int)RunLocation.Trader;
         snapshot["cash"] = 1000;
         snapshot["home"] = new JArray(
-            Stock("turntable-rp07", 4, "technoshik"), Stock("home-tag", 4), Stock("batch-recorder", 5, "nasvyasi"));
+            Stock("turntable-rp07", 4, "technoshik"),
+            counter ? Stock("strip-a", 4, "") : Stock("home-tag", 4),
+            Stock("batch-recorder", 5, "nasvyasi"));
         var payload = snapshot.ToString(Formatting.None);
         using var hash = SHA256.Create();
         File.WriteAllText(Path.Combine(folder, "slot.json"), new JObject
@@ -140,7 +146,14 @@ public static class CheckSO070
             Check(HasReferral() && state.Quests.HasContact("repairer") && state.Home.Contains(turntable) &&
                 state.Balance == balance && Revision(File.ReadAllText(slot)) == Revision(before) + 1,
                 "Successful presentation unlocks both contacts in a single save and keeps the item and cash.");
-            Check(state.Trade.RepairPrice(turntable) == 250 && state.Trade.RepairPrice(recorder) == 200,
+            var catalog = Field(trader, "catalog");
+            bool Quoted(HomeItem item)
+            {
+                var entry = catalog.GetType().GetProperty("Item", Members).GetValue(catalog, new object[] { item.key });
+                int fee = (int)Field(entry, "specialistFee");
+                return fee > 0 && state.Trade.RepairPrice(item) == fee;
+            }
+            Check(Quoted(turntable) && Quoted(recorder),
                 "The existing specialist still quotes RP-07 and the story recorder.");
             Check(body.text.Contains("контакт владельца ломбарда") && body.text.Contains("под заказ") &&
                 confirm.gameObject.activeInHierarchy, "The reply explains the referral and offers the appraisal lesson.");
@@ -189,6 +202,136 @@ public static class CheckSO070
         }
     }
 
+    // Reuse the isolated three-item trader slot and the runner's input restore point.
+    public static async Task<object> CheckCounter()
+    {
+        var folder = Environment.GetEnvironmentVariable(SaveDir);
+        if (!Application.isPlaying || folder == null ||
+            !folder.StartsWith(Path.GetFullPath(Output) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("Expected an isolated trader slot.");
+        int frame = Time.frameCount;
+        var checks = new List<string>();
+        var settings = InputSystem.settings;
+        var background = settings.backgroundBehavior;
+        var editor = settings.editorInputBehaviorInPlayMode;
+        var hardware = InputSystem.devices.Where(d => d.enabled && d is Keyboard or Mouse).ToArray();
+        settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+        settings.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+        foreach (var device in hardware) InputSystem.DisableDevice(device);
+        var keyboard = InputSystem.AddDevice<Keyboard>();
+        var mouse = InputSystem.AddDevice<Mouse>();
+        try
+        {
+            SettlementSession trader = null;
+            await Wait.Until(() =>
+            {
+                trader = GameObject.FindAnyObjectByType<SettlementSession>();
+                return trader && trader.gameObject.scene.name == "Trader" &&
+                    Field(trader, "scenes") is { } coordinator && (bool)Property(coordinator, "HasControl");
+            });
+            var camera = (Camera)Field(trader, "viewCamera");
+            var counter = (CounterDisplay)Field(trader, "counter");
+            var surface = (Collider)Field(counter, "surface");
+            var state = (GameState)Field(trader, "state");
+            string Mode() => Field(trader, "mode").ToString();
+            await Press(Key.Enter);
+            Check(Mode() == "Trader" && state.Home.Count == 3, "The trader stock opens on Continue.");
+            var dealer = trader.gameObject.scene.GetRootGameObjects().Single(go => go.name == "Dealer");
+            var skin = dealer.GetComponentInChildren<SkinnedMeshRenderer>();
+            Transform Bone(string name) => skin.bones.Single(b => b.name == name);
+            var head = Bone("Head");
+            var left = Bone("hand_l");
+            var right = Bone("hand_r");
+            bool Visible(Transform bone)
+            {
+                var point = camera.WorldToViewportPoint(bone.position);
+                return point.x > 0 && point.x < 1 && point.y > 0 && point.y < 1 && point.z > 0;
+            }
+            Check(!dealer.GetComponentInChildren<Collider>() && Visible(head) && Visible(left) && Visible(right),
+                "The dealer's face and both hands are in frame with no new collider.");
+            var animator = dealer.GetComponent<Animator>();
+            var start = animator.GetCurrentAnimatorStateInfo(0);
+            var rotation = head.rotation;
+            float angle = 0;
+            float travel = 0;
+            var anchor = left.position;
+            var finger = Bone("index_03_r");
+            var tip = finger.position;
+            await Wait.Until(() =>
+            {
+                angle = Mathf.Max(angle, Quaternion.Angle(rotation, head.rotation));
+                travel = Mathf.Max(travel, Vector3.Distance(tip, finger.position));
+                if (!Visible(head) || Vector3.Distance(left.position, anchor) > .003f)
+                    throw new InvalidOperationException("Head out of frame or supporting hand moved.");
+                return animator.GetCurrentAnimatorStateInfo(0).normalizedTime >= start.normalizedTime + 1;
+            }, timeoutMs: 20000, pollMs: 0, because: "the dealer finishes a full idle cycle");
+            Check(start.loop && angle > 3 && travel > .01f,
+                $"Looping pose, head turn {angle:F2} degrees, finger travel {travel:F3} m.");
+            await Press(Key.F);
+            Call(trader, "BeginSale");
+            foreach (var item in state.Home.Take(2))
+                Call(trader, "MoveTableItem", state.Trade.Quote(item), true);
+            await Frames();
+            var models = (List<GameObject>)Field(counter, "tableModels");
+            Check(Mode() == "SaleTable" && models.Count == 2 && models.All(m => m.activeInHierarchy),
+                "Two items fit on the sale table.");
+            await Press(Key.Escape);
+            await Press(Key.Escape);
+            await Frames();
+            Check(Mode() == "Trader" && models.Count == 0, "Cancel clears the table.");
+
+            await Press(Key.DownArrow);
+            await Press(Key.Enter);
+            Check(Mode() == "Sale" && Displayed("strip-a"), "Keyboard selects and shows the second item.");
+            await Press(Key.Escape);
+            await Press(Key.UpArrow);
+            var point = camera.WorldToScreenPoint(counter.transform.position);
+            var ray = camera.ScreenPointToRay(point);
+            Check(camera.pixelRect.Contains(point) && surface.Raycast(ray, out _, camera.farClipPlane),
+                $"The visible display point hits the counter. Camera {camera.transform.position}, ray {ray}, table {surface.bounds}.");
+            mouse.MakeCurrent();
+            InputSystem.QueueStateEvent(mouse, new MouseState { position = point, buttons = 1 });
+            await Frames();
+            InputSystem.QueueStateEvent(mouse, new MouseState { position = point });
+            await Frames();
+            Check(Mode() == "Sale" && Displayed("turntable-rp07") && state.Balance == 1000 && state.Home.Count == 3,
+                "Clicking the counter shows RP-07 without selling it.");
+            return new { phase = "route", passed = checks.Count, checks, frames = Time.frameCount - frame, folder };
+
+            bool Displayed(string key) => Field(counter, "displayed") is GameObject item &&
+                item.activeInHierarchy && item.name == key;
+        }
+        finally
+        {
+            InputSystem.RemoveDevice(mouse);
+            InputSystem.RemoveDevice(keyboard);
+            foreach (var device in hardware) InputSystem.EnableDevice(device);
+            settings.backgroundBehavior = background;
+            settings.editorInputBehaviorInPlayMode = editor;
+        }
+
+        void Check(bool ok, string description)
+        {
+            if (!ok) throw new InvalidOperationException(description);
+            checks.Add(description);
+        }
+
+        async Task Press(Key key)
+        {
+            keyboard.MakeCurrent();
+            InputSystem.QueueStateEvent(keyboard, new KeyboardState(key));
+            await Frames();
+            InputSystem.QueueStateEvent(keyboard, new KeyboardState());
+            await Frames();
+        }
+
+        Task Frames()
+        {
+            int target = Time.frameCount + 3;
+            return Wait.Until(() => Time.frameCount >= target, pollMs: 0);
+        }
+    }
+
     private static JObject Stock(string key, int expedition, string brand = null) =>
         new JObject { ["key"] = key, ["brandId"] = brand, ["expedition"] = expedition };
 
@@ -198,4 +341,63 @@ public static class CheckSO070
     private static object Property(object target, string name) => target.GetType().GetProperty(name, Members).GetValue(target);
     private static object Call(object target, string name, params object[] args) =>
         target.GetType().GetMethod(name, Members).Invoke(target, args);
+}
+
+public static class CheckLY060
+{
+    public static object PrepareRoute() => CheckSO070.Prepare(true);
+    public static Task<object> RunRoute() => CheckSO070.CheckCounter();
+    public static void Restore() => CheckSO070.Restore();
+
+    public static object Sample()
+    {
+        if (EditorApplication.isPlayingOrWillChangePlaymode)
+            throw new InvalidOperationException("Run the sampler in Edit Mode.");
+        var preview = EditorSceneManager.OpenPreviewScene("Assets/TrashHunter/Scenes/Trader.unity");
+        var mesh = new Mesh();
+        try
+        {
+            var dealer = preview.GetRootGameObjects().Single(r => r.name == "Dealer");
+            var skin = dealer.GetComponentInChildren<SkinnedMeshRenderer>();
+            var clip = dealer.GetComponent<Animator>().runtimeAnimatorController.animationClips.Single();
+            var top = preview.GetRootGameObjects().SelectMany(r => r.GetComponentsInChildren<Collider>())
+                .Single(c => c.name == "Counter Top").bounds;
+            var count = Mathf.RoundToInt(clip.length * clip.frameRate);
+            if (count < 2) throw new InvalidOperationException("Empty animation.");
+            Vector3[] first = null;
+            Vector2[] uv = null;
+            float maxGap = 0, minGap = float.PositiveInfinity, seam = 0, height = 0;
+            float front = float.PositiveInfinity;
+            for (var i = 0; i <= count; i++)
+            {
+                clip.SampleAnimation(dealer, clip.length * i / count);
+                skin.BakeMesh(mesh);
+                var vertices = mesh.vertices;
+                if (i == 0) { first = vertices; uv = mesh.uv; }
+                var tips = new[] { float.PositiveInfinity, float.PositiveInfinity };
+                for (int j = 0; j < vertices.Length; j++)
+                {
+                    if (i == count) seam = Mathf.Max(seam, Vector3.Distance(vertices[j], first[j]));
+                    Vector3 p = skin.transform.TransformPoint(vertices[j]);
+                    height = Mathf.Max(height, p.y);
+                    if (p.y >= top.max.y - .0001f) front = Mathf.Min(front, p.z);
+                    // Skin occupies the first palette cell. Only fingers reach over the open pages.
+                    if (p.z > top.max.z || uv[j].x > 1f / 16 || p.y < .9f) continue;
+                    var side = p.x < dealer.transform.position.x ? 0 : 1;
+                    tips[side] = Mathf.Min(tips[side], p.y - top.max.y - .024f);
+                }
+                minGap = Mathf.Min(minGap, tips.Min());
+                maxGap = Mathf.Max(maxGap, tips.Max());
+            }
+            // CounterDisplay.ShowTable reserves 52 cm at the center of the top.
+            if (seam > .001f || front < top.center.z + .26f || minGap < -.0005f || maxGap > .003f)
+                throw new InvalidOperationException($"Check seam {seam}, front {front}, fingers {minGap}..{maxGap}.");
+            return new { count, height, minGap, maxGap, seam, front, table = top.ToString("F4") };
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(mesh);
+            EditorSceneManager.ClosePreviewScene(preview);
+        }
+    }
 }

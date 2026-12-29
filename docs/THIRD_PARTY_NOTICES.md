@@ -1,5 +1,29 @@
 # Уведомления о сторонних компонентах
 
+## Старьёвщик
+
+- [Universal Base Characters](https://quaternius.com/packs/universalbasecharacters.html),
+  автор Quaternius, август 2025. Бесплатный архив Standard с
+  [itch.io](https://quaternius.itch.io/universal-base-characters), загрузка 15861669.
+  Внутри `Base Characters/Unity/Superhero_Male_FullBody.fbx`, SHA-256 исходного FBX
+  `79344418d754a59730b79d1874752e9592143db34abe8adf138fa9a92a4768e9`.
+- Проверен `License_Standard.txt` из архива. [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)
+  разрешает переработку, коммерческое использование и распространение.
+  Атрибуция добровольна.
+- Для `Assets/TrashHunter/Content/Models/Dealer/` в Blender изменены лицо,
+  одежда и рабочая поза, добавлены очки, книга, табурет и палитра.
+- Adobe [Mixamo](https://www.mixamo.com/), Sitting, `X Bot@Sitting.fbx`.
+  Копия владельца от 30.12.2026, FBX 7700, 30 кадров/с, SHA-256
+  `d1a9b343e46c860713c98c6318b230cb707ff198ad357ea0c4fd1056acc3c247`.
+  В `Dealer.fbx` запечён цикл Ledger с переработанным движением головы
+  и корпуса, новой посадкой и привязкой кистей к книге. Исходник хранится
+  локально вне Assets и Git.
+- [Условия Adobe](https://helpx.adobe.com/creative-cloud/faq/mixamo-faq.html)
+  разрешают использовать анимации Mixamo в коммерческих играх без роялти.
+  [Разъяснение о распространении](https://community.adobe.com/questions-696/mixamo-faq-licensing-royalties-ownership-eula-and-tos-589400?lang=en)
+  допускает совместную работу внутри команды. Не публиковать исходные
+  файлы анимации и не распространять их отдельным набором.
+
 ## Оцинкованный стартовый бак Poly Haven
 
 - Модель [Metal Trash Can](https://polyhaven.com/a/metal_trash_can), GurJas Studios.

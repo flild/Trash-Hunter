@@ -45,6 +45,15 @@ DressYards.cs, проверки и меши остаются в проекте.
 [Идентификаторы прогонов](../sessions/2026-12-29-ly050-stairwell.md).
 LightStairwell.cs и проверки остаются в проекте.
 
+## Локальные проверки LY-060
+
+- `Logs/LY060/Standard.zip` — бесплатная основа Quaternius для проверки и адаптации.
+- `Logs/LY060/Base.fbx` — исходная мужская модель для Blender.
+- `Logs/LY060/Pose.py` — локальный исходник позы и привязки рук для Blender MCP.
+- `Logs/LY060/PlaceDealer.cs` — установка через Editor, перенесён из `AgentScripts/Authoring/PlaceDealer.cs` после импорта.
+- Кадры и слоты runner в `Logs/ItemRoutes/` и `Logs/SO070/`. Переданный владельцем
+  набор `Mixamo/` сохранять отдельно от уборки.
+
 ## Используемые существующие файлы — сохранить
 
 `AGENTS.md`, `docs/README.md`, `docs/PROJECT_STATE.md`, `docs/NEXT_SESSION.md`,

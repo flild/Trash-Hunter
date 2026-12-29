@@ -105,3 +105,6 @@ Desktop.ini
 
 # Keep Assets, Packages (including packages-lock.json), ProjectSettings and
 # source .meta files under version control. Never add a blanket *.meta rule.
+
+# Local source animations supplied by the project owner.
+/Mixamo/
