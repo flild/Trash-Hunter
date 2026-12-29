@@ -39,6 +39,12 @@
 [Идентификаторы прогонов](../sessions/2026-12-29-ly040-yards.md).
 DressYards.cs, проверки и меши остаются в проекте.
 
+## Локальные проверки LY-050
+
+Кадры и изолированные слоты штатного runner остаются под `Logs/ItemRoutes/`.
+[Идентификаторы прогонов](../sessions/2026-12-29-ly050-stairwell.md).
+LightStairwell.cs и проверки остаются в проекте.
+
 ## Используемые существующие файлы — сохранить
 
 `AGENTS.md`, `docs/README.md`, `docs/PROJECT_STATE.md`, `docs/NEXT_SESSION.md`,

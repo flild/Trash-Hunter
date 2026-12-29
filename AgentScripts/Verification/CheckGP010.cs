@@ -25,6 +25,78 @@ public static class CheckGP010
     public static string Inspect() => InspectYards(false);
     public static string InspectAllYards() => InspectYards(true);
 
+    public static object InspectStairwell()
+    {
+        if (EditorApplication.isPlayingOrWillChangePlaymode || SceneManager.sceneCount != 1 ||
+            SceneManager.GetActiveScene().isDirty)
+            throw new InvalidOperationException("Start from one clean scene in Edit Mode.");
+        var setup = EditorSceneManager.GetSceneManagerSetup();
+        try
+        {
+            var scene = EditorSceneManager.OpenScene("Assets/TrashHunter/Scenes/ResidentialYard.unity");
+            var session = scene.GetRootGameObjects().SelectMany(r => r.GetComponentsInChildren<SearchSession>(true)).Single();
+            var lights = session.GetComponent<StairwellLights>();
+            var panes = (MeshRenderer[])Get(lights, "panes");
+            var loot = Call(Runtime("LootCatalog"), "Load");
+            var story = Call(Runtime("StoryCatalog"), "Load", loot);
+            using var state = (GameState)Activator.CreateInstance(typeof(GameState), Members, null,
+                new[] { loot, Call(Runtime("QuestCatalog"), "Load", loot), story }, null);
+            // Use the Editor's in-memory publish path. Never open a player's slot.
+            typeof(GameState).GetProperty("IsItemTest", Members).SetValue(state, true);
+            foreach (var item in (SearchItem[])Get(session, "items")) Call(item, "CacheLayout");
+            var pile = Call(session, "PreparePile", loot);
+            var fixture = JObject.Parse((string)JObject.Parse(File.ReadAllText("AgentScripts/Fixtures/gp070-departure.json"))["payload"]);
+            fixture["expedition"] = 4;
+            fixture["supplies"][0]["expedition"] = 4;
+            fixture["hasResidentialAccess"] = true;
+            var yard = Enum.Parse(Runtime("SearchYard"), "Residential");
+            bool Roll(int seed, int trip, object target) => (bool)Call(typeof(StairwellLights), "Roll", seed, trip, target);
+            var seeds = Enumerable.Range(1, 4096).Select(i => unchecked(i * 1597334677)).ToArray();
+            var hits = seeds.Where(s => Roll(s, 5, yard)).ToArray();
+            if (hits.Length < 350 || hits.Length > 470 || !hits.SequenceEqual(seeds.Where(s => Roll(s, 5, yard))) ||
+                Enumerable.Range(1, 4).Any(trip => Roll(256, trip, yard)) ||
+                Enum.GetValues(yard.GetType()).Cast<object>().Any(y => !y.Equals(yard) && Roll(256, 5, y)))
+                throw new Exception("Check chance, repeatability, trip and yard.");
+
+            var results = new List<string>();
+            foreach (var (seed, kind) in new[] { (256, "None"), (205325353, "Move"),
+                (133998275, "WorkshopClosed"), (1169280921, "PickedOver") })
+            {
+                if (!Roll(seed, 5, yard)) throw new Exception("Expected a stairwell visit.");
+                fixture["runId"] = (seed - 5 * 1009).ToString("x8") + "f1be47fe8490f649f7dfaf77";
+                string Generate(bool show)
+                {
+                    var run = JsonUtility.FromJson(fixture.ToString(), Runtime("RunSnapshot"));
+                    if (!(bool)Call(state, "Validate", run)) throw new Exception("Invalid departure fixture.");
+                    Set(run, "location", RunLocation.Trader);
+                    Set(state, "current", run);
+                    if (show) Call(lights, "Begin", session);
+                    if (panes.Any(p => p.enabled != show) || !(bool)Call(state, "TryAskEventLead"))
+                        throw new Exception("Stairwell or lead setup failed.");
+                    var home = Get(state, "current");
+                    var lead = $"{Get(home, "eventLeadYard")}/{Get(home, "eventLead")}";
+                    if (!(bool)Get(home, "eventLeadChecked") || lead != (kind == "None" ? "Service/None" : "Residential/" + kind))
+                        throw new Exception($"Unexpected lead {lead} for {seed}.");
+                    Set(home, "location", RunLocation.Home);
+                    var trip = Call(state, "PrepareDeparture", 4, pile, Get(home, "player"), yard);
+                    if (trip == null || (int)Get(trip, "pileSeed") != seed || Get(trip, "pileEvent").ToString() != kind ||
+                        !(bool)Call(state, "Validate", trip))
+                        throw new Exception($"Invalid trip {seed}: {state.Error}");
+                    var ticket = ((Array)Get(trip, "world")).Cast<object>().Any(item => Id(item) == "lottery-ticket");
+                    if (ticket != (seed == 256)) throw new Exception("Unexpected ticket draw.");
+                    if (show) results.Add($"{seed} {Get(trip, "pileEvent")} ticket={ticket} lead={lead}");
+                    Set(trip, "utcTicks", 0L);
+                    return lead + JsonUtility.ToJson(trip);
+                }
+                if (Generate(false) != Generate(true)) throw new Exception($"Different trips for seed {seed}.");
+                foreach (var pane in panes) pane.enabled = false;
+                lights.enabled = false;
+            }
+            return new { visits = seeds.Length, hits = hits.Length, results };
+        }
+        finally { EditorSceneManager.RestoreSceneManagerSetup(setup); }
+    }
+
     public static string InspectEvents()
     {
         if (EditorApplication.isPlayingOrWillChangePlaymode) throw new InvalidOperationException("Stop Play first");

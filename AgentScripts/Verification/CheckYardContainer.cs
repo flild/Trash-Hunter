@@ -54,7 +54,7 @@ public static class CheckFD210Workshop
 
 public static class CheckFD210Residential
 {
-    public static object PrepareRoute() => CheckYardContainer.Prepare("ResidentialYard");
+    public static object PrepareRoute() => CheckYardContainer.Prepare("ResidentialYard", stairwell: true);
     public static Task<object> RunRoute() => CheckYardContainer.Run("ResidentialYard", verifyLight: true);
     public static void Restore() => CheckYardContainer.Restore();
 }
@@ -73,7 +73,7 @@ public static class CheckYardContainer
     private const string RestoreKey = "TrashHunter.YardContainerRoute";
     private const BindingFlags Members = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
 
-    public static object Prepare(string scene, bool useCart = false)
+    public static object Prepare(string scene, bool useCart = false, bool stairwell = false)
     {
         if (EditorApplication.isPlayingOrWillChangePlaymode ||
             Environment.GetCommandLineArgs().Any(arg => arg is "-trash-hunter-save-dir" or "-trash-hunter-locale"))
@@ -96,6 +96,13 @@ public static class CheckYardContainer
             }
             else
                 payload["hasResidentialAccess"] = true;
+            if (stairwell)
+            {
+                // Fifth trip, seed 256. Ordinary loot, a ticket and the stairwell sequence.
+                payload["expedition"] = 4;
+                payload["supplies"][0]["expedition"] = 4;
+                payload["runId"] = "ffffed4bf1be47fe8490f649f7dfaf77";
+            }
             var json = payload.ToString(Formatting.None);
             using var sha = SHA256.Create();
             envelope["payload"] = json;
@@ -176,6 +183,23 @@ public static class CheckYardContainer
             Check(Field(session, "mode").ToString() == "Search", "The yard is playable.");
             if (Cursor.lockState != CursorLockMode.Locked)
                 await MouseButtons(1);
+
+            if (scene == "ResidentialYard")
+            {
+                if (verifyLight)
+                {
+                    Check(state.Expedition == 5 && (int)Field(Field(state, "current"), "pileSeed") == 256 &&
+                        ((SearchItem[])Field(session, "items")).Any(i => i.Id == "lottery-ticket" && i.gameObject.activeInHierarchy),
+                        "Trip five includes the drawn lottery ticket.");
+                    await WatchStairwell(true);
+                }
+                else
+                {
+                    var lights = session.GetComponent<StairwellLights>();
+                    Check(!lights.enabled && ((MeshRenderer[])Field(lights, "panes")).All(p => !p.enabled),
+                        "No stairwell event on the control visit. Original facade visible.");
+                }
+            }
 
             Light beam = null;
             if (verifyLight)
@@ -386,6 +410,7 @@ public static class CheckYardContainer
                     Balcony() == layout && goods.SequenceEqual(((SearchItem[])Field(session, "items"))
                         .Where(i => i.gameObject.activeInHierarchy).Select(i => i.Id).OrderBy(id => id)),
                     $"F5 restores balcony {Balcony()} and {goods.Length} active finds.");
+                await WatchStairwell(false);
                 await Tap(Key.F);
                 beam = view.Find("Player Flashlight")?.GetComponent<Light>();
                 Check(beam && beam.enabled, "Flashlight works after residential reload.");
@@ -482,6 +507,31 @@ public static class CheckYardContainer
                 Check(state.AtHome, "Confirm returns to shelter.");
             }
             return new { phase = "route", scene, checks, folder, passed = checks.Count, frames = Time.frameCount - started };
+
+            async Task WatchStairwell(bool capture)
+            {
+                var lights = session.GetComponent<StairwellLights>();
+                var panes = (MeshRenderer[])Field(lights, "panes");
+                string Pattern() => string.Concat(panes.Select(p => !p.enabled ? '-' :
+                    p.sharedMaterial.name == "Curtains" ? '1' : p.sharedMaterial.name == "Cold glass" ? '0' : '?'));
+                Check(lights.enabled && Pattern() == "000" && panes.All(p => !p.GetComponent<Collider>()) &&
+                    !panes.Where((p, i) => Mathf.Abs(p.bounds.center.y - (1.88f + 2.92f * i)) > .001f).Any(),
+                    $"Stairwell starts dark at {view.position:F2}, bottom to top {Pattern()}.");
+                if (capture)
+                {
+                    await Capture("stairs-entry");
+                    await AimAt(panes[1].bounds.center);
+                }
+                foreach (var expected in new[] { "100", "110", "111" })
+                {
+                    var limit = Time.realtimeSinceStartup + 4f;
+                    await Wait.Until(() => Pattern() == expected || Time.realtimeSinceStartup > limit);
+                    Check(Pattern() == expected, $"Stairwell {Pattern()}, expected {expected}.");
+                    if (capture && expected != "110") await Capture("stairs-" + expected);
+                }
+                await Frames(15);
+                Check(!lights.enabled && Pattern() == "111", "All three windows stay on after the sequence stops.");
+            }
 
             async Task WalkBesideSkip(Key key, float z)
             {

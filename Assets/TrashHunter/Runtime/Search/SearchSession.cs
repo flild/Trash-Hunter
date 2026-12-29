@@ -321,6 +321,9 @@ namespace TrashHunter
         private void ApplySnapshot()
         {
             DressYard(state.Snapshot.pileSeed);
+            if (StairwellLights.Roll(state.Snapshot.pileSeed, state.Expedition, state.Yard) &&
+                TryGetComponent<StairwellLights>(out var lights))
+                lights.Begin(this);
             if (state.Yard != SearchYard.Starter && state.Snapshot.pileGeneratorVersion >= SearchPile.ProfileVersion)
                 PileSupport.Install(containerFloor, state.Snapshot.hasParcel, state.Snapshot.pileSeed);
             held = null;

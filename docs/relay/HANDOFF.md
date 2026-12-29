@@ -1,39 +1,38 @@
 # Передача «Живых дворов»
 
-`F:\UnityProjects\Trash-Hunter`, ветка `main`, база этапа `f2ac263` (LY-030).
+`F:\UnityProjects\Trash-Hunter`, ветка `main`, база этапа `c319e8e` (LY-040).
 [План](PLAN.md) · [контекст](CONTEXT.md) · [учёт файлов](FILES.md).
 
-## LY-040 · done
+## LY-050 · done
 
-29.12.2026 · Владелец выбрал случайный вариант. SearchSession.DressYard
-выбирает видимые MeshRenderer по сохранённому pileSeed отдельным генератором.
-Пять вещей на верёвке в StarterYard и три пледа в ResidentialYard.
-Изменены обе сцены, StarterYard.asset, добавлены восемь мешей в Content/Courtyards.
-Формат сохранений, предметы и события прежние. [Отчёт и команды](../sessions/2026-12-29-ly040-yards.md).
+29.12.2026 · Три окна подъезда ResidentialYard загораются снизу вверх.
+С пятого рейса 10% на любой визит, при загрузке повтор с начала.
+[Решение владельца](../design/ART_DIRECTION.md#свет-в-подъезде-ly-050) ·
+[отчёт, команды и результаты](../sessions/2026-12-29-ly050-stairwell.md).
+SearchSession.ApplySnapshot и StairwellLights используют отдельный розыгрыш
+по pileSeed. Изменена только одна сцена. LightStairwell.Apply уже выполнен.
 
-- Pipeline `script run` с `AgentScripts/Authoring/DressYards.cs`,
-  `DressYards.Check` — все 31 и 7 наборов на 512 seed с повтором в каждой сцене.
-- `RunItemRoute.ps1 -Check CheckFD210Starter` — 30 и 17 проверок,
-  519 и 121 кадр. После нового Play прежнее бельё и радио в сумке.
-- `RunItemRoute.ps1 -Check CheckFD210Residential -Phases route` —
-  22 проверки за 253 кадра. F5 после показа альтернативы вернул три пледа
-  и 14 активных находок. Пройдены поиск и возврат. Оба маршрута RU
-  с `-RunTimeoutSeconds 90 -SetupTimeoutSeconds 60`. Проверки в
-  CheckFD200Opening.cs и CheckYardContainer.cs. Просмотрены три игровых кадра.
-- В конце `console status` 0 ошибок и предупреждений, Play остановлен,
-  фон выключен, SecondYard открыта без правок. Без ручного обхода,
-  перезапуска процесса Editor и Windows-сборки.
+- Pipeline `script run` с CheckGP010.InspectStairwell — 394/4096,
+  четыре пары вылазок со сценкой и без неё. Совпали наводки, добыча и билеты.
+  DressYards.Check — 31 и 7 вариантов, повтор совпал.
+- RU Play, RunItemRoute.ps1 с `-Phases route -RunTimeoutSeconds 90 -SetupTimeoutSeconds 60`.
+  CheckFD210Residential — 33 проверки за 982 кадра, включая F5, пледы,
+  15 находок и возврат. CheckYardContainerResidential — 10 за 112 без сценки.
+  Просмотрены игровые кадры. Чтобы увидеть верхнее окно, поднять взгляд.
+- `console status` — 0 ошибок и предупреждений. Play остановлен, фон выключен,
+  открыта чистая SecondYard. Без ручного обхода, перезапуска Editor и сборки.
 
-Ещё до этапа изменены `Assets/TrashHunter/Resources/CacheFinds/Note ink.mat`,
-`Notes.mat`, `Paper band.mat`. Они остаются вне коммита. Сверить status.
-Незавершённых правок LY-040 и ожидаемых ответов по нему нет.
+До этапа изменены `Assets/TrashHunter/Resources/CacheFinds/Note ink.mat`,
+`Notes.mat`, `Paper band.mat`. Их хеши сохранены, они вне коммита.
+Незавершённых правок и ожидаемых ответов по LY-050 нет.
 
-## Далее LY-050 · todo
+## Далее LY-060 · todo
 
-[Старт](../NEXT_SESSION.md) · [события](../design/LOOT_GENERATION.md#события-на-вылазках-gp-040) ·
+[Старт](../NEXT_SESSION.md) · [C-212](../DECISIONS.md#живые-дворы-и-дальнейшая-игра) ·
 [вопросы](CONTEXT.md#решения-и-вопросы-по-этапам).
-Первым делом сверить зависимости pileEvent, билетов и наводки в PileRules,
-GameState и LotteryTicket. Цель — сценка без людей и без влияния на добычу.
-Окна — пример. Частоту, сочетания и спорные правила продолжения обсудить
-с владельцем до реализации. Не запускать старые генераторы, DressYards.Apply,
-SeatCrows.Apply или AddFlight. Документы эстафеты хранить до команды владельца.
+Сверить Git, Trader.unity, SettlementSession и TradeCounter. Проверить
+доступность и лицензии конкретных файлов Quaternius и Mixamo до импорта.
+При недоступности согласовать передачу файла или замену. Цель — рабочая
+поза и движение старьёвщика за прилавком в покое. Реакция относится к LY-070.
+Не запускать старые генераторы и миграции дворов. Документы эстафеты хранить
+до команды владельца.

@@ -812,6 +812,14 @@ unity command script run --caller plugin --skill unity-pipeline --project-path '
 для проверки вариантов в обеих сохранённых сценах. Исходная сцена вернётся.
 DressYards.Apply уже выполнен. Генераторы дворов затрут привязки деталей.
 
+В [LY-050](sessions/2026-12-29-ly050-stairwell.md) CheckFD210Residential
+использует вылазку № 5 с билетом и светом в подъезде. Проверяет порядок
+включения окон при входе и после F5. CheckYardContainerResidential с
+`-Phases route` проверяет визит без сценки. В Edit Mode из одной чистой
+сцены вызвать через Pipeline [CheckGP010.InspectStairwell](../AgentScripts/Verification/CheckGP010.cs)
+для сравнения партий, билетов и наводок. [LightStairwell.Apply](../AgentScripts/Authoring/LightStairwell.cs)
+уже выполнен. Для проверки повторять его не нужно.
+
 ## Проверка загрязнений FD-160
 
 ```powershell
