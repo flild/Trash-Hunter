@@ -1,0 +1,32 @@
+# Временные файлы «Живых дворов»
+
+Корень проекта — `F:\UnityProjects\Trash-Hunter`. Уборка только по команде
+владельца «заверши эстафету». Автоматическую уборку владелец не поручал.
+После последнего этапа сохранить передачу до такой команды.
+
+## Созданные временные файлы
+
+| Путь от корня | Назначение |
+|---|---|
+| docs/relay/PLAN.md | Единственная очередь LY |
+| docs/relay/CONTEXT.md | Рабочая карта, ответы и границы |
+| docs/relay/HANDOFF.md | Передача следующему чату |
+| docs/relay/FILES.md | Этот перечень, удалять последним |
+
+## Используемые существующие файлы — сохранить
+
+`AGENTS.md`, `docs/README.md`, `docs/PROJECT_STATE.md`, `docs/NEXT_SESSION.md`,
+`docs/BACKLOG.md`, `docs/DECISIONS.md`, `docs/DEVELOPMENT.md`,
+`docs/THIRD_PARTY_NOTICES.md`, `docs/ARCHITECTURE.md`, `docs/ROADMAP.md`,
+`docs/design/CONCEPT.md`, `docs/design/STORY.md`, `docs/design/ART_DIRECTION.md`,
+`docs/design/LOOT_GENERATION.md`, `docs/design/ECONOMY_BALANCE.md`,
+`docs/design/FUTURE_RELAYS.md`. Каталог `docs/relay/` и его подкаталоги
+`blender/` и `prototype/` существовали до LY и в уборку не входят.
+
+## Что сохранить перед уборкой
+
+Новый постоянный отчёт `docs/sessions/2026-12-29-living-yards.md` и отчёты
+этапов остаются. Перенести решения, ограничения, источники и результаты
+в соответствующие постоянные документы. Обновить старт, ссылки и бэклог.
+Игровые файлы, проверки, материалы других работ и пользовательские правки
+сохранять. Перед удалением проверить происхождение, пути и содержимое.

@@ -6,6 +6,11 @@
 
 ## Порядок чтения
 
+29.12.2026 · Подготовлены [«Живые дворы»](BACKLOG.md#живые-дворы).
+[Старт](NEXT_SESSION.md) · [план](relay/PLAN.md) · [контекст](relay/CONTEXT.md) ·
+[передача](relay/HANDOFF.md) · [учёт файлов](relay/FILES.md) ·
+[отчёт](sessions/2026-12-29-living-yards.md) · [после LY](design/FUTURE_RELAYS.md#после-живых-дворов).
+
 28.12.2026 · [Расчёт цен, дохода и сроков покупки переносок](design/ECONOMY_BALANCE.md#расчёт-цен) ·
 [Проверка нового контента](design/ECONOMY_BALANCE.md#проверка-нового-предмета-или-улучшения) ·
 [Полная сверка каталога](sessions/2026-12-28-pricing-audit.md) ·
