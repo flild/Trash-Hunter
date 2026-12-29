@@ -1,37 +1,42 @@
 # Передача «Живых дворов»
 
-`F:\UnityProjects\Trash-Hunter`, ветка `main`, база LY-010 `6065fc3`.
+`F:\UnityProjects\Trash-Hunter`, ветка `main`, база LY-020 `517429d`.
 [План](PLAN.md) · [контекст](CONTEXT.md) · [учёт файлов](FILES.md).
 
-## LY-010 · done
+## LY-020 · done
 
-29.12.2026 · Создана серая ворона в
-`Assets/TrashHunter/Content/Models/Environment/Crow/`. Использовать
-`Prefabs/Crow.prefab`. Исходник Blender, анимация и палитра собственные.
-[Отчёт, команды и ракурсы](../sessions/2026-12-29-ly010-crow.md).
+29.12.2026 · В `Assets/TrashHunter/Scenes/SecondYard.unity` под корнем
+`Crows on wire` пять связанных экземпляров Crow. У каждого собственный
+`Runtime/Search/CrowIdle.cs` со стартовой фазой. Из `Content/Courtyards/SecondYard.asset`
+удалены пять Rook. Сохранены провода, фасады, свет и коллайдеры.
+[Отчёт, команды и замеры](../sessions/2026-12-29-ly020-flock.md).
 
-В Unity Pipeline, Edit Mode, `script run` с `AgentScripts/Authoring/AuthorCrow.cs`.
-`Build` и `Check` прошли. За 240 шагов Animator поворот головы от исходного
-положения до 57,65°, на стыке 0°, вершины лап неподвижны. Пять кадров
-`capture game_view` в `Logs/LY010/`, в том числе две позы с уровня игрока.
-Временный экземпляр удалён через `Restore`. Хеши сцены и меша совпали,
-`console status` без ошибок и предупреждений. Play Mode и сборку не запускали.
-Auto tick включён, 16 мс. В этой версии для чтения исходного значения пользоваться
-`AgentScripts/Verification/ReadVerificationState.cs`, метод `AutoTick`.
+- Pipeline `script run` с `AgentScripts/Authoring/SeatCrows.cs`, метод `Check`.
+  Пять опор на наклонных участках проверены после сохранения сцены.
+  `AuthorCrow.Check` прошёл 240 шагов без сдвига лап. Кадр в `Logs/LY020/grip.png`.
+- `RunItemRoute.ps1 -Check CheckFD210Workshop -Phases route -RunTimeoutSeconds 90 -SetupTimeoutSeconds 60`
+  в RU Play Mode. После загрузки изолированного слота 28 проверок за 866 кадров.
+  Проверены фазы, движение голов, обзор, подход W, бак, прицел, хват, свет, возврат.
+  Медиана до и после на общем плане 7,24 → 7,50 мс, вблизи 6,86 → 7,04 мс.
+- В буфере Pipeline две ошибки поиска временной камеры до итогового прогона.
+  Кадр получен, камера удалена. В конце `console status` в Editor 0 ошибок
+  и предупреждений, Play Mode остановлен, фон выключен, auto tick включён, 16 мс.
+  Ручного обхода, отдельной перезагрузки после записи и Windows-сборки не было.
 
-До работы были изменены `Assets/TrashHunter/Resources/CacheFinds/Note ink.mat`,
+До этапа были изменены `Assets/TrashHunter/Resources/CacheFinds/Note ink.mat`,
 `Notes.mat`, `Paper band.mat`. Они оставлены вне коммита. Сверить status.
-Незавершённой работы по LY-010 нет.
+Незавершённых изменений LY-020 нет.
 
-## Далее LY-020 · todo
+## Далее LY-030 · todo
 
 Прочитать [старт](../NEXT_SESSION.md), [план](PLAN.md), [контекст](CONTEXT.md),
-[отчёт LY-010](../sessions/2026-12-29-ly010-crow.md) и [DEVELOPMENT](../DEVELOPMENT.md).
-Сначала сверить пять групп Rook в подмеше Wire с сохранённой SecondYard
-и снять исходный замер для сравнения. Старый генератор не запускать.
-Заменить силуэты, проверить разные фазы, хват, отсутствие дублей и сохранность двора.
-Взлёт и посадка остаются в LY-030.
+[отчёт LY-020](../sessions/2026-12-29-ly020-flock.md), [риг LY-010](../sessions/2026-12-29-ly010-crow.md)
+и [DEVELOPMENT](../DEVELOPMENT.md). Сначала сверить доступную точку приближения
+и путь к свободной опоре в сохранённой SecondYard. Не вызывать `SeatCrows.Apply`
+и старый генератор дворов. В префабе сейчас только покой. Ближний ракурс
+`CheckFD210Workshop` у лестницы служит проверкой видимости, триггер не задан.
 
-Блокирующих вопросов для старта нет. Поздние решения перечислены
-[в контексте](CONTEXT.md#решения-и-вопросы-по-этапам).
+Для осмотра сцены ответов не требуется. Если останутся существенные варианты
+реакции, повтора или посадки, обсудить их с владельцем до реализации.
+[Поздние вопросы](CONTEXT.md#решения-и-вопросы-по-этапам).
 Документы эстафеты сохранять до команды владельца.

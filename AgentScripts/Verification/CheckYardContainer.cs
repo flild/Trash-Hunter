@@ -232,6 +232,43 @@ public static class CheckYardContainer
                 return new { phase = "route", scene, checks, folder, passed = checks.Count, frames = Time.frameCount - started };
             }
 
+            if (verifyLight && scene == "SecondYard")
+            {
+                var birds = session.gameObject.scene.GetRootGameObjects()
+                    .SelectMany(root => root.GetComponentsInChildren<CrowIdle>(true))
+                    .OrderBy(b => b.transform.position.x).Select(b => b.GetComponent<Animator>()).ToArray();
+                Check(birds.Length == 5 && birds.All(b => b.isActiveAndEnabled && !b.GetComponentInChildren<Collider>(true)),
+                    "Five animated crows without colliders.");
+                var heads = birds.Select(b => b.GetComponentInChildren<SkinnedMeshRenderer>().bones.Single(t => t.name == "Head")).ToArray();
+                var initial = heads.Select(h => h.localRotation).ToArray();
+                var start = birds.Select(b => b.GetCurrentAnimatorStateInfo(0).normalizedTime).ToArray();
+                await WatchWire(new Vector3(-3.55f, 0, -3.04f), "wire-wide");
+                var middle = heads.Select(h => h.localRotation).ToArray();
+                await WatchWire(new Vector3(3.2f, 0, 4.3f), "wire-near");
+                var end = birds.Select(b => b.GetCurrentAnimatorStateInfo(0).normalizedTime).ToArray();
+                var phases = end.Select(t => Mathf.Repeat(t, 1)).OrderBy(t => t).ToArray();
+                var gaps = phases.Skip(1).Append(phases[0] + 1).Zip(phases, (a, b) => a - b);
+                Check(gaps.Min() > .1f && end.Zip(start, (a, b) => a - b).Min() > .1f,
+                    "Distinct moving idle phases: " + string.Join(", ", phases.Select(p => p.ToString("F3"))));
+                var turns = heads.Select((h, i) => Mathf.Max(Quaternion.Angle(middle[i], initial[i]),
+                    Quaternion.Angle(h.localRotation, initial[i]))).ToArray();
+                Check(turns.Count(t => t > 1) >= 3, "Head turns in degrees: " + string.Join(", ", turns.Select(t => t.ToString("F2"))));
+                Check(birds.All(b => !Physics.Linecast(view.position, b.transform.position + Vector3.up * .18f,
+                    Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)), "Clear sight to all five crows.");
+
+                marker.transform.SetPositionAndRotation(new Vector3(0, 0, -2.62f), Quaternion.identity);
+                player.Place(marker.transform);
+                await Frames();
+                keys.MakeCurrent();
+                InputSystem.QueueStateEvent(keys, new KeyboardState(Key.W));
+                var deadline = Time.realtimeSinceStartup + 3;
+                await Wait.Until(() => player.transform.position.z >= -1.32f || Time.realtimeSinceStartup >= deadline);
+                InputSystem.QueueStateEvent(keys, new KeyboardState());
+                await Frames();
+                Check(player.transform.position.z is >= -1.32f and < 0,
+                    $"W reaches the skip approach at {player.transform.position:F2}, camera {view.position:F2}, first hit {CameraHit()}.");
+            }
+
             var side = scene == "SecondYard" ? -1 : 1;
             marker.transform.SetPositionAndRotation(new Vector3(side * 3.55f, 0, -3.04f), Quaternion.Euler(0, -side * 40, 0));
             player.Place(marker.transform);
@@ -330,6 +367,28 @@ public static class CheckYardContainer
                 Check(state.AtHome, "Confirm returns to shelter.");
             }
             return new { phase = "route", scene, checks, folder, passed = checks.Count, frames = Time.frameCount - started };
+
+            async Task WatchWire(Vector3 position, string name)
+            {
+                var target = new Vector3(-.8f, 5.2f, 7.55f);
+                marker.transform.SetPositionAndRotation(position, Quaternion.LookRotation(target - position - Vector3.up * 1.56f));
+                player.Place(marker.transform);
+                await Frames(45);
+                Check(Vector3.Distance(view.position, position + Vector3.up * 1.56f) < .1f &&
+                    Vector3.Angle(view.forward, target - view.position) < 2,
+                    $"{name} at {view.position:F3}, forward {view.forward:F3}, {Screen.width}x{Screen.height}.");
+                var ms = new float[240];
+                var first = Time.frameCount;
+                for (int i = 0; i < ms.Length; i++)
+                {
+                    await Awaitable.NextFrameAsync();
+                    ms[i] = Time.unscaledDeltaTime * 1000;
+                }
+                Array.Sort(ms);
+                Check(Time.frameCount - first >= ms.Length - 1 && ms[0] > 0,
+                    $"{name}, {Time.frameCount - first} frames, median {ms[119]:F2}, p95 {ms[227]:F2}, max {ms[239]:F2} ms.");
+                await Capture(name);
+            }
 
             async Task Capture(string name)
             {

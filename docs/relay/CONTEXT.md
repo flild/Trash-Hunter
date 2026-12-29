@@ -12,7 +12,7 @@
 
 | Область | Что сверять |
 |---|---|
-| Вороны | `Scenes/SecondYard.unity`, `Content/Courtyards/SecondYard.asset`, `Runtime/Search/YardLeaves.cs`. В [исходном авторском скрипте](../../AgentScripts/Authoring/AuthorCourtyards.cs) искать Rook и Cable. В LY-010 подтверждены пять групп в подмеше Wire общей геометрии After the rain. [Замеры и проверка](../sessions/2026-12-29-ly010-crow.md). Использовать `Content/Models/Environment/Crow/Prefabs/Crow.prefab`, локальная X вдоль провода, +Z к клюву, опора в центре сечения. Учитывать наклон фактического отрезка кабеля. |
+| Вороны | `Scenes/SecondYard.unity`, корень `Crows on wire`, пять экземпляров `Content/Models/Environment/Crow/Prefabs/Crow.prefab`. `Runtime/Search/CrowIdle.cs` задаёт фазу при старте. В `Content/Courtyards/SecondYard.asset` силуэты удалены. [SeatCrows.Check](../../AgentScripts/Authoring/SeatCrows.cs) сверяет посадку на среднем проводе. Локальная X вдоль отрезка, +Z к клюву, опора в центре сечения. [Риг и цикл](../sessions/2026-12-29-ly010-crow.md) · [проверки стаи](../sessions/2026-12-29-ly020-flock.md). |
 | Варианты дворов | [Состояние после прохода по дворам](../sessions/2026-12-27-yard-walk.md), `Scenes/ResidentialYard.unity`, `Runtime/Search/PileRules.cs`, `Resources/PileGeneration.json`, `Runtime/Run/GameState.cs`, `LotteryTicket.cs`. [События GP-040](../design/LOOT_GENERATION.md#события-на-вылазках-gp-040). |
 | Люди | `Scenes/Trader.unity`, `Home.unity` с киоском, `Pawnshop.unity`, `RepairShop.unity`, `Appraiser.unity`. `Runtime/World/SettlementSession.cs`, `Runtime/Run/TradeCounter.cs`. Сохранить интерьеры, действия у прилавка и доступ к предметам. |
 | Долг | `Runtime/Run/Debt.cs`, `Runtime/World/SceneCoordinator.cs`, `Runtime/Search/SearchSession.cs`. После 14-го возврата при прочитанном требовании и остатке долг у коллекторов. На первом выходе с просрочкой встреча, на втором подряд поражение после предупреждения. Сверять живые условия. |
@@ -49,6 +49,8 @@ unity command editor status --caller plugin --skill unity-pipeline --project-pat
 ```
 
 - Не запускать старые генераторы сцен. Сохранить GUID, дворы и интерьеры.
+  `SeatCrows.Apply` — разовая миграция. `CheckFD210Workshop` проверяет покой
+  в двух точках. В LY-030 учитывать возможную реакцию птиц в этих точках.
   Для моделей искать готовые решения в проекте и вовне. До UI прочитать Unity UI.
 - Проверять поведение в Editor с продвижением кадров и продолжением из слота,
   консоль, границы и ввод по ситуации. Для визуальных задач взять нужные ракурсы

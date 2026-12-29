@@ -759,10 +759,11 @@ FD-120 проверяет обе секции и сохранение разме
 ## Проверка света дворов FD-210
 
 `Survey` проверяет сохранённые сцены и снимает кадры в `Logs/YardStudy/`.
-Для повторной генерации заменить `Survey` на `Apply` в команде ниже.
-Нужна одна сохранённая сцена без правок. Метод заменит корни `After the rain`,
-материалы, меши и карты отражений дворов. Не запускать старый
-`AuthorFD210Yards.Apply` поверх новой отделки.
+Не запускать `AuthorCourtyards.Apply` или `AuthorFD210Yards.Apply` поверх
+сохранённых сцен. Генерация перезаписывает отделку и возвращает статичных
+птиц в меш SecondYard. Для проверки посадки ворон после LY-020 открыть
+сохранённую SecondYard и выполнить [SeatCrows.Check](../AgentScripts/Authoring/SeatCrows.cs)
+через Pipeline. `SeatCrows.Apply` предназначен только для исходного меша LY-010.
 
 С 27.12.2026 [AuthorCourtyards](../AgentScripts/Authoring/AuthorCourtyards.cs) задаёт окружение и свет в четырёх сценах
 через Unity Editor. Параметры прожектора игрока хранятся в `SearchPlayer`.
@@ -792,6 +793,11 @@ unity command script run --caller plugin --skill unity-pipeline --project-path '
 и `white-card-*.png` в каталоге прогона `Logs/ItemRoutes/YardContainer-*/`.
 Три кадра карточки показывают выключенный свет, включённый свет и тень
 от преграды из одной позиции камеры.
+
+С LY-020 `CheckFD210Workshop` также проверяет стаю, подход к баку с W
+и пишет в JSON время кадра для двух ракурсов по 240 кадров в каждом.
+Кадры `wire-wide.png` и `wire-near.png` лежат в `result.folder`.
+Условия и исходные замеры — [в отчёте LY-020](sessions/2026-12-29-ly020-flock.md).
 
 ## Проверка загрязнений FD-160
 
