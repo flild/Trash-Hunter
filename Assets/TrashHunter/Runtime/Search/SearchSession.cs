@@ -27,6 +27,7 @@ namespace TrashHunter
         [SerializeField] private Collider compactStarterBag;
         [SerializeField] private GameObject radioInspectionPrefab;
         [SerializeField] private bool naturalYardLighting;
+        [SerializeField] private MeshRenderer[] yardDetails = Array.Empty<MeshRenderer>();
         [SerializeField] private float rimReach = 1.15f;
         [SerializeField] private float itemReach = 3f;
 
@@ -306,8 +307,20 @@ namespace TrashHunter
             compactStarterFloor.gameObject.SetActive(compactStarter);
         }
 
+        private void DressYard(int seed)
+        {
+            if (yardDetails.Length == 0) return;
+
+            // Separate from the pile and events. Keep at least one piece on display.
+            var random = new System.Random(seed ^ 0x37B1C54D);
+            int visible = random.Next(yardDetails.Length);
+            for (int i = 0; i < yardDetails.Length; i++)
+                yardDetails[i].enabled = i == visible || random.Next(2) == 1;
+        }
+
         private void ApplySnapshot()
         {
+            DressYard(state.Snapshot.pileSeed);
             if (state.Yard != SearchYard.Starter && state.Snapshot.pileGeneratorVersion >= SearchPile.ProfileVersion)
                 PileSupport.Install(containerFloor, state.Snapshot.hasParcel, state.Snapshot.pileSeed);
             held = null;

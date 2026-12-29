@@ -1,40 +1,39 @@
 # Передача «Живых дворов»
 
-`F:\UnityProjects\Trash-Hunter`, ветка `main`, база этапа `95be15b` (LY-020).
+`F:\UnityProjects\Trash-Hunter`, ветка `main`, база этапа `f2ac263` (LY-030).
 [План](PLAN.md) · [контекст](CONTEXT.md) · [учёт файлов](FILES.md).
 
-## LY-030 · done
+## LY-040 · done
 
-29.12.2026 · На корне `Crows on wire` в SecondYard установлен
-[компонент полёта](../../Assets/TrashHunter/Runtime/Search/CrowFlight.cs).
-Согласно ответу владельца две правые вороны взлетают с интервалом,
-после отхода возвращаются и повторяют перелёт при новом подходе.
-Загрузка возвращает всех на исходные места. Состояние полёта не сохраняется.
-Изменены Crow.blend, Crow.fbx, SearchSession, SecondYard, SeatCrows и
-CheckYardContainer. [Отчёт, команды и замеры](../sessions/2026-12-29-ly030-flight.md).
+29.12.2026 · Владелец выбрал случайный вариант. SearchSession.DressYard
+выбирает видимые MeshRenderer по сохранённому pileSeed отдельным генератором.
+Пять вещей на верёвке в StarterYard и три пледа в ResidentialYard.
+Изменены обе сцены, StarterYard.asset, добавлены восемь мешей в Content/Courtyards.
+Формат сохранений, предметы и события прежние. [Отчёт и команды](../sessions/2026-12-29-ly040-yards.md).
 
-- Pipeline `script run` в чистой SecondYard. `SeatCrows.Check` подтвердил
-  пять опор, `CheckFlight` прошёл 1 040 выборок, `AuthorCrow.Check` — 240 шагов.
-- `RunItemRoute.ps1 -Check CheckFD210Workshop -Phases route -RunTimeoutSeconds 90 -SetupTimeoutSeconds 60`
-  в RU Play Mode. 41 проверка за 2 173 кадра, включая W/S/W, F5 рядом со стаей,
-  прицел и хват, выход из бака и возврат домой. Отдельно просмотрены три кадра.
-- В конце `console status` в Editor 0 ошибок и предупреждений, Play Mode
-  остановлен, фон выключен, auto tick включён, 16 мс. В буфере осталась
-  исправленная ошибка компиляции и две записи до этапа. Ручного обхода,
-  перезапуска процесса и Windows-сборки не было.
+- Pipeline `script run` с `AgentScripts/Authoring/DressYards.cs`,
+  `DressYards.Check` — все 31 и 7 наборов на 512 seed с повтором в каждой сцене.
+- `RunItemRoute.ps1 -Check CheckFD210Starter` — 30 и 17 проверок,
+  519 и 121 кадр. После нового Play прежнее бельё и радио в сумке.
+- `RunItemRoute.ps1 -Check CheckFD210Residential -Phases route` —
+  22 проверки за 253 кадра. F5 после показа альтернативы вернул три пледа
+  и 14 активных находок. Пройдены поиск и возврат. Оба маршрута RU
+  с `-RunTimeoutSeconds 90 -SetupTimeoutSeconds 60`. Проверки в
+  CheckFD200Opening.cs и CheckYardContainer.cs. Просмотрены три игровых кадра.
+- В конце `console status` 0 ошибок и предупреждений, Play остановлен,
+  фон выключен, SecondYard открыта без правок. Без ручного обхода,
+  перезапуска процесса Editor и Windows-сборки.
 
-До этапа были изменены `Assets/TrashHunter/Resources/CacheFinds/Note ink.mat`,
-`Notes.mat`, `Paper band.mat`. Они оставлены вне коммита. Сверить status.
-Незавершённых правок LY-030 нет.
+Ещё до этапа изменены `Assets/TrashHunter/Resources/CacheFinds/Note ink.mat`,
+`Notes.mat`, `Paper band.mat`. Они остаются вне коммита. Сверить status.
+Незавершённых правок LY-040 и ожидаемых ответов по нему нет.
 
-## Далее LY-040 · todo
+## Далее LY-050 · todo
 
-[Старт](../NEXT_SESSION.md) · [обход дворов](../sessions/2026-12-27-yard-walk.md) ·
-[разработка](../DEVELOPMENT.md). Сначала осмотреть сохранённые дворы, видимые
-с пути игрока бытовые детали и доступные данные вылазки в GameState и RunSnapshot.
-Цель — варианты в двух дворах с сохранением вида после загрузки в той же вылазке.
-Конкретная пара дворов и детали не зафиксированы. Для осмотра ответа не требуется.
-Существенные изменения поведения или сохранений обсудить до реализации.
-Не запускать генераторы дворов, `SeatCrows.Apply` и `AddFlight`.
-[Поздние вопросы](CONTEXT.md#решения-и-вопросы-по-этапам).
-Документы эстафеты сохранять до команды владельца.
+[Старт](../NEXT_SESSION.md) · [события](../design/LOOT_GENERATION.md#события-на-вылазках-gp-040) ·
+[вопросы](CONTEXT.md#решения-и-вопросы-по-этапам).
+Первым делом сверить зависимости pileEvent, билетов и наводки в PileRules,
+GameState и LotteryTicket. Цель — сценка без людей и без влияния на добычу.
+Окна — пример. Частоту, сочетания и спорные правила продолжения обсудить
+с владельцем до реализации. Не запускать старые генераторы, DressYards.Apply,
+SeatCrows.Apply или AddFlight. Документы эстафеты хранить до команды владельца.

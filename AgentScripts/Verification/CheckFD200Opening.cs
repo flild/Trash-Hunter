@@ -177,6 +177,13 @@ public static class CheckFD200Opening
                 shell.size.y is > .98f and < 1.02f && (bool)Field(starter, "compactStarter"),
                 $"The first trip loads the open bin ({shell.size:F3} m) for seed {starterSeed}.");
 
+            if (verifyLight)
+            {
+                var clothes = (MeshRenderer[])Field(starter, "yardDetails");
+                var lineup = string.Concat(clothes.Select(r => r.enabled ? '1' : '0'));
+                Check(lineup == "11001", $"{phase}: washing on the line for seed {starterSeed} is {lineup}.");
+            }
+
             if (resuming)
             {
                 var openingSave = Read(slot);

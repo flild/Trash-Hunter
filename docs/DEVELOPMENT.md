@@ -805,6 +805,13 @@ unity command script run --caller plugin --skill unity-pipeline --project-path '
 Для проверки траекторий в чистой SecondYard вызвать `SeatCrows.CheckFlight`
 в Edit Mode. `SeatCrows.AddFlight` уже выполнен, повторять не нужно.
 
+В [LY-040](sessions/2026-12-29-ly040-yards.md) добавлены проверки белья
+в CheckFD210Starter при входе и продолжении, а в CheckFD210Residential —
+альтернативный вид балконов, F5 и сравнение находок. Из одной чистой сцены
+в Edit Mode через Pipeline запустить [DressYards.Check](../AgentScripts/Authoring/DressYards.cs)
+для проверки вариантов в обеих сохранённых сценах. Исходная сцена вернётся.
+DressYards.Apply уже выполнен. Генераторы дворов затрут привязки деталей.
+
 ## Проверка загрязнений FD-160
 
 ```powershell

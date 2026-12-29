@@ -359,6 +359,39 @@ public static class CheckYardContainer
             ScreenCapture.CaptureScreenshot(Path.Combine(folder, scene + ".png"));
             await Frames(5);
 
+            if (verifyLight && scene == "ResidentialYard")
+            {
+                string Balcony() => string.Concat(((MeshRenderer[])Field(session, "yardDetails"))
+                    .Select(r => r.enabled ? '1' : '0'));
+                string layout = Balcony();
+                int seed = (int)Field(Field(state, "current"), "pileSeed");
+                var goods = ((SearchItem[])Field(session, "items")).Where(i => i.gameObject.activeInHierarchy)
+                    .Select(i => i.Id).OrderBy(id => id).ToArray();
+                await AimAt(new Vector3(-.6f, 3.65f, 7.08f));
+                await Capture("balconies");
+                // Preview a different roll without touching the actual run or the slot.
+                typeof(SearchSession).GetMethod("DressYard", Members).Invoke(session, new object[] { -64 });
+                Check(Balcony() == "110" && Balcony() != layout, $"Balcony preview {Balcony()} differs from {layout} for {seed}.");
+                await Frames();
+                await Capture("balconies-alternate");
+                var old = session;
+                await Tap(Key.F5);
+                await Wait.Until(() => old == null && (session = Object.FindAnyObjectByType<SearchSession>()) && HasControl(session));
+                state = (GameState)Field(session, "state");
+                player = (SearchPlayer)Field(session, "player");
+                view = player.ViewCamera.transform;
+                if (Field(session, "mode").ToString() == "Continue") await Tap(Key.Enter);
+                if (Cursor.lockState != CursorLockMode.Locked) await MouseButtons(1);
+                Check(session.gameObject.scene.name == scene && (int)Field(Field(state, "current"), "pileSeed") == seed &&
+                    Balcony() == layout && goods.SequenceEqual(((SearchItem[])Field(session, "items"))
+                        .Where(i => i.gameObject.activeInHierarchy).Select(i => i.Id).OrderBy(id => id)),
+                    $"F5 restores balcony {Balcony()} and {goods.Length} active finds.");
+                await Tap(Key.F);
+                beam = view.Find("Player Flashlight")?.GetComponent<Light>();
+                Check(beam && beam.enabled, "Flashlight works after residential reload.");
+                await Tap(Key.F);
+            }
+
             var outside = (Transform)Field(session, "outside");
             var inside = (Transform)Field(session, "inside");
             player.Place(outside);
