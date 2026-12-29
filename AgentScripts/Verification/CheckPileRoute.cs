@@ -850,6 +850,7 @@ internal static class CheckPileRoute
 
                 await Depart(trader: true);
                 var trader = await WaitSettlement("Trader");
+                await UseTrader("Counter Top");
                 await Tap(Key.Enter);
                 var offer = (SaleOffer)Field(trader, "offer");
                 Check(offer.Item.key == "radio-b" && offer.Price > 0, "The trader quotes a positive price for the unworked radio.");
@@ -857,7 +858,7 @@ internal static class CheckPileRoute
                 Check(game.Balance == offer.Price && (bool)Read(slot)["hasSold"] && !Owned(),
                     $"First sale pays {offer.Price} rubles before the workbench purchase.");
                 Check(Water() == (fdWater ? 2 : 0), "The first sale leaves the water supply state unchanged.");
-                await Tap(Key.E);
+                await UseTrader("Door");
                 shelter = await WaitSettlement("Home");
                 footprint = GameObject.Find("Bench").GetComponent<BoxCollider>();
 
@@ -1281,9 +1282,10 @@ internal static class CheckPileRoute
                 await RouteIndex(3);
                 await Tap(Key.Enter);
                 Check(Mode() == "ResidentialAccess", "Locked residential yard opens the access purchase.");
+                var beforeAccess = game.Balance;
                 await Tap(Key.Enter);
-                Check(Mode() == "Routes" && (bool)Read(slot)["hasResidentialAccess"] && game.Balance == 27000,
-                    "Access purchase charges 5000 and returns to routes.");
+                Check(Mode() == "Routes" && (bool)Read(slot)["hasResidentialAccess"] && game.Balance == beforeAccess - 600,
+                    "Access purchase charges 600 and returns to routes.");
                 await Tap(Key.Enter);
                 Check(DepartingFor("Search", "Residential"), "Purchased residential yard can be selected.");
                 await Tap(Key.Escape);
@@ -1370,7 +1372,7 @@ internal static class CheckPileRoute
                 Check(DepartingFor("Trader"), "Door reaches the trader.");
                 await Tap(Key.Enter);
                 shelter = await WaitSettlement("Trader");
-                await Tap(Key.E);
+                await UseTrader("Door");
                 shelter = await WaitSettlement("Home");
                 Check(Walking() && Vector3.Distance(Hero().transform.position, entry) < .20f, "Trader return restores control at the entrance.");
 
@@ -1540,12 +1542,13 @@ internal static class CheckPileRoute
                 Check(Fits(), "Freed shelf accepts replacement"); await Click(1);
                 await Tap(Key.T); Check(InMode("Departure"), "Trader departure is available"); await Tap(Key.Enter);
                 shelter = await WaitSettlement("Trader");
+                await UseTrader("Counter Top");
                 await Select(7); await Tap(Key.Enter);
                 var offer = (SaleOffer)Field(shelter, "offer");
                 Check(offer.Item.key == "alarm-clock-a" && offer.Price > 0, "Exhibited clock has normal sale offer");
                 await Tap(Key.Enter);
                 Check(game.Balance == 1000 + offer.Price && game.Home.Count == 9, "Sale removes exhibited instance and credits exact amount");
-                await Tap(Key.E); shelter = await WaitSettlement("Home");
+                await UseTrader("Door"); shelter = await WaitSettlement("Home");
                 Check(GameObject.Find("alarm-clock-a home 4") == null && (bool)Item(lamp)["placed"] && (bool)Item(mug)["placed"] && (bool)Item(crate)["placed"], "Returning home removes sold model and preserves other placements");
                 return Report();
             }
@@ -1881,12 +1884,13 @@ internal static class CheckPileRoute
                     await Tap(Key.T);
                     await Tap(Key.Enter);
                     shelter = await WaitSettlement("Trader");
+                    await UseTrader("Counter Top");
                     hero = (SearchPlayer)Field(shelter,"player");
                     Check(PaintVertices() == 0, "Home paint is unloaded during the trader visit");
                     await PaintFloor();
                     Check(PaintVertices() > 0 && Read(slot)["homePaint"].ToArray().SequenceEqual(marks, JToken.EqualityComparer),
                         "Painting at trader produces local marks without changing home paint");
-                    await Tap(Key.E);
+                    await UseTrader("Door");
                     shelter = await WaitSettlement("Home");
                     Check(PaintVertices() == marks.Length * 25 && Read(slot)["homePaint"].ToArray().SequenceEqual(marks, JToken.EqualityComparer),
                         "Returning home replaces trader marks and restores all home surfaces");
@@ -2089,11 +2093,13 @@ internal static class CheckPileRoute
                     await Tap(Key.Enter);
                     await Tap(Key.Enter);
                     var trader = await WaitSettlement("Trader");
+                    await UseTrader("Counter Top");
                     await Tap(Key.L);
                     Check(Field(trader, "mode").ToString() == "Trader", "The trader also keeps the debt command hidden.");
                     Check(game.Trade.Sell(game.Trade.Quote(item)) && Read(slot).Value<long>("debtRevenue") == 0,
                         "A real sale before the incident leaves debt revenue at zero.");
-                    await Tap(Key.E);
+                    await Tap(Key.Escape);
+                    await UseTrader("Door");
                     home = await WaitSettlement("Home");
                     var fourth = await Depart();
                     await OpenReturn(fourth);
@@ -2586,7 +2592,7 @@ internal static class CheckPileRoute
                     async Task LeaveTrader()
                     {
                         var previous = Read(slot);
-                        await Tap(Key.E);
+                        await UseTrader("Door");
                         await WaitSettlement("Home");
                         Check(Needs(previous.Value<int>("food"), previous.Value<int>("water")), "Returning home is free, even at zero.");
                     }
@@ -2896,7 +2902,7 @@ internal static class CheckPileRoute
                         await WaitSettlement("Trader");
                         Check(DayIs(1) && Needs(35,40),"Trader visit preserves day and charges usual needs");
                         Check(!(bool)buy.Invoke(game,new object[]{"supply-water"}),"Purchases unavailable at trader");
-                        await Tap(Key.E);
+                        await UseTrader("Door");
                         await WaitSettlement("Home");
                         Check(DayIs(1),"Trader return preserves day");
                         await SleepBetweenTrips();
@@ -3195,12 +3201,13 @@ internal static class CheckPileRoute
                     await Tap(Key.T);
                     await Tap(Key.Enter);
                     var trader = await WaitSettlement("Trader");
+                    await UseTrader("Counter Top");
                     Check(Needs(35, 40), "Trader departure charges 10/10 once");
                     await Tap(Key.Enter);
                     var offer = (SaleOffer)Field(trader, "offer");
                     await Tap(Key.Enter);
                     Check(game.Balance == offer.Price && offer.Price > 0, "First radio sale remains possible");
-                    await Tap(Key.E);
+                    await UseTrader("Door");
                     await WaitSettlement("Home");
                     Check(Needs(35, 40), "Return from trader is part of same visit");
                     await SleepBetweenTrips();
@@ -3594,12 +3601,13 @@ internal static class CheckPileRoute
                     await Tap(Key.T);
                     await Tap(Key.Enter);
                     var trader = await WaitSettlement("Trader");
+                    await UseTrader("Counter Top");
                     await Tap(Key.Enter);
                     var offer = (SaleOffer)Field(trader,"offer");
                     Check(offer.Item.key == "radio-b" && offer.Price > 0, "Trader quotes a positive price for broken radio");
                     await Tap(Key.Enter);
                     Check(state.Balance == offer.Price && state.Home.Count == 0 && (bool)Read(slot)["hasSold"], "First sale pays exactly the quoted amount");
-                    await Tap(Key.E);
+                    await UseTrader("Door");
                     await WaitSettlement("Home");
                     Check(!VisibleText("Когда-то я был миллионером"), "Returning home after the first sale does not replay the intro");
                     await Tap(Key.E);
@@ -4290,22 +4298,23 @@ internal static class CheckPileRoute
                     await Tap(Key.T);
                     await WaitSettlement("Trader");
                     var before = File.ReadAllText(slot);
-                    await Tap(Key.F);
+                    await UseTrader("Dealer");
                     using (new FileStream(Path.Combine(folder,"slot.pending"), FileMode.Create, FileAccess.Write, FileShare.None))
                         await SelectLeadTopic();
                     Check(File.ReadAllText(slot) == before && VisibleText("Не удалось сохранить ответ"), "Failed hint write leaves the previous slot");
                     await Tap(Key.Escape);
+                    await UseTrader("Dealer");
                     await SelectLeadTopic();
                     Check(VisibleText("Двор мастерских: Переезд") && VisibleText("на следующую вылазку") &&
                         (int)Read(slot)["eventLead"] == 1 && (int)Read(slot)["eventLeadYard"] == 1,
                         "Trader reports the upcoming event in a specific accessible yard and saves it");
                     var hint = File.ReadAllText(slot);
                     await Tap(Key.Escape);
+                    await UseTrader("Dealer");
                     await SelectLeadTopic();
                     Check(File.ReadAllText(slot) == hint && VisibleText("Двор мастерских: Переезд"), "Repeated question cannot reroll the hint");
                     await Tap(Key.Escape);
-                    await Tap(Key.Escape);
-                    await Tap(Key.E);
+                    await UseTrader("Door");
                     await WaitSettlement("Home");
                     Check(VisibleText("Двор мастерских: Переезд"), "Home retains the direction before departure");
                     if (leadOnly) return;
@@ -5425,6 +5434,15 @@ internal static class CheckPileRoute
             await Frames();
             InputSystem.QueueStateEvent(mouse, new MouseState { position = position });
             await Frames();
+        }
+
+        async Task UseTrader(string target)
+        {
+            var trader = await WaitSettlement("Trader");
+            if (Cursor.lockState != CursorLockMode.Locked) await Click(1);
+            var position = target == "Door" ? new Vector3(2.55f, 0, 3f) : new Vector3(-1.48f, 0, -.2f);
+            await FocusHome((SearchPlayer)Field(trader, "player"), target, position);
+            await Tap(Key.E);
         }
 
         async Task FocusHome(SearchPlayer hero, string name, Vector3? from = null)

@@ -452,6 +452,7 @@ public static class CheckFD200Opening
             await Tap(Key.Escape);
 
             var trader = await VisitTrader(home);
+            await UseHome(trader, "Counter Top", new Vector3(-.85f, 0, -.2f), "Trader");
             Mark("firstSaleDecision");
             await Tap(Key.Enter);
             Check(Mode(trader) == "Sale", "Enter chooses the sale offer for the first radio.");
@@ -462,7 +463,7 @@ public static class CheckFD200Opening
             await Tap(Key.Enter);
             Check(game.Balance == offer.Price && Read(slot).Value<bool>("hasSold") && game.Home.Count == 0,
                 $"The first unbonused sale pays {offer.Price} rubles.");
-            await Tap(Key.E);
+            await LeaveTrader(trader);
             home = await WaitSettlement("Home");
 
             var beforeWater = Read(slot).Value<int>("water");
@@ -518,7 +519,7 @@ public static class CheckFD200Opening
                         Check(game.Sell(quote) && game.Balance == cash + quote.Price,
                             $"Sell {item.key} for {quote.Price} rubles through the trader at the base quote.");
                     }
-                    await Tap(Key.E);
+                    await LeaveTrader(trader);
                     home = await WaitSettlement("Home");
 
                     if (!Read(slot).Value<bool>("hasWorkbench") && game.Balance >= 300)
@@ -626,8 +627,7 @@ public static class CheckFD200Opening
             var cash = game.Balance;
             Check(quote.Price == 0 && !game.Sell(quote) && game.Balance == cash && game.Home.Contains(statue),
                 "The trader rejects a zero-price idol transaction and retains the item and balance.");
-            await Tap(Key.F);
-            Check(Mode(trader) == "Dialogue", "F opens the trader dialogue.");
+            await UseHome(trader, "Dealer", new Vector3(-1.48f, 0, -.2f), "Dialogue");
             await Tap(Key.Enter);
             Check(Mode(trader) == "SaleTable", "The sale topic opens the trader's sale table.");
             var table = Object.FindAnyObjectByType<SaleTableView>();
@@ -658,6 +658,13 @@ public static class CheckFD200Opening
             await UseHome(home, "Door", new Vector3(2.4f, 0, 3f), "Routes");
             var entries = (System.Collections.IList)Field(home, "routes");
             for (int i = 1; contact && i < entries.Count; i++) await Tap(Key.DownArrow);
+        }
+
+        async Task LeaveTrader(SettlementSession trader)
+        {
+            if (Cursor.lockState != CursorLockMode.Locked) await Click(1);
+            await FocusHome(Hero(trader), "Door", new Vector3(2.55f, 0, 3f));
+            await Tap(Key.E);
         }
 
         async Task<SettlementSession> VisitTrader(SettlementSession home)

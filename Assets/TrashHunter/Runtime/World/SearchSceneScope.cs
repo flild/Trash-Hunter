@@ -78,6 +78,7 @@ namespace TrashHunter
             location == expected && isActiveAndEnabled && eventSystems.Count <= 1 && Entry != null &&
             playerPrefab != null && hudPrefab != null &&
             (location == RunLocation.Search ? session.HasSearchSetup : settlement != null &&
+                (location != RunLocation.Trader || settlement.HasTraderSetup) &&
                 (location != RunLocation.Pawnshop || settlement.HasPawnshopSetup) &&
                 (location != RunLocation.Appraiser || settlement.HasAppraiserSetup) &&
                 (location != RunLocation.RepairShop || settlement.HasRepairShopSetup));

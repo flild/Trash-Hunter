@@ -58,7 +58,15 @@ LightStairwell.cs и проверки остаются в проекте.
 
 Кадры прилавка и показа, журналы и слоты штатного runner хранятся в
 `Logs/ItemRoutes/` и `Logs/SO070/`. [Идентификаторы прогонов](../sessions/2026-12-30-ly070-reaction.md#проверки).
-Новых временных скриптов и ассетов нет.
+Для доработки лавки сохранены исходные копии из 1723a02 в Temp/restore/LY070.
+
+- `Temp/restore/LY070/Trader.unity`
+- `Temp/restore/LY070/SettlementSession.cs`
+- `Temp/restore/LY070/SearchSceneScope.cs`
+- `Temp/restore/LY070/TraderDialogueView.cs`
+- `Temp/restore/LY070/SearchHud.cs`
+- `Temp/restore/LY070/ru.json`
+- `Temp/restore/LY070/en.json`
 
 ## Используемые существующие файлы — сохранить
 

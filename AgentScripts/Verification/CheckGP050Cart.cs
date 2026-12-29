@@ -170,6 +170,9 @@ public static class CheckGP050Cart
                 var trader = await Settlement("Trader");
                 state = (GameState)Field(trader, "state");
                 await Tap(Key.Enter);
+                void UseTrader(string target) => typeof(SettlementSession).GetMethod("UpdateTraderTarget", Members)
+                    .Invoke(trader, new[] { Field(trader, target), true });
+                UseTrader("traderCounterTop");
                 Check(state.Balance == 1450 && !state.HasBackpack && state.Bag.Height == 4, "Existing current-format fixture loads with its waist bag.");
                 await Tap(Key.C);
                 var before = File.ReadAllText(slot);
@@ -184,9 +187,10 @@ public static class CheckGP050Cart
                 finally { Directory.Delete(pending); }
                 await Tap(Key.Enter);
                 Check((bool)Property(state, "HasCart") && state.Balance == 450, "Trader sells the cart for exactly 1000 rubles.");
+                UseTrader("traderCounterTop");
                 await Tap(Key.K); await Tap(Key.Enter);
                 Check(state.HasBackpack && state.Balance == 0, "Backpack remains separately purchasable for 450 rubles.");
-                await Tap(Key.E); await Settlement("Home");
+                UseTrader("traderExit"); await Settlement("Home");
                 Check(state.Bag.Width == 6 && state.Bag.Height == 6, "Previous backpack behaviour remains active on first purchase.");
                 await Tap(Key.C);
                 Check(state.Bag.Width == 10 && state.Bag.Height == 8, "C selects the cart from home.");

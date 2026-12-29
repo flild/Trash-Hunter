@@ -162,6 +162,7 @@ public static class CheckGP050Cargo
             var cash = state.Balance;
             foreach (var id in Ids)
             {
+                Call(trader, "UpdateTraderTarget", Get(trader, "traderCounterTop"), true);
                 await Tap(Key.Enter);
                 CheckModel(Get(trader, "counter"), "models", id);
                 var offer = (SaleOffer)Get(trader, "offer");

@@ -16965,6 +16965,10 @@ MonoBehaviour:
   extinguisher: {fileID: 5458541178304752025, guid: 8a8b8c9c5e7fdf54882ef6d9718052bf, type: 3}
   gasCan: {fileID: 2515057472086023485, guid: 1846b0dd5f0f0c6449b2324161c1fcb2, type: 3}
   lighter: {fileID: 8507863923437731893, guid: 144517b372458064bb92e048a433f181, type: 3}
+  traderExit: {fileID: 1427100917}
+  traderCounterTop: {fileID: 1160452842}
+  traderCounterBase: {fileID: 2016893227}
+  dealer: {fileID: 1488812422}
   pawnshopExit: {fileID: 0}
   pawnshopCounter: {fileID: 0}
   repairShopExit: {fileID: 0}
@@ -18419,6 +18423,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 9f7c9ff5424ae30479d7260b24280c14, type: 3}
       insertIndex: -1
       addedObject: {fileID: 1488812421}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 9f7c9ff5424ae30479d7260b24280c14, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1488812423}
   m_SourcePrefab: {fileID: 100100000, guid: 9f7c9ff5424ae30479d7260b24280c14, type: 3}
 --- !u!1 &1488812419 stripped
 GameObject:
@@ -18444,6 +18451,34 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TrashHunter.DealerReaction
   session: {fileID: 1353835955}
   head: {fileID: 1488812420}
+--- !u!4 &1488812422 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: 9f7c9ff5424ae30479d7260b24280c14, type: 3}
+  m_PrefabInstance: {fileID: 1488812418}
+  m_PrefabAsset: {fileID: 0}
+--- !u!136 &1488812423
+CapsuleCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1488812419}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 2
+  m_Radius: 0.29
+  m_Height: 1.6
+  m_Direction: 1
+  m_Center: {x: 0, y: 0.8, z: -0.08}
 --- !u!1 &1491907720
 GameObject:
   m_ObjectHideFlags: 0

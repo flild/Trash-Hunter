@@ -138,6 +138,15 @@ public static class CheckSO080
                     "Presenting RP-07 grants the referral and preserves the item.");
                 Check(!(bool)Call(state, "TravelBetweenSettlements", RunLocation.Pawnshop),
                     "The pawnshop departure is available from Home.");
+                await LockCursor();
+                var visitor = (SearchPlayer)Field(trader, "player");
+                var exit = (Transform)Field(trader, "traderExit");
+                var door = exit.Find("Door").GetComponent<Collider>().bounds;
+                Check(Mode(trader) == "TraderWalk", "The visit starts on foot.");
+                await MoveUntil(Key.D, () => visitor.transform.position.x >= door.center.x - .10f);
+                await MoveUntil(Key.W, () => visitor.transform.position.z >= door.min.z - 1.65f);
+                Check(Hits(trader, exit) && TextOf(Hud(trader), "prompt").Contains("вернуться домой"),
+                    "The lane beside the counter leads to the trader's door.");
                 await Press(Key.E);
                 room = await Ready("Home");
                 await OpenRoutes(room);

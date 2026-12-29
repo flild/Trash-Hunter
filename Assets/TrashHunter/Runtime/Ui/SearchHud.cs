@@ -113,7 +113,7 @@ namespace TrashHunter
 
         internal void ToggleControls() => controls.enabled = !controls.enabled;
 
-        internal void UpdateGoals(GameState state, UiStrings strings, bool visible)
+        internal void UpdateGoals(GameState state, UiStrings strings, bool visible, bool showPanels = true)
         {
             if (needs == null)
             {
@@ -166,7 +166,7 @@ namespace TrashHunter
                     ((RectTransform)needs.transform.parent).sizeDelta = new Vector2(320, Mathf.Max(58, needs.preferredHeight + 12));
                 }
             }
-            needs.transform.parent.gameObject.SetActive(visible && state.HasRun);
+            needs.transform.parent.gameObject.SetActive(visible && showPanels && state.HasRun);
             var run = state.Snapshot;
             var poisoned = state.HasRun && run.poisonSeconds > 0;
             var hallucinates = state.HasRun && run.hallucinationSeconds > 0;
@@ -191,7 +191,7 @@ namespace TrashHunter
                 SetGoal(requestGoal, strings, "journal.request", journalState.Request?.GoalKey);
             }
 
-            var show = visible && (storyGoal.text.Length > 0 || requestGoal.text.Length > 0);
+            var show = visible && showPanels && (storyGoal.text.Length > 0 || requestGoal.text.Length > 0);
             if (storyGoalBacking.activeSelf != show)
                 storyGoalBacking.SetActive(show);
         }

@@ -1712,6 +1712,7 @@ internal static class CheckItemRoute
             if (workshop)
                 await Frames(6);
             await Tap(Key.Enter);
+            if (sceneName == "Trader") await UseTrader("traderCounterTop");
             if (workshop)
                 Check(Field(session, "mode").ToString() == sceneName,
                     $"Startup Enter opens {sceneName} stock with the virtual keyboard.");
@@ -1762,7 +1763,7 @@ internal static class CheckItemRoute
                         await Capture($"{id}-counter");
                 }
                 await Tap(Key.Escape);
-                await Tap(Key.E);
+                await UseTrader("traderExit");
                 session = await SettlementReady("Home");
                 if (canPaint)
                 {
@@ -1800,11 +1801,13 @@ internal static class CheckItemRoute
                 await Tap(Key.Escape);
                 await Tap(Key.T);
                 session = await SettlementReady("Trader");
+                await UseTrader("traderCounterTop");
                 if (canFoam)
                 {
                     Check(GameObject.Find("Surface foam") == null, "No temporary foam follows the player to the trader.");
                     await Tap(Key.R);
                     await CheckFoam((SearchPlayer)Field(session, "player"), "Trader");
+                    await UseTrader("traderCounterTop");
                 }
                 if (item == SpringToyIntact)
                     CheckSpringSaleTable(session, state);
@@ -1832,12 +1835,13 @@ internal static class CheckItemRoute
                     "The checkpoint begins with the waist bag.");
                 await Tap(Key.T);
                 await SettlementReady("Trader");
+                await UseTrader("traderCounterTop");
                 await Tap(Key.K);
                 await Tap(Key.Enter);
                 Check(state.HasBackpack && state.Bag.Height == BagInventory.BackpackRows &&
                     state.Balance == StartingCash && (bool)Read(slot)["hasBackpack"],
                     "The usual trader purchase enables and persists the 6 by 6 backpack.");
-                await Tap(Key.E);
+                await UseTrader("traderExit");
                 await SettlementReady("Home");
             }
             Check(state.AtHome && state.Home.Count == 0 && state.Balance == StartingCash, "The starting checkpoint has empty stock and repair funds.");
@@ -2457,6 +2461,7 @@ internal static class CheckItemRoute
                 await Tap(Key.Escape);
                 await Tap(Key.T);
                 session = await SettlementReady("Trader");
+                await UseTrader("traderCounterTop");
                 if (canPaint)
                 {
                     Check(PaintMeshes().Length == 0, "Home paint does not appear at the trader.");
@@ -2466,11 +2471,12 @@ internal static class CheckItemRoute
                     Check(PaintMeshes().Length > 0 && Read(slot)["homePaint"].ToString() == savedPaint,
                         "The can paints the trader floor without changing the saved home drawing.");
                     await Tap(Key.Escape);
-                    await Tap(Key.E);
+                    await UseTrader("traderExit");
                     session = await SettlementReady("Home");
                     Check(PaintMeshes().Length > 0, "Returning from the trader restores the home drawing.");
                     await Tap(Key.T);
                     session = await SettlementReady("Trader");
+                    await UseTrader("traderCounterTop");
                     Check(PaintMeshes().Length == 0, "Returning to the trader starts with a clean floor.");
                 }
                 await Tap(Key.Enter);
@@ -2499,6 +2505,7 @@ internal static class CheckItemRoute
             await Tap(Key.Escape);
             await Tap(Key.T);
             session = await SettlementReady("Trader");
+            await UseTrader("traderCounterTop");
             await Tap(Key.Enter);
             View(Counter(session), false, false, false);
             if (item == LavaLamp)
@@ -3114,7 +3121,7 @@ internal static class CheckItemRoute
                 new HomeItem { key = Lighter.Id, expedition = 3 },
                 new HomeItem { key = Extinguisher.Id, expedition = 3 }
             });
-            await Tap(Key.E);
+            await UseTrader("traderExit");
             var home = await SettlementReady("Home");
             var hero = (SearchPlayer)Field(home, "player");
             await Tap(Key.R);
@@ -3240,7 +3247,7 @@ internal static class CheckItemRoute
                 new HomeItem { key = "spray-paint-blue", expedition = 3 },
                 new HomeItem { key = "spray-paint-red", expedition = 3 }
             });
-            await Tap(Key.E);
+            await UseTrader("traderExit");
             session = await SettlementReady("Home");
             await Tap(Key.R);
             TextIncludes("ЛКМ — распылять");
@@ -3476,6 +3483,14 @@ internal static class CheckItemRoute
             await Wait.Until(() => Mathf.Abs(drop.localPosition.y - y) > .003f && (drop.localScale - scale).magnitude > .015f,
                 because: "the warm wax drifts and stretches across rendered frames");
             Check(true, "Repaired wax moves more than 3 mm and visibly stretches with time.");
+        }
+
+        async Task UseTrader(string target)
+        {
+            var trader = await SettlementReady("Trader");
+            typeof(SettlementSession).GetMethod("UpdateTraderTarget", Members)
+                .Invoke(trader, new[] { Field(trader, target), true });
+            await Frames();
         }
 
         async Task Tap(Key key)

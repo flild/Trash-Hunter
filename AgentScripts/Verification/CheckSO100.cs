@@ -146,6 +146,7 @@ public static class CheckSO100
                 Check(state.Quests.Accept("trader-turntable") &&
                     state.Trade.Present("trader-turntable", "show-turntable", first) &&
                     state.Quests.HasContact("repairer") && !Flag("repairShopUnlocked"), "Presenting RP-07 grants the contact without opening the workshop.");
+                Call(trader, "UpdateTraderTarget", Field(trader, "traderCounterTop"), true);
                 await Press(Key.Enter);
                 await Press(Key.M);
                 Check(Mode(trader) == "Repair" && ViewText(trader, "subtitle").Contains("250 ₽"), "The early RP-07 repair remains available at the trader.");
@@ -157,6 +158,7 @@ public static class CheckSO100
                 Check(state.Balance == 470 && Flag("repairShopUnlocked") && Repaired(Item(Turntable, 3)) &&
                     ViewText(trader, "feedback").Contains("можно поехать в мастерскую"), "A paid repair atomically opens the route and tells the player.");
                 await Press(Key.Escape);
+                Call(trader, "UpdateTraderTarget", Field(trader, "traderCounterTop"), true);
                 await Press(Key.DownArrow);
                 await Press(Key.DownArrow);
                 var cassette = Item(Recorder);
@@ -173,7 +175,7 @@ public static class CheckSO100
                 Check((Snapshot().Value<int>("story") & 16) == 16 && !Blocked(Item(Recorder)),
                     "Studying the restored recording persists the next story fact and releases the sale restriction.");
                 await Press(Key.Q);
-                await Press(Key.E);
+                Call(trader, "UpdateTraderTarget", Field(trader, "traderExit"), true);
                 room = await Ready("Home");
                 await OpenRoutes(room);
                 Check(ViewText(room, "body").Contains(Shop), "The workshop is now listed in the physical Home exit menu.");

@@ -356,6 +356,7 @@ public static class CheckFD230
                     "The standard travel gate allows the trader visit.");
                 Call(home, "Travel", RunLocation.Trader);
                 var trader = await Ready<SettlementSession>("Trader");
+                Call(trader, "UpdateTraderTarget", Field(trader, "traderCounterTop"), true);
                 var stock = State(trader);
                 var statue = stock.Home.Single();
                 var price = stock.Quote(statue);
@@ -374,6 +375,7 @@ public static class CheckFD230
                 Check(GazeError(counterEye.Find("Gaze"), ((Camera)Field(trader, "viewCamera")).transform) < 3f,
                     "The trader preview meets the camera after rotation.");
                 await Tap(Key.Escape);
+                Call(trader, "UpdateTraderTarget", Field(trader, "dealer"), true);
                 Call(trader, "BeginSale");
                 var saleTable = Object.FindAnyObjectByType<SaleTableView>();
                 var rows = (List<UnityEngine.UI.Button>)Field(saleTable, "rows");

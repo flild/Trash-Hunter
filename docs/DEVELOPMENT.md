@@ -272,12 +272,15 @@ CheckSO090 использует штатный каталог. Отчёты ос
 
 ```powershell
 & .\AgentScripts\Verification\RunItemRoute.ps1 -Check CheckLY060 -RunTimeoutSeconds 90 -SetupTimeoutSeconds 60
+& .\AgentScripts\Verification\RunItemRoute.ps1 -Check CheckLY060English -RunTimeoutSeconds 90 -SetupTimeoutSeconds 60
 ```
 
 [CheckLY060](../AgentScripts/Verification/CheckSO070.cs) проверяет полный цикл Ledger,
-реакцию на F, отмену, выкладку, продажу и клик по прилавку. В следующей Play-сессии
-проверяет продажу по слоту, отмену и повтор показа РП-07. Кадры counter.png
-и presentation.png остаются в папке прогона. Для замера пальцев в Edit Mode
+подход с клавиатуры, наведение мышью, E на продавце и прилавке, возврат на
+прежнее место, выкладку, продажу и клик. В следующей Play-сессии проверяет
+продажу по слоту, отмену и повтор показа РП-07. В папке прогона остаются
+counter.png, presentation.png и на RU также walk.png. Выход через дверь
+с движением вдоль прилавка проверяет CheckSO080. Для замера пальцев в Edit Mode
 использовать [CheckLY060.Sample](sessions/2026-12-30-ly070-reaction.md#проверки).
 
 ## Проверка направления в ломбард SO-070

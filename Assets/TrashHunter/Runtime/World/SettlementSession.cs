@@ -23,7 +23,7 @@ namespace TrashHunter
             internal bool IsResidential => Location == RunLocation.Search && Yard == SearchYard.Residential;
         }
         private const string TurntableOffer = "trader-turntable-offer";
-        private enum Mode { HomeStock, Trader, Sale, SaleTable, Pause, Continue, Journal, Bench, BenchInspect, BenchDiagnosis, BenchParts, Repair, Backpack, Evidence, Dialogue, Washer, Paint, ResidentialAccess, Cart, Departure, Supplies, Shop, ShopTickets, DebtNotice, Debt, DebtPayment, Defeat, NewGame, HomeWalk, HomePlace, HomeExpansion, BenchExtract, Toolbox, Routes, Workstation, WorkbenchOffer, PawnshopWalk, RepairShopWalk, RepairShopStock, AppraiserWalk, AppraiserStock, Appraisal }
+        private enum Mode { HomeStock, Trader, Sale, SaleTable, Pause, Continue, Journal, Bench, BenchInspect, BenchDiagnosis, BenchParts, Repair, Backpack, Evidence, Dialogue, Washer, Paint, ResidentialAccess, Cart, Departure, Supplies, Shop, ShopTickets, DebtNotice, Debt, DebtPayment, Defeat, NewGame, HomeWalk, HomePlace, HomeExpansion, BenchExtract, Toolbox, Routes, Workstation, WorkbenchOffer, TraderWalk, PawnshopWalk, RepairShopWalk, RepairShopStock, AppraiserWalk, AppraiserStock, Appraisal }
 
         [SerializeField] private Workbench workbench;
         [SerializeField] private GameObject[] workbenchFurniture = System.Array.Empty<GameObject>();
@@ -57,10 +57,8 @@ namespace TrashHunter
         private GameObject handCan;
         private PlayerPose freeWalkPose;
         private PlayerPose walkSpawn;
-        private PlayerPose stockPose;
         private Vector3 playerCameraOffset;
-        private Vector3 stockCameraPosition;
-        private Quaternion stockCameraRotation;
+        private float receiptUntil;
         private HomeItem benchItem;
         private UiStrings strings;
         private RunLocation location;
@@ -101,6 +99,10 @@ namespace TrashHunter
         private int washerCursor;
         private bool washerReadyShown;
 
+        [SerializeField] private Transform traderExit;
+        [SerializeField] private Transform traderCounterTop;
+        [SerializeField] private Transform traderCounterBase;
+        [SerializeField] private Transform dealer;
         [SerializeField] private Transform pawnshopExit;
         [SerializeField] private Transform pawnshopCounter;
         [SerializeField] private Transform repairShopExit;
@@ -108,11 +110,12 @@ namespace TrashHunter
         [SerializeField] private Transform appraiserExit;
         [SerializeField] private Transform appraiserDesk;
         internal bool HasAppraiserSetup => appraiserExit != null && appraiserDesk != null;
+        internal bool HasTraderSetup => counter && traderExit && traderCounterTop && traderCounterBase && dealer;
         internal bool HasPawnshopSetup => pawnshopExit != null && pawnshopCounter != null;
         internal bool HasRepairShopSetup => repairShopExit != null && repairShopBench != null;
 
         internal Transform DealerVisitor => AtTrader && scenes.HasControl &&
-            mode is Mode.Dialogue or Mode.SaleTable or Mode.Sale or Mode.Repair or Mode.Backpack or Mode.Cart
+            mode is Mode.Trader or Mode.Dialogue or Mode.SaleTable or Mode.Sale or Mode.Repair or Mode.Backpack or Mode.Cart
                 ? viewCamera.transform : null;
 
         private bool AtTrader => location == RunLocation.Trader;
@@ -277,6 +280,7 @@ namespace TrashHunter
                 case Mode.HomeWalk:
                     UpdateHomeWalk(keyboard);
                     break;
+                case Mode.TraderWalk:
                 case Mode.PawnshopWalk:
                 case Mode.AppraiserWalk:
                 case Mode.RepairShopWalk:
@@ -363,7 +367,7 @@ namespace TrashHunter
                     break;
                 case Mode.Dialogue:
                     if (cancel)
-                        hud.TraderDialogue.Back();
+                        ShowStock();
                     else if (keyboard.pageUpKey.wasPressedThisFrame)
                         hud.TraderDialogue.ScrollReply(1);
                     else if (keyboard.pageDownKey.wasPressedThisFrame)
@@ -542,7 +546,10 @@ namespace TrashHunter
                     break;
                 case Mode.SaleTable:
                     if (cancel)
-                        CancelTableSale();
+                    {
+                        if (AtTrader) ShowStock();
+                        else CancelTableSale();
+                    }
                     break;
                 case Mode.Sale:
                     if (cancel)
@@ -582,7 +589,8 @@ namespace TrashHunter
             if (hud != null)
             {
                 hud.UpdateGoals(state, strings, scenes.HasControl &&
-                    mode is Mode.HomeStock or Mode.HomeWalk or Mode.PawnshopWalk or Mode.RepairShopWalk or Mode.AppraiserWalk or Mode.Trader or Mode.Evidence or Mode.Bench or Mode.BenchInspect or Mode.Supplies or Mode.Shop or Mode.ShopTickets);
+                    mode is Mode.HomeStock or Mode.HomeWalk or Mode.PawnshopWalk or Mode.RepairShopWalk or Mode.AppraiserWalk or Mode.TraderWalk or Mode.Evidence or Mode.Bench or Mode.BenchInspect or Mode.Supplies or Mode.Shop or Mode.ShopTickets,
+                    showPanels: mode != Mode.TraderWalk);
                 if (state.HasRun && player != null)
                     player.PresentSurvival(state.Snapshot, mode != Mode.Pause && hud.SwayEnabled, mode != Mode.Pause && hud.VomitSceneEnabled);
             }
@@ -591,7 +599,7 @@ namespace TrashHunter
         private void UpdateStock(Keyboard keyboard, bool confirm, bool cancel)
         {
             if (cancel)
-                Pause();
+                ShowStock();
             else if (keyboard.f5Key.wasPressedThisFrame)
             {
                 if (!scenes.SaveAndTravel(state.Save))
@@ -607,8 +615,6 @@ namespace TrashHunter
                 ShowBackpack();
             else if (!state.HasCart && keyboard.cKey.wasPressedThisFrame)
                 ShowCart();
-            else if (keyboard.eKey.wasPressedThisFrame)
-                Travel(RunLocation.Home);
             else if (state.Home.Count > 0)
             {
                 if (keyboard.rKey.wasPressedThisFrame && (SelectedPaint != SprayColor.None || SelectedExtinguisher || SelectedFuel != null))
@@ -621,7 +627,7 @@ namespace TrashHunter
                     ShowSale();
                 }
                 else if (TryMoveSelection(keyboard, ref selection, state.Home.Count))
-                    ShowStock();
+                    ShowTraderItems();
             }
         }
 
@@ -727,12 +733,6 @@ namespace TrashHunter
 
         private void BeginFreeWalk()
         {
-            if (AtTrader)
-            {
-                stockPose = player.Capture(false);
-                stockCameraPosition = viewCamera.transform.position;
-                stockCameraRotation = viewCamera.transform.rotation;
-            }
             player.Restore(freeWalkPose);
             viewCamera.transform.localPosition = playerCameraOffset;
             view.Hide();
@@ -783,6 +783,12 @@ namespace TrashHunter
                     2.5f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
                 target = hit.collider.transform;
 
+            if (AtTrader)
+            {
+                UpdateTraderTarget(target, keyboard.eKey.wasPressedThisFrame);
+                return;
+            }
+
             var atExit = target != null && target.IsChildOf(AtAppraiser ? appraiserExit : AtRepairShop ? repairShopExit : pawnshopExit);
             var atCounter = target != null && target.IsChildOf(AtAppraiser ? appraiserDesk : AtRepairShop ? repairShopBench : pawnshopCounter);
             var action = atExit ? strings.Get("pawnshop.return")
@@ -802,6 +808,27 @@ namespace TrashHunter
                 else if (AtRepairShop) ShowRepairShopStock();
                 else BeginSale();
             }
+        }
+
+        private void UpdateTraderTarget(Transform target, bool interact)
+        {
+            if (receiptUntil > 0 && Time.time >= receiptUntil)
+            {
+                hud.ShowError(null);
+                receiptUntil = 0;
+            }
+
+            var exit = target && target.IsChildOf(traderExit);
+            var talk = target && target.IsChildOf(dealer);
+            var trade = target == traderCounterTop || target == traderCounterBase;
+            var action = exit ? "pawnshop.return" : talk ? "trader.talk" : trade ? "trader.counter" : null;
+            hud.Show(action == null ? string.Empty : strings.Get(action), string.Empty, true, worldTarget: action != null);
+            if (!interact || action == null) return;
+
+            EndFreeWalk();
+            if (exit) Travel(RunLocation.Home);
+            else if (talk) OpenDialogue();
+            else ShowTraderItems();
         }
 
         private void BeginHomePlacement()
@@ -1375,10 +1402,7 @@ namespace TrashHunter
             homeWater?.Return();
             freeWalkPose = player.Capture(false);
             if (AtTrader)
-            {
-                player.Restore(stockPose);
-                viewCamera.transform.SetPositionAndRotation(stockCameraPosition, stockCameraRotation);
-            }
+                counter.Frame(viewCamera);
             else if (state.AtHome)
                 state.RecordHomePlayer(freeWalkPose);
             Cursor.lockState = CursorLockMode.None;
@@ -2516,8 +2540,19 @@ namespace TrashHunter
                 return;
             }
 
+            BeginFreeWalk();
+            mode = Mode.TraderWalk;
+            hud.Show(string.Empty, string.Empty, true);
+            error ??= state.Error;
+            hud.ShowFeedback(error ?? receipt, error != null);
+            receiptUntil = error == null && receipt != null ? Time.time + 3f : 0f;
+            receipt = null;
+        }
+
+        private void ShowTraderItems()
+        {
             mode = Mode.Trader;
-            var details = StockRows();
+            var details = StockRows(state.Home, selection, "home.empty", 3);
             var keys = strings.Get("journal.open") + "     " + strings.Get("trader.actions");
             if (!state.HasBackpack) keys = strings.Get("backpack.open") + "     " + keys;
             if (!state.HasCart) keys = strings.Get("cart.buy") + "     " + keys;
@@ -2535,21 +2570,18 @@ namespace TrashHunter
                 details += "\n" + DebtSummary();
                 keys += "     " + strings.Get("debt.open");
             }
-            var introGoal = state.IntroductionGoal();
-            if (introGoal != null) details += "\n" + strings.Get(introGoal);
-            error ??= state.Error;
             view.Show(Title, BalanceLabel(), details, keys,
-                error ?? receipt ?? EventLeadLabel(), error != null, homeStock: counter != null);
+                state.Error ?? EventLeadLabel(), state.Error != null, homeStock: true);
         }
 
         private string StockRows() => StockRows(state.Home, selection, "home.empty");
 
-        private string StockRows(IReadOnlyList<HomeItem> items, int selected, string emptyKey)
+        private string StockRows(IReadOnlyList<HomeItem> items, int selected, string emptyKey, int visible = VisibleRows)
         {
             var count = items.Count;
-            var first = Mathf.Clamp(selected - VisibleRows / 2, 0, Mathf.Max(0, count - VisibleRows));
+            var first = Mathf.Clamp(selected - visible / 2, 0, Mathf.Max(0, count - visible));
             var rows = new StringBuilder();
-            for (var i = first; i < Mathf.Min(first + VisibleRows, count); i++)
+            for (var i = first; i < Mathf.Min(first + visible, count); i++)
                 AppendMenuRow(rows, i == selected, StockLabel(items[i]));
             return count == 0 ? strings.Get(emptyKey) : rows.ToString().TrimEnd();
         }
@@ -3158,7 +3190,7 @@ namespace TrashHunter
                 {
                     EndHomePlacement();
                 }
-                else if (mode is Mode.HomeWalk or Mode.PawnshopWalk or Mode.RepairShopWalk or Mode.AppraiserWalk)
+                else if (mode is Mode.HomeWalk or Mode.TraderWalk or Mode.PawnshopWalk or Mode.RepairShopWalk or Mode.AppraiserWalk)
                 {
                     EndFreeWalk();
                     ShowStock();

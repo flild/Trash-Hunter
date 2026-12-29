@@ -36,6 +36,9 @@ namespace TrashHunter
         private void Awake()
         {
             var footerRect = (RectTransform)footer.transform;
+            // Keep the dealer, the ledger and the item above both the topics and the reply.
+            panel.anchorMin = new Vector2(panel.anchorMin.x, .025f);
+            panel.anchorMax = new Vector2(panel.anchorMax.x, .55f);
             footerAnchorMax = footerRect.anchorMax;
             footerOffsetMax = footerRect.offsetMax;
             confirmButton = Instantiate(footer, panel);
@@ -93,7 +96,6 @@ namespace TrashHunter
             returnFromReply = onBack;
             topics.gameObject.SetActive(false);
             navigationHint.enabled = false;
-            panel.anchorMin = new Vector2(panel.anchorMin.x, 0.18f);
             replyTitle.text = question;
             replyBody.text = message;
             replyScroll.gameObject.SetActive(true);
@@ -146,7 +148,6 @@ namespace TrashHunter
             replyScroll.gameObject.SetActive(false);
             topics.gameObject.SetActive(true);
             navigationHint.enabled = true;
-            panel.anchorMin = new Vector2(panel.anchorMin.x, topicButtons.Count > 3 ? 0.29f : 0.35f);
             footerLabel.text = closeLabel;
             SetConfirmation(null);
             for (var i = 0; i < topicButtons.Count; i++)
