@@ -203,7 +203,7 @@ public static class CheckSO070
     }
 
     // Reuse the isolated three-item trader slot and the runner's input restore point.
-    public static async Task<object> CheckCounter()
+    public static async Task<object> CheckCounter(string phase)
     {
         var folder = Environment.GetEnvironmentVariable(SaveDir);
         if (!Application.isPlaying || folder == null ||
@@ -235,7 +235,7 @@ public static class CheckSO070
             var state = (GameState)Field(trader, "state");
             string Mode() => Field(trader, "mode").ToString();
             await Press(Key.Enter);
-            Check(Mode() == "Trader" && state.Home.Count == 3, "The trader stock opens on Continue.");
+            Check(Mode() == "Trader", "The trader stock opens on Continue.");
             var dealer = trader.gameObject.scene.GetRootGameObjects().Single(go => go.name == "Dealer");
             var skin = dealer.GetComponentInChildren<SkinnedMeshRenderer>();
             Transform Bone(string name) => skin.bones.Single(b => b.name == name);
@@ -250,12 +250,42 @@ public static class CheckSO070
             Check(!dealer.GetComponentInChildren<Collider>() && Visible(head) && Visible(left) && Visible(right),
                 "The dealer's face and both hands are in frame with no new collider.");
             var animator = dealer.GetComponent<Animator>();
+            var finger = Bone("index_03_r");
+            float Gaze() => Vector3.Angle(head.forward, camera.transform.position - head.position);
+            bool Reading() => animator.speed == 1 && Gaze() > 20;
+            bool Listening() => animator.speed == 0 && Gaze() < 7 && Visible(head);
+            Check(Reading(), "Entering the shop starts at the book.");
+
+            if (phase == "resume")
+            {
+                Check(state.Home.Count == 2 && state.Home.All(i => i.key != "strip-a") && state.Balance > 1000,
+                    "The sale persists after leaving during an offer.");
+                var dialogue = (TraderDialogueView)Property(Field(trader, "hud"), "TraderDialogue");
+                await Press(Key.F);
+                Call(trader, "ShowTurntableReply", (object)null);
+                ((Button)Field(dialogue, "confirmButton")).onClick.Invoke();
+                await Settle();
+                Check(Listening() && Displayed("turntable-rp07") && state.Quests.TryGetProgress(Quest, out var step)
+                    && step == Step, "The dealer looks up while RP-07 is presented.");
+                var balance = state.Balance;
+                await Press(Key.Escape);
+                await Press(Key.Escape);
+                await Settle();
+                Check(Mode() == "Trader" && Reading() && !Displayed("turntable-rp07") && !state.Quests.HasContact(Contact),
+                    "Backing out of the presentation returns to the ledger without granting the contact.");
+                await Press(Key.F);
+                Call(trader, "ShowTurntableReply", (object)null);
+                await Settle();
+                Check(Listening() && Displayed("turntable-rp07") && state.Home.Count == 2 && state.Balance == balance,
+                    "Reopening the request restores the display without payment.");
+                return new { phase, passed = checks.Count, checks, frames = Time.frameCount - frame, folder };
+            }
+
             var start = animator.GetCurrentAnimatorStateInfo(0);
             var rotation = head.rotation;
             float angle = 0;
             float travel = 0;
             var anchor = left.position;
-            var finger = Bone("index_03_r");
             var tip = finger.position;
             await Wait.Until(() =>
             {
@@ -268,6 +298,14 @@ public static class CheckSO070
             Check(start.loop && angle > 3 && travel > .01f,
                 $"Looping pose, head turn {angle:F2} degrees, finger travel {travel:F3} m.");
             await Press(Key.F);
+            await Press(Key.Escape);
+            await Settle();
+            Check(Mode() == "Trader" && Reading(), "Interrupting a greeting returns to the ledger.");
+            await Press(Key.F);
+            await Settle();
+            Check(Mode() == "Dialogue" && Listening(), $"Facing the player, angle {Gaze():F2} degrees.");
+            var resting = finger.position;
+            var paused = animator.GetCurrentAnimatorStateInfo(0).normalizedTime;
             Call(trader, "BeginSale");
             foreach (var item in state.Home.Take(2))
                 Call(trader, "MoveTableItem", state.Trade.Quote(item), true);
@@ -275,15 +313,30 @@ public static class CheckSO070
             var models = (List<GameObject>)Field(counter, "tableModels");
             Check(Mode() == "SaleTable" && models.Count == 2 && models.All(m => m.activeInHierarchy),
                 "Two items fit on the sale table.");
+            await Settle();
+            Check(Listening() && Vector3.Distance(resting, finger.position) < .001f &&
+                Vector3.Distance(anchor, left.position) < .003f, "Both hands hold the page while talking and trading.");
             await Press(Key.Escape);
+            Check(Mode() == "Dialogue" && Listening() && models.Count == 0, "Cancel clears the table and keeps attention.");
             await Press(Key.Escape);
-            await Frames();
-            Check(Mode() == "Trader" && models.Count == 0, "Cancel clears the table.");
+            await Settle();
+            float advance = animator.GetCurrentAnimatorStateInfo(0).normalizedTime - paused;
+            Check(Mode() == "Trader" && Reading() && advance > 0 && advance < .25f,
+                $"Resumed the same line, advanced {advance:F3} cycles.");
 
             await Press(Key.DownArrow);
             await Press(Key.Enter);
             Check(Mode() == "Sale" && Displayed("strip-a"), "Keyboard selects and shows the second item.");
             await Press(Key.Escape);
+            await Press(Key.Enter);
+            await Settle();
+            var price = state.Trade.Quote(state.Home[1]).Price;
+            Check(Listening() && Mode() == "Sale" && state.Balance == 1000 && state.Home.Count == 3 && price > 0,
+                "Reopening a cancelled offer costs nothing.");
+            await Press(Key.Enter);
+            await Settle();
+            Check(Mode() == "Trader" && Reading() && state.Balance == 1000 + price && state.Home.Count == 2 &&
+                state.Home.All(i => i.key != "strip-a"), $"Sold one item for {price} and returned to the book.");
             await Press(Key.UpArrow);
             var point = camera.WorldToScreenPoint(counter.transform.position);
             var ray = camera.ScreenPointToRay(point);
@@ -294,9 +347,10 @@ public static class CheckSO070
             await Frames();
             InputSystem.QueueStateEvent(mouse, new MouseState { position = point });
             await Frames();
-            Check(Mode() == "Sale" && Displayed("turntable-rp07") && state.Balance == 1000 && state.Home.Count == 3,
-                "Clicking the counter shows RP-07 without selling it.");
-            return new { phase = "route", passed = checks.Count, checks, frames = Time.frameCount - frame, folder };
+            await Settle();
+            Check(Mode() == "Sale" && Listening() && Displayed("turntable-rp07") && state.Balance == 1000 + price &&
+                state.Home.Count == 2, "Clicking the counter shows RP-07 without selling it.");
+            return new { phase, passed = checks.Count, checks, frames = Time.frameCount - frame, folder };
 
             bool Displayed(string key) => Field(counter, "displayed") is GameObject item &&
                 item.activeInHierarchy && item.name == key;
@@ -325,6 +379,12 @@ public static class CheckSO070
             await Frames();
         }
 
+        Task Settle()
+        {
+            float end = Time.time + 1.1f;
+            return Wait.Until(() => Time.time >= end, pollMs: 0);
+        }
+
         Task Frames()
         {
             int target = Time.frameCount + 3;
@@ -346,7 +406,8 @@ public static class CheckSO070
 public static class CheckLY060
 {
     public static object PrepareRoute() => CheckSO070.Prepare(true);
-    public static Task<object> RunRoute() => CheckSO070.CheckCounter();
+    public static Task<object> RunRoute() => CheckSO070.CheckCounter("route");
+    public static Task<object> RunResume() => CheckSO070.CheckCounter("resume");
     public static void Restore() => CheckSO070.Restore();
 
     public static object Sample()

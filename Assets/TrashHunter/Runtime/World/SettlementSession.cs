@@ -111,6 +111,10 @@ namespace TrashHunter
         internal bool HasPawnshopSetup => pawnshopExit != null && pawnshopCounter != null;
         internal bool HasRepairShopSetup => repairShopExit != null && repairShopBench != null;
 
+        internal Transform DealerVisitor => AtTrader && scenes.HasControl &&
+            mode is Mode.Dialogue or Mode.SaleTable or Mode.Sale or Mode.Repair or Mode.Backpack or Mode.Cart
+                ? viewCamera.transform : null;
+
         private bool AtTrader => location == RunLocation.Trader;
         private bool AtAppraiser => location == RunLocation.Appraiser;
         private bool AtRepairShop => location == RunLocation.RepairShop;

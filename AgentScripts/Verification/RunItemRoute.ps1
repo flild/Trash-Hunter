@@ -144,7 +144,8 @@ try {
                 throw 'The first-days route did not create its new slot.'
             }
             if ($Check -eq 'CheckLY060') {
-                Invoke-Pipeline @('capture','game_view','--','--source','camera','--output-path',"$outputDirectory/counter.png") | Out-Null
+                $view = if ($phase -eq 'route') { 'counter' } else { 'presentation' }
+                Invoke-Pipeline @('capture','game_view','--','--source','camera','--output-path',"$outputDirectory/$view.png") | Out-Null
             }
             if ($Check -eq 'CheckGP010Training') {
                 if (-not (Test-Path -LiteralPath (Join-Path $prepareResult.result.folder 'slot.json'))) {
