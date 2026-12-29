@@ -12,7 +12,7 @@
 
 | Область | Что сверять |
 |---|---|
-| Вороны | `Scenes/SecondYard.unity`, `Content/Courtyards/SecondYard.asset`, `Runtime/Search/YardLeaves.cs`. В [исходном авторском скрипте](../../AgentScripts/Authoring/AuthorCourtyards.cs) искать Rook и Cable. Пять вызовов для позиций на проводе могут быть частью общей геометрии. Сверить реальные меши и другие ссылки до замены. |
+| Вороны | `Scenes/SecondYard.unity`, `Content/Courtyards/SecondYard.asset`, `Runtime/Search/YardLeaves.cs`. В [исходном авторском скрипте](../../AgentScripts/Authoring/AuthorCourtyards.cs) искать Rook и Cable. В LY-010 подтверждены пять групп в подмеше Wire общей геометрии After the rain. [Замеры и проверка](../sessions/2026-12-29-ly010-crow.md). Использовать `Content/Models/Environment/Crow/Prefabs/Crow.prefab`, локальная X вдоль провода, +Z к клюву, опора в центре сечения. Учитывать наклон фактического отрезка кабеля. |
 | Варианты дворов | [Состояние после прохода по дворам](../sessions/2026-12-27-yard-walk.md), `Scenes/ResidentialYard.unity`, `Runtime/Search/PileRules.cs`, `Resources/PileGeneration.json`, `Runtime/Run/GameState.cs`, `LotteryTicket.cs`. [События GP-040](../design/LOOT_GENERATION.md#события-на-вылазках-gp-040). |
 | Люди | `Scenes/Trader.unity`, `Home.unity` с киоском, `Pawnshop.unity`, `RepairShop.unity`, `Appraiser.unity`. `Runtime/World/SettlementSession.cs`, `Runtime/Run/TradeCounter.cs`. Сохранить интерьеры, действия у прилавка и доступ к предметам. |
 | Долг | `Runtime/Run/Debt.cs`, `Runtime/World/SceneCoordinator.cs`, `Runtime/Search/SearchSession.cs`. После 14-го возврата при прочитанном требовании и остатке долг у коллекторов. На первом выходе с просрочкой встреча, на втором подряд поражение после предупреждения. Сверять живые условия. |
@@ -42,7 +42,7 @@
 Корень `F:\UnityProjects\Trash-Hunter`, PowerShell, UTF-8. По файлам на старте
 Unity 6000.6.9f1, URP 17.6.0, Pipeline 1.0.0. Следовать [AGENTS.md](../../AGENTS.md)
 и [DEVELOPMENT](../DEVELOPMENT.md). Перед Editor использовать официальные навыки
-Unity, сверить схемы. Пример проверки подключения, здесь не выполнялся.
+Unity, сверить схемы. Пример проверки подключения. В LY-010 Editor отвечал через CLI 1.2.0.
 
 ```powershell
 unity command editor status --caller plugin --skill unity-pipeline --project-path 'F:\UnityProjects\Trash-Hunter' --format json

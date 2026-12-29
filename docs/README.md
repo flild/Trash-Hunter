@@ -6,7 +6,7 @@
 
 ## Порядок чтения
 
-29.12.2026 · Подготовлены [«Живые дворы»](BACKLOG.md#живые-дворы).
+29.12.2026 · [«Живые дворы»](BACKLOG.md#живые-дворы) · [LY-010, ворона для SecondYard](sessions/2026-12-29-ly010-crow.md).
 [Старт](NEXT_SESSION.md) · [план](relay/PLAN.md) · [контекст](relay/CONTEXT.md) ·
 [передача](relay/HANDOFF.md) · [учёт файлов](relay/FILES.md) ·
 [отчёт](sessions/2026-12-29-living-yards.md) · [после LY](design/FUTURE_RELAYS.md#после-живых-дворов).

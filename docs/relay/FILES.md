@@ -13,6 +13,14 @@
 | docs/relay/HANDOFF.md | Передача следующему чату |
 | docs/relay/FILES.md | Этот перечень, удалять последним |
 
+## Локальные кадры LY-010
+
+- `Logs/LY010/player.png` — ракурс игрока в SecondYard.
+- `Logs/LY010/look.png` — поворот головы с той же точки.
+- `Logs/LY010/grip.png` — проверка обхвата провода вблизи.
+- `Logs/LY010/detail.png` — крупный план профиля и крыла.
+- `Logs/LY010/turn.png` — крупный план открытого клюва.
+
 ## Используемые существующие файлы — сохранить
 
 `AGENTS.md`, `docs/README.md`, `docs/PROJECT_STATE.md`, `docs/NEXT_SESSION.md`,
