@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using System.Reflection;
 using TrashHunter;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -112,6 +113,121 @@ public static class SeatCrows
         if (!EditorSceneManager.SaveScene(scene))
             throw new InvalidOperationException("Could not save SecondYard.");
         return Check();
+    }
+
+    // Both destinations are at the midpoint of a free, straight section of cable.
+    public static object AddFlight()
+    {
+        Check();
+        var vertices = Yard().vertices;
+        var flock = GameObject.Find("Crows on wire");
+        if (flock.GetComponent<CrowFlight>()) throw new InvalidOperationException("Flight is already configured.");
+        var flight = new SerializedObject(flock.AddComponent<CrowFlight>());
+        flight.FindProperty("session").objectReferenceValue = UnityEngine.Object.FindObjectsByType<SearchSession>().Single();
+        flight.FindProperty("leader").objectReferenceValue = flock.transform.Find("Crow 5").GetComponent<CrowIdle>();
+        flight.FindProperty("follower").objectReferenceValue = flock.transform.Find("Crow 4").GetComponent<CrowIdle>();
+        flight.FindProperty("leaderPerch").boxedValue = Seat(vertices, 6.5f / 16, false);
+        flight.FindProperty("followerPerch").boxedValue = Seat(vertices, 8.5f / 16, true);
+        flight.ApplyModifiedPropertiesWithoutUndo();
+        var scene = flock.scene;
+        EditorSceneManager.MarkSceneDirty(scene);
+        if (!EditorSceneManager.SaveScene(scene)) throw new InvalidOperationException("Could not save SecondYard.");
+        return Check();
+    }
+
+    public static object CheckFlight()
+    {
+        Check();
+        var wire = Yard().vertices;
+        var source = GameObject.Find("Crows on wire");
+        var data = new SerializedObject(source.GetComponent<CrowFlight>());
+        var poses = new[] { Seat(wire, 6.5f / 16, false), Seat(wire, 8.5f / 16, true) };
+        var preview = EditorSceneManager.NewPreviewScene();
+        var mesh = new Mesh();
+        try
+        {
+            var vertices = new System.Collections.Generic.List<Vector3>();
+            var type = typeof(CrowFlight).GetNestedType("Bird", BindingFlags.NonPublic);
+            var sample = type.GetMethod("Sample");
+            float minSide = 10, minMiddle = 10, minFoot = 10, minBird = 10, maxSpan = 0, maxStep = 0;
+            string closest = null;
+            var boxes = new Bounds[2, 260];
+            var neighbours = Seats.Take(3).Select(t => new Bounds(Seat(wire, t, true).position +
+                Vector3.up * .17f, new Vector3(.34f, .46f, .7f))).ToArray();
+            var names = new[] { "leader", "follower" };
+            const int rate = 120;
+            for (int n = 0; n < 2; n++)
+            {
+                var original = (CrowIdle)data.FindProperty(names[n]).objectReferenceValue;
+                var perch = data.FindProperty(names[n] + "Perch");
+                var target = new Pose(perch.FindPropertyRelative("position").vector3Value,
+                    perch.FindPropertyRelative("rotation").quaternionValue);
+                if (original.name != "Crow " + (5-n) || target.position != poses[n].position ||
+                    Quaternion.Angle(target.rotation, poses[n].rotation) > .05f)
+                    throw new InvalidOperationException("Flight seats changed.");
+                var crow = (CrowIdle)UnityEngine.Object.Instantiate(original, preview);
+                var skin = crow.GetComponentInChildren<SkinnedMeshRenderer>();
+                var animator = crow.GetComponent<Animator>();
+                var bird = Activator.CreateInstance(type, crow, target);
+                animator.Rebind();
+                animator.Update(0);
+                var prior = crow.transform.position;
+                foreach (bool outbound in new[] { true, false })
+                for (int f = 0; f < boxes.GetLength(1); f++)
+                {
+                    animator.Update(1f / rate);
+                    float time = f / (float)rate - n * .32f;
+                    sample.Invoke(bird, new object[] { time, outbound });
+                    skin.BakeMesh(mesh);
+                    mesh.GetVertices(vertices);
+                    var matrix = skin.transform.localToWorldMatrix;
+                    var box = new Bounds(crow.transform.position, Vector3.zero);
+                    maxStep = Mathf.Max(maxStep, Vector3.Distance(prior, crow.transform.position));
+                    prior = crow.transform.position;
+                    foreach (var vertex in vertices)
+                    {
+                        var p = matrix.MultiplyPoint3x4(vertex);
+                        box.Encapsulate(p);
+                        // Three cables, each made of 16 rods. Interpolate the actual
+                        // segment, not the parabola used to place the original knots.
+                        float x = (p.x + 5.54f) / .61f;
+                        int span = Mathf.FloorToInt(x);
+                        int cable = Mathf.RoundToInt((p.z - 7.55f) / .85f);
+                        if (Math.Abs(cable) > 1) continue;
+                        int k = 48676 + cable * 256 + span * 16;
+                        var a = (wire[k] + wire[k+8]) * .5f;
+                        var b = (wire[k+3] + wire[k+11]) * .5f;
+                        var d = p - Vector3.Lerp(a, b, x - span);
+                        if (cable != 0) minSide = Mathf.Min(minSide, d.magnitude);
+                        else if (time > .225f && time < 1.535f) minMiddle = Mathf.Min(minMiddle, d.magnitude);
+                        else minFoot = Mathf.Min(minFoot, Mathf.Abs(d.y) + Mathf.Abs(d.z));
+                    }
+                    maxSpan = Mathf.Max(maxSpan, box.size.x, box.size.z);
+                    if (box.min.y < 4.65f || box.min.x < -2.35f || box.max.x > 2.8f ||
+                        box.min.z < 5.4f || box.max.z > 9.7f)
+                        throw new InvalidOperationException($"Outside clear yard volume {n}/{f}: {box}");
+                    void CheckGap(Bounds other)
+                    {
+                        var gap = Vector3.Max(other.min - box.max, box.min - other.max);
+                        if (Mathf.Max(gap.x, gap.y, gap.z) < minBird) closest = $"{n} {outbound} {time:F3} {box} vs {other}";
+                        minBird = Mathf.Min(minBird, Mathf.Max(gap.x, gap.y, gap.z));
+                    }
+                    if (n == 0) boxes[outbound ? 0 : 1, f] = box;
+                    else CheckGap(boxes[outbound ? 0 : 1, f]);
+                    foreach (var other in neighbours) CheckGap(other);
+                }
+            }
+            // Idle toe pads grip 1 mm into the 14 mm diamond section.
+            if (minBird < .01f || minSide < .05f || minMiddle < .03f || minFoot < .0129f ||
+                maxSpan < .9f || maxStep > .065f)
+                throw new InvalidOperationException($"Check flight: {minBird}, {minSide}, {minMiddle}, {minFoot}, {maxSpan}, {maxStep}, {closest}");
+            return new { rate, samples = 4 * boxes.GetLength(1), minSide, minMiddle, minFoot, minBird, maxSpan, maxStep };
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(mesh);
+            EditorSceneManager.ClosePreviewScene(preview);
+        }
     }
 
     public static object Check()

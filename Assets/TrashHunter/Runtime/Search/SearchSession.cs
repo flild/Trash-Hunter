@@ -36,6 +36,7 @@ namespace TrashHunter
         private LootCatalog catalog;
         private SearchPile pile;
         private SearchPlayer player;
+        internal SearchPlayer ActivePlayer => player && scenes.HasControl && mode == Mode.Search ? player : null;
         private SearchCart cart;
         private SearchHud hud;
         private SearchItem held;

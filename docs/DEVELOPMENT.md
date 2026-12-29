@@ -799,6 +799,12 @@ unity command script run --caller plugin --skill unity-pipeline --project-path '
 Кадры `wire-wide.png` и `wire-near.png` лежат в `result.folder`.
 Условия и исходные замеры — [в отчёте LY-020](sessions/2026-12-29-ly020-flock.md).
 
+В [LY-030](sessions/2026-12-29-ly030-flight.md) добавлены проход справа
+от бака с W/S, повтор, F5 рядом со стаей и поиск после загрузки. Кадры
+`launch.png`, `turn.png`, `landing.png` лежат в том же каталоге прогона.
+Для проверки траекторий в чистой SecondYard вызвать `SeatCrows.CheckFlight`
+в Edit Mode. `SeatCrows.AddFlight` уже выполнен, повторять не нужно.
+
 ## Проверка загрязнений FD-160
 
 ```powershell

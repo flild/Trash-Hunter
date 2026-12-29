@@ -28747,6 +28747,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 899312837}
+  - component: {fileID: 899312838}
   m_Layer: 0
   m_Name: Crows on wire
   m_TagString: Untagged
@@ -28774,6 +28775,27 @@ Transform:
   - {fileID: 1892421451}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &899312838
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 899312836}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 444f8abd065b02e44939366268d8f48a, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TrashHunter.CrowFlight
+  session: {fileID: 1950966198}
+  leader: {fileID: 1892421453}
+  follower: {fileID: 597952862}
+  leaderPerch:
+    position: {x: -1.575, y: 4.900078, z: 7.55}
+    rotation: {x: -0, y: 0, z: -0.029546645, w: 0.9995634}
+  followerPerch:
+    position: {x: -0.35500008, y: 4.8760157, z: 7.55}
+    rotation: {x: -0.009860103, y: 0.9999514, z: 0, w: 0}
 --- !u!1 &899428612
 GameObject:
   m_ObjectHideFlags: 0

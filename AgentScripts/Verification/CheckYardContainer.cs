@@ -256,6 +256,88 @@ public static class CheckYardContainer
                 Check(birds.All(b => !Physics.Linecast(view.position, b.transform.position + Vector3.up * .18f,
                     Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)), "Clear sight to all five crows.");
 
+                var homeSeats = birds.Select(b => b.transform.position).ToArray();
+                var flight = birds[4].GetComponentInParent<CrowFlight>();
+                Check(flight && homeSeats[4].x > 1.87f && homeSeats[3].x > 1.34f, "Both right crows start perched.");
+                var destination = new[] { ((Pose)Field(flight, "followerPerch")).position, ((Pose)Field(flight, "leaderPerch")).position };
+                marker.transform.SetPositionAndRotation(new Vector3(3.1f, 0, 2.7f), Quaternion.Euler(-46, 0, 0));
+                player.Place(marker.transform);
+                await Frames();
+                await WalkBesideSkip(Key.W, 5.2f);
+                await AimAt(new Vector3(.35f, 5.85f, 7.55f));
+                await FollowPair(true, true);
+                await Frames(45);
+                Check(Seated(true), "The pair stays away while the player stands still.");
+                await AimAt(view.position + Vector3.forward);
+                await WalkBesideSkip(Key.S, 2.7f);
+                await FollowPair(false, false);
+                await WalkBesideSkip(Key.W, 5.2f);
+                await FollowPair(true, false);
+
+                var old = session;
+                var savedAt = player.transform.position;
+                await Tap(Key.F5);
+                await Wait.Until(() => old == null && (session = Object.FindAnyObjectByType<SearchSession>()) && HasControl(session));
+                if (!marker) marker = new GameObject("Container view position");
+                player = (SearchPlayer)Field(session, "player");
+                view = player.ViewCamera.transform;
+                state = (GameState)Field(session, "state");
+                if (Field(session, "mode").ToString() == "Continue") await Tap(Key.Enter);
+                if (Cursor.lockState != CursorLockMode.Locked) await MouseButtons(1);
+                await Frames(90);
+                var restored = Object.FindObjectsByType<CrowIdle>().OrderBy(b => b.transform.position.x).ToArray();
+                Check(session.gameObject.scene.name == scene && Vector3.Distance(savedAt, player.transform.position) < .15f &&
+                    restored.Length == 5 && restored.Select(b => b.transform.position).SequenceEqual(homeSeats),
+                    $"F5 reload near the wire, player {player.transform.position:F2}, original five seats.");
+                await Tap(Key.F);
+                beam = view.Find("Player Flashlight")?.GetComponent<Light>();
+                Check(beam && beam.enabled, "Flashlight works after reload.");
+                await Tap(Key.F);
+
+                bool Seated(bool away) => birds.Select((bird, i) => bird.transform.position ==
+                    (away && i >= 3 ? destination[i - 3] : homeSeats[i])).All(b => b);
+
+                async Task FollowPair(bool away, bool capture)
+                {
+                    float delay = -1, highest = 0;
+                    var startedAt = Time.time;
+                    bool firstShot = false, secondShot = false, landing = false;
+                    while (!Seated(away) && Time.time - startedAt < 4)
+                    {
+                        await Awaitable.NextFrameAsync();
+                        float clock = (float)Field(flight, "clock");
+                        if (birds[3].transform.position.y > 5.03f && delay < 0 && clock < 1)
+                            delay = clock;
+                        highest = Mathf.Max(highest, birds[4].transform.position.y);
+                        if (!capture) continue;
+                        if (!firstShot && clock > .54f)
+                        {
+                            firstShot = true;
+                            ScreenCapture.CaptureScreenshot(Path.Combine(folder, "launch.png"));
+                        }
+                        if (!secondShot && clock > 1.16f)
+                        {
+                            secondShot = true;
+                            ScreenCapture.CaptureScreenshot(Path.Combine(folder, "turn.png"));
+                        }
+                        if (!landing && clock > 1.55f)
+                        {
+                            landing = true;
+                            ScreenCapture.CaptureScreenshot(Path.Combine(folder, "landing.png"));
+                        }
+                    }
+                    Check(Seated(away) && highest > 6 && delay is > .5f and < .75f,
+                        $"Away {away}, second lift at {delay:F3}s, leader peak {highest:F3}, positions " +
+                        string.Join(", ", birds.Select(b => b.transform.position.ToString("F2"))));
+                    await Wait.Until(() => !(bool)Field(flight, "flying"));
+                    Check(birds.Skip(3).All(b =>
+                    {
+                        var skin = b.GetComponentInChildren<SkinnedMeshRenderer>();
+                        return Enumerable.Range(0, 3).All(i => skin.GetBlendShapeWeight(i) == 0) &&
+                            Vector3.Distance(skin.rootBone.position, b.transform.position) < .0001f;
+                    }), "Both birds grip the wire again with folded wings.");
+                }
+
                 marker.transform.SetPositionAndRotation(new Vector3(0, 0, -2.62f), Quaternion.identity);
                 player.Place(marker.transform);
                 await Frames();
@@ -367,6 +449,20 @@ public static class CheckYardContainer
                 Check(state.AtHome, "Confirm returns to shelter.");
             }
             return new { phase = "route", scene, checks, folder, passed = checks.Count, frames = Time.frameCount - started };
+
+            async Task WalkBesideSkip(Key key, float z)
+            {
+                keys.MakeCurrent();
+                InputSystem.QueueStateEvent(keys, new KeyboardState(key));
+                var until = Time.realtimeSinceStartup + 3;
+                bool Reached() => key == Key.W ? player.transform.position.z >= z : player.transform.position.z <= z;
+                await Wait.Until(() => Reached() || Time.realtimeSinceStartup >= until);
+                var held = keys[key].isPressed;
+                InputSystem.QueueStateEvent(keys, new KeyboardState());
+                await Frames();
+                Check(held && Reached(), $"{key} held {held}, player {player.transform.position:F2}, camera {view.position:F2}, " +
+                    $"target Z {z:F2}, first hit {CameraHit()}.");
+            }
 
             async Task WatchWire(Vector3 position, string name)
             {
