@@ -118,6 +118,16 @@
   разрешают применение в коммерческой игре без роялти и обязательной атрибуции.
   Отдельное распространение исходных файлов запрещено. Они вне Assets и Git.
 
+## Коллекторы
+
+- Для Coat и Jacket в `Assets/TrashHunter/Content/Models/Collectors/`
+  использована [мужская основа Quaternius Standard](#старьёвщик) из
+  [Universal Base Characters](https://quaternius.com/packs/universalbasecharacters.html),
+  август 2025, архив 15861669. SHA-256 исходного FBX совпал 31.12.2026.
+  [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/), атрибуция добровольна.
+  Пропорции, лица, одежда и палитра адаптированы для игры. Движения
+  обоих персонажей поставлены в Blender для этой сцены.
+
 ## Оцинкованный стартовый бак Poly Haven
 
 - Модель [Metal Trash Can](https://polyhaven.com/a/metal_trash_can), GurJas Studios.

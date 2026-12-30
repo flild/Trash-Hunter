@@ -2538,6 +2538,9 @@ internal static class CheckPileRoute
                     before = File.ReadAllText(slot);
                     await Tap(Key.Escape);
                     Check(File.ReadAllText(slot) == before && Number("debtStrikes") == 0, "Cancel departure leaves day, schedule and series intact");
+                    var scheduled = Clone();
+                    Set(scheduled, "debtCallSeconds", 12f);
+                    Write(scheduled);
                     await Go();
                     Check(game.Expedition == 15 && Flag("debtBeaten") && Number("debtStrikes") == 1 && Flag("debtEncounterPending"),
                         "First collector encounter is pending in the saved expedition");
@@ -2545,11 +2548,37 @@ internal static class CheckPileRoute
                     var pitch = (float)Field(hero, "pitch");
                     var baseline = Quaternion.Euler(pitch, 0f, 0f);
                     var debtHud = Object.FindAnyObjectByType<SearchHud>();
+                    var pair = (GameObject)Field(debtSearch, "collectors");
+                    var remaining = (float)Field(Field(game, "current"), "debtCallSeconds");
+                    Check(remaining > 0 && pair && pair.GetComponentsInChildren<SkinnedMeshRenderer>().Length == 2 &&
+                        !pair.GetComponentInChildren<Collider>(), "Two visible collectors without gameplay collisions");
+                    var encounterStart = (float)Field(debtSearch, "debtImpactStarted");
+                    async Task Moment(float seconds, string label)
+                    {
+                        await Wait.Until(() => Time.unscaledTime - encounterStart >= seconds);
+                        if (!debtEnglish) ScreenCapture.CaptureScreenshot(Path.Combine(folder, "collectors-" + label + ".png"));
+                    }
+                    await Moment(.45f, "pair");
+                    var head = pair.transform.Find("Coat").GetComponentInChildren<SkinnedMeshRenderer>().bones.Single(b => b.name == "Head");
+                    var neutral = head.forward.y;
+                    await Moment(1.11f, "nod");
+                    Check(head.forward.y < neutral - .15f, "The senior nods before either blow");
+                    foreach (var hit in new[]{ (1.66f, "hand_r"), (2.26f, "hand_l") })
+                    {
+                        await Moment(hit.Item1, hit.Item2);
+                        var hand = pair.transform.Find("Jacket").GetComponentInChildren<SkinnedMeshRenderer>().bones.Single(b => b.name == hit.Item2);
+                        Check(Vector3.Distance(hand.position, hero.ViewCamera.transform.position) < .36f &&
+                            Quaternion.Angle(hero.ViewCamera.transform.localRotation, baseline) > 4f, "Impact matches " + hit.Item2);
+                    }
                     await Wait.Until(() => Quaternion.Angle(hero.ViewCamera.transform.localRotation, baseline) > 15f &&
                         ((UnityEngine.UI.Image)Field(debtHud, "exhaustionShade")).color.a > .4f, because: "first-person collector impact changes the view");
                     Check(Field(debtSearch,"mode").ToString() == "DebtImpact", "Collector encounter animates camera and dimming before search");
+                    await Moment(3f, "fall");
                     await Wait.Until(() => Field(debtSearch,"mode").ToString() == "DebtEncounter", because: "collector encounter finishes");
-                    Check(DebtText("Удар сбивает", "A blow knocks you down") && Quaternion.Angle(hero.ViewCamera.transform.localRotation, baseline) < .1f,
+                    Check((!pair || !pair.activeSelf) && (float)Field(Field(game,"current"),"debtCallSeconds") == remaining,
+                        "Collectors leave and the encounter consumes no call delay");
+                    Check(DebtText("Удар сбивает", "A blow knocks you down") && Quaternion.Angle(hero.ViewCamera.transform.localRotation, baseline) < .1f &&
+                        hero.ViewCamera.transform.localPosition == (Vector3)Field(debtSearch,"preEncounterCameraPosition"),
                         "Encounter recap is shown after camera returns to its normal pose");
                     Panel();
                     before = File.ReadAllText(slot);
@@ -2566,18 +2595,41 @@ internal static class CheckPileRoute
                 }
                 Check(game.Expedition == 15 && Flag("debtBeaten") && Flag("debtEncounterPending") && Number("debtStrikes") == 1, "Cold resume retains pending encounter and expedition");
                 Check(Number("food") == 220 && Number("water") == 200, "Cold resume preserves reserves over 100.");
-                foreach (var key in debtComfortKeys) PlayerPrefs.SetInt(key, 0);
-                await Tap(Key.Enter);
                 var resumedHero = (SearchPlayer)Field(debtSearch,"player");
                 var resumedHud = Object.FindAnyObjectByType<SearchHud>();
-                Check(Field(debtSearch,"mode").ToString() == "DebtEncounter" && !((UnityEngine.UI.Image)Field(resumedHud,"exhaustionShade")).gameObject.activeSelf &&
+                var pendingSlot = File.ReadAllText(slot);
+                var originalView = resumedHero.ViewCamera.transform.localRotation;
+                var originalPosition = resumedHero.ViewCamera.transform.localPosition;
+                for (int pass = 0; pass < 3; pass++)
+                {
+                    PlayerPrefs.SetInt(debtComfortKeys[0], pass == 1 ? 1 : 0);
+                    PlayerPrefs.SetInt(debtComfortKeys[1], pass == 0 ? 1 : 0);
+                    if (pass == 0) await Tap(Key.Enter);
+                    else debtSearch.GetType().GetMethod("StartDebtEncounter", Members).Invoke(debtSearch, null);
+                    await Frames();
+                    if (pass == 2) break;
+                    var replay = (GameObject)Field(debtSearch, "collectors");
+                    var shade = (UnityEngine.UI.Image)Field(resumedHud, "exhaustionShade");
+                    Check(replay && Field(debtSearch,"mode").ToString() == "DebtImpact", "Pending encounter plays with one effect enabled");
+                    await Wait.Until(() => Time.unscaledTime - (float)Field(debtSearch,"debtImpactStarted") > 2.85f);
+                    Check((pass == 0 ? shade.gameObject.activeSelf && shade.color.a > .4f : !shade.gameObject.activeSelf) &&
+                        (pass == 0 ? Quaternion.Angle(originalView, resumedHero.ViewCamera.transform.localRotation) < .1f :
+                            Quaternion.Angle(originalView, resumedHero.ViewCamera.transform.localRotation) > 40f), "Comfort effects are independent");
+                    await Tap(Key.Escape);
+                    Check(!replay && Field(debtSearch,"mode").ToString() == "DebtEncounter" && File.ReadAllText(slot) == pendingSlot &&
+                        resumedHero.ViewCamera.transform.localPosition == originalPosition &&
+                        Quaternion.Angle(originalView, resumedHero.ViewCamera.transform.localRotation) < .1f, "Skip restores camera and keeps the pending save");
+                }
+                Check(Field(debtSearch,"mode").ToString() == "DebtEncounter" && Field(debtSearch,"collectors") == null &&
+                    resumedHero.ViewCamera.transform.localPosition == originalPosition && !((UnityEngine.UI.Image)Field(resumedHud,"exhaustionShade")).gameObject.activeSelf &&
                     Quaternion.Angle(resumedHero.ViewCamera.transform.localRotation, Quaternion.Euler((float)Field(resumedHero,"pitch"),0f,0f)) < .1f,
                     "Resume presents recap without animation or dimming when both comfort options are disabled");
                 await Tap(Key.Enter);
                 Check(!Flag("debtEncounterPending") && Field(debtSearch,"mode").ToString() == "Search" &&
                     Mathf.Approximately((float)Field(resumedHero,"debtSpeedMultiplier"),.8f), "Confirmation persists and debuff applies with effects disabled");
                 await Back();
-                Check(!Flag("debtBeaten") && Number("debtStrikes") == 1, "Home clears debuff but retains collector series");
+                Check(!Flag("debtBeaten") && Number("debtStrikes") == 1 && !GameObject.Find("Collectors(Clone)"),
+                    "Home clears debuff and has no collectors but retains collector series");
                 await SleepAfterReturn();
                 await FocusHome((SearchPlayer)Field(home, "player"), "Door", new Vector3(2.4f, 0, 3f));
                 await Tap(Key.E);

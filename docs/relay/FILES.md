@@ -118,6 +118,12 @@ LightStairwell.cs и проверки остаются в проекте.
 - `Logs/LY130/PlaceNeighbours.cs` — установка и замеры в Editor, перенесён из `AgentScripts/Authoring/PlaceNeighbours.cs`. Связь porchGrille добавлена отдельно через script eval.
 - Кадры и изолированные слоты штатного runner остаются под Logs/ItemRoutes.
 
+## Локальные проверки LY-150
+
+- `Logs/LY150/Collectors.py` — адаптация основы и анимация двух персонажей в Blender.
+- `Logs/LY150/PlaceCollectors.cs` — импорт, сборка и измерения постановки в Editor, перенесён из `AgentScripts/Authoring/PlaceCollectors.cs`.
+- Кадры и изолированные слоты штатного runner остаются под Logs/ItemRoutes.
+
 ## Используемые существующие файлы — сохранить
 
 `AGENTS.md`, `docs/README.md`, `docs/PROJECT_STATE.md`, `docs/NEXT_SESSION.md`,

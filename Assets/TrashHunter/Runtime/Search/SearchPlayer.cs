@@ -49,7 +49,7 @@ namespace TrashHunter
 
         internal void PresentDebtImpact(float impact, float fall, bool sway)
         {
-            var dip = sway ? impact * 9f + fall * 32f : 0f;
+            var dip = sway ? impact * 9f + fall * 54f : 0f;
             var roll = sway ? impact * -8f + fall * 16f : 0f;
             viewCamera.transform.localRotation = Quaternion.Euler(Mathf.Clamp(pitch + dip, -82f, 82f), 0f, roll);
         }

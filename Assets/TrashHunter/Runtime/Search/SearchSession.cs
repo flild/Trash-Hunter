@@ -11,7 +11,10 @@ namespace TrashHunter
         private enum Mode { Search, Paint, Return, Pause, Continue, LoadError, Journal, DebtImpact, DebtEncounter, DebtCall }
         private enum YardAction { None, Food, Item, OpenPackage, ResumeGrip, DropItem, FuseBox, GripCart, ReleaseCart, Exit, CartMissing, HandsBusy, Climb, InspectItem }
         private enum ItemUse { None, Consume, Television, Lamp, Door, Antenna, Squeeze, Crush, Inspect, TuneRadio, FlipEvidence, Tool, Cache, Mechanical }
-        private const float DebtImpactDuration = 2.2f;
+        // Contact frames in the two 30 fps Encounter clips.
+        private const float FirstBlow = 50f / 30f;
+        private const float SecondBlow = 68f / 30f;
+        private const float DebtImpactDuration = 3.5f;
         private const float HandTapDuration = .4f;
 
         [SerializeField] private Transform outside;
@@ -110,6 +113,9 @@ namespace TrashHunter
         private bool movingGrip;
         private int returnExpedition;
         private float debtImpactStarted;
+        private GameObject collectors;
+        private Animation[] collectorAnimations;
+        private Vector3 preEncounterCameraPosition;
 
         internal Transform SearchEntry => yardEntry != null ? yardEntry : outside;
         private Collider StarterBag => compactStarter ? compactStarterBag : starterBag;
@@ -1377,7 +1383,7 @@ namespace TrashHunter
                 var elapsed = Time.unscaledTime - debtImpactStarted;
                 if (elapsed >= DebtImpactDuration || keyboard?.escapeKey.wasPressedThisFrame == true)
                     ShowDebtEncounter();
-                else if (elapsed >= .55f)
+                else if (elapsed >= FirstBlow)
                     hud.Show(strings.Get("debt.impact"), strings.Get("debt.skipImpact"), false);
                 return;
             }
@@ -1490,6 +1496,13 @@ namespace TrashHunter
                 ShowDebtEncounter();
                 return;
             }
+            collectors = Instantiate(Resources.Load<GameObject>("Collectors"), player.transform, false);
+            collectorAnimations = collectors.GetComponentsInChildren<Animation>();
+            // Stage the pair on the clear spawn area, away from the bin step.
+            var camera = player.ViewCamera.transform;
+            preEncounterCameraPosition = camera.localPosition;
+            collectors.transform.localPosition = Vector3.back * .93f;
+            camera.localPosition = preEncounterCameraPosition + collectors.transform.localPosition;
             mode = Mode.DebtImpact;
             debtImpactStarted = Time.unscaledTime;
             hud.Expedition.Hide();
@@ -1500,6 +1513,14 @@ namespace TrashHunter
 
         private void ShowDebtEncounter()
         {
+            if (collectors)
+            {
+                player.ViewCamera.transform.localPosition = preEncounterCameraPosition;
+                collectors.SetActive(false);
+                Destroy(collectors);
+                collectors = null;
+                collectorAnimations = null;
+            }
             player.PresentDebtImpact(0f, 0f, false);
             mode = Mode.DebtEncounter;
             ShowOverlay(strings.Get("debt.encounterTitle"), string.Empty, strings.Get("debt.encounterBody"),
@@ -1980,11 +2001,13 @@ namespace TrashHunter
                 if (mode == Mode.DebtImpact)
                 {
                     var elapsed = Time.unscaledTime - debtImpactStarted;
-                    var first = Mathf.Clamp01(1f - Mathf.Abs(elapsed - .4f) / .16f);
-                    var second = Mathf.Clamp01(1f - Mathf.Abs(elapsed - .82f) / .18f);
+                    // Sample both actors on the camera clock, including after a slot reload.
+                    foreach (var actor in collectorAnimations)
+                        actor.clip.SampleAnimation(actor.gameObject, elapsed);
+                    var first = Mathf.Clamp01(1f - Mathf.Abs(elapsed - FirstBlow) / .16f);
+                    var second = Mathf.Clamp01(1f - Mathf.Abs(elapsed - SecondBlow) / .18f);
                     var impact = Mathf.Max(first, second);
-                    var fall = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.75f, 1.2f, elapsed)) *
-                        (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(1.45f, DebtImpactDuration, elapsed)));
+                    var fall = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(SecondBlow, 2.9f, elapsed));
                     player.PresentDebtImpact(impact, fall, hud.SwayEnabled);
                     hud.PresentDebtImpact(impact, fall);
                 }
