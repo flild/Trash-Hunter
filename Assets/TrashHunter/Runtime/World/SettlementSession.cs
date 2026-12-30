@@ -122,6 +122,7 @@ namespace TrashHunter
                 var engaged = location switch
                 {
                     RunLocation.Pawnshop => mode == Mode.SaleTable,
+                    RunLocation.RepairShop => mode is Mode.RepairShopStock or Mode.Repair,
                     RunLocation.Home => mode is Mode.Shop or Mode.ShopTickets,
                     RunLocation.Trader => mode is Mode.Trader or Mode.Dialogue or Mode.SaleTable or Mode.Sale
                         or Mode.Repair or Mode.Backpack or Mode.Cart,

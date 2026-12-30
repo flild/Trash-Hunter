@@ -29,6 +29,104 @@ public static class CheckSO100
     private const string Shop = "Мастерская электрика";
     private const BindingFlags Members = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
 
+    public static async Task FrameWork()
+    {
+        if (!Application.isPlaying || Environment.GetEnvironmentVariable(SaveDir) is not { } folder ||
+            !folder.StartsWith(Path.GetFullPath(Output) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("Expected an isolated SO-100 slot.");
+        var shop = await Ready("RepairShop");
+        Call(shop, "ShowStock", (object)null);
+        var animator = UnityEngine.Object.FindAnyObjectByType<ElectricianReaction>().GetComponent<Animator>();
+        await Wait.Until(() => animator.GetFloat("Attention") == 0f, timeoutMs: 4000, pollMs: 0);
+        Look(shop, ((SearchPlayer)Field(shop, "player")).transform.position, new Vector3(0, 1.10f, 1.16f));
+        await Frames();
+    }
+
+    public static object Sample()
+    {
+        if (EditorApplication.isPlayingOrWillChangePlaymode)
+            throw new InvalidOperationException("Run the sampler in Edit Mode.");
+        var preview = EditorSceneManager.OpenPreviewScene("Assets/TrashHunter/Scenes/RepairShop.unity");
+        var mesh = new Mesh();
+        try
+        {
+            var master = preview.GetRootGameObjects().SelectMany(r => r.GetComponentsInChildren<ElectricianReaction>()).Single();
+            var mat = master.transform.parent.Find("Rubber service mat").GetComponent<Renderer>().bounds;
+            var skin = master.GetComponentInChildren<SkinnedMeshRenderer>();
+            var bones = skin.bones;
+            var weights = skin.sharedMesh.boneWeights;
+            var uv = skin.sharedMesh.uv;
+            // Palette cells distinguish the slotted screws, blade and casing from the hands.
+            int[] Points(string bone, int cell) => Enumerable.Range(0, uv.Length).Where(i =>
+                bones[weights[i].boneIndex0].name == bone && Mathf.FloorToInt(uv[i].x * 16) == cell).ToArray();
+            var screws = Points("root", 11);
+            var casing = Points("root", 7);
+            var board = Points("root", 12);
+            var fingers = Points("hand_l", 0);
+            var blade = Points("hand_r", 3);
+            var vertices = new List<Vector3>();
+            var results = new List<object>();
+            var clips = master.GetComponent<Animator>().runtimeAnimatorController.animationClips;
+            foreach (var name in new[] { "Terminals", "Visitor" })
+            {
+                var clip = clips.Single(c => c.name == name);
+                int count = Mathf.RoundToInt(clip.length * clip.frameRate);
+                Vector3[] first = null;
+                Vector3 last = default;
+                float seam = 0, step = 0, baseGap = 0, braceGap = 0, tipGap = 0, lift = 0;
+                for (int i = 0; i <= count; i++)
+                {
+                    clip.SampleAnimation(master.gameObject, i / clip.frameRate);
+                    skin.BakeMesh(mesh);
+                    mesh.GetVertices(vertices);
+                    if (i == 0) first = vertices.ToArray();
+                    if (i == count)
+                        for (int j = 0; j < vertices.Count; j++)
+                            seam = Mathf.Max(seam, Vector3.Distance(first[j], vertices[j]));
+
+                    var frame = skin.transform.localToWorldMatrix;
+                    Vector3 World(int index) => frame.MultiplyPoint3x4(vertices[index]);
+                    var low = blade.Min(j => World(j).y);
+                    var tip = Vector3.zero;
+                    int points = 0;
+                    foreach (var j in blade)
+                        if (World(j).y - low < .0001f) { tip += World(j); points++; }
+                    tip /= points;
+                    baseGap = Mathf.Max(baseGap, Mathf.Abs(casing.Min(j => World(j).y) - mat.max.y));
+                    if (i > 0) step = Mathf.Max(step, Vector3.Distance(tip, last));
+                    last = tip;
+                    var height = screws.Max(j => World(j).y);
+                    lift = Mathf.Max(lift, tip.y - height);
+                    if (tip.y < height - .001f) throw new InvalidOperationException($"Blade below screw at {name} {i}");
+                    if (name != "Terminals") continue;
+                    braceGap = Mathf.Max(braceGap, Mathf.Abs(fingers.Min(j => World(j).y) - board.Max(j => World(j).y)));
+                    if (i % 120 > 72) continue;
+                    var screw = new Bounds();
+                    bool start = true;
+                    foreach (var j in screws)
+                    {
+                        var v = World(j);
+                        if ((v.x < master.transform.position.x - .055f) != (i / 120 % 2 == 0)) continue;
+                        if (start) screw = new Bounds(v, Vector3.zero);
+                        else screw.Encapsulate(v);
+                        start = false;
+                    }
+                    tipGap = Mathf.Max(tipGap, Vector3.Distance(tip, new Vector3(screw.center.x, height, screw.center.z)));
+                }
+                if (!clip.isLooping || count != 240 || step > .025f || seam > .001f || baseGap > .001f ||
+                    braceGap > .001f || tipGap > .001f || lift < .05f)
+                    throw new InvalidOperationException($"{name}: seam {seam}, step {step}, mat {baseGap}, brace {braceGap}, tip {tipGap}, lift {lift}.");
+                results.Add(new { name, samples = count + 1, seam, step, baseGap, braceGap, tipGap, lift });
+            }
+            return results;
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(mesh);
+            EditorSceneManager.ClosePreviewScene(preview);
+        }
+    }
+
     public static object PrepareRoute() => Prepare(false);
 
     internal static object Prepare(bool english)
@@ -49,7 +147,7 @@ public static class CheckSO100
         snapshot["revision"] = 1;
         snapshot["utcTicks"] = DateTime.UtcNow.Ticks;
         snapshot["needsSleep"] = true;
-        snapshot["cash"] = 720;
+        snapshot["cash"] = 70;
         snapshot["home"] = new JArray(Stock(Turntable, "technoshik", 3), Stock(Turntable, "technoshik", 4),
             Stock(Recorder, "nasvyasi", 4), Stock(Lamp, "filipych", 5), Stock("strip-a", "", 4));
         if (english)
@@ -59,7 +157,7 @@ public static class CheckSO100
             snapshot["repairShopTripPaid"] = true;
             snapshot["quests"] = JArray.FromObject(new[] { new { id = "trader-turntable", step = "", acceptedExpedition = 4 } });
             snapshot["contacts"] = new JArray("repairer");
-            snapshot["cash"] = 150;
+            snapshot["cash"] = 5;
             snapshot["home"] = new JArray(Stock(Recorder, "nasvyasi", 4));
         }
         var payload = snapshot.ToString(Formatting.None);
@@ -118,7 +216,7 @@ public static class CheckSO100
             var room = await Ready(resume || english ? "RepairShop" : "Home");
             var state = (GameState)Field(room, "state");
             await Frames();
-            Check(Time.frameCount > frame && Mode(room) == "Continue", "Frames advance and the isolated slot opens at Continue.");
+            Check(Time.frameCount > frame && Mode(room) == "Continue", $"Frames advance and the isolated slot opens at Continue (mode {Mode(room)}, frames {Time.frameCount - frame}).");
             await Press(Key.Enter);
             if (english)
             {
@@ -126,13 +224,10 @@ public static class CheckSO100
                 Check(ViewText(room, "heading") == "Electrical repair shop", "The English repair bench opens its localized stock list.");
                 await Press(Key.Enter);
                 Check(Mode(room) == "Repair" && ViewText(room, "body").Contains("Diagnosis · The cassette door is jammed.") &&
-                    ViewText(room, "body").Contains("restore playback") && ViewText(room, "subtitle").Contains("200 ₽") &&
+                    ViewText(room, "body").Contains("restore playback") && ViewText(room, "subtitle").Contains("10 ₽") &&
                     ViewText(room, "feedback").Contains("Not enough cash") && Fits(room),
                     "The English cassette diagnosis, service, price and shortage notice fit.");
-                await Press(Key.Escape);
-                await Press(Key.Escape);
-                Look(room, new Vector3(-.52f, .025f, -1.98f), new Vector3(.10f, 1.65f, 2.71f));
-                await Frames();
+                await Attention(true);
             }
             else if (!resume)
             {
@@ -149,25 +244,25 @@ public static class CheckSO100
                 Call(trader, "UpdateTraderTarget", Field(trader, "traderCounterTop"), true);
                 await Press(Key.Enter);
                 await Press(Key.M);
-                Check(Mode(trader) == "Repair" && ViewText(trader, "subtitle").Contains("250 ₽"), "The early RP-07 repair remains available at the trader.");
+                Check(Mode(trader) == "Repair" && ViewText(trader, "subtitle").Contains("20 ₽"), "The early RP-07 repair remains available at the trader.");
                 var unpaid = File.ReadAllText(slot);
                 using (BlockWrite()) await Press(Key.Enter);
-                Check(!Flag("repairShopUnlocked") && state.Balance == 720 && !Repaired(first) && File.ReadAllText(slot) == unpaid,
+                Check(!Flag("repairShopUnlocked") && state.Balance == 70 && !Repaired(first) && File.ReadAllText(slot) == unpaid,
                     "A failed first repair neither pays for the repair nor opens the route.");
                 await Press(Key.Enter);
-                Check(state.Balance == 470 && Flag("repairShopUnlocked") && Repaired(Item(Turntable, 3)) &&
+                Check(state.Balance == 50 && Flag("repairShopUnlocked") && Repaired(Item(Turntable, 3)) &&
                     ViewText(trader, "feedback").Contains("можно поехать в мастерскую"), "A paid repair atomically opens the route and tells the player.");
                 await Press(Key.Escape);
                 Call(trader, "UpdateTraderTarget", Field(trader, "traderCounterTop"), true);
                 await Press(Key.DownArrow);
                 await Press(Key.DownArrow);
                 var cassette = Item(Recorder);
-                Check(state.Trade.RepairPrice(cassette) == 200 && Blocked(cassette), "The cassette costs 200 ₽ to fix and is protected from sale.");
+                Check(state.Trade.RepairPrice(cassette) == 10 && Blocked(cassette), "The cassette costs 10 ₽ to fix and is protected from sale.");
                 await Press(Key.Enter);
                 await Press(Key.M);
-                Check(Mode(trader) == "Repair" && ViewText(trader, "subtitle").Contains("200 ₽"), "The existing trader offers the cassette repair.");
+                Check(Mode(trader) == "Repair" && ViewText(trader, "subtitle").Contains("10 ₽"), "The existing trader offers the cassette repair.");
                 await Press(Key.Enter);
-                Check(state.Balance == 270 && Repaired(Item(Recorder)) && Blocked(Item(Recorder)), "Repair restores playback but sale still waits for the recording.");
+                Check(state.Balance == 40 && Repaired(Item(Recorder)) && Blocked(Item(Recorder)), "Repair restores playback but sale still waits for the recording.");
                 await Press(Key.Q);
                 Check(Mode(trader) == "Evidence" && (Snapshot().Value<int>("story") & 8) == 8,
                     "Inspection reads the cassette marking after repair.");
@@ -197,33 +292,35 @@ public static class CheckSO100
                     && state.Trade.RepairPrice(Item("strip-a")) == 0 && state.Trade.RepairPrice(Item(Turntable, 3)) == 0,
                     "The bench lists eligible broken equipment and rejects intact, unrelated or already repaired items.");
                 await Press(Key.Enter);
-                Check(Mode(room) == "Repair" && ViewText(room, "subtitle").Contains("250 ₽") &&
+                Check(Mode(room) == "Repair" && ViewText(room, "subtitle").Contains("20 ₽") &&
                     ViewText(room, "body").Contains("Диск не вращается") &&
                     ViewText(room, "body").Contains("Один режим скорости останется неисправным") && Fits(room),
                     "The diagnosis shows the starting defect, tariff and partial repair without clipping.");
                 var beforeRepair = File.ReadAllText(slot);
-                Check(!Diagnosed(second) && !Repaired(second) && state.Balance == 270,
+                Check(!Diagnosed(second) && !Repaired(second) && state.Balance == 40,
                     "The free proposal leaves the item and wallet untouched.");
                 await Press(Key.Escape);
                 Check(File.ReadAllText(slot) == beforeRepair && Mode(room) == "RepairShopStock", "Cancel does not persist the diagnosis or a charge.");
                 await Press(Key.Enter);
                 using (BlockWrite()) await Press(Key.Enter);
-                Check(File.ReadAllText(slot) == beforeRepair && !Repaired(Item(Turntable, 4)) && state.Balance == 270
+                Check(File.ReadAllText(slot) == beforeRepair && !Repaired(Item(Turntable, 4)) && state.Balance == 40
                     && ViewText(room, "feedback").Length > 0, "Failed repair saves neither the state change nor the charge.");
                 await Press(Key.Enter);
                 Check(Mode(room) == "RepairShopStock" && Diagnosed(Item(Turntable, 4)) && Repaired(Item(Turntable, 4)) &&
-                    state.Balance == 20 && state.Quote(Item(Turntable, 4)).Price == 720 && !state.Trade.Repair(Item(Turntable, 4)),
+                    state.Balance == 20 && state.Quote(Item(Turntable, 4)).Price == 250 && !state.Trade.Repair(Item(Turntable, 4)),
                     "Retry performs one paid improvement to the selected RP-07 and rejects a repeat.");
                 await Press(Key.Enter);
-                Check(Mode(room) == "Repair" && ViewText(room, "body").Contains("Оборван контакт питания") &&
+                Check(Mode(room) == "Repair" && state.Trade.RepairPrice(Item(Lamp)) == 50 &&
+                    ViewText(room, "body").Contains("Оборван контакт питания") &&
                     ViewText(room, "feedback").Contains("Не хватает денег") && Fits(room),
                     "The SV-04 diagnosis reveals the electrical fault and the insufficient funds notice fits.");
                 var poor = File.ReadAllText(slot);
                 await Press(Key.Enter);
                 Check(File.ReadAllText(slot) == poor && !state.Trade.Repair(Item(Lamp)) && !Diagnosed(Item(Lamp)) &&
-                    !Repaired(Item(Lamp)) && state.Balance == 20, "With 20 ₽ the 200 ₽ repair cannot be charged or applied.");
+                    !Repaired(Item(Lamp)) && state.Balance == 20, "With 20 ₽ the 50 ₽ repair cannot be charged or applied.");
                 await Press(Key.Escape);
                 await Press(Key.Escape);
+                await Attention(false);
                 await Leave(room);
                 room = await Ready("Home");
                 Check(Needs(25, 30), "Returning from the workshop uses no food or water.");
@@ -240,8 +337,24 @@ public static class CheckSO100
                 await Choose(room, Shop);
                 Check(ViewText(room, "body").Contains("еда −6, вода −8"), "The next day the fare is limited to positive available reserves.");
                 await Press(Key.Enter);
-                await Ready("RepairShop");
+                room = await Ready("RepairShop");
                 Check(Needs(0, 0), "The new day charges the workshop again, down to zero.");
+                var master = UnityEngine.Object.FindAnyObjectByType<ElectricianReaction>();
+                await LockCursor();
+                Look(room, new Vector3(-.26f, .025f, -.15f), master.transform.position + Vector3.up * 1.02f);
+                await Frames();
+                Hits(room, master.transform);
+                await Press(Key.E);
+                await Attention(true);
+                await Press(Key.Escape);
+                var animator = master.GetComponent<Animator>();
+                await Wait.Until(() => animator.GetFloat("Attention") < .8f, timeoutMs: 3000, pollMs: 0);
+                Check(Mode(room) == "RepairShopWalk" && animator.GetFloat("Attention") > 0f, "Esc starts the return to work.");
+                await LockCursor();
+                Hits(room, master.transform);
+                await Press(Key.E);
+                await Attention(true);
+                Check(Mode(room) == "RepairShopStock" && Fits(room), "E on the electrician reopens the bench after travel.");
             }
             else
             {
@@ -373,6 +486,18 @@ public static class CheckSO100
             var prompt = english ? "Show equipment to the repairer" : "Показать технику мастеру";
             Check(HudText(shop, "prompt").Contains(prompt), "Walking and looking at the bench exposes its repair interaction.");
             await Press(Key.E);
+            await Attention(true);
+        }
+
+        async Task Attention(bool engaged)
+        {
+            var animator = UnityEngine.Object.FindAnyObjectByType<ElectricianReaction>().GetComponent<Animator>();
+            var hand = animator.GetComponentsInChildren<Transform>().Single(b => b.name == "hand_l");
+            await Wait.Until(() => Mathf.Approximately(animator.GetFloat("Attention"), engaged ? 1f : 0f),
+                timeoutMs: 4000, pollMs: 0, because: "the electrician completes his gesture");
+            await Frames();
+            Check(engaged ? hand.position.y > 1.2f : Mathf.Abs(hand.position.y - 1.13f) < .002f,
+                engaged ? "The electrician raises his free hand." : "The electrician braces the device again.");
         }
 
         async Task Leave(SettlementSession shop)

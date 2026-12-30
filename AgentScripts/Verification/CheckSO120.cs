@@ -53,7 +53,7 @@ public static class CheckSO120
         snapshot["learnedSkills"] = new JArray("tier-recognition");
         snapshot["home"] = new JArray(Stock("lamp-intact", "filipych", 4));
         // Generator v52, day six in the service yard, loose SV-04 with an open contact.
-        snapshot["runId"] = "05c4431b000000000000000000000000";
+        snapshot["runId"] = "0038758f000000000000000000000000";
         var payload = snapshot.ToString(Formatting.None);
         using var hash = SHA256.Create();
         File.WriteAllText(Path.Combine(folder, "slot.json"), new JObject
@@ -174,12 +174,15 @@ public static class CheckSO120
                 Check((bool)Call(state, "Publish", withLamp), "Restore the working lamp.");
                 Call(shop, "ShowRepairShopStock", null, false);
                 Check(ViewText(shop, "actions").Contains("SV-04") && Fits(shop), "A working lamp qualifies even without a repair offer.");
+                var animator = UnityEngine.Object.FindAnyObjectByType<ElectricianReaction>().GetComponent<Animator>();
+                await Wait.Until(() => animator.GetFloat("Attention") > .99f, timeoutMs: 4000, pollMs: 0,
+                    because: "the electrician turns to the visitor");
                 var original = File.ReadAllText(slot);
                 using (BlockWrite()) await Press(Key.L);
                 Check(!Learned(state) && File.ReadAllText(slot) == original && state.Error != null &&
                     ViewText(shop, "actions").Contains("SV-04") && Fits(shop), "A failed write leaves the skill locked and retry available.");
                 await Press(Key.L);
-                Check(Learned(state) && Snapshot()["learnedSkills"].Values<string>().SequenceEqual(new[] { "tier-recognition", Skill }) &&
+                Check(animator.GetFloat("Attention") > .99f && Learned(state) && Snapshot()["learnedSkills"].Values<string>().SequenceEqual(new[] { "tier-recognition", Skill }) &&
                     !ViewText(shop, "actions").Contains("SV-04") && ViewText(shop, "feedback").Contains(english ? "open contact" : "обрыв контакта") &&
                     Fits(shop), "Retry teaches and saves the lesson once, with a localized result.");
                 Check(state.Balance == cash && price > 0 && JToken.DeepEquals(Snapshot()["home"], Payload(original)["home"]) &&

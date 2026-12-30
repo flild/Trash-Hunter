@@ -88,6 +88,12 @@ LightStairwell.cs и проверки остаются в проекте.
 - `Logs/LY090/PlaceBroker.cs` — разовая установка через Unity Pipeline, перенесён из `AgentScripts/Authoring/PlaceBroker.cs`.
 - Слоты, кадры и журналы проверок остаются в Logs/SO090, Logs/SO130 и Logs/ItemRoutes.
 
+## Локальные проверки LY-100
+
+- `Logs/LY100/Electrician.py` — адаптация модели, инструмента, кистей и движений в Blender.
+- `Logs/LY100/PlaceElectrician.cs` — установка, замеры и подбор тестовой вылазки через Editor, перенесён из `AgentScripts/Authoring/PlaceElectrician.cs`.
+- Слоты, кадры и журналы runner остаются под Logs/SO100, Logs/SO120 и Logs/ItemRoutes.
+
 ## Используемые существующие файлы — сохранить
 
 `AGENTS.md`, `docs/README.md`, `docs/PROJECT_STATE.md`, `docs/NEXT_SESSION.md`,

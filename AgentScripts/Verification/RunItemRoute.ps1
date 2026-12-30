@@ -174,6 +174,10 @@ try {
             }
             if ($Check -in 'CheckSO100','CheckSO100English' -and $phase -eq 'route') {
                 Invoke-Pipeline @('capture','game_view','--','--source','camera','--output-path',"$outputDirectory/repair-shop.png") | Out-Null
+                if ($Check -eq 'CheckSO100') {
+                    Invoke-Entry -Entry 'FrameWork' | Out-Null
+                    Invoke-Pipeline @('capture','game_view','--','--source','camera','--output-path',"$outputDirectory/terminals.png") | Out-Null
+                }
             }
             if (($Check.StartsWith('CheckSO030') -or $Check -eq 'CheckSO040Win') -and $phase -eq 'resume') {
                 Invoke-Pipeline @('capture','game_view','--','--source','camera','--output-path',"$outputDirectory/ticket-inspection.png") | Out-Null

@@ -54,6 +54,21 @@
   разрешают использовать анимации в коммерческих играх без роялти.
   [Ограничения распространения](#старьёвщик) сохранены. Исходник вне Assets и Git.
 
+## Электрик
+
+- Для `Assets/TrashHunter/Content/Models/Electrician/` использована
+  [мужская основа Quaternius Standard](#старьёвщик) из
+  [Universal Base Characters](https://quaternius.com/packs/universalbasecharacters.html),
+  август 2025, CC0 1.0. SHA-256 исходного FBX совпадает с указанным выше.
+  В Blender созданы одежда, борода, очки, кисти, отвёртка и блок питания.
+- В Terminals и Visitor использованы смещения корпуса и головы из Adobe
+  [Mixamo](https://www.mixamo.com/), Breathing Idle, FBX 7700, 30 кадров/с.
+  [Копия владельца и SHA-256](#продавец-киоска) проверены 30.12.2026.
+  Движения рук поставлены заново.
+  [Условия Adobe](https://helpx.adobe.com/creative-cloud/faq/mixamo-faq.html)
+  разрешают коммерческую игру без роялти. Исходный FBX вне Assets и Git,
+  [ограничения распространения](#старьёвщик) сохранены.
+
 ## Оцинкованный стартовый бак Poly Haven
 
 - Модель [Metal Trash Can](https://polyhaven.com/a/metal_trash_can), GurJas Studios.

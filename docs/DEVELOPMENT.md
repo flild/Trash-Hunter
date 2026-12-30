@@ -210,6 +210,24 @@ CheckSO090 использует штатный каталог. Отчёты ос
 [Сценарий создания](../AgentScripts/Authoring/AuthorAppraiser.cs)
 предназначен для однократного создания отдельной сцены.
 
+## Проверка электрика LY-100
+
+В Edit Mode проверить два цикла, стыки, контакт жала с каждой клеммой,
+пальцев с платой и корпуса с ковриком. Затем запустить по очереди
+[ремонт](#проверка-мастерской-электрика-so-100) и
+[урок](#проверка-диагностики-sv-04-so-120).
+
+~~~powershell
+unity command script run --caller plugin --skill unity-pipeline --project-path 'F:\UnityProjects\Trash-Hunter' --format json -- --file AgentScripts/Verification/CheckSO100.cs --entry CheckSO100.Sample
+.\AgentScripts\Verification\RunItemRoute.ps1 -Check CheckSO100 -RunTimeoutSeconds 160 -SetupTimeoutSeconds 90
+.\AgentScripts\Verification\RunItemRoute.ps1 -Check CheckSO120 -RunTimeoutSeconds 160 -SetupTimeoutSeconds 90
+~~~
+
+В SO-100 сверить движение кисти при обращении и после отмены,
+повторное обращение по E и восстановление слота. Кадры в Logs/ItemRoutes
+показывают список у мастера и работу с клеммами. В SO-120 проверяется
+реакция при показе SV-04. [Результаты LY-100](sessions/2026-12-30-ly100-electrician.md).
+
 ## Проверка мастерской электрика SO-100
 
 ```powershell
