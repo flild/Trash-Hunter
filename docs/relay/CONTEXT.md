@@ -15,6 +15,7 @@
 | Вороны | `Scenes/SecondYard.unity`, корень `Crows on wire`, пять экземпляров `Content/Models/Environment/Crow/Prefabs/Crow.prefab`. `Runtime/Search/CrowIdle.cs` задаёт фазу при старте. В `Content/Courtyards/SecondYard.asset` силуэты удалены. [SeatCrows.Check](../../AgentScripts/Authoring/SeatCrows.cs) сверяет посадку на среднем проводе. Локальная X вдоль отрезка, +Z к клюву, опора в центре сечения. [Риг и цикл](../sessions/2026-12-29-ly010-crow.md) · [проверки стаи](../sessions/2026-12-29-ly020-flock.md). |
 | Обстановка | [LY-040](../sessions/2026-12-29-ly040-yards.md) · `Runtime/Search/SearchSession.cs`, DressYard выбирает видимые элементы yardDetails по pileSeed. Порядок ссылок в StarterYard и ResidentialYard определяет вариант. [DressYards.Check](../../AgentScripts/Authoring/DressYards.cs) проверяет обе сцены. Apply уже выполнен. |
 | События дворов | [Состояние после прохода по дворам](../sessions/2026-12-27-yard-walk.md), `Scenes/ResidentialYard.unity`, `Runtime/Search/PileRules.cs`, `Resources/PileGeneration.json`, `Runtime/Run/GameState.cs`, `LotteryTicket.cs`. [События GP-040](../design/LOOT_GENERATION.md#события-на-вылазках-gp-040). |
+| Жилец на балконе | [LY-120](../sessions/2026-12-30-ly120-resident.md). В ResidentialYard на Search Scope поле balconyResident ссылается на выключенный Resident. SearchSession.RollResident использует отдельный розыгрыш по pileSeed. Watering переходит в Rest. [Проверки](../DEVELOPMENT.md#проверка-полива-ly-120). |
 | Старьёвщик | [LY-060](../sessions/2026-12-30-ly060-dealer.md), корень Dealer в Trader.unity. `Content/Models/Dealer/Dealer.controller`, один цикл Ledger в Generic Animator. [LY-070](../sessions/2026-12-30-ly070-reaction.md) — DealerReaction на Dealer получает камеру через SettlementSession.DealerVisitor. В LateUpdate меняет поворот neck_01 и Head, приостанавливает движение пальца скоростью Ledger. [Проверки прилавка и поручения](../DEVELOPMENT.md#проверка-старьёвщика-ly-060-и-ly-070). |
 | Киоск | [LY-080](../sessions/2026-12-30-ly080-vendor.md), Home.unity, Grocery kiosk/Vendor. Generic Animator, Wipe и общая со старьёвщиком DealerReaction. SettlementSession удерживает вид в Shop и ShopTickets. ExpeditionView сдвигает только меню киоска. [Проверки](../DEVELOPMENT.md#проверка-продавца-киоска-ly-080). |
 | Ломбард | [LY-090](../sessions/2026-12-30-ly090-broker.md), Pawnshop.unity, Service counter/Broker. BrokerReaction, три цикла Pocket watch, Visitor и Appraise и Pawnshop display с шестью моделями. SettlementSession удерживает вид в SaleTable. [Проверки](../DEVELOPMENT.md#проверка-владельца-ломбарда-ly-090). |
@@ -29,6 +30,7 @@
 
 | Ответ владельца | Следствие |
 |---|---|
+| Ответ владельца в чате LY-120, 30.12.2026 | На левом балконе жилец наклоняет лейку над цветами, отвлекается на двор и заканчивает полив. С пятого рейса отдельные 10% независимо от света и добычи, включая переезд. Загрузка повторяет сценку с начала. |
 | Запрос и ответ владельца LY-110, 30.12.2026 | Оценщик отличается внешностью, занятием и анимацией. На время осмотра выбран фиксированный вид и меню слева, как в киоске. Выход из списка по Esc возвращает прежний ракурс. |
 | Запрос владельца LY-100, 30.12.2026 | Электрик должен отличаться от других персонажей внешностью, занятием и анимацией. Облик, инструмент и жест выбрал агент. |
 | Доработка LY-090, 30.12.2026 | Пользователь заметил сходство со старьёвщиком. Различать силуэт, положение рук, ритм работы и реакцию. Передал Typing, Seated Idle и Dice Idle. Допустима авторская анимация. В Mixamo/ теперь 16 FBX, для хозяина адаптирован Typing. |
@@ -47,7 +49,6 @@
 Существенные решения выяснять перед зависимым этапом, если они ещё открыты.
 Молчание владельца не утверждает предлагаемый вариант.
 
-- LY-120 — уточнить сценку и условия появления человека в жилом дворе. Частота света из LY-050 относится только к окнам.
 - LY-130 — частота, сочетания и конкретная сценка. Потасовка пока пример.
 - LY-140 — момент и способ звонка, повторяемость. Не добавлять порчу имущества или новые санкции без решения.
 - LY-160–190 — уточнить включение ЭЛТ дома, способ связывания устройств, судьбу кассеты при уборке прибора и продолжение просмотра. Предложен один простой способ без прокладки кабелей. Нужны разрешённые записи.

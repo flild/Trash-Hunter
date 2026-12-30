@@ -106,6 +106,12 @@ LightStairwell.cs и проверки остаются в проекте.
 - `Logs/LY110/desk.png` — исходная расстановка с уровня игрока.
 - Кадры и слоты runner остаются под Logs/SO110 и Logs/ItemRoutes.
 
+## Локальные проверки LY-120
+
+- `Logs/LY120/Resident.py` — адаптация жильца, лейки и анимации в Blender.
+- `Logs/LY120/PlaceResident.cs` — установка и проверка балкона в Editor, перенесён из `AgentScripts/Authoring/PlaceResident.cs`.
+- Слоты, кадры и результаты штатного runner остаются под Logs/ItemRoutes.
+
 ## Используемые существующие файлы — сохранить
 
 `AGENTS.md`, `docs/README.md`, `docs/PROJECT_STATE.md`, `docs/NEXT_SESSION.md`,

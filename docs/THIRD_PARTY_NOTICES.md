@@ -69,6 +69,21 @@
   разрешают коммерческую игру без роялти. Исходный FBX вне Assets и Git,
   [ограничения распространения](#старьёвщик) сохранены.
 
+## Жилец на балконе
+
+- В `Assets/TrashHunter/Content/Models/Resident/` использована
+  [мужская основа Quaternius Standard](#старьёвщик) из
+  [Universal Base Characters](https://quaternius.com/packs/universalbasecharacters.html),
+  август 2025, архив 15861669. Лицензия CC0 1.0 и SHA-256 исходника
+  сверены 30.12.2026. В Blender доработаны лицо, шапка, джемпер и кисти,
+  добавлены лейка и струя.
+- В Watering и Rest использованы адаптированные движения корпуса и головы
+  Adobe [Mixamo](https://www.mixamo.com/), Breathing Idle, FBX 7700,
+  30 кадров/с. [Исходник владельца](#продавец-киоска) проверен по SHA-256
+  30.12.2026. Полив, поворот к двору и опора на перила поставлены в Blender.
+  [Условия использования в игре](https://community.adobe.com/questions-696/mixamo-faq-licensing-royalties-ownership-eula-and-tos-589400?lang=en)
+  и [ограничения распространения](#старьёвщик) сохранены. Исходный FBX вне Assets и Git.
+
 ## Оценщик
 
 - В `Assets/TrashHunter/Content/Models/Appraiser/` использована

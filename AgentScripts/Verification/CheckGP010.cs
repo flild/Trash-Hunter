@@ -58,6 +58,16 @@ public static class CheckGP010
                 Enum.GetValues(yard.GetType()).Cast<object>().Any(y => !y.Equals(yard) && Roll(256, 5, y)))
                 throw new Exception("Check chance, repeatability, trip and yard.");
 
+            var resident = (GameObject)Get(session, "balconyResident");
+            bool Water(int seed, int trip, object target) => (bool)Call(typeof(SearchSession), "RollResident", seed, trip, target);
+            var visits = seeds.Where(s => Water(s, 5, yard)).ToArray();
+            int both = visits.Intersect(hits).Count();
+            if (resident.activeSelf || visits.Length < 350 || visits.Length > 470 || both == 0 || both >= visits.Length ||
+                !visits.SequenceEqual(seeds.Where(s => Water(s, 5, yard))) ||
+                Enumerable.Range(1, 4).Any(trip => Water(256, trip, yard)) ||
+                Enum.GetValues(yard.GetType()).Cast<object>().Any(y => !y.Equals(yard) && Water(256, 5, y)))
+                throw new Exception("Check balcony chance, repeatability, independence, trip and yard.");
+
             var results = new List<string>();
             foreach (var (seed, kind) in new[] { (256, "None"), (205325353, "Move"),
                 (133998275, "WorkshopClosed"), (1169280921, "PickedOver") })
@@ -71,6 +81,7 @@ public static class CheckGP010
                     Set(run, "location", RunLocation.Trader);
                     Set(state, "current", run);
                     if (show) Call(lights, "Begin", session);
+                    resident.SetActive(show && Water(seed, 5, yard));
                     if (panes.Any(p => p.enabled != show) || !(bool)Call(state, "TryAskEventLead"))
                         throw new Exception("Stairwell or lead setup failed.");
                     var home = Get(state, "current");
@@ -92,7 +103,7 @@ public static class CheckGP010
                 foreach (var pane in panes) pane.enabled = false;
                 lights.enabled = false;
             }
-            return new { visits = seeds.Length, hits = hits.Length, results };
+            return new { visits = seeds.Length, hits = hits.Length, watering = visits.Length, both, results };
         }
         finally { EditorSceneManager.RestoreSceneManagerSetup(setup); }
     }

@@ -28,6 +28,7 @@ namespace TrashHunter
         [SerializeField] private GameObject radioInspectionPrefab;
         [SerializeField] private bool naturalYardLighting;
         [SerializeField] private MeshRenderer[] yardDetails = Array.Empty<MeshRenderer>();
+        [SerializeField] private GameObject balconyResident;
         [SerializeField] private float rimReach = 1.15f;
         [SerializeField] private float itemReach = 3f;
 
@@ -318,9 +319,22 @@ namespace TrashHunter
                 yardDetails[i].enabled = i == visible || random.Next(2) == 1;
         }
 
+        internal static bool RollResident(int seed, int expedition, SearchYard yard) =>
+            yard == SearchYard.Residential && PileRules.AllowsEvent(expedition, yard) &&
+            new System.Random(seed ^ 0x5F6153A8).Next(10) == 0;
+
+        private System.Collections.IEnumerator ShowResident()
+        {
+            // Start the one-shot only when the yard is playable, including after Continue.
+            while (!ActivePlayer) yield return null;
+            balconyResident.SetActive(true);
+        }
+
         private void ApplySnapshot()
         {
             DressYard(state.Snapshot.pileSeed);
+            if (balconyResident && RollResident(state.Snapshot.pileSeed, state.Expedition, state.Yard))
+                StartCoroutine(ShowResident());
             if (StairwellLights.Roll(state.Snapshot.pileSeed, state.Expedition, state.Yard) &&
                 TryGetComponent<StairwellLights>(out var lights))
                 lights.Begin(this);

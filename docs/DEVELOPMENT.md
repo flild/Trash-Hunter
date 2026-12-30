@@ -907,6 +907,25 @@ DressYards.Apply уже выполнен. Генераторы дворов за
 для сравнения партий, билетов и наводок. [LightStairwell.Apply](../AgentScripts/Authoring/LightStairwell.cs)
 уже выполнен. Для проверки повторять его не нужно.
 
+## Проверка полива LY-120
+
+В одной чистой сцене Edit Mode выполнить [InspectStairwell](../AgentScripts/Verification/CheckGP010.cs).
+Проверка охватывает оба независимых события в ResidentialYard и сравнивает
+наводки и снимки вылазок. Затем запустить по очереди из корня проекта.
+
+```powershell
+$flags = @('--caller','plugin','--skill','unity-pipeline','--project-path','F:\UnityProjects\Trash-Hunter','--format','json')
+unity command script run @flags -- --file AgentScripts/Verification/CheckGP010.cs --entry CheckGP010.InspectStairwell
+& .\AgentScripts\Verification\RunItemRoute.ps1 -Check CheckFD210Residential -Phases route -RunTimeoutSeconds 100 -SetupTimeoutSeconds 70
+& .\AgentScripts\Verification\RunItemRoute.ps1 -Check CheckYardContainerResidentialMove -Phases route -RunTimeoutSeconds 100 -SetupTimeoutSeconds 70
+& .\AgentScripts\Verification\RunItemRoute.ps1 -Check CheckYardContainerResidential -Phases route -RunTimeoutSeconds 100 -SetupTimeoutSeconds 70
+```
+
+[CheckYardContainer](../AgentScripts/Verification/CheckYardContainer.cs) проверяет
+полив при обычной добыче с билетом и после F5, при переезде и отсутствие
+жильца на контрольном визите. Кадры и слоты под Logs/ItemRoutes.
+[Результаты LY-120](sessions/2026-12-30-ly120-resident.md). Не пересоздавать двор генератором.
+
 ## Проверка загрязнений FD-160
 
 ```powershell

@@ -38,6 +38,13 @@ public static class CheckYardContainerResidential
     public static void Restore() => CheckYardContainer.Restore();
 }
 
+public static class CheckYardContainerResidentialMove
+{
+    public static object PrepareRoute() => CheckYardContainer.Prepare("ResidentialYard", moving: true);
+    public static Task<object> RunRoute() => CheckYardContainer.Run("ResidentialYard", moving: true);
+    public static void Restore() => CheckYardContainer.Restore();
+}
+
 public static class CheckFD210Service
 {
     public static object PrepareRoute() => CheckYardContainer.Prepare("ContainerSearch");
@@ -73,7 +80,7 @@ public static class CheckYardContainer
     private const string RestoreKey = "TrashHunter.YardContainerRoute";
     private const BindingFlags Members = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
 
-    public static object Prepare(string scene, bool useCart = false, bool stairwell = false)
+    public static object Prepare(string scene, bool useCart = false, bool stairwell = false, bool moving = false)
     {
         if (EditorApplication.isPlayingOrWillChangePlaymode ||
             Environment.GetCommandLineArgs().Any(arg => arg is "-trash-hunter-save-dir" or "-trash-hunter-locale"))
@@ -96,12 +103,13 @@ public static class CheckYardContainer
             }
             else
                 payload["hasResidentialAccess"] = true;
-            if (stairwell)
+            if (stairwell || moving)
             {
-                // Fifth trip, seed 256. Ordinary loot, a ticket and the stairwell sequence.
+                // Both balcony and stairwell. Ordinary loot with ticket, or moving day.
+                int seed = moving ? 205325353 : 256;
                 payload["expedition"] = 4;
                 payload["supplies"][0]["expedition"] = 4;
-                payload["runId"] = "ffffed4bf1be47fe8490f649f7dfaf77";
+                payload["runId"] = (seed - 5 * 1009).ToString("x8") + "f1be47fe8490f649f7dfaf77";
             }
             var json = payload.ToString(Formatting.None);
             using var sha = SHA256.Create();
@@ -135,7 +143,7 @@ public static class CheckYardContainer
         SessionState.EraseString(RestoreKey);
     }
 
-    public static async Task<object> Run(string scene, bool verifyLight = false, bool verifyCart = false)
+    public static async Task<object> Run(string scene, bool verifyLight = false, bool verifyCart = false, bool moving = false)
     {
         var folder = Environment.GetEnvironmentVariable(SaveDir);
         if (!Application.isPlaying || folder == null ||
@@ -186,7 +194,20 @@ public static class CheckYardContainer
 
             if (scene == "ResidentialYard")
             {
-                if (verifyLight)
+                if (moving)
+                {
+                    Check(Field(Field(state, "current"), "pileEvent").ToString() == "Move",
+                        "Moving day in the residential yard.");
+                    var actor = Resident();
+                    await Wait.Until(() => actor.GetCurrentAnimatorStateInfo(0).normalizedTime >= .2f);
+                    Check(Stream(actor) > .3f, "Resident pours during moving day.");
+                    var head = actor.GetComponentInChildren<SkinnedMeshRenderer>().bones.Single(b => b.name == "Head");
+                    var screen = player.ViewCamera.WorldToViewportPoint(head.position);
+                    Check(screen.z > 0 && screen.x is > 0 and < 1 && screen.y is > 0 and < 1,
+                        $"Resident in view from {view.position:F2} at {screen:F2}.");
+                    await Capture("resident-entry");
+                }
+                else if (verifyLight)
                 {
                     Check(state.Expedition == 5 && (int)Field(Field(state, "current"), "pileSeed") == 256 &&
                         ((SearchItem[])Field(session, "items")).Any(i => i.Id == "lottery-ticket" && i.gameObject.activeInHierarchy),
@@ -196,6 +217,7 @@ public static class CheckYardContainer
                 else
                 {
                     var lights = session.GetComponent<StairwellLights>();
+                    Check(!((GameObject)Field(session, "balconyResident")).activeSelf, "No resident on the control visit.");
                     Check(!lights.enabled && ((MeshRenderer[])Field(lights, "panes")).All(p => !p.enabled),
                         "No stairwell event on the control visit. Original facade visible.");
                 }
@@ -508,9 +530,32 @@ public static class CheckYardContainer
             }
             return new { phase = "route", scene, checks, folder, passed = checks.Count, frames = Time.frameCount - started };
 
+            Animator Resident()
+            {
+                var obj = (GameObject)Field(session, "balconyResident");
+                var actor = obj.GetComponent<Animator>();
+                var start = actor.GetCurrentAnimatorStateInfo(0);
+                Check(obj.activeInHierarchy && !obj.GetComponentInChildren<Collider>() &&
+                    !obj.GetComponentInChildren<SearchItem>() && start.IsName("Watering") && start.normalizedTime < .15f,
+                    $"Resident starts at {start.normalizedTime:F3} without colliders or loot.");
+                return actor;
+            }
+
+            float Stream(Animator actor)
+            {
+                var bones = actor.GetComponentInChildren<SkinnedMeshRenderer>().bones;
+                var end = bones.Single(b => b.name == "Water4").position;
+                var height = bones.Single(b => b.name == "Water0").position.y - end.y;
+                if (height > .3f)
+                    Check(Mathf.Abs(end.x - .04f) < .47f && Mathf.Abs(end.z - 6.93f) < .103f && Mathf.Abs(end.y - 4.28f) < .02f,
+                        $"Stream lands in the planter at {end:F3}.");
+                return height;
+            }
+
             async Task WatchStairwell(bool capture)
             {
                 var lights = session.GetComponent<StairwellLights>();
+                var resident = Resident();
                 var panes = (MeshRenderer[])Field(lights, "panes");
                 string Pattern() => string.Concat(panes.Select(p => !p.enabled ? '-' :
                     p.sharedMaterial.name == "Curtains" ? '1' : p.sharedMaterial.name == "Cold glass" ? '0' : '?'));
@@ -527,10 +572,19 @@ public static class CheckYardContainer
                     var limit = Time.realtimeSinceStartup + 4f;
                     await Wait.Until(() => Pattern() == expected || Time.realtimeSinceStartup > limit);
                     Check(Pattern() == expected, $"Stairwell {Pattern()}, expected {expected}.");
-                    if (capture && expected != "110") await Capture("stairs-" + expected);
+                    if (expected == "110") Check(Stream(resident) > .3f, "First pour reaches flowers.");
+                    if (capture) await Capture("stairs-" + expected);
                 }
                 await Frames(15);
                 Check(!lights.enabled && Pattern() == "111", "All three windows stay on after the sequence stops.");
+                if (!capture) return;
+                await Wait.Until(() => resident.GetCurrentAnimatorStateInfo(0).normalizedTime >= .45f);
+                Check(Stream(resident) < .01f, "Water stops while the resident looks away.");
+                await Capture("resident-glance");
+                await Wait.Until(() => resident.GetCurrentAnimatorStateInfo(0).normalizedTime >= .7f);
+                Check(Stream(resident) > .3f, "Second pour reaches flowers.");
+                await Wait.Until(() => resident.GetCurrentAnimatorStateInfo(0).IsName("Rest"));
+                Check(Stream(resident) < .01f, "Watering finishes in idle.");
             }
 
             async Task WalkBesideSkip(Key key, float z)
