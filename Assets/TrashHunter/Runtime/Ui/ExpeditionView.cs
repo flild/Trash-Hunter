@@ -45,7 +45,7 @@ namespace TrashHunter
 
         public void Show(string title, string summary, string details, string keys,
             string message = null, bool isWarning = false, bool package = false, bool homeStock = false,
-            bool kiosk = false)
+            bool leftPanel = false)
         {
             gameObject.SetActive(true);
             packageListBacking.SetActive(package);
@@ -53,7 +53,7 @@ namespace TrashHunter
             panel.anchoredPosition = homeStock ? new Vector2(0f, defaultPanelSize.y / 2f + 16f) : defaultPanelPosition;
             panel.sizeDelta = package ? new Vector2(defaultPanelSize.x, 314f) : defaultPanelSize;
             panel.localScale = Vector3.one;
-            if (kiosk)
+            if (leftPanel)
             {
                 var width = ((RectTransform)panel.parent).rect.width;
                 panel.anchorMin = panel.anchorMax = new Vector2(.25f, .5f);

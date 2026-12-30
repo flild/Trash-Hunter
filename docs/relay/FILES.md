@@ -94,6 +94,18 @@ LightStairwell.cs и проверки остаются в проекте.
 - `Logs/LY100/PlaceElectrician.cs` — установка, замеры и подбор тестовой вылазки через Editor, перенесён из `AgentScripts/Authoring/PlaceElectrician.cs`.
 - Слоты, кадры и журналы runner остаются под Logs/SO100, Logs/SO120 и Logs/ItemRoutes.
 
+## Локальные проверки LY-110
+
+- `Temp/restore/LY110/Appraiser.unity` — копия до изменения ракурса.
+- `Temp/restore/LY110/SettlementSession.cs` — копия до изменения ракурса.
+- `Temp/restore/LY110/ExpeditionView.cs` — копия до изменения ракурса.
+- `Temp/restore/LY110/CheckSO110.cs` — копия до изменения ракурса.
+- `Temp/restore/LY110/RunItemRoute.ps1` — копия до изменения ракурса.
+- `Logs/LY110/Appraiser.py` — адаптация рига, карточек и движений в Blender.
+- `Logs/LY110/PlaceAppraiser.cs` — осмотр кабинета и установка в Editor, перенесён из `AgentScripts/Authoring/PlaceAppraiser.cs`.
+- `Logs/LY110/desk.png` — исходная расстановка с уровня игрока.
+- Кадры и слоты runner остаются под Logs/SO110 и Logs/ItemRoutes.
+
 ## Используемые существующие файлы — сохранить
 
 `AGENTS.md`, `docs/README.md`, `docs/PROJECT_STATE.md`, `docs/NEXT_SESSION.md`,

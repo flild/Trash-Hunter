@@ -15,7 +15,8 @@
 [LY-070, реакция на обращение](sessions/2026-12-30-ly070-reaction.md) ·
 [LY-080, продавец киоска](sessions/2026-12-30-ly080-vendor.md) ·
 [LY-090, владелец ломбарда](sessions/2026-12-30-ly090-broker.md) ·
-[LY-100, электрик](sessions/2026-12-30-ly100-electrician.md).
+[LY-100, электрик](sessions/2026-12-30-ly100-electrician.md) ·
+[LY-110, оценщик](sessions/2026-12-30-ly110-appraiser.md).
 [Старт](NEXT_SESSION.md) · [план](relay/PLAN.md) · [контекст](relay/CONTEXT.md) ·
 [передача](relay/HANDOFF.md) · [учёт файлов](relay/FILES.md) ·
 [отчёт](sessions/2026-12-29-living-yards.md) · [после LY](design/FUTURE_RELAYS.md#после-живых-дворов).

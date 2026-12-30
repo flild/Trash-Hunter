@@ -26,6 +26,94 @@ public static class CheckSO110
     private const string Shop = "Коллекционер-оценщик";
     private const BindingFlags Members = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
 
+    public static object Sample()
+    {
+        if (EditorApplication.isPlayingOrWillChangePlaymode)
+            throw new InvalidOperationException("Run the sampler in Edit Mode.");
+        var preview = EditorSceneManager.OpenPreviewScene("Assets/TrashHunter/Scenes/Appraiser.unity");
+        var mesh = new Mesh();
+        try
+        {
+            var master = preview.GetRootGameObjects().SelectMany(r => r.GetComponentsInChildren<AppraiserReaction>()).Single();
+            var desk = master.transform.parent.Find("Desk footprint").GetComponent<Collider>().bounds;
+            var skin = master.GetComponentInChildren<SkinnedMeshRenderer>();
+            var bones = skin.bones;
+            var weights = skin.sharedMesh.boneWeights;
+            var uv = skin.sharedMesh.uv;
+            int[] Card(string hand) => Enumerable.Range(0, uv.Length).Where(i =>
+                bones[weights[i].boneIndex0].name == hand && Mathf.FloorToInt(uv[i].x * 16) == 15).ToArray();
+            var reference = Card("hand_r");
+            var deck = Card("hand_l");
+            var vertices = new List<Vector3>();
+            var results = new List<object>();
+            var clips = master.GetComponent<Animator>().runtimeAnimatorController.animationClips;
+            foreach (var name in new[] { "Catalogue", "Visitor", "Compare" })
+            {
+                var clip = clips.Single(c => c.name == name);
+                int count = Mathf.RoundToInt(clip.length * clip.frameRate);
+                Vector3[] first = null;
+                Vector3[] previous = null;
+                float seam = 0, step = 0, low = 10, high = 0, clearance = 10, floor = 10;
+                for (int i = 0; i <= count; i++)
+                {
+                    clip.SampleAnimation(master.gameObject, i / clip.frameRate);
+                    skin.BakeMesh(mesh);
+                    mesh.GetVertices(vertices);
+                    var frame = skin.transform.localToWorldMatrix;
+                    if (i == 0)
+                    {
+                        first = vertices.ToArray();
+                        previous = vertices.ToArray();
+                    }
+                    for (int j = 0; j < vertices.Count; j++)
+                    {
+                        var v = vertices[j];
+                        var world = frame.MultiplyPoint3x4(v);
+                        floor = Mathf.Min(floor, world.y);
+                        if (world.y <= desk.max.y)
+                            clearance = Mathf.Min(clearance, world.z - desk.max.z);
+                        if (i == count) seam = Mathf.Max(seam, Vector3.Distance(first[j], v));
+                        step = Mathf.Max(step, Vector3.Distance(previous[j], v));
+                        previous[j] = v;
+                    }
+                    float Height(int j) => frame.MultiplyPoint3x4(vertices[j]).y;
+                    var top = reference.Max(Height);
+                    low = Mathf.Min(low, top);
+                    high = Mathf.Max(high, top);
+                    if (Mathf.Min(reference.Min(Height), deck.Min(Height)) <= desk.max.y)
+                        throw new InvalidOperationException($"Card below desk at {name} {i}");
+                }
+                results.Add(new { name, samples = count + 1, seam, step, low, high, clearance, floor });
+                if (seam > .001f || step > .03f || clearance < 0 || Mathf.Abs(floor) > .005f ||
+                    (name == "Catalogue" && high - low < .08f) || (name == "Visitor" && high > 1.39f) ||
+                    (name == "Compare" && low < 1.48f))
+                    throw new InvalidOperationException(JsonConvert.SerializeObject(results));
+            }
+            return results;
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(mesh);
+            EditorSceneManager.ClosePreviewScene(preview);
+        }
+    }
+
+    public static async Task FrameCompare()
+    {
+        if (!Application.isPlaying || Environment.GetEnvironmentVariable(SaveDir) is not { } folder ||
+            !folder.StartsWith(Path.GetFullPath(Output) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("Expected the isolated SO-110 slot.");
+        var shop = await Ready("Appraiser");
+        Call(shop, "EndFreeWalk");
+        Call(shop, "ShowRadios");
+        FieldInfo selection = shop.GetType().GetField("radioSelection", Members);
+        selection.SetValue(shop, 2);
+        Call(shop, "ShowAppraisal", false);
+        var animator = UnityEngine.Object.FindAnyObjectByType<AppraiserReaction>().GetComponent<Animator>();
+        await Wait.Until(() => animator.GetFloat("Attention") == 2f, timeoutMs: 4000, pollMs: 0);
+        await Frames();
+    }
+
     public static object PrepareRoute() => Prepare(false);
 
     internal static object Prepare(bool english)
@@ -48,7 +136,7 @@ public static class CheckSO110
         snapshot["needsSleep"] = true;
         snapshot["quests"] = JArray.FromObject(new[] { new { id = "trader-turntable", step = "", acceptedExpedition = 4 } });
         snapshot["contacts"] = new JArray("repairer");
-        snapshot["cash"] = 52;
+        snapshot["cash"] = 40;
         snapshot["repairShopUnlocked"] = true;
         var rare = Stock("radio-a", "radioolly", 3);
         rare["rareSeries"] = true;
@@ -99,6 +187,8 @@ public static class CheckSO110
 
         var slot = Path.Combine(folder, "slot.json");
         var checks = new List<string>();
+        var previousView = new Pose();
+        var deskView = new Pose();
         var frame = Time.frameCount;
         var settings = InputSystem.settings;
         var background = settings.backgroundBehavior;
@@ -122,8 +212,9 @@ public static class CheckSO110
             {
                 await OpenDesk(room);
                 await Press(Key.Enter);
+                await CheckPose(room, 2);
                 Check(Mode(room) == "Appraisal" && ViewText(room, "body").Contains("10%") &&
-                    ViewText(room, "body").Contains("200 ₽") && Fits(room), "English terms fit.");
+                    ViewText(room, "body").Contains("300 ₽") && Fits(room), "English terms fit.");
                 await Press(Key.Enter);
                 Check(Fits(room) && ViewText(room, "feedback").Contains("Rare series"), "English result fits.");
             }
@@ -144,9 +235,9 @@ public static class CheckSO110
                     Feedback(table).text.Length > 0, "Failed referral write leaves the route locked.");
                 await Press(Key.Escape);
                 table = await Counter(room);
-                Check(Flag("appraiserUnlocked") && state.Home.Count == 4 && state.Balance == 52 &&
+                Check(Flag("appraiserUnlocked") && state.Home.Count == 4 && state.Balance == 40 &&
                     Feedback(table).text.Contains("адрес") && FitsText(Feedback(table)), "Address displayed and saved without sale.");
-                Check(Rows(table).Take(2).All(row => ActionText(row).Contains("325 ₽")) && !Rows(table)[2].interactable,
+                Check(Rows(table).Take(2).All(row => ActionText(row).Contains("260 ₽")) && !Rows(table)[2].interactable,
                     "Undisclosed rare and ordinary radios quote alike, broken radio refused.");
                 await Press(Key.Escape);
                 await Leave(room);
@@ -168,17 +259,20 @@ public static class CheckSO110
                     !ViewText(room, "body").Contains("редкая") && Fits(room), "Only radios listed, series hidden.");
                 var pending = File.ReadAllText(slot);
                 await Press(Key.Enter);
-                Check(Mode(room) == "Appraisal" && ViewText(room, "subtitle").Contains("26 ₽") &&
-                    ViewText(room, "body").Contains("260 ₽") && Fits(room), "10% of 260 before bonuses, terms fit.");
+                await CheckPose(room, 2);
+                Check(Mode(room) == "Appraisal" && ViewText(room, "subtitle").Contains("20 ₽") &&
+                    ViewText(room, "body").Contains("210 ₽") && Fits(room), "10% of 210 rounded to 20 before bonuses, terms fit.");
                 await Press(Key.Escape);
+                await CheckPose(room, 1);
                 Check(Mode(room) == "AppraiserStock" && pending == File.ReadAllText(slot), "Cancel is free.");
                 await Press(Key.Enter);
                 using (BlockWrite()) await Press(Key.Enter);
-                Check(pending == File.ReadAllText(slot) && !Checked(3) && state.Balance == 52 &&
+                Check(pending == File.ReadAllText(slot) && !Checked(3) && state.Balance == 40 &&
                     ViewText(room, "feedback").Length > 0, "No disclosure or debit on failed save.");
                 await Press(Key.Enter);
-                Check(Checked(3) && !Checked(4) && state.Balance == 26 && Fits(room) &&
-                    ViewText(room, "feedback").Contains("200 ₽"), "One charge, only selected instance confirmed.");
+                await CheckPose(room, 1);
+                Check(Checked(3) && !Checked(4) && state.Balance == 20 && Fits(room) &&
+                    ViewText(room, "feedback").Contains("300 ₽"), "One charge, only selected instance confirmed.");
                 var paid = File.ReadAllText(slot);
                 await Press(Key.Enter);
                 Check(paid == File.ReadAllText(slot) && !(bool)Call(state, "CheckSeries", Item("radio-a", 3)),
@@ -187,24 +281,28 @@ public static class CheckSO110
                 await Press(Key.Enter);
                 await Press(Key.Enter);
                 Check(state.Balance == 0 && Checked(4) && ViewText(room, "feedback").Contains("Обычная"),
-                    "Identical ordinary radio also costs 26, no premium.");
+                    "Identical ordinary radio also costs 20, no premium.");
                 await Press(Key.DownArrow);
                 await Press(Key.Enter);
-                Check(ViewText(room, "subtitle").Contains("12 ₽") && ViewText(room, "body").Contains("120 ₽") &&
-                    ViewText(room, "feedback").Contains("Не хватает") && Fits(room), "Missing dial discount reduces fee to 12.");
+                Check(ViewText(room, "subtitle").Contains("10 ₽") && ViewText(room, "body").Contains("100 ₽") &&
+                    ViewText(room, "feedback").Contains("Не хватает") && Fits(room), "Missing dial discount reduces fee to 10.");
                 var empty = File.ReadAllText(slot);
                 await Press(Key.Enter);
                 Check(empty == File.ReadAllText(slot) && !(bool)Call(state, "CheckSeries", Item("radio-b")),
                     "Insufficient balance cannot reveal or charge.");
                 await Press(Key.Escape);
                 await Press(Key.Escape);
+                await CheckPose(room, 0);
+                await OpenDesk(room, false);
+                await Press(Key.Escape);
+                await CheckPose(room, 0);
                 await Leave(room);
                 room = await Ready("Home");
                 await OpenRoutes(room);
                 await Depart(room, Shop);
                 room = await Ready("Appraiser");
                 Check(Needs(25, 30), "Free same-day return visit.");
-                Look(room, new Vector3(-.52f, .025f, -1.98f), new Vector3(.10f, 1.40f, 2.71f));
+                Look(room, new Vector3(-.24f, .025f, -.55f), new Vector3(.05f, 1.31f, 1.42f));
                 await Frames();
             }
             else
@@ -212,7 +310,10 @@ public static class CheckSO110
                 Check(Mode(room) == "AppraiserWalk" && Flag("appraiserUnlocked") && Flag("appraiserTripPaid") &&
                     Checked(3) && Checked(4) && state.Balance == 0, "Cold resume in the office with both results.");
                 await OpenDesk(room);
-                Check(ViewText(room, "feedback").Contains("200 ₽"), "Rare result retained.");
+                var retained = File.ReadAllText(slot);
+                await Press(Key.Enter);
+                Check(Mode(room) == "AppraiserStock" && retained == File.ReadAllText(slot) &&
+                    ViewText(room, "feedback").Contains("300 ₽"), "Rare result retained, no second check on resume.");
                 await Press(Key.DownArrow);
                 Check(ViewText(room, "feedback").Contains("Обычная"), "Ordinary result retained.");
                 await Press(Key.Escape);
@@ -230,16 +331,16 @@ public static class CheckSO110
                 room = await Ready("Pawnshop");
                 var table = await Counter(room);
                 var rows = Rows(table);
-                Check(ActionText(rows[0]).Contains("525 ₽") && ActionText(rows[1]).Contains("325 ₽") &&
-                    rows[0].transform.Find("Detail").GetComponent<Text>().text.Contains("200 ₽"),
-                    $"Only confirmed rare radio earns +200 ({ActionText(rows[0])}, {ActionText(rows[1])}).");
+                Check(ActionText(rows[0]).Contains("560 ₽") && ActionText(rows[1]).Contains("260 ₽") &&
+                    rows[0].transform.Find("Detail").GetComponent<Text>().text.Contains("300 ₽"),
+                    $"Only confirmed rare radio earns +300 ({ActionText(rows[0])}, {ActionText(rows[1])}).");
                 foreach (var row in rows.Take(2))
                 foreach (var field in new[] { "Name", "Detail" })
                 {
                     var text = row.transform.Find(field).GetComponent<Text>();
                     Check(FitsText(text), $"{text.text} fits {text.rectTransform.rect.size}, preferred height {text.preferredHeight}.");
                 }
-                Check(state.Quote(Item("radio-a", 3)).Price == 260 && state.Quote(Item("radio-a", 4)).Price == 260,
+                Check(state.Quote(Item("radio-a", 3)).Price == 210 && state.Quote(Item("radio-a", 4)).Price == 210,
                     "Trader price unaffected.");
                 rows[0].onClick.Invoke();
                 var sell = (Button)Field(table, "confirm");
@@ -247,7 +348,7 @@ public static class CheckSO110
                 using (BlockWrite()) sell.onClick.Invoke();
                 Check(state.Balance == 0 && before == File.ReadAllText(slot), "Sale write failure keeps radio and cash.");
                 sell.onClick.Invoke();
-                Check(state.Balance == 525 && state.Home.Count == 3 && Checked(4) && Snapshot().Value<int>("cash") == 525,
+                Check(state.Balance == 560 && state.Home.Count == 3 && Checked(4) && Snapshot().Value<int>("cash") == 560,
                     "Exact sale saved and ordinary radio retained.");
                 await Leave(room);
                 room = await Ready("Home");
@@ -347,25 +448,74 @@ public static class CheckSO110
             return (SaleTableView)Property(Field(shop, "hud"), "SaleTable");
         }
 
-        async Task OpenDesk(SettlementSession shop)
+        async Task CheckPose(SettlementSession shop, int pose)
+        {
+            var master = ((Transform)Field(shop, "appraiserDesk")).GetComponentInChildren<AppraiserReaction>();
+            var animator = master.GetComponent<Animator>();
+            await Wait.Until(() => Mathf.Approximately(animator.GetFloat("Attention"), pose),
+                timeoutMs: 4000, pollMs: 0, because: "appraiser changes activity");
+            await Frames();
+            var camera = (Camera)Field(shop, "viewCamera");
+            var expected = pose == 0 ? previousView : deskView;
+            Check(Vector3.Distance(camera.transform.position, expected.position) < .01f &&
+                Quaternion.Angle(camera.transform.rotation, expected.rotation) < .1f,
+                pose == 0 ? "Esc restored the walking view." : "Desk view remains fixed.");
+            var skin = master.GetComponentInChildren<SkinnedMeshRenderer>();
+            Transform Bone(string name) => skin.bones.Single(b => b.name == name);
+            if (pose == 0)
+            {
+                Check(Mode(shop) == "AppraiserWalk" && Cursor.lockState == CursorLockMode.Locked,
+                    "Back to walking and comparing catalogue cards.");
+                return;
+            }
+
+            Canvas.ForceUpdateCanvases();
+            var panel = (RectTransform)Field(Field(shop, "view"), "panel");
+            var corners = new Vector3[4];
+            panel.GetWorldCorners(corners);
+            var canvas = panel.GetComponentInParent<Canvas>();
+            var uiCamera = canvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : canvas.worldCamera;
+            var points = corners.Select(c => RectTransformUtility.WorldToScreenPoint(uiCamera, c)).ToArray();
+            Check(points.All(p => p.x >= 0 && p.x < Screen.width * .5f && p.y >= 0 && p.y <= Screen.height),
+                "Menu fits in the left half of the screen.");
+            var right = Bone("hand_r");
+            var shown = new[] { Bone("Head"), Bone("hand_l"), right }
+                .Select(b => camera.WorldToViewportPoint(b.position)).ToArray();
+            Check(shown.All(p => p.z > 0 && p.x > .5f && p.x < 1 && p.y > 0 && p.y < 1) &&
+                (pose == 2 ? right.position.y > 1.37f : right.position.y < 1.34f),
+                pose == 2 ? "Visible inspection with the reference raised." : "Both hands lowered, visitor visible.");
+        }
+
+        async Task OpenDesk(SettlementSession shop, bool approach = true)
         {
             await LockCursor();
             var player = (SearchPlayer)Field(shop, "player");
             var start = player.transform.position;
             var bench = (Transform)Field(shop, "appraiserDesk");
             var bounds = bench.Find("Desk footprint").GetComponent<Collider>().bounds;
-            Look(shop, start, bounds.center);
-            InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.W));
-            await Wait.Until(() => player.transform.position.z - start.z > 1.0f, timeoutMs: 5000,
-                pollMs: 0, because: "the player walks toward the desk");
-            InputSystem.QueueStateEvent(keyboard, new KeyboardState());
+            if (approach)
+            {
+                Look(shop, start, bounds.center);
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.W));
+                await Wait.Until(() => player.transform.position.z - start.z > 1.0f, timeoutMs: 5000,
+                    pollMs: 0, because: "the player walks toward the desk");
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState());
+                await Frames();
+            }
+            var master = bench.GetComponentInChildren<AppraiserReaction>();
+            var target = approach ? master.transform.position + Vector3.up * 1.44f : bounds.center;
+            Look(shop, player.transform.position, target);
             await Frames();
-            Look(shop, player.transform.position, bounds.center);
-            await Frames();
-            Hits(shop, bench);
+            Hits(shop, approach ? master.transform : bench);
             var prompt = english ? "Show a radio to the collector" : "Показать приёмник оценщику";
             Check(HudText(shop, "prompt").Contains(prompt), "Walking and looking at the desk offers appraisal.");
+            var camera = (Camera)Field(shop, "viewCamera");
+            previousView = new Pose(camera.transform.position, camera.transform.rotation);
             await Press(Key.E);
+            deskView = new Pose(camera.transform.position, camera.transform.rotation);
+            Check(Mode(shop) == "AppraiserStock" && Vector3.Distance(previousView.position, deskView.position) > .1f,
+                "E switches to a dedicated view of the appraiser.");
+            await CheckPose(shop, 1);
         }
 
         async Task Leave(SettlementSession shop)

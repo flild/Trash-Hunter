@@ -171,6 +171,8 @@ try {
             }
             if ($Check -eq 'CheckSO110' -and $phase -eq 'route') {
                 Invoke-Pipeline @('capture','game_view','--','--source','camera','--output-path',"$outputDirectory/appraiser.png") | Out-Null
+                Invoke-Entry -Entry 'FrameCompare' | Out-Null
+                Invoke-Pipeline @('capture','game_view','--','--source','camera','--output-path',"$outputDirectory/compare.png") | Out-Null
             }
             if ($Check -in 'CheckSO100','CheckSO100English' -and $phase -eq 'route') {
                 Invoke-Pipeline @('capture','game_view','--','--source','camera','--output-path',"$outputDirectory/repair-shop.png") | Out-Null

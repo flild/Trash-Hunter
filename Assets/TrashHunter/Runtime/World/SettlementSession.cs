@@ -123,6 +123,7 @@ namespace TrashHunter
                 {
                     RunLocation.Pawnshop => mode == Mode.SaleTable,
                     RunLocation.RepairShop => mode is Mode.RepairShopStock or Mode.Repair,
+                    RunLocation.Appraiser => mode is Mode.AppraiserStock or Mode.Appraisal,
                     RunLocation.Home => mode is Mode.Shop or Mode.ShopTickets,
                     RunLocation.Trader => mode is Mode.Trader or Mode.Dialogue or Mode.SaleTable or Mode.Sale
                         or Mode.Repair or Mode.Backpack or Mode.Cart,
@@ -132,6 +133,7 @@ namespace TrashHunter
             }
         }
 
+        internal bool InspectingRadio => mode == Mode.Appraisal;
         internal bool ShowingPawnshopItem => location == RunLocation.Pawnshop && mode == Mode.SaleTable && tableOffers.Count > 0;
 
         private bool AtTrader => location == RunLocation.Trader;
@@ -612,14 +614,18 @@ namespace TrashHunter
                 if (location == RunLocation.Pawnshop && mode == Mode.SaleTable)
                     counter.Frame(viewCamera);
                 if (mode is Mode.Shop or Mode.ShopTickets)
-                {
-                    // Keep the window in the right half of the frame, clear of the menu.
-                    var kiosk = aimedFixture.transform;
-                    var yaw = Mathf.Atan(.48f * viewCamera.aspect * Mathf.Tan(viewCamera.fieldOfView * Mathf.Deg2Rad * .5f));
-                    viewCamera.transform.SetPositionAndRotation(kiosk.TransformPoint(-.35f, 1.64f, -1.86f),
-                        kiosk.rotation * Quaternion.Euler(10f, 12f - yaw * Mathf.Rad2Deg, 0f));
-                }
+                    FrameBesideMenu(aimedFixture.transform, new Vector3(-.35f, 1.64f, -1.86f), 10f, 12f);
+                else if (mode is Mode.AppraiserStock or Mode.Appraisal)
+                    FrameBesideMenu(appraiserDesk, new Vector3(.21f, 1.62f, -1.13f), 12f, -7f);
             }
+        }
+
+        private void FrameBesideMenu(Transform station, Vector3 offset, float pitch, float yaw)
+        {
+            // Centre the attendant in the right half of the view at the current FOV.
+            var angle = Mathf.Atan(.48f * viewCamera.aspect * Mathf.Tan(viewCamera.fieldOfView * Mathf.Deg2Rad * .5f));
+            viewCamera.transform.SetPositionAndRotation(station.TransformPoint(offset),
+                station.rotation * Quaternion.Euler(pitch, yaw - angle * Mathf.Rad2Deg, 0f));
         }
 
         private void UpdateStock(Keyboard keyboard, bool confirm, bool cancel)
@@ -2465,7 +2471,7 @@ namespace TrashHunter
             var unavailable = ticketsSelected ? null : ShopUnavailable(Survival.ShopIds[shopSelection]);
             var actions = ticketsSelected ? "shop.ticketChoose" : unavailable == null ? "shop.actions" : "shop.browse";
             view.Show(strings.Get("shop.title"), summary, rows.ToString().TrimEnd(),
-                strings.Get(actions), message ?? unavailable, warning || message == null && unavailable != null, kiosk: true);
+                strings.Get(actions), message ?? unavailable, warning || message == null && unavailable != null, leftPanel: true);
         }
 
         private void UpdateShop(Keyboard keyboard, bool confirm)
@@ -2507,7 +2513,7 @@ namespace TrashHunter
             var payable = prize > 0 && !item.ticket.paid;
             var details = payable ? $"{number}\n{status} · {prize} ₽" : $"{number}\n{status}";
             view.Show(strings.Get("shop.tickets"), BalanceLabel(), details,
-                strings.Get(payable ? "shop.ticketClaim" : "shop.browse"), message, warning, kiosk: true);
+                strings.Get(payable ? "shop.ticketClaim" : "shop.browse"), message, warning, leftPanel: true);
         }
 
         private void UpdateShopTickets(Keyboard keyboard, bool confirm)
@@ -3022,7 +3028,7 @@ namespace TrashHunter
                 : strings.Get("appraiser.standard");
             view.Show(Title, BalanceLabel(), StockRows(radios, radioSelection, "appraiser.empty"),
                 strings.Get(radios.Count == 0 ? "trade.cancel" : selected.seriesChecked ? "home.menuBrowse" : "home.menuChoose"),
-                result, homeStock: true);
+                result, leftPanel: true);
         }
 
         private void ShowAppraisal(bool failed = false)
@@ -3035,7 +3041,7 @@ namespace TrashHunter
             var warning = failed ? strings.Get("trade.saveFailed") : enough ? null : strings.Get("trade.insufficient");
             mode = Mode.Appraisal;
             view.Show(Title, $"{fee} ₽  ·  {BalanceLabel()}", details,
-                strings.Get(enough ? "appraiser.pay" : "trade.cancel"), warning, warning != null);
+                strings.Get(enough ? "appraiser.pay" : "trade.cancel"), warning, warning != null, leftPanel: true);
         }
 
         private void ShowRepairShopStock(string message = null, bool warning = false)

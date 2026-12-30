@@ -194,11 +194,27 @@ CheckSO090 использует штатный каталог. Отчёты ос
 Английский вариант повторяет маршрут. CheckSO070 проверяет прежний урок.
 Результаты сохраняются в Logs/ItemRoutes/.
 
+## Проверка оценщика LY-110
+
+В Edit Mode проверить в Appraiser.unity стыки трёх циклов, подъём
+карточки, зазоры у стола и положение ног. Затем выполнить
+[маршрут SO-110 и продолжение](#проверка-оценщика-so-110).
+Для проверки общей камеры и бокового меню повторить [киоск](#проверка-выплаты-в-киоске-so-050).
+
+~~~powershell
+unity command script run --caller plugin --skill unity-pipeline --project-path 'F:\UnityProjects\Trash-Hunter' --format json -- --file AgentScripts/Verification/CheckSO110.cs --entry CheckSO110.Sample
+~~~
+
+По E на оценщике и столе проверяются переключение на посетителя,
+подъём карточки при выборе, видимость кистей и головы справа от меню,
+сохранение ракурса и восстановление вида после Esc. В каталоге прогона
+сверить appraiser.png и compare.png. [Отчёт LY-110](sessions/2026-12-30-ly110-appraiser.md).
+
 ## Проверка оценщика SO-110
 
 ~~~powershell
-.\AgentScripts\Verification\RunItemRoute.ps1 -Check CheckSO110 -RunTimeoutSeconds 90 -SetupTimeoutSeconds 65
-.\AgentScripts\Verification\RunItemRoute.ps1 -Check CheckSO110English -Phases route -RunTimeoutSeconds 90 -SetupTimeoutSeconds 65
+.\AgentScripts\Verification\RunItemRoute.ps1 -Check CheckSO110 -RunTimeoutSeconds 160 -SetupTimeoutSeconds 90
+.\AgentScripts\Verification\RunItemRoute.ps1 -Check CheckSO110English -Phases route -RunTimeoutSeconds 160 -SetupTimeoutSeconds 90
 ~~~
 
 [CheckSO110](../AgentScripts/Verification/CheckSO110.cs) использует отдельный
