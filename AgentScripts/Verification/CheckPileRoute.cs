@@ -251,7 +251,7 @@ public static class CheckGP120Appliances
             var items = (JArray)payload["home"];
             foreach (var index in new[] { 1, 2, 3 }) items[index]["installed"] = true;
             items.Add(Item("spray-paint-blue", 3, ""));
-            payload["cash"] = 100;
+            payload["cash"] = 50;
         }
         if (english)
         {
@@ -1053,11 +1053,11 @@ internal static class CheckPileRoute
                 await Tap(Key.DownArrow);
                 using (new FileStream(Path.Combine(folder, "slot.pending"), FileMode.Create, FileAccess.ReadWrite, FileShare.None))
                     await Tap(Key.Enter);
-                Check(File.ReadAllText(slot) == before && game.Balance == 100 && Portions() == 0,
+                Check(File.ReadAllText(slot) == before && game.Balance == 50 && Portions() == 0,
                     "Failed save leaves cash and stock intact.");
                 await Tap(Key.Enter);
-                Check(game.Balance == 20 && Portions() == 1 && (string)Saved()["supplies"][0]["id"] == "supply-water",
-                    "Water costs 80 and adds one bottle.");
+                Check(game.Balance == 10 && Portions() == 1 && (string)Saved()["supplies"][0]["id"] == "supply-water",
+                    "Water costs 40 and adds one bottle.");
                 before = File.ReadAllText(slot);
                 await Tap(Key.UpArrow);
                 await Tap(Key.Enter);
@@ -1066,7 +1066,7 @@ internal static class CheckPileRoute
                 await Tap(Key.DownArrow);
                 await Tap(Key.Enter);
                 Check(game.Balance == 0 && Portions() == 2 && Saved()["supplies"].Any(item => (string)item["id"] == "supply-tea"),
-                    "Tea costs 20 and fills the second stock space.");
+                    "Tea costs 10 and fills the second stock space.");
                 before = File.ReadAllText(slot);
                 await Tap(Key.Enter);
                 Check(File.ReadAllText(slot) == before && VisibleText("Запас полон"), "Full stock refuses a purchase without a write.");
@@ -1135,6 +1135,10 @@ internal static class CheckPileRoute
                 await WalkTo(threshold);
                 await WalkTo(new Vector3(2.55f, 0, 5.85f));
                 await AimAt(hero, new Vector3(2.55f, 1.55f, 8.15f));
+                await Tap(Key.E);
+                Check(Mode() == "Shop", "Aiming at the vendor opens the same shop.");
+                await Tap(Key.Escape);
+                Check(Mode() == "HomeWalk", "Leaving the vendor restores walking.");
                 return Report();
             }
 

@@ -68,6 +68,18 @@ LightStairwell.cs и проверки остаются в проекте.
 - `Temp/restore/LY070/ru.json`
 - `Temp/restore/LY070/en.json`
 
+## Локальные проверки LY-080
+
+- `Temp/restore/LY080/Home.unity` — копия до кадрирования.
+- `Temp/restore/LY080/ExpeditionView.cs` — копия до кадрирования.
+- `Temp/restore/LY080/SettlementSession.cs` — копия до кадрирования.
+- `Temp/restore/LY080/DealerReaction.cs` — копия до кадрирования.
+- `Temp/restore/LY080/CheckSO030.cs` — копия до кадрирования.
+- `Temp/restore/LY080/RunItemRoute.ps1` — копия до кадрирования.
+- `Logs/LY080/Vendor.py` — адаптация основы и анимации в Blender MCP.
+- `Logs/LY080/PlaceVendor.cs` — разовая установка через Unity Pipeline, перенесён из `AgentScripts/Authoring/PlaceVendor.cs`.
+- Кадры и слоты runner остаются под `Logs/ItemRoutes/`.
+
 ## Используемые существующие файлы — сохранить
 
 `AGENTS.md`, `docs/README.md`, `docs/PROJECT_STATE.md`, `docs/NEXT_SESSION.md`,

@@ -68,6 +68,65 @@ public static class CheckSO040Jackpot
 
 public static class CheckSO050
 {
+    public static object Sample()
+    {
+        if (EditorApplication.isPlayingOrWillChangePlaymode)
+            throw new InvalidOperationException("Run the sampler in Edit Mode.");
+        var preview = EditorSceneManager.OpenPreviewScene("Assets/TrashHunter/Scenes/Home.unity");
+        var mesh = new Mesh();
+        try
+        {
+            var kiosk = preview.GetRootGameObjects().SelectMany(r => r.GetComponentsInChildren<Transform>())
+                .Single(t => t.name == "Grocery kiosk");
+            var vendor = kiosk.Find("Vendor").gameObject;
+            var top = kiosk.Find("Countertop").GetComponent<Collider>().bounds;
+            var skin = vendor.GetComponentInChildren<SkinnedMeshRenderer>();
+            var clip = vendor.GetComponent<Animator>().runtimeAnimatorController.animationClips.Single();
+            var count = Mathf.RoundToInt(clip.length * clip.frameRate);
+            Vector3[] first = null;
+            var uv = skin.sharedMesh.uv;
+            var weights = skin.sharedMesh.boneWeights;
+            var hand = skin.bones.Single(b => b.name == "hand_l");
+            var leftBones = skin.bones.Select(b => b.IsChildOf(hand)).ToArray();
+            float min = float.PositiveInfinity, max = 0, seam = 0;
+            for (int i = 0; i <= count; i++)
+            {
+                clip.SampleAnimation(vendor, clip.length * i / count);
+                skin.BakeMesh(mesh);
+                var vertices = mesh.vertices;
+                if (i == 0) first = vertices;
+                var left = float.PositiveInfinity;
+                var right = float.PositiveInfinity;
+                var cloth = float.PositiveInfinity;
+                var surface = 0f;
+                for (int j = 0; j < vertices.Length; j++)
+                {
+                    if (i == count) seam = Mathf.Max(seam, Vector3.Distance(first[j], vertices[j]));
+                    var point = skin.transform.position + skin.transform.rotation * vertices[j];
+                    if (point.z > top.max.z || point.y < .9f) continue;
+                    // Grey underside and ivory top of the cloth. Both hands use the first palette cell.
+                    var cell = Mathf.FloorToInt(uv[j].x * 16);
+                    if (cell == 5) cloth = Mathf.Min(cloth, point.y);
+                    if (cell == 6 && point.y < 1.05f) surface = Mathf.Max(surface, point.y);
+                    if (cell != 0 || point.y > 1.11f) continue;
+                    if (leftBones[weights[j].boneIndex0]) left = Mathf.Min(left, point.y);
+                    else right = Mathf.Min(right, point.y);
+                }
+                var gaps = new[] { left - top.max.y, right - surface, cloth - top.max.y };
+                min = Mathf.Min(min, gaps.Min());
+                max = Mathf.Max(max, gaps.Max());
+            }
+            if (!clip.isLooping || count < 2 || seam > .001f || min < -.0005f || max > .003f)
+                throw new InvalidOperationException($"Check seam {seam}, contact {min}..{max}, counter {top}.");
+            return new { clip.name, count, min, max, seam };
+        }
+        finally
+        {
+            Object.DestroyImmediate(mesh);
+            EditorSceneManager.ClosePreviewScene(preview);
+        }
+    }
+
     public static object PrepareRoute() => CheckSO030.PreparePayout("ru");
     public static Task<object> RunRoute() => CheckSO030.RunPayout(false);
     public static Task<object> RunResume() => CheckSO030.RunPayout(true);
@@ -311,12 +370,50 @@ public static class CheckSO030
             }
             finally { Object.Destroy(stand); }
 
+            var vendor = GameObject.Find("Grocery kiosk").transform.Find("Vendor");
+            var work = vendor.GetComponent<Animator>();
+            var bones = vendor.GetComponentInChildren<SkinnedMeshRenderer>().bones;
+            var head = bones.Single(b => b.name == "Head");
+            var hand = bones.Single(b => b.name == "hand_r");
+            var rest = bones.Single(b => b.name == "hand_l");
+            float Gaze() => Vector3.Angle(head.forward, camera.transform.position - (head.position + Vector3.up * .1f));
+            var start = Time.time;
+            var initial = hand.position;
+            var support = rest.position;
+            float stroke = 0;
+            while (Time.time < start + 1.25f)
+            {
+                await Frames(2);
+                stroke = Mathf.Max(stroke, Vector3.Distance(initial, hand.position));
+            }
+            Check(stroke > .025f && Vector3.Distance(support, rest.position) < .003f && Gaze() > 15f,
+                $"Vendor wipes the counter before contact, travel {stroke:F3} m, gaze {Gaze():F1}°.");
+
+            var origin = camera.transform.position;
+            var facing = camera.transform.rotation;
+            var playerOrigin = hero.transform.position;
+            Physics.Raycast(origin, head.position - origin, out var faceHit, 2.5f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            Check(faceHit.transform == vendor, $"Player {playerOrigin:F3}, camera {origin:F3}, vendor {vendor.GetComponentInChildren<SkinnedMeshRenderer>().bounds}, hit toward head {faceHit.collider?.name}.");
             await Press(Key.E);
             Check(Mode() == "Shop", "E at the kiosk opens the supply menu.");
+            await Wait.Until(() => work.speed == 0f && Gaze() < 7f);
+            var held = hand.position;
+            CheckWindow();
+            await Press(Key.Escape);
+            await Wait.Until(() => work.speed == 1f && Vector3.Distance(held, hand.position) > .015f);
+            Check(Mode() == "HomeWalk" && Vector3.Distance(camera.transform.position, origin) < .01f &&
+                Quaternion.Angle(facing, camera.transform.rotation) < .1f && Gaze() > 15f,
+                $"Esc restores view and work: {Mode()}, player {hero.transform.position:F3}, camera {camera.transform.position:F3}, " +
+                $"angle {Quaternion.Angle(facing, camera.transform.rotation):F3}, gaze {Gaze():F1}, mouse {mouse.delta.ReadValue()}.");
+            await Press(Key.E);
+            await Wait.Until(() => work.speed == 0f && Gaze() < 7f);
+            held = hand.position;
+            Check(Mode() == "Shop", "Second E reopens the shop and stops the wiping hand.");
             Check(Text("body").text.Contains(english ? "Lottery tickets" : "Лотерейные билеты"), "The kiosk lists the lottery action.");
             for (var index = 0; index < 4; index++) await Press(Key.DownArrow);
             await Press(Key.Enter);
             Check(Mode() == "ShopTickets", "Enter on the lottery row opens ticket presentation.");
+            CheckWindow();
 
             if (!resume)
             {
@@ -356,25 +453,45 @@ public static class CheckSO030
                 await Press(Key.Escape);
                 for (var index = 0; index < 4; index++) await Press(Key.UpArrow);
                 await Press(Key.Enter);
-                Check(Mode() == "Shop" && state.Balance == 15 && Read(slot)["supplies"].Single().Value<string>("id") == "supply-crackers",
-                    "Bought 100-ruble crackers with the proceeds using the ordinary kiosk menu.");
+                Check(Mode() == "Shop" && state.Balance == 5 && Read(slot)["supplies"].Single().Value<string>("id") == "supply-crackers",
+                    "Bought 110-ruble crackers with the proceeds using the ordinary kiosk menu.");
             }
             else
             {
-                Check(state.Balance == 15 && Paid(5) && Paid(10) && Read(slot)["supplies"].Single().Value<string>("id") == "supply-crackers",
+                Check(state.Balance == 5 && Paid(5) && Paid(10) && Read(slot)["supplies"].Single().Value<string>("id") == "supply-crackers",
                     "Cold load restores the two paid tickets, the remaining balance and the purchased supply.");
                 for (var index = 0; index < 3; index++) await Press(Key.DownArrow);
                 Check(Text("body").text.Contains("000005") && Text("body").text.Contains(paidLabel), "Ticket 000005 shows its paid mark after loading.");
-                await CheckRepeated(15);
+                await CheckRepeated(5);
                 await Press(Key.DownArrow);
                 Check(Text("body").text.Contains("000010") && Text("body").text.Contains(paidLabel), "Ticket 000010 shows its paid mark after loading.");
-                await CheckRepeated(15);
+                await CheckRepeated(5);
             }
 
             var snapshot = Read(slot);
             Check(prior.Properties().Where(p => p.Name.StartsWith("debt", StringComparison.Ordinal)).All(p => JToken.DeepEquals(p.Value, snapshot[p.Name])) &&
                 snapshot.Value<long>("debtRevenue") == 100 && snapshot.Value<long>("debtPayment") == 600,
                 "Lottery and supply purchase leave debt revenue, payment, due day and arrears unchanged.");
+            Check(work.speed == 0f && Gaze() < 7f && Vector3.Distance(held, hand.position) < .002f,
+                "Ticket navigation, refusals and transactions keep the vendor engaged.");
+
+            void CheckWindow()
+            {
+                Canvas.ForceUpdateCanvases();
+                var panel = (RectTransform)Field(view, "panel");
+                var corners = new Vector3[4];
+                panel.GetWorldCorners(corners);
+                var canvas = panel.GetComponentInParent<Canvas>().rootCanvas;
+                var edge = canvas.renderMode == RenderMode.ScreenSpaceOverlay
+                    ? corners[2].x / Screen.width : camera.WorldToViewportPoint(corners[2]).x;
+                var points = new[] { head, hand, rest, GameObject.Find("Water bottle").transform }
+                    .Select(b => camera.WorldToViewportPoint(b.position)).ToArray();
+                Check(edge > 0 && edge < .5f && points.All(p => p.x > edge && p.x < 1 && p.y > 0 && p.y < 1 && p.z > 0),
+                    $"{Mode()} panel ends at {edge:F2}, head, hands and product visible: {string.Join(", ", points)}.");
+                Check(new[] { "heading", "subtitle", "body", "actions", "feedback" }.Select(Text)
+                    .All(t => t.preferredHeight <= t.rectTransform.rect.height + 1f),
+                    $"{Mode()} text fits the side panel.");
+            }
             return new { phase = resume ? "resume" : "route", english, folder, frames = Time.frameCount - started, passed = checks.Count, checks };
 
             string Mode() => Field(home, "mode").ToString();

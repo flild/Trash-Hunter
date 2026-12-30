@@ -114,9 +114,21 @@ namespace TrashHunter
         internal bool HasPawnshopSetup => pawnshopExit != null && pawnshopCounter != null;
         internal bool HasRepairShopSetup => repairShopExit != null && repairShopBench != null;
 
-        internal Transform DealerVisitor => AtTrader && scenes.HasControl &&
-            mode is Mode.Trader or Mode.Dialogue or Mode.SaleTable or Mode.Sale or Mode.Repair or Mode.Backpack or Mode.Cart
-                ? viewCamera.transform : null;
+        internal Transform DealerVisitor
+        {
+            get
+            {
+                if (scenes == null || !scenes.HasControl) return null;
+                var engaged = location switch
+                {
+                    RunLocation.Home => mode is Mode.Shop or Mode.ShopTickets,
+                    RunLocation.Trader => mode is Mode.Trader or Mode.Dialogue or Mode.SaleTable or Mode.Sale
+                        or Mode.Repair or Mode.Backpack or Mode.Cart,
+                    _ => false
+                };
+                return engaged ? viewCamera.transform : null;
+            }
+        }
 
         private bool AtTrader => location == RunLocation.Trader;
         private bool AtAppraiser => location == RunLocation.Appraiser;
@@ -593,6 +605,14 @@ namespace TrashHunter
                     showPanels: mode != Mode.TraderWalk);
                 if (state.HasRun && player != null)
                     player.PresentSurvival(state.Snapshot, mode != Mode.Pause && hud.SwayEnabled, mode != Mode.Pause && hud.VomitSceneEnabled);
+                if (mode is Mode.Shop or Mode.ShopTickets)
+                {
+                    // Keep the window in the right half of the frame, clear of the menu.
+                    var kiosk = aimedFixture.transform;
+                    var yaw = Mathf.Atan(.48f * viewCamera.aspect * Mathf.Tan(viewCamera.fieldOfView * Mathf.Deg2Rad * .5f));
+                    viewCamera.transform.SetPositionAndRotation(kiosk.TransformPoint(-.35f, 1.64f, -1.86f),
+                        kiosk.rotation * Quaternion.Euler(10f, 12f - yaw * Mathf.Rad2Deg, 0f));
+                }
             }
         }
 
@@ -2438,7 +2458,7 @@ namespace TrashHunter
             var unavailable = ticketsSelected ? null : ShopUnavailable(Survival.ShopIds[shopSelection]);
             var actions = ticketsSelected ? "shop.ticketChoose" : unavailable == null ? "shop.actions" : "shop.browse";
             view.Show(strings.Get("shop.title"), summary, rows.ToString().TrimEnd(),
-                strings.Get(actions), message ?? unavailable, warning || message == null && unavailable != null);
+                strings.Get(actions), message ?? unavailable, warning || message == null && unavailable != null, kiosk: true);
         }
 
         private void UpdateShop(Keyboard keyboard, bool confirm)
@@ -2480,7 +2500,7 @@ namespace TrashHunter
             var payable = prize > 0 && !item.ticket.paid;
             var details = payable ? $"{number}\n{status} · {prize} ₽" : $"{number}\n{status}";
             view.Show(strings.Get("shop.tickets"), BalanceLabel(), details,
-                strings.Get(payable ? "shop.ticketClaim" : "shop.browse"), message, warning);
+                strings.Get(payable ? "shop.ticketClaim" : "shop.browse"), message, warning, kiosk: true);
         }
 
         private void UpdateShopTickets(Keyboard keyboard, bool confirm)

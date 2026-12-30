@@ -24,6 +24,22 @@
   допускает совместную работу внутри команды. Не публиковать исходные
   файлы анимации и не распространять их отдельным набором.
 
+## Продавец киоска
+
+- Для `Assets/TrashHunter/Content/Models/Vendor/` использована та же
+  [мужская основа Quaternius Standard](#старьёвщик) из архива 15861669.
+  [Universal Base Characters](https://quaternius.com/packs/universalbasecharacters.html),
+  CC0 1.0, август 2025. SHA-256 исходника совпадает. В Blender переработаны
+  лицо, одежда и рабочая поза, добавлены кепка, жилет и тряпка.
+- Adobe [Mixamo](https://www.mixamo.com/), Breathing Idle,
+  `X Bot@Breathing Idle.fbx`, локальная копия владельца на 30.12.2026,
+  FBX 7700, 30 кадров/с, SHA-256
+  `4541cb65fb0f0326efe06f34e57393b1fe7c1c03c4630d5a8ec6606df85b76cd`.
+  В Vendor.fbx запечены адаптированные движения корпуса и головы с новым
+  движением рук в цикле Wipe. [Условия Adobe](https://helpx.adobe.com/creative-cloud/faq/mixamo-faq.html)
+  разрешают коммерческую игру без роялти. Исходный FBX остаётся вне Assets
+  и Git, ограничения распространения указаны [выше](#старьёвщик).
+
 ## Оцинкованный стартовый бак Poly Haven
 
 - Модель [Metal Trash Can](https://polyhaven.com/a/metal_trash_can), GurJas Studios.

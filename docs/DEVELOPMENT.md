@@ -308,6 +308,22 @@ counter.png, presentation.png и на RU также walk.png. Выход чер�
 создаёт исходные префабы в `Resources/MechanicalFinds`. В `ItemTest` обе
 вещи появляются рядом с ручкой настройки. Сцены обновлять не требуется.
 
+## Проверка продавца киоска LY-080
+
+В Edit Mode через Pipeline запустить замер опоры и стыка цикла Wipe.
+
+```powershell
+$flags = @('--caller','plugin','--skill','unity-pipeline','--project-path','F:/UnityProjects/Trash-Hunter','--format','json')
+unity command script run @flags -- --file AgentScripts/Verification/CheckSO030.cs --entry CheckSO050.Sample
+```
+
+[Проверка выплаты](#проверка-выплаты-в-киоске-so-050) включает движение руки,
+остановку, повторное E, поворот головы, положение меню, рук и товара, возврат
+позиции и поворота камеры. Кадры kiosk-route.png и kiosk-resume.png сохраняются
+в каталоге прогона. [Проверка киоска и мебели](#проверка-киоска-и-мебели-fd-130)
+включает подход пешком, обращение к продавцу, покупку воды и заварки.
+Для проверки общей реакции в лавке использовать CheckLY060.
+
 ## Проверка выплаты в киоске SO-050
 
 ```powershell

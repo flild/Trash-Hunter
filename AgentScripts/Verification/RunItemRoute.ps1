@@ -143,6 +143,9 @@ try {
             if ($Check -in 'CheckFD240','CheckFD240Recovery','CheckSO180' -and -not (Test-Path -LiteralPath (Join-Path $prepareResult.result.folder 'slot.json'))) {
                 throw 'The first-days route did not create its new slot.'
             }
+            if ($Check.StartsWith('CheckSO050')) {
+                Invoke-Pipeline @('capture','game_view','--','--source','camera','--output-path',"$outputDirectory/kiosk-$phase.png") | Out-Null
+            }
             if ($Check.StartsWith('CheckLY060')) {
                 $view = if ($phase -eq 'route') { 'counter' } else { 'presentation' }
                 Invoke-Pipeline @('capture','game_view','--','--source','camera','--output-path',"$outputDirectory/$view.png") | Out-Null

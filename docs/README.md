@@ -12,7 +12,8 @@
 [LY-040, бельё и балконы](sessions/2026-12-29-ly040-yards.md) ·
 [LY-050, свет в подъезде](sessions/2026-12-29-ly050-stairwell.md) ·
 [LY-060, старьёвщик за прилавком](sessions/2026-12-30-ly060-dealer.md) ·
-[LY-070, реакция на обращение](sessions/2026-12-30-ly070-reaction.md).
+[LY-070, реакция на обращение](sessions/2026-12-30-ly070-reaction.md) ·
+[LY-080, продавец киоска](sessions/2026-12-30-ly080-vendor.md).
 [Старт](NEXT_SESSION.md) · [план](relay/PLAN.md) · [контекст](relay/CONTEXT.md) ·
 [передача](relay/HANDOFF.md) · [учёт файлов](relay/FILES.md) ·
 [отчёт](sessions/2026-12-29-living-yards.md) · [после LY](design/FUTURE_RELAYS.md#после-живых-дворов).
