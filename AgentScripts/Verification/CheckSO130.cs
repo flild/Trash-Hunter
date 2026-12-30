@@ -130,7 +130,7 @@ public static class CheckSO130
             await Frames();
             Check(Time.frameCount > frame && Mode(room) == "Continue", "Isolated slot loaded and frames advance.");
             await Press(Key.Enter);
-            long price = english ? 300 : 315;
+            long price = english ? 300 : 320;
             bool Active() => state.Quests.TryGetProgress(Order, out var step) && step == "hand-in";
             bool Submit(HomeItem item, long amount) => (bool)Call(state, "SubmitOrder", Order, item, amount);
             JObject Saved() => Payload(File.ReadAllText(slot));
@@ -139,7 +139,7 @@ public static class CheckSO130
             if (resume && !english)
             {
                 Check(!Active() && state.Quests.TryGetProgress(Order, out var step) && string.IsNullOrEmpty(step) &&
-                    state.Balance == 2215 && Saved().Value<long>("debtRevenue") == 1215 && state.Home.Count == 3,
+                    state.Balance == 1630 && Saved().Value<long>("debtRevenue") == 630 && state.Home.Count == 3,
                     "Cold load restores completed order, balance, stock and revenue.");
                 await Journal("order.paid", price);
                 table = await ApproachCounter(room);
@@ -162,7 +162,11 @@ public static class CheckSO130
                     "Empty stock still shows the offer, price and tea bonus at first opening.");
                 await Press(Key.Escape);
                 snapshot.GetType().GetField("home").SetValue(snapshot, stock);
-                Check(!Active(), "Closing the counter does not accept the order.");
+                await Settle();
+                var broker = ((Transform)Field(room, "pawnshopCounter")).GetComponentInChildren<DealerReaction>();
+                Check(!Active() && Mode(room) == "PawnshopWalk" && broker.GetComponent<Animator>().speed == 1 &&
+                    Mathf.Abs(((Camera)Field(room, "viewCamera")).transform.position.z + .35f) < .02f,
+                    "Closing the counter restores walking and counting without accepting the order.");
                 table = await ApproachCounter(room);
                 offer = OrderButton(table);
                 var before = File.ReadAllText(slot);
@@ -180,15 +184,23 @@ public static class CheckSO130
                 Check(!offer.interactable && Caption(offer).Contains(Label(room, "order.wrong")),
                     "Wrong model can only be sold normally.");
                 await Click(Rows(table)[0]);
+                var display = Field(room, "counter");
+                var models = (List<GameObject>)Field(display, "tableModels");
+                await Settle();
+                var head = broker.GetComponentsInChildren<Transform>().Single(x => x.name == "Head");
+                var camera = (Camera)Field(room, "viewCamera");
+                Check(models.Count == 2 && models.All(m => m.activeInHierarchy) &&
+                    Vector3.Angle(head.forward, camera.transform.position - head.position) > 15,
+                    "Both items are on the tray and the broker looks down at them.");
                 Check(!offer.interactable && Caption(offer).Contains(Label(room, "order.single")),
                     "A mixed lot cannot be handed in.");
                 await Click(Rows(table)[4]);
                 Check(Caption(offer).Contains(string.Format(Label(room, "order.submit"), 300)) &&
-                    ((Text)Field(table, "total")).text.Contains("900 ₽"),
+                    ((Text)Field(table, "total")).text.Contains("310 ₽"),
                     "Order and ordinary sale are distinct.");
                 await Click(Button(table, "confirm"));
-                Check(Active() && state.Balance == 1900 && state.Home.Count == 4 &&
-                    !state.Home.Contains(stock[0]) && !Submit(stock[0], 300) && Saved().Value<long>("debtRevenue") == 900,
+                Check(Active() && state.Balance == 1310 && state.Home.Count == 4 &&
+                    !state.Home.Contains(stock[0]) && !Submit(stock[0], 300) && Saved().Value<long>("debtRevenue") == 310,
                     "Normal sale removes only the chosen matching item, order stays active.");
                 Call(room, "Travel", RunLocation.Home);
                 room = await Ready("Home");
@@ -208,10 +220,17 @@ public static class CheckSO130
                 await Journal("order.ready");
                 Call(room, "Travel", RunLocation.Pawnshop);
                 room = await Ready("Pawnshop");
-                if (english) return Result();
+                if (english)
+                {
+                    table = await ApproachCounter(room);
+                    await Click(Rows(table)[0]);
+                    await Click(OrderButton(table));
+                    await Settle();
+                    return Result();
+                }
             }
 
-            Check(Active() && state.Home.Count == 4 && state.Balance == 1900,
+            Check(Active() && state.Home.Count == 4 && state.Balance == 1310,
                 resume ? "Cold load restores accepted order." : "Order is active on the next visit.");
             table = await ApproachCounter(room);
             var order = OrderButton(table);
@@ -233,12 +252,12 @@ public static class CheckSO130
             await Click(order);
             using (BlockWrite()) await Click(order);
             Check(Active() && Failed(table, room) && File.ReadAllText(slot) == original &&
-                state.Home.Contains(chosen) && state.Balance == 1900, "Failed payment preserves the deal for retry.");
+                state.Home.Contains(chosen) && state.Balance == 1310, "Failed payment preserves the deal for retry.");
             await Click(order);
             var paid = Saved();
             Check(Mode(room) == "PawnshopWalk" && !Active() && state.Home.Count == 3 &&
-                !state.Home.Contains(chosen) && state.Balance == 1900 + price &&
-                paid.Value<long>("cash") == state.Balance && paid.Value<long>("debtRevenue") == 900 + price &&
+                !state.Home.Contains(chosen) && state.Balance == 1310 + price &&
+                paid.Value<long>("cash") == state.Balance && paid.Value<long>("debtRevenue") == 310 + price &&
                 paid.Value<long>("revision") == Payload(original).Value<long>("revision") + 1 &&
                 paid["quests"].Single(q => q.Value<string>("id") == Order).Value<long>("orderPayment") == price,
                 $"One revision removes the selected item, closes the order and credits {price} to cash and revenue.");
@@ -294,6 +313,12 @@ public static class CheckSO130
             await Press(Key.Enter);
         }
 
+        async Task Settle()
+        {
+            var until = Time.time + 1f;
+            await Wait.Until(() => Time.time >= until, pollMs: 0);
+        }
+
         async Task<SaleTableView> ApproachCounter(SettlementSession shop)
         {
             if (Cursor.lockState != CursorLockMode.Locked)
@@ -319,14 +344,27 @@ public static class CheckSO130
             if (!hits)
                 throw new InvalidOperationException($"Counter aim: player {player.transform.position:F3}, camera {camera.transform.position:F3}, " +
                     $"forward {camera.transform.forward:F3}, input E {keyboard.eKey.isPressed}, target {counter.GetComponentInChildren<Collider>().bounds}, hit {hit.collider?.name} at {hit.distance:F3}.");
-            await Press(Key.E);
+            var broker = counter.GetComponentInChildren<DealerReaction>();
+            var animator = broker.GetComponent<Animator>();
+            var head = broker.GetComponentsInChildren<Transform>().Single(x => x.name == "Head");
+            var before = camera.transform.position;
+            mouse.MakeCurrent();
+            InputSystem.QueueStateEvent(mouse, new MouseState { buttons = 1 });
+            await Frames();
+            InputSystem.QueueStateEvent(mouse, new MouseState());
+            await Settle();
+            var view = counter.GetComponentsInChildren<Transform>().Single(x => x.name == "Counter View");
+            Check(Vector3.Distance(camera.transform.position, view.position) < .001f &&
+                Vector3.Distance(before, view.position) > .3f && Quaternion.Angle(camera.transform.rotation, view.rotation) < .01f &&
+                animator.speed == 0 && Vector3.Angle(head.forward, view.position - head.position) < 8,
+                "Clicking the window frames the shelf and interrupts counting to face the visitor.");
             var table = (SaleTableView)Property(Field(shop, "hud"), "SaleTable");
             Canvas.ForceUpdateCanvases();
             var requirements = (Text)Field(table, "emptyTable");
             Check(Mode(shop) == "SaleTable" && table.gameObject.activeInHierarchy &&
                 requirements.text.Contains("SV-04") && requirements.rectTransform.rect.width > 0 &&
                 requirements.rectTransform.rect.height >= requirements.preferredHeight - 1f,
-                "E at the pawnshop counter opens the sale table and its requirements fit the panel.");
+                "Clicking the pawnshop window opens the sale table and its requirements fit the panel.");
             return table;
         }
     }

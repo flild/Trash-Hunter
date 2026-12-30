@@ -2,7 +2,7 @@
 
 Владелец 29.12.2026 выбрал сначала оживление текущих мест, людей, быт
 и начало расследования. [План](PLAN.md) задаёт рабочую разбивку на один
-этап в чате. [Решения C-210–221](../DECISIONS.md#живые-дворы-и-дальнейшая-игра)
+этап в чате. [Решения C-210–222](../DECISIONS.md#живые-дворы-и-дальнейшая-игра)
 приоритетнее прежних идей. [Будущие темы](../design/FUTURE_RELAYS.md#после-живых-дворов)
 не открывают параллельную очередь.
 
@@ -17,6 +17,7 @@
 | События дворов | [Состояние после прохода по дворам](../sessions/2026-12-27-yard-walk.md), `Scenes/ResidentialYard.unity`, `Runtime/Search/PileRules.cs`, `Resources/PileGeneration.json`, `Runtime/Run/GameState.cs`, `LotteryTicket.cs`. [События GP-040](../design/LOOT_GENERATION.md#события-на-вылазках-gp-040). |
 | Старьёвщик | [LY-060](../sessions/2026-12-30-ly060-dealer.md), корень Dealer в Trader.unity. `Content/Models/Dealer/Dealer.controller`, один цикл Ledger в Generic Animator. [LY-070](../sessions/2026-12-30-ly070-reaction.md) — DealerReaction на Dealer получает камеру через SettlementSession.DealerVisitor. В LateUpdate меняет поворот neck_01 и Head, приостанавливает движение пальца скоростью Ledger. [Проверки прилавка и поручения](../DEVELOPMENT.md#проверка-старьёвщика-ly-060-и-ly-070). |
 | Киоск | [LY-080](../sessions/2026-12-30-ly080-vendor.md), Home.unity, Grocery kiosk/Vendor. Generic Animator, Wipe и общая со старьёвщиком DealerReaction. SettlementSession удерживает вид в Shop и ShopTickets. ExpeditionView сдвигает только меню киоска. [Проверки](../DEVELOPMENT.md#проверка-продавца-киоска-ly-080). |
+| Ломбард | [LY-090](../sessions/2026-12-30-ly090-broker.md), Pawnshop.unity, Service counter/Broker. Цикл Count, DealerReaction и Pawnshop display с шестью моделями. SettlementSession удерживает вид в SaleTable. [Проверки](../DEVELOPMENT.md#проверка-владельца-ломбарда-ly-090). |
 | Люди | `Scenes/Trader.unity`, `Home.unity` с киоском, `Pawnshop.unity`, `RepairShop.unity`, `Appraiser.unity`. `Runtime/World/SettlementSession.cs`, `Runtime/Run/TradeCounter.cs`. Сохранить интерьеры, действия у прилавка и доступ к предметам. |
 | Долг | `Runtime/Run/Debt.cs`, `Runtime/World/SceneCoordinator.cs`, `Runtime/Search/SearchSession.cs`. После 14-го возврата при прочитанном требовании и остатке долг у коллекторов. На первом выходе с просрочкой встреча, на втором подряд поражение после предупреждения. Сверять живые условия. |
 | Дом | `Runtime/World/HomeAppliance.cs`, `HomePlacement.cs`, `Runtime/Run/GameState.HomeAppliances.cs`, `GameState.HomePlacement.cs`. [Свободное размещение](../design/ART_DIRECTION.md#обустройство-убежища-gp-130) и [ЭЛТ на вылазке](../design/ART_DIRECTION.md#трансляция-элт). |
@@ -26,6 +27,7 @@
 
 | Ответ владельца | Следствие |
 |---|---|
+| Ответ владельца в чате LY-090, 30.12.2026 | [C-222](../design/ART_DIRECTION.md#владелец-ломбарда-ly-090). В ломбарде свободная ходьба, клик по окошку фиксирует камеру и открывает меню. |
 | Ответ владельца в чате LY-080, 30.12.2026 | [C-221](../design/ART_DIRECTION.md#продавец-киоска-ly-080). На время покупки и предъявления билета выбран фиксированный вид на окошко с меню сбоку. Выход по Esc возвращает прежний вид. |
 | Уточнение владельца в чате LY-070 после 1723a02 и подтверждение управления, 30.12.2026 | [C-220](../design/ART_DIRECTION.md#лавка-старьёвщика-ly-070). В лавке ходьба с минимумом интерфейса. В SettlementSession вход через TraderWalk. В CheckSO070.cs проверка CheckLY060 теперь выполняет route и resume. |
 | Ответы владельца в чате LY-060, 29–30.12.2026 | Владелец поручил выбор агенту и передал 13 FBX в `Mixamo/` в корне проекта. Хранить вне Assets и Git. Для сидячей работы агент адаптировал `X Bot@Sitting.fbx`. Sitting Writing не найден и для LY-060 не нужен. Клип удара и ответную реакцию владелец пока не скачивал, их нужно подбирать в паре, если потребуется в LY-130. |

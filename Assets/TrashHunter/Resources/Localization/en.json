@@ -404,7 +404,7 @@
     {"key": "order.paid", "value": "Order complete. Received {0} ₽."},
     {"key": "pawnshop.block", "value": "Food and water must both be above zero to visit the pawnshop."},
     {"key": "pawnshop.return", "value": "E — Leave and go home"},
-    {"key": "pawnshop.counter", "value": "E — Call the owner"},
+    {"key": "pawnshop.counter", "value": "LMB / E — Call the owner"},
     {"key": "pawnshop.inventory", "value": "Electronics buyback"},
     {"key": "pawnshop.requirements", "value": "RP-07, SV-17 and SV-04\nClean items in working or restored condition."},
     {"key": "pawnshop.close", "value": "Esc   Close"},

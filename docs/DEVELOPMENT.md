@@ -231,6 +231,28 @@ CheckSO090 использует штатный каталог. Отчёты ос
 из проекта. Интерактивные цели двери и верстака привязаны к
 `SettlementSession`, игрок и HUD подключены через `SearchSceneScope`.
 
+## Проверка владельца ломбарда LY-090
+
+В Edit Mode проверить [цикл и контакт рук](../AgentScripts/Verification/CheckSO090.cs).
+Затем выполнять команды по очереди из корня проекта.
+
+~~~powershell
+unity command script run --caller plugin --skill unity-pipeline --project-path 'F:\UnityProjects\Trash-Hunter' --format json -- --file AgentScripts/Verification/CheckSO090.cs --entry CheckSO090.Sample
+.\AgentScripts\Verification\RunItemRoute.ps1 -Check CheckSO090 -RunTimeoutSeconds 160 -SetupTimeoutSeconds 90
+.\AgentScripts\Verification\RunItemRoute.ps1 -Check CheckSO130 -RunTimeoutSeconds 160 -SetupTimeoutSeconds 90
+.\AgentScripts\Verification\RunItemRoute.ps1 -Check CheckSO130English -RunTimeoutSeconds 160 -SetupTimeoutSeconds 90
+.\AgentScripts\Verification\RunItemRoute.ps1 -Check CheckSO080 -RunTimeoutSeconds 160 -SetupTimeoutSeconds 90
+.\AgentScripts\Verification\RunItemRoute.ps1 -Check CheckLY060 -Phases route -RunTimeoutSeconds 160 -SetupTimeoutSeconds 90
+~~~
+
+SO-080 проходит от входа к прилавку и обратно. SO-090 проверяет E, выкладку,
+скупку РП-07 и после загрузки сдачу штатного заказа SV-17 за 430 ₽.
+В SO-130 ЛКМ по стеклу фиксирует
+ракурс и останавливает счёты. Проверяются реакция на показ, смешанный набор,
+возврат к ходьбе и [сдача тестового заказа](#проверка-заказов-so-130).
+Кадры в Logs/ItemRoutes. LY-060 проверяет общие компоненты в лавке.
+[Результаты LY-090](sessions/2026-12-30-ly090-broker.md).
+
 ## Проверка скупки в ломбарде SO-090
 
 ~~~powershell

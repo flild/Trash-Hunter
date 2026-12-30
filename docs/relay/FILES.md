@@ -80,6 +80,12 @@ LightStairwell.cs и проверки остаются в проекте.
 - `Logs/LY080/PlaceVendor.cs` — разовая установка через Unity Pipeline, перенесён из `AgentScripts/Authoring/PlaceVendor.cs`.
 - Кадры и слоты runner остаются под `Logs/ItemRoutes/`.
 
+## Локальные проверки LY-090
+
+- `Logs/LY090/Broker.py` — адаптация модели и цикла в Blender MCP.
+- `Logs/LY090/PlaceBroker.cs` — разовая установка через Unity Pipeline, перенесён из `AgentScripts/Authoring/PlaceBroker.cs`.
+- Слоты, кадры и журналы проверок остаются в Logs/SO090, Logs/SO130 и Logs/ItemRoutes.
+
 ## Используемые существующие файлы — сохранить
 
 `AGENTS.md`, `docs/README.md`, `docs/PROJECT_STATE.md`, `docs/NEXT_SESSION.md`,

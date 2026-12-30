@@ -26,6 +26,70 @@ public static class CheckSO090
     private const string Turntable = "turntable-rp07";
     private const BindingFlags Members = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
 
+    public static object Sample()
+    {
+        if (EditorApplication.isPlayingOrWillChangePlaymode)
+            throw new InvalidOperationException("Run the sampler in Edit Mode.");
+        var preview = EditorSceneManager.OpenPreviewScene("Assets/TrashHunter/Scenes/Pawnshop.unity");
+        var mesh = new Mesh();
+        try
+        {
+            var broker = preview.GetRootGameObjects().SelectMany(r => r.GetComponentsInChildren<DealerReaction>()).Single();
+            var skin = broker.GetComponentInChildren<SkinnedMeshRenderer>();
+            var clip = broker.GetComponent<Animator>().runtimeAnimatorController.animationClips.Single();
+            var count = Mathf.RoundToInt(clip.length * clip.frameRate);
+            var uv = skin.sharedMesh.uv;
+            var weights = skin.sharedMesh.boneWeights;
+            var right = skin.bones.Single(b => b.name == "hand_r");
+            var left = skin.bones.Single(b => b.name == "hand_l");
+            var fingers = skin.bones.Select(b => b.IsChildOf(right) || b.IsChildOf(left)).ToArray();
+            var bead = Enumerable.Range(0, uv.Length).First(i =>
+                Mathf.FloorToInt(uv[i].x * 16) == 12 && skin.bones[weights[i].boneIndex0] == right);
+            Vector3[] first = null;
+            float min = float.PositiveInfinity, max = 0, seam = 0, travel = 0, step = 0;
+            Vector3 last = default;
+            for (int i = 0; i <= count; i++)
+            {
+                clip.SampleAnimation(broker.gameObject, clip.length * i / count);
+                skin.BakeMesh(mesh);
+                var vertices = mesh.vertices;
+                if (i == 0) first = vertices;
+                var support = float.PositiveInfinity;
+                var tip = float.PositiveInfinity;
+                var top = 0f;
+                var desk = 0f;
+                var frame = skin.transform.localToWorldMatrix;
+                for (int j = 0; j < vertices.Length; j++)
+                {
+                    if (i == count) seam = Mathf.Max(seam, Vector3.Distance(first[j], vertices[j]));
+                    var point = frame.MultiplyPoint3x4(vertices[j]);
+                    var cell = Mathf.FloorToInt(uv[j].x * 16);
+                    // The teal bead is bound to the moving hand. The other hand rests on the desk.
+                    if (cell == 15) desk = Mathf.Max(desk, point.y);
+                    if (cell == 12 && skin.bones[weights[j].boneIndex0] == right)
+                        top = Mathf.Max(top, point.y);
+                    if (cell != 0 || !fingers[weights[j].boneIndex0]) continue;
+                    if (point.x > .2f) support = Mathf.Min(support, point.y);
+                    else if (Mathf.Abs(point.z - 2.27f) < .009f) tip = Mathf.Min(tip, point.y);
+                }
+                min = Mathf.Min(min, support - desk, tip - top);
+                max = Mathf.Max(max, support - desk, tip - top);
+                travel = Mathf.Max(travel, Vector3.Distance(first[bead], vertices[bead]));
+                if (i > 0) step = Mathf.Max(step, Vector3.Distance(last, vertices[bead]));
+                last = vertices[bead];
+            }
+            if (!clip.isLooping || count < 2 || seam > .001f || min < -.0005f || max > .003f ||
+                travel < .05f || step > .025f)
+                throw new InvalidOperationException($"Seam {seam}, contact {min}..{max}, travel {travel}, step {step}.");
+            return new { clip.name, count, min, max, seam, travel, step };
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(mesh);
+            EditorSceneManager.ClosePreviewScene(preview);
+        }
+    }
+
     public static object PrepareRoute() => Prepare("ru");
 
     internal static object Prepare(string locale)
@@ -114,13 +178,40 @@ public static class CheckSO090
             if (resume)
             {
                 var saved = Payload(File.ReadAllText(slot));
-                Check(state.Location == RunLocation.Pawnshop && state.Balance == 1650 &&
+                Check(state.Location == RunLocation.Pawnshop && state.Balance == 1290 &&
                     state.Home.Count == 5 && state.Home.All(item => item.key != Turntable) &&
-                    state.Quests.HasContact("pawnshop-owner") && saved.Value<long>("debtRevenue") == 900,
+                    state.Quests.HasContact("pawnshop-owner") && saved.Value<long>("debtRevenue") == 310,
                     "Cold continuation restores the credited balance, debt revenue, remaining items and visit.");
                 var resumedTable = await ApproachCounter(room);
                 Check(Rows(resumedTable).Count == 5 && !Button(resumedTable, "confirm").interactable,
                     "Reopening the counter keeps the sold item out of inventory and the new table empty.");
+                var radio = Item("radio-a");
+                async Task Choose(Button button)
+                {
+                    EventSystem.current.SetSelectedGameObject(button.gameObject);
+                    await Press(Key.Enter);
+                }
+                var order = Button(resumedTable, "orderButton");
+                await Choose(order);
+                await Choose(Rows(resumedTable)[0]);
+                await Choose(order);
+                Check(!Button(resumedTable, "confirm").interactable &&
+                    ((Text)Field(resumedTable, "total")).text.Contains("430 ₽"),
+                    "The standard SV-17 order pays 430 instead of the ordinary quote.");
+                await Choose(order);
+                var paid = File.ReadAllText(slot);
+                Check(Mode(room) == "PawnshopWalk" && state.Balance == 1720 && !state.Home.Contains(radio) &&
+                    Payload(paid).Value<long>("debtRevenue") == 740 &&
+                    !(bool)Call(state, "SubmitOrder", "pawnshop-sv17", radio, 430L) && File.ReadAllText(slot) == paid,
+                    "The standard order pays once, removes the radio and rejects a replay.");
+                resumedTable = await ApproachCounter(room);
+                Check(Button(resumedTable, "orderButton").GetComponentInChildren<Text>().text.Contains("SV-04"),
+                    "After payment the next offer is for a lamp.");
+                EventSystem.current.SetSelectedGameObject(Rows(resumedTable)[1].gameObject);
+                await Press(Key.Enter);
+                var lamp = ((List<GameObject>)Field(Field(room, "counter"), "tableModels")).Single();
+                Check(lamp.activeInHierarchy && ((Text)Field(resumedTable, "total")).text.Contains("510 ₽"),
+                    "The clean SV-04 can be displayed on the restored shelf.");
                 return Result();
             }
 
@@ -129,10 +220,11 @@ public static class CheckSO090
             Check(state.Quests.Accept(quest) && state.Trade.Present(quest, "show-turntable", turntable),
                 "Presenting RP-07 unlocks both contacts through the existing quest.");
             await OpenTraderOffer(room);
-            Check(state.Trade.Quote(turntable).Price == 315 && DisplayedPrice(room).Contains("315 ₽"),
-                "Trader offers 300 ₽ plus the 5% tea bonus for the broken RP-07.");
+            Check(state.Trade.Quote(turntable).Price == 180 && DisplayedPrice(room).Contains("180 ₽"),
+                "Trader offers 170 ₽ plus the 5% tea bonus for the broken RP-07.");
             await Press(Key.Escape);
-            await Press(Key.E);
+            Check(Mode(room) == "TraderWalk", "Esc returns to walking in the shop.");
+            Call(room, "Travel", RunLocation.Home);
             room = await Ready("Home");
             Call(room, "Travel", RunLocation.Pawnshop);
             var shop = await Ready("Pawnshop");
@@ -143,10 +235,10 @@ public static class CheckSO090
                 !state.Trade.Sell(state.Trade.Quote(turntable)),
                 "The pawnshop gives no offer for the same broken RP-07, and a Trader quote cannot be used there.");
 
-            Check(RowAction(tableBefore, 1).Contains("325 ₽") && Rows(tableBefore)[1].interactable &&
+            Check(RowAction(tableBefore, 1).Contains("260 ₽") && Rows(tableBefore)[1].interactable &&
                 !Rows(tableBefore)[2].interactable && Detail(Rows(tableBefore)[2]) ==
                     (english ? "Wash the item first." : "Вещь нужно помыть.") &&
-                RowAction(tableBefore, 3).Contains("525 ₽") && Rows(tableBefore)[3].interactable,
+                RowAction(tableBefore, 3).Contains("510 ₽") && Rows(tableBefore)[3].interactable,
                 "Clean SV-17 and SV-04 are accepted and the dirty lamp is refused with a wash instruction.");
             Check(!Rows(tableBefore)[4].interactable && Detail(Rows(tableBefore)[4]).Contains("SV-17") &&
                 !Rows(tableBefore)[5].interactable &&
@@ -164,23 +256,24 @@ public static class CheckSO090
 
             await OpenTraderOffer(room);
             await Press(Key.M);
-            Check(Mode(room) == "Repair" && state.Trade.RepairPrice(turntable) == 250, "The existing repair screen charges 250 ₽.");
+            Check(Mode(room) == "Repair" && state.Trade.RepairPrice(turntable) == 20, "The existing repair screen charges 20 ₽.");
             await Press(Key.Enter);
-            Check(Mode(room) == "Sale" && state.Trade.Quote(turntable).Price == 756 &&
-                DisplayedPrice(room).Contains("756 ₽") && state.Balance == 750,
-                "After the repair, the same RP-07 is worth 720 ₽ plus the Trader tea bonus.");
+            Check(Mode(room) == "Sale" && state.Trade.Quote(turntable).Price == 260 &&
+                DisplayedPrice(room).Contains("260 ₽") && state.Balance == 980,
+                "After the repair, the same RP-07 is worth 250 ₽ plus the Trader tea bonus.");
             await Press(Key.Escape);
-            await Press(Key.E);
+            Check(Mode(room) == "TraderWalk", "Esc returns to walking in the shop.");
+            Call(room, "Travel", RunLocation.Home);
             room = await Ready("Home");
             Call(room, "Travel", RunLocation.Pawnshop);
             shop = await Ready("Pawnshop");
             var table = await ApproachCounter(shop);
             var row = Rows(table)[0];
             var detail = Detail(row);
-            Check(row.interactable && RowAction(table, 0).Contains("900 ₽") &&
-                !RowAction(table, 0).Contains("945 ₽") && detail.Contains("720 ₽") &&
-                detail.Contains("480 ₽") && detail.Contains("25%"),
-                "The pawnshop shows 900 ₽, the 720 ₽ appraisal with a 480 ₽ wear deduction, and the 25% premium.");
+            Check(row.interactable && RowAction(table, 0).Contains("310 ₽") &&
+                !RowAction(table, 0).Contains("330 ₽") && detail.Contains("250 ₽") &&
+                detail.Contains("90 ₽") && detail.Contains("25%"),
+                "The pawnshop shows 310 ₽, the 250 ₽ appraisal with a 90 ₽ wear deduction, and the 25% premium.");
             Canvas.ForceUpdateCanvases();
             var detailText = row.transform.Find("Detail").GetComponent<Text>();
             Check(detailText.rectTransform.rect.width > 0 &&
@@ -192,15 +285,15 @@ public static class CheckSO090
             Check(EventSystem.current.currentSelectedGameObject == row.gameObject,
                 "The first eligible row receives keyboard focus.");
             await Press(Key.Enter);
-            Check(Button(table, "confirm").interactable && ((Text)Field(table, "total")).text.Contains("900 ₽"),
+            Check(Button(table, "confirm").interactable && ((Text)Field(table, "total")).text.Contains("310 ₽"),
                 "Moving the item onto the counter shows the payable total.");
             await Press(Key.Escape);
-            Check(Mode(shop) == "PawnshopWalk" && state.Balance == 750 && state.Home.Contains(turntable) &&
+            Check(Mode(shop) == "PawnshopWalk" && state.Balance == 980 && state.Home.Contains(turntable) &&
                 File.ReadAllText(slot) == before, "Cancel returns to walking and preserves the item, balance and slot.");
 
             table = await ApproachCounter(shop);
             var quote = PawnshopQuote(state, turntable, out var block);
-            Check(block == null && quote.Price == 900, "The offer is still available after cancellation.");
+            Check(block == null && quote.Price == 310, "The offer is still available after cancellation.");
             await Press(Key.Enter);
             var confirm = Button(table, "confirm");
             EventSystem.current.SetSelectedGameObject(confirm.gameObject);
@@ -208,20 +301,30 @@ public static class CheckSO090
                 await Press(Key.Enter);
             Check(Mode(shop) == "SaleTable" && confirm.interactable &&
                 ((Text)Field(table, "feedback")).text == Label(shop, "trade.saveFailed") &&
-                File.ReadAllText(slot) == before && state.Balance == 750 && state.Home.Contains(turntable),
+                File.ReadAllText(slot) == before && state.Balance == 980 && state.Home.Contains(turntable),
                 "A failed save reports the failure and leaves the deal intact for retry.");
 
             await Press(Key.Enter);
             var sold = File.ReadAllText(slot);
             var payload = Payload(sold);
-            Check(Mode(shop) == "PawnshopWalk" && state.Balance == 1650 &&
-                state.Home.All(item => item.key != Turntable) && payload.Value<long>("cash") == 1650 &&
-                payload.Value<long>("debtRevenue") == 900 &&
+            Check(Mode(shop) == "PawnshopWalk" && state.Balance == 1290 &&
+                state.Home.All(item => item.key != Turntable) && payload.Value<long>("cash") == 1290 &&
+                payload.Value<long>("debtRevenue") == 310 &&
                 payload.Value<long>("revision") == Payload(before).Value<long>("revision") + 1,
                 "One confirmation removes the item and persists wallet and debt revenue in one revision.");
             confirm.onClick.Invoke();
-            Check(!state.Trade.Sell(quote) && state.Balance == 1650 && File.ReadAllText(slot) == sold,
+            Check(!state.Trade.Sell(quote) && state.Balance == 1290 && File.ReadAllText(slot) == sold,
                 "Double confirmation and replaying the old quote cannot pay again.");
+            table = await ApproachCounter(shop);
+            await Press(Key.Enter);
+            var models = (List<GameObject>)Field(Field(shop, "counter"), "tableModels");
+            var camera = (Camera)Field(shop, "viewCamera");
+            var until = Time.time + 1f;
+            await Wait.Until(() => Time.time >= until, pollMs: 0);
+            Check(models.Count == 1 && models[0].activeInHierarchy &&
+                camera.WorldToViewportPoint(models[0].GetComponentInChildren<MeshRenderer>().bounds.center).y > .49f &&
+                ((Text)Field(table, "total")).text.Contains("260 ₽") && File.ReadAllText(slot) == sold,
+                "Reopening shows the radio above the menu with its offer and no extra payment.");
             return Result();
 
             HomeItem Item(string key) => state.Home.Single(item => item.key == key);
@@ -253,6 +356,29 @@ public static class CheckSO090
 
         async Task OpenTraderOffer(SettlementSession trader)
         {
+            if (Cursor.lockState != CursorLockMode.Locked)
+            {
+                InputSystem.QueueStateEvent(mouse, new MouseState { buttons = 1 });
+                await Frames();
+                InputSystem.QueueStateEvent(mouse, new MouseState());
+                await Frames();
+            }
+            var player = (SearchPlayer)Field(trader, "player");
+            var camera = (Camera)Field(trader, "viewCamera");
+            var top = ((Transform)Field(trader, "traderCounterTop")).GetComponent<Collider>();
+            var marker = new GameObject("SO-090 trader pose");
+            var position = new Vector3(-.85f, .025f, -.35f);
+            var eyes = position + camera.transform.position - player.transform.position;
+            marker.transform.SetPositionAndRotation(position, Quaternion.LookRotation(top.bounds.center - eyes));
+            player.Place(marker.transform);
+            UnityEngine.Object.Destroy(marker);
+            await Frames();
+            if (!Physics.Raycast(camera.transform.position, camera.transform.forward, out var hit, 2.5f,
+                Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore) || hit.collider != top)
+                throw new InvalidOperationException($"Trader aim: player {player.transform.position:F3}, camera {camera.transform.position:F3}, " +
+                    $"forward {camera.transform.forward:F3}, input E {keyboard.eKey.isPressed}, target {top.bounds}, hit {hit.collider?.name} at {hit.distance:F3}.");
+            await Press(Key.E);
+            Check(Mode(trader) == "Trader", "E on the trader's counter opens stock.");
             await Press(Key.Enter);
             Check(Mode(trader) == "Sale", "The Trader stock opens the selected item's offer.");
         }

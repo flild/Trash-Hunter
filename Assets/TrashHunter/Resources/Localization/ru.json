@@ -404,7 +404,7 @@
     {"key": "order.paid", "value": "Заказ выполнен. Получено {0} ₽."},
     {"key": "pawnshop.block", "value": "Для поездки в ломбард нужны еда и вода выше нуля."},
     {"key": "pawnshop.return", "value": "E — Выйти и вернуться домой"},
-    {"key": "pawnshop.counter", "value": "E — Позвать владельца"},
+    {"key": "pawnshop.counter", "value": "ЛКМ / E — Позвать владельца"},
     {"key": "pawnshop.inventory", "value": "Скупка техники"},
     {"key": "pawnshop.requirements", "value": "РП-07, SV-17 и SV-04\nЧистые экземпляры, исправные либо восстановленные."},
     {"key": "pawnshop.close", "value": "Esc   Закрыть"},

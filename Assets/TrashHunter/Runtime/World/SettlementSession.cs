@@ -111,7 +111,7 @@ namespace TrashHunter
         [SerializeField] private Transform appraiserDesk;
         internal bool HasAppraiserSetup => appraiserExit != null && appraiserDesk != null;
         internal bool HasTraderSetup => counter && traderExit && traderCounterTop && traderCounterBase && dealer;
-        internal bool HasPawnshopSetup => pawnshopExit != null && pawnshopCounter != null;
+        internal bool HasPawnshopSetup => counter && pawnshopExit != null && pawnshopCounter != null;
         internal bool HasRepairShopSetup => repairShopExit != null && repairShopBench != null;
 
         internal Transform DealerVisitor
@@ -121,6 +121,7 @@ namespace TrashHunter
                 if (scenes == null || !scenes.HasControl) return null;
                 var engaged = location switch
                 {
+                    RunLocation.Pawnshop => mode == Mode.SaleTable,
                     RunLocation.Home => mode is Mode.Shop or Mode.ShopTickets,
                     RunLocation.Trader => mode is Mode.Trader or Mode.Dialogue or Mode.SaleTable or Mode.Sale
                         or Mode.Repair or Mode.Backpack or Mode.Cart,
@@ -129,6 +130,8 @@ namespace TrashHunter
                 return engaged ? viewCamera.transform : null;
             }
         }
+
+        internal bool ShowingPawnshopItem => location == RunLocation.Pawnshop && mode == Mode.SaleTable && tableOffers.Count > 0;
 
         private bool AtTrader => location == RunLocation.Trader;
         private bool AtAppraiser => location == RunLocation.Appraiser;
@@ -183,7 +186,7 @@ namespace TrashHunter
                 ApplyHomeAppliances();
             }
             player.Restore(spawn);
-            counter?.Frame(viewCamera);
+            if (AtTrader) counter.Frame(viewCamera);
             hud.Show(string.Empty, string.Empty, false);
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;
@@ -605,6 +608,8 @@ namespace TrashHunter
                     showPanels: mode != Mode.TraderWalk);
                 if (state.HasRun && player != null)
                     player.PresentSurvival(state.Snapshot, mode != Mode.Pause && hud.SwayEnabled, mode != Mode.Pause && hud.VomitSceneEnabled);
+                if (location == RunLocation.Pawnshop && mode == Mode.SaleTable)
+                    counter.Frame(viewCamera);
                 if (mode is Mode.Shop or Mode.ShopTickets)
                 {
                     // Keep the window in the right half of the frame, clear of the menu.
@@ -814,7 +819,8 @@ namespace TrashHunter
             var action = atExit ? strings.Get("pawnshop.return")
                 : atCounter ? strings.Get(AtAppraiser ? "appraiser.desk" : AtRepairShop ? "repairShop.bench" : "pawnshop.counter") : string.Empty;
             hud.Show(action, strings.Get("home.walkControls"), true, worldTarget: atExit || atCounter);
-            if (!keyboard.eKey.wasPressedThisFrame) return;
+            var clickedWindow = location == RunLocation.Pawnshop && atCounter && mouse?.leftButton.wasPressedThisFrame == true;
+            if (!keyboard.eKey.wasPressedThisFrame && !clickedWindow) return;
 
             if (atExit)
             {

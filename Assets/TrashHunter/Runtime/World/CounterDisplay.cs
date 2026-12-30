@@ -57,7 +57,8 @@ namespace TrashHunter
 
         internal void ShowTable(IReadOnlyList<SaleOffer> offers, LootCatalog catalog)
         {
-            if (offers.Count == 1)
+            var fitToShelf = offers.Count > 0 && offers[0].Buyer == RunLocation.Pawnshop;
+            if (offers.Count == 1 && !fitToShelf)
             {
                 var item = offers[0].Item;
                 Show(item, catalog[item.key].brandMarkingUnreadable);
@@ -68,11 +69,13 @@ namespace TrashHunter
             if (offers.Count == 0)
                 return;
 
+            // The pawnshop tray sits above the wooden shelf and is narrower than its base.
             var top = surface.bounds;
+            var center = fitToShelf ? transform.position : new Vector3(top.center.x, top.max.y, top.center.z);
             var columns = Mathf.Min(offers.Count, Mathf.CeilToInt(Mathf.Sqrt(offers.Count * 2f)));
             var rows = Mathf.CeilToInt((float)offers.Count / columns);
-            var width = Mathf.Min(top.size.x, 1.3f) / columns;
-            var depth = Mathf.Min(top.size.z, 0.52f) / rows;
+            var width = Mathf.Min(top.size.x, fitToShelf ? .61f : 1.3f) / columns;
+            var depth = Mathf.Min(top.size.z, fitToShelf ? .30f : .52f) / rows;
             for (var index = 0; index < offers.Count; index++)
             {
                 var item = offers[index].Item;
@@ -104,10 +107,10 @@ namespace TrashHunter
                 var row = index / columns;
                 var column = index % columns;
                 var rowItems = Mathf.Min(columns, offers.Count - row * columns);
-                var point = new Vector3(
-                    top.center.x + (column - (rowItems - 1) * 0.5f) * width,
-                    top.max.y,
-                    top.center.z + ((rows - 1) * 0.5f - row) * depth);
+                var point = center + new Vector3(
+                    (column - (rowItems - 1) * 0.5f) * width,
+                    0f,
+                    ((rows - 1) * 0.5f - row) * depth);
                 copy.transform.position += point - new Vector3(bounds.center.x, bounds.min.y, bounds.center.z);
             }
         }
