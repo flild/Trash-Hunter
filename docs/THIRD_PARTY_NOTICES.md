@@ -100,6 +100,24 @@
   разрешают применение в коммерческой игре без роялти. Исходный FBX вне
   Assets и Git. [Ограничения распространения](#старьёвщик) сохраняются.
 
+## Соседи у подъезда
+
+- В `Assets/TrashHunter/Content/Models/Neighbours/` для Cap и Scarf адаптирована
+  [мужская основа Quaternius Standard](#старьёвщик) из
+  [Universal Base Characters](https://quaternius.com/packs/universalbasecharacters.html),
+  август 2025, архив 15861669. CC0 1.0, SHA-256 основы сверен 30.12.2026.
+  В Blender изменены лица, волосы, одежда и позы.
+- Для Argument использованы движения рук и корпуса из Adobe
+  [Mixamo](https://www.mixamo.com/), FBX 7700, 30 кадров/с. Исходники
+  владельца проверены 30.12.2026. SHA-256 `Standing Arguing 2.fbx` для Cap
+  `0baa7de5a36e36d1d2f0ff652d39146995b54050c7474586af7cb10ba33f0005`,
+  `Standing Arguing.fbx` для Scarf
+  `19484de50dd8069bfc9fe0fa5d872431eebc8ac1fb683c43d71ff50375903024`.
+  Ритм, взгляды, примирительный жест и покой поставлены в Blender.
+  [Условия Adobe](https://community.adobe.com/questions-696/mixamo-faq-licensing-royalties-ownership-eula-and-tos-589400?lang=en)
+  разрешают применение в коммерческой игре без роялти и обязательной атрибуции.
+  Отдельное распространение исходных файлов запрещено. Они вне Assets и Git.
+
 ## Оцинкованный стартовый бак Poly Haven
 
 - Модель [Metal Trash Can](https://polyhaven.com/a/metal_trash_can), GurJas Studios.

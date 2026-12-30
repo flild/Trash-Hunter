@@ -45,6 +45,20 @@ public static class CheckYardContainerResidentialMove
     public static void Restore() => CheckYardContainer.Restore();
 }
 
+public static class CheckYardContainerResidentialArgument
+{
+    public static object PrepareRoute() => CheckYardContainer.Prepare("ResidentialYard", argument: true);
+    public static Task<object> RunRoute() => CheckYardContainer.Run("ResidentialYard", argument: true);
+    public static void Restore() => CheckYardContainer.Restore();
+}
+
+public static class CheckYardContainerResidentialArgumentMove
+{
+    public static object PrepareRoute() => CheckYardContainer.Prepare("ResidentialYard", moving: true, argument: true);
+    public static Task<object> RunRoute() => CheckYardContainer.Run("ResidentialYard", moving: true, argument: true);
+    public static void Restore() => CheckYardContainer.Restore();
+}
+
 public static class CheckFD210Service
 {
     public static object PrepareRoute() => CheckYardContainer.Prepare("ContainerSearch");
@@ -80,7 +94,7 @@ public static class CheckYardContainer
     private const string RestoreKey = "TrashHunter.YardContainerRoute";
     private const BindingFlags Members = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
 
-    public static object Prepare(string scene, bool useCart = false, bool stairwell = false, bool moving = false)
+    public static object Prepare(string scene, bool useCart = false, bool stairwell = false, bool moving = false, bool argument = false)
     {
         if (EditorApplication.isPlayingOrWillChangePlaymode ||
             Environment.GetCommandLineArgs().Any(arg => arg is "-trash-hunter-save-dir" or "-trash-hunter-locale"))
@@ -103,10 +117,10 @@ public static class CheckYardContainer
             }
             else
                 payload["hasResidentialAccess"] = true;
-            if (stairwell || moving)
+            if (stairwell || moving || argument)
             {
-                // Both balcony and stairwell. Ordinary loot with ticket, or moving day.
-                int seed = moving ? 205325353 : 256;
+                // Argument alone, or both balcony and stairwell.
+                int seed = argument ? (moving ? 5114 : 5140) : (moving ? 205325353 : 256);
                 payload["expedition"] = 4;
                 payload["supplies"][0]["expedition"] = 4;
                 payload["runId"] = (seed - 5 * 1009).ToString("x8") + "f1be47fe8490f649f7dfaf77";
@@ -143,7 +157,7 @@ public static class CheckYardContainer
         SessionState.EraseString(RestoreKey);
     }
 
-    public static async Task<object> Run(string scene, bool verifyLight = false, bool verifyCart = false, bool moving = false)
+    public static async Task<object> Run(string scene, bool verifyLight = false, bool verifyCart = false, bool moving = false, bool argument = false)
     {
         var folder = Environment.GetEnvironmentVariable(SaveDir);
         if (!Application.isPlaying || folder == null ||
@@ -194,7 +208,14 @@ public static class CheckYardContainer
 
             if (scene == "ResidentialYard")
             {
-                if (moving)
+                var neighbours = (GameObject)Field(session, "arguingNeighbours");
+                Check(neighbours.activeInHierarchy == argument, "Expected neighbours present: " + argument);
+                if (argument)
+                {
+                    marker = new GameObject("Porch view position");
+                    await WatchArgument();
+                }
+                else if (moving)
                 {
                     Check(Field(Field(state, "current"), "pileEvent").ToString() == "Move",
                         "Moving day in the residential yard.");
@@ -256,7 +277,7 @@ public static class CheckYardContainer
                 Check(!beam.enabled, "F turns off the same light.");
             }
 
-            marker = new GameObject("Container view position");
+            marker ??= new GameObject("Container view position");
             if (verifyCart)
             {
                 var cart = (Component)Field(session, "cart");
@@ -514,8 +535,14 @@ public static class CheckYardContainer
             Check(player.transform.position.z < 0, "E exits the skip." +
                 $" Marker {inside.position:F2}, player {player.transform.position:F2}, camera {view.position:F2}." +
                 $" E down {keys.eKey.isPressed}, frames {Time.frameCount}, first hit {CameraHit()}.");
-            if (verifyLight)
+            if (verifyLight || argument)
             {
+                if (argument && moving)
+                {
+                    var pair = (GameObject)Field(session, "arguingNeighbours");
+                    Check(pair.GetComponentsInChildren<Animator>().All(a => a.GetCurrentAnimatorStateInfo(0).IsName("Argument")),
+                        "Leave during the argument.");
+                }
                 if (scene == "ContainerSearch")
                     await CaptureShadow();
                 player.Place((Transform)Field(session, "exit"));
@@ -529,6 +556,113 @@ public static class CheckYardContainer
                 Check(state.AtHome, "Confirm returns to shelter.");
             }
             return new { phase = "route", scene, checks, folder, passed = checks.Count, frames = Time.frameCount - started };
+
+            async Task WatchArgument()
+            {
+                var target = new Vector3(5.8f, 1.53f, 7.6f);
+                var pair = (GameObject)Field(session, "arguingNeighbours");
+                var actors = pair.GetComponentsInChildren<Animator>();
+                var seed = moving ? 5114 : 5140;
+                string lootEvent = moving ? "Move" : "None";
+                void StartCheck()
+                {
+                    var run = Field(state, "current");
+                    Check(state.Expedition == 5 && (int)Field(run, "pileSeed") == seed &&
+                        Field(run, "pileEvent").ToString() == lootEvent, $"Trip five {seed}, {lootEvent}.");
+                    Check(actors.Length == 2 && actors.All(a => a.GetCurrentAnimatorStateInfo(0).IsName("Argument") &&
+                        a.GetCurrentAnimatorStateInfo(0).normalizedTime < .15f) &&
+                        !pair.GetComponentInChildren<Collider>() && !pair.GetComponentInChildren<SearchItem>() &&
+                        !((GameObject)Field(session, "balconyResident")).activeSelf &&
+                        !session.GetComponent<StairwellLights>().enabled, "Only the pair starts on control.");
+                }
+                StartCheck();
+                await AimAt(target);
+                await Wait.Until(() => actors[0].GetCurrentAnimatorStateInfo(0).normalizedTime > .18f);
+                await Capture("porch");
+                if (moving) return;
+
+                var pos = new Vector3(5.8f, 0, 4.65f);
+                marker.transform.SetPositionAndRotation(pos, Quaternion.identity);
+                player.Place(marker.transform);
+                await Frames();
+                await Wait.Until(() => actors[0].GetCurrentAnimatorStateInfo(0).normalizedTime > .40f);
+                await Capture("objection");
+                var times = actors.Select(a => a.GetCurrentAnimatorStateInfo(0).normalizedTime).ToArray();
+                Check(times[0] < .65f && Mathf.Abs(times[0] - times[1]) < .001f, $"Synchronized at {times[0]:F3}.");
+                // Simulate saving on the step before the grille existed.
+                var old = session;
+                var previousGate = (BoxCollider)Field(session, "porchGrille");
+                previousGate.enabled = false;
+                marker.transform.position = new Vector3(5.8f, .2f, 7.6f);
+                player.Place(marker.transform);
+                await Frames();
+                Check(player.transform.position.z > 7.5f, "Old porch position before F5.");
+                await Tap(Key.F5);
+                await Wait.Until(() => old == null && (session = Object.FindAnyObjectByType<SearchSession>()) && HasControl(session));
+                state = (GameState)Field(session, "state");
+                player = (SearchPlayer)Field(session, "player");
+                view = player.ViewCamera.transform;
+                if (Field(session, "mode").ToString() == "Continue") await Tap(Key.Enter);
+                if (Cursor.lockState != CursorLockMode.Locked) await MouseButtons(1);
+                pair = (GameObject)Field(session, "arguingNeighbours");
+                actors = pair.GetComponentsInChildren<Animator>();
+                var gate = (BoxCollider)Field(session, "porchGrille");
+                Check(gate.enabled && player.transform.position.z < gate.bounds.min.z &&
+                    Vector3.Distance(player.transform.position, new Vector3(5.8f, 0, 6.75f)) < .3f,
+                    $"F5 restores in front of the grille at {player.transform.position:F2}.");
+                StartCheck();
+                marker = new GameObject("Reloaded porch view position");
+                marker.transform.SetPositionAndRotation(pos, Quaternion.identity);
+                player.Place(marker.transform);
+                await Frames();
+                await Wait.Until(() => actors[0].GetCurrentAnimatorStateInfo(0).normalizedTime > .20f);
+                await Capture("point");
+                await Wait.Until(() => actors[0].GetCurrentAnimatorStateInfo(0).normalizedTime > .68f);
+                await Capture("palms");
+                await Wait.Until(() => actors.All(a => a.GetCurrentAnimatorStateInfo(0).IsName("Rest")));
+                await Frames(15);
+                await Capture("rest");
+                foreach (float side in new[] { -1f, 1f })
+                {
+                    var eye = target + Vector3.right * (side * 2f);
+                    Check(Physics.Linecast(eye, target, out var sideHit) && sideHit.collider == gate,
+                        $"Grille covers side from {eye:F2}, first hit {sideHit.collider?.name}.");
+                }
+                keys.MakeCurrent();
+                InputSystem.QueueStateEvent(keys, new KeyboardState(Key.W));
+                await Wait.Until(() => player.transform.position.z > 6);
+                InputSystem.QueueStateEvent(keys, new KeyboardState(Key.W, Key.Space));
+                var until = Time.time + 1.2f;
+                float highest = 0, furthest = 0;
+                while (Time.time < until)
+                {
+                    await Awaitable.NextFrameAsync();
+                    highest = Mathf.Max(highest, player.transform.position.y);
+                    furthest = Mathf.Max(furthest, player.transform.position.z);
+                }
+                InputSystem.QueueStateEvent(keys, new KeyboardState());
+                await Frames();
+                var hit = CameraHit();
+                Check(highest > .5f && furthest < gate.bounds.min.z && furthest > gate.bounds.min.z - .6f &&
+                    hit == gate.name && actors.All(a => a.GetCurrentAnimatorStateInfo(0).IsName("Rest")),
+                    $"W + Space at {player.transform.position:F2}, camera {view.position:F2}, jump {highest:F2}, " +
+                    $"max Z {furthest:F2}, gate {gate.bounds}, first hit {hit}, W {keys.wKey.isPressed}.");
+
+                player.Place(marker.transform);
+                foreach (bool visible in new[] { true, false })
+                {
+                    pair.SetActive(visible);
+                    await Frames(15);
+                    var samples = new float[120];
+                    for (int i = 0; i < samples.Length; i++)
+                    {
+                        await Awaitable.NextFrameAsync();
+                        samples[i] = Time.unscaledDeltaTime * 1000;
+                    }
+                    Array.Sort(samples);
+                    Check(samples[0] > 0, $"Neighbours {visible}, median {samples[59]:F2}, p95 {samples[113]:F2} ms.");
+                }
+            }
 
             Animator Resident()
             {

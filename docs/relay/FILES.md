@@ -112,6 +112,12 @@ LightStairwell.cs и проверки остаются в проекте.
 - `Logs/LY120/PlaceResident.cs` — установка и проверка балкона в Editor, перенесён из `AgentScripts/Authoring/PlaceResident.cs`.
 - Слоты, кадры и результаты штатного runner остаются под Logs/ItemRoutes.
 
+## Локальные проверки LY-130
+
+- `Logs/LY130/Neighbours.py` — адаптация соседей и движений в Blender.
+- `Logs/LY130/PlaceNeighbours.cs` — установка и замеры в Editor, перенесён из `AgentScripts/Authoring/PlaceNeighbours.cs`. Связь porchGrille добавлена отдельно через script eval.
+- Кадры и изолированные слоты штатного runner остаются под Logs/ItemRoutes.
+
 ## Используемые существующие файлы — сохранить
 
 `AGENTS.md`, `docs/README.md`, `docs/PROJECT_STATE.md`, `docs/NEXT_SESSION.md`,

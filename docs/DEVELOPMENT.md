@@ -907,6 +907,24 @@ DressYards.Apply уже выполнен. Генераторы дворов за
 для сравнения партий, билетов и наводок. [LightStairwell.Apply](../AgentScripts/Authoring/LightStairwell.cs)
 уже выполнен. Для проверки повторять его не нужно.
 
+## Проверка ссоры LY-130
+
+В единственной чистой сцене Edit Mode выполнить из корня проекта в PowerShell.
+
+```powershell
+$flags = @('--caller','plugin','--skill','unity-pipeline','--project-path','F:\UnityProjects\Trash-Hunter','--format','json')
+unity command script run @flags -- --file AgentScripts/Verification/CheckGP010.cs --entry CheckGP010.InspectStairwell
+& .\AgentScripts\Verification\RunItemRoute.ps1 -Check CheckYardContainerResidentialArgument -Phases route -RunTimeoutSeconds 100 -SetupTimeoutSeconds 70
+& .\AgentScripts\Verification\RunItemRoute.ps1 -Check CheckYardContainerResidentialArgumentMove -Phases route -RunTimeoutSeconds 100 -SetupTimeoutSeconds 70
+& .\AgentScripts\Verification\RunItemRoute.ps1 -Check CheckFD210Residential -Phases route -RunTimeoutSeconds 100 -SetupTimeoutSeconds 70
+```
+
+[InspectStairwell](../AgentScripts/Verification/CheckGP010.cs) считает долю ссор
+среди визитов без полива и включения окон и сравнивает пары снимков.
+[Маршруты](../AgentScripts/Verification/CheckYardContainer.cs) проверяют жесты,
+F5 с позиции на прежней ступеньке, решётку, уход во время переезда и
+контрольный визит с поливом и светом. [Отчёт](sessions/2026-12-30-ly130-neighbours.md).
+
 ## Проверка полива LY-120
 
 В одной чистой сцене Edit Mode выполнить [InspectStairwell](../AgentScripts/Verification/CheckGP010.cs).

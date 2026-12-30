@@ -29,6 +29,8 @@ namespace TrashHunter
         [SerializeField] private bool naturalYardLighting;
         [SerializeField] private MeshRenderer[] yardDetails = Array.Empty<MeshRenderer>();
         [SerializeField] private GameObject balconyResident;
+        [SerializeField] private GameObject arguingNeighbours;
+        [SerializeField] private BoxCollider porchGrille;
         [SerializeField] private float rimReach = 1.15f;
         [SerializeField] private float itemReach = 3f;
 
@@ -323,18 +325,25 @@ namespace TrashHunter
             yard == SearchYard.Residential && PileRules.AllowsEvent(expedition, yard) &&
             new System.Random(seed ^ 0x5F6153A8).Next(10) == 0;
 
-        private System.Collections.IEnumerator ShowResident()
+        internal static bool RollArgument(int seed, int expedition, SearchYard yard) =>
+            yard == SearchYard.Residential && PileRules.AllowsEvent(expedition, yard) &&
+            !RollResident(seed, expedition, yard) && !StairwellLights.Roll(seed, expedition, yard) &&
+            new System.Random(seed ^ 0x37A5C819).Next(10) == 0;
+
+        private System.Collections.IEnumerator ShowResidents(GameObject actors)
         {
             // Start the one-shot only when the yard is playable, including after Continue.
             while (!ActivePlayer) yield return null;
-            balconyResident.SetActive(true);
+            actors.SetActive(true);
         }
 
         private void ApplySnapshot()
         {
             DressYard(state.Snapshot.pileSeed);
             if (balconyResident && RollResident(state.Snapshot.pileSeed, state.Expedition, state.Yard))
-                StartCoroutine(ShowResident());
+                StartCoroutine(ShowResidents(balconyResident));
+            else if (arguingNeighbours && RollArgument(state.Snapshot.pileSeed, state.Expedition, state.Yard))
+                StartCoroutine(ShowResidents(arguingNeighbours));
             if (StairwellLights.Roll(state.Snapshot.pileSeed, state.Expedition, state.Yard) &&
                 TryGetComponent<StairwellLights>(out var lights))
                 lights.Begin(this);
@@ -355,7 +364,14 @@ namespace TrashHunter
             awaitingGrip = held != null;
             latchedGrip = false;
             CancelHandPress();
-            player.Restore(state.Player);
+            var pose = state.Player;
+            // A save from before the grille could place the player on the enclosed step.
+            if (porchGrille && porchGrille.bounds.Contains(pose.position))
+            {
+                var body = player.GetComponent<CharacterController>();
+                pose.position.z = porchGrille.bounds.min.z - body.radius - body.skinWidth;
+            }
+            player.Restore(pose);
             if (state.UsingCart)
             {
                 cart = SearchCart.Create(transform, state.Snapshot.cart, player);

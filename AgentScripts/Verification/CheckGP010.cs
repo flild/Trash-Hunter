@@ -68,11 +68,23 @@ public static class CheckGP010
                 Enum.GetValues(yard.GetType()).Cast<object>().Any(y => !y.Equals(yard) && Water(256, 5, y)))
                 throw new Exception("Check balcony chance, repeatability, independence, trip and yard.");
 
+            var pair = (GameObject)Get(session, "arguingNeighbours");
+            bool Argue(int seed, int trip, object target) => (bool)Call(typeof(SearchSession), "RollArgument", seed, trip, target);
+            var quiet = seeds.Except(hits).Except(visits).ToArray();
+            var arguments = seeds.Where(s => Argue(s, 5, yard)).ToArray();
+            if (pair.activeSelf || arguments.Length < quiet.Length * .08 || arguments.Length > quiet.Length * .12 ||
+                arguments.Except(quiet).Any() || !arguments.SequenceEqual(seeds.Where(s => Argue(s, 5, yard))) ||
+                Enumerable.Range(1, 4).Any(trip => Argue(5140, trip, yard)) ||
+                Enum.GetValues(yard.GetType()).Cast<object>().Any(y => !y.Equals(yard) && Argue(5140, 5, y)))
+                throw new Exception("Check argument chance, exclusions, repeatability, trip and yard.");
+
             var results = new List<string>();
             foreach (var (seed, kind) in new[] { (256, "None"), (205325353, "Move"),
-                (133998275, "WorkshopClosed"), (1169280921, "PickedOver") })
+                (133998275, "WorkshopClosed"), (1169280921, "PickedOver"), (5140, "None"), (5114, "Move") })
             {
-                if (!Roll(seed, 5, yard)) throw new Exception("Expected a stairwell visit.");
+                bool argument = seed is 5140 or 5114;
+                if (Argue(seed, 5, yard) != argument || Roll(seed, 5, yard) == argument)
+                    throw new Exception("Unexpected background event.");
                 fixture["runId"] = (seed - 5 * 1009).ToString("x8") + "f1be47fe8490f649f7dfaf77";
                 string Generate(bool show)
                 {
@@ -80,13 +92,14 @@ public static class CheckGP010
                     if (!(bool)Call(state, "Validate", run)) throw new Exception("Invalid departure fixture.");
                     Set(run, "location", RunLocation.Trader);
                     Set(state, "current", run);
-                    if (show) Call(lights, "Begin", session);
+                    if (show && !argument) Call(lights, "Begin", session);
+                    pair.SetActive(show && argument);
                     resident.SetActive(show && Water(seed, 5, yard));
-                    if (panes.Any(p => p.enabled != show) || !(bool)Call(state, "TryAskEventLead"))
+                    if (panes.Any(p => p.enabled != (show && !argument)) || !(bool)Call(state, "TryAskEventLead"))
                         throw new Exception("Stairwell or lead setup failed.");
                     var home = Get(state, "current");
                     var lead = $"{Get(home, "eventLeadYard")}/{Get(home, "eventLead")}";
-                    if (!(bool)Get(home, "eventLeadChecked") || lead != (kind == "None" ? "Service/None" : "Residential/" + kind))
+                    if (!(bool)Get(home, "eventLeadChecked") || lead != (argument || kind == "None" ? "Service/None" : "Residential/" + kind))
                         throw new Exception($"Unexpected lead {lead} for {seed}.");
                     Set(home, "location", RunLocation.Home);
                     var trip = Call(state, "PrepareDeparture", 4, pile, Get(home, "player"), yard);
@@ -103,7 +116,7 @@ public static class CheckGP010
                 foreach (var pane in panes) pane.enabled = false;
                 lights.enabled = false;
             }
-            return new { visits = seeds.Length, hits = hits.Length, watering = visits.Length, both, results };
+            return new { visits = seeds.Length, hits = hits.Length, watering = visits.Length, both, quiet = quiet.Length, arguments = arguments.Length, results };
         }
         finally { EditorSceneManager.RestoreSceneManagerSetup(setup); }
     }
