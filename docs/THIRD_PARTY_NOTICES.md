@@ -45,12 +45,12 @@
 - В `Assets/TrashHunter/Content/Models/Broker/` адаптирована мужская основа
   [Quaternius Universal Base Characters](https://quaternius.com/packs/universalbasecharacters.html)
   Standard, август 2025, CC0 1.0. [Архив и SHA-256 исходника](#старьёвщик)
-  те же. Изменены лицо, одежда и рабочая поза, добавлены счёты и опора.
-- Adobe [Mixamo](https://www.mixamo.com/), Breathing Idle, копия владельца
-  `X Bot@Breathing Idle.fbx` от 30.12.2026, FBX 7700, 30 кадров/с,
-  SHA-256 `4541cb65fb0f0326efe06f34e57393b1fe7c1c03c4630d5a8ec6606df85b76cd`.
-  Движения головы и корпуса адаптированы к работе за счётами и запечены
-  в цикл Count. [Условия Adobe](https://helpx.adobe.com/creative-cloud/faq/mixamo-faq.html)
+  те же. Переработаны голова, руки, одежда и рабочая поза, добавлены часы, лупа и стол.
+- Adobe [Mixamo](https://www.mixamo.com/), Typing, копия владельца
+  `Typing.fbx` от 30.12.2026, FBX 7700, 30 кадров/с,
+  SHA-256 `9e49e3dc35de2b324324ae057439cbb7c0ce25adbb6fc59081657ff68fdc9b77`.
+  Движения корпуса, головы и правой кисти адаптированы для цикла Pocket watch.
+  Visitor и Appraise созданы в Blender. [Условия Adobe](https://helpx.adobe.com/creative-cloud/faq/mixamo-faq.html)
   разрешают использовать анимации в коммерческих играх без роялти.
   [Ограничения распространения](#старьёвщик) сохранены. Исходник вне Assets и Git.
 

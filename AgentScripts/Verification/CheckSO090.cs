@@ -34,54 +34,60 @@ public static class CheckSO090
         var mesh = new Mesh();
         try
         {
-            var broker = preview.GetRootGameObjects().SelectMany(r => r.GetComponentsInChildren<DealerReaction>()).Single();
+            var broker = preview.GetRootGameObjects().SelectMany(r => r.GetComponentsInChildren<BrokerReaction>()).Single();
             var skin = broker.GetComponentInChildren<SkinnedMeshRenderer>();
-            var clip = broker.GetComponent<Animator>().runtimeAnimatorController.animationClips.Single();
-            var count = Mathf.RoundToInt(clip.length * clip.frameRate);
+            var clips = broker.GetComponent<Animator>().runtimeAnimatorController.animationClips;
+            var head = skin.bones.Single(b => b.name == "Head");
             var uv = skin.sharedMesh.uv;
             var weights = skin.sharedMesh.boneWeights;
-            var right = skin.bones.Single(b => b.name == "hand_r");
-            var left = skin.bones.Single(b => b.name == "hand_l");
-            var fingers = skin.bones.Select(b => b.IsChildOf(right) || b.IsChildOf(left)).ToArray();
-            var bead = Enumerable.Range(0, uv.Length).First(i =>
-                Mathf.FloorToInt(uv[i].x * 16) == 12 && skin.bones[weights[i].boneIndex0] == right);
-            Vector3[] first = null;
-            float min = float.PositiveInfinity, max = 0, seam = 0, travel = 0, step = 0;
-            Vector3 last = default;
-            for (int i = 0; i <= count; i++)
+            var bones = skin.bones;
+            // Each tool is skinned to the same hand as its grip. Gold on the right outlines the lens.
+            int[] Points(string bone, int cell) => Enumerable.Range(0, uv.Length).Where(i =>
+                bones[weights[i].boneIndex0].name == bone && Mathf.FloorToInt(uv[i].x * 16) == cell).ToArray();
+            var lens = Points("hand_r", 13);
+            var watch = Points("hand_l", 11);
+            var desk = Points("root", 12);
+            var results = new List<object>();
+            var vertices = new List<Vector3>();
+            foreach (var name in new[] { "Pocket watch", "Visitor", "Appraise" })
             {
-                clip.SampleAnimation(broker.gameObject, clip.length * i / count);
-                skin.BakeMesh(mesh);
-                var vertices = mesh.vertices;
-                if (i == 0) first = vertices;
-                var support = float.PositiveInfinity;
-                var tip = float.PositiveInfinity;
-                var top = 0f;
-                var desk = 0f;
-                var frame = skin.transform.localToWorldMatrix;
-                for (int j = 0; j < vertices.Length; j++)
+                var clip = clips.Single(c => c.name == name);
+                var count = Mathf.RoundToInt(clip.length * clip.frameRate);
+                Vector3[] first = null;
+                Vector3 start = default, last = default;
+                float seam = 0, travel = 0, step = 0, clearance = float.PositiveInfinity;
+                float minOffset = float.PositiveInfinity, maxOffset = 0;
+                for (int i = 0; i <= count; i++)
                 {
-                    if (i == count) seam = Mathf.Max(seam, Vector3.Distance(first[j], vertices[j]));
-                    var point = frame.MultiplyPoint3x4(vertices[j]);
-                    var cell = Mathf.FloorToInt(uv[j].x * 16);
-                    // The teal bead is bound to the moving hand. The other hand rests on the desk.
-                    if (cell == 15) desk = Mathf.Max(desk, point.y);
-                    if (cell == 12 && skin.bones[weights[j].boneIndex0] == right)
-                        top = Mathf.Max(top, point.y);
-                    if (cell != 0 || !fingers[weights[j].boneIndex0]) continue;
-                    if (point.x > .2f) support = Mathf.Min(support, point.y);
-                    else if (Mathf.Abs(point.z - 2.27f) < .009f) tip = Mathf.Min(tip, point.y);
+                    clip.SampleAnimation(broker.gameObject, clip.length * i / count);
+                    skin.BakeMesh(mesh);
+                    mesh.GetVertices(vertices);
+                    if (i == 0) first = vertices.ToArray();
+                    if (i == count)
+                        for (int j = 0; j < vertices.Count; j++)
+                            seam = Mathf.Max(seam, Vector3.Distance(first[j], vertices[j]));
+
+                    var frame = skin.transform.localToWorldMatrix;
+                    Vector3 World(int index) => frame.MultiplyPoint3x4(vertices[index]);
+                    var rim = new Bounds(World(lens.First()), Vector3.zero);
+                    foreach (var index in lens) rim.Encapsulate(World(index));
+                    var offset = Vector3.Distance(rim.center, head.position);
+                    minOffset = Mathf.Min(minOffset, offset);
+                    maxOffset = Mathf.Max(maxOffset, offset);
+                    clearance = Mathf.Min(clearance, watch.Min(j => World(j).y) - desk.Max(j => World(j).y));
+                    if (i == 0) start = rim.center;
+                    else step = Mathf.Max(step, Vector3.Distance(last, rim.center));
+                    travel = Mathf.Max(travel, Vector3.Distance(start, rim.center));
+                    last = rim.center;
                 }
-                min = Mathf.Min(min, support - desk, tip - top);
-                max = Mathf.Max(max, support - desk, tip - top);
-                travel = Mathf.Max(travel, Vector3.Distance(first[bead], vertices[bead]));
-                if (i > 0) step = Mathf.Max(step, Vector3.Distance(last, vertices[bead]));
-                last = vertices[bead];
+                if (!clip.isLooping || count < 2 || seam > .001f || clearance < .005f ||
+                    travel < .02f || step > .035f || name == "Pocket watch" && travel < .12f ||
+                    name == "Visitor" && minOffset < .35f || name == "Appraise" && maxOffset > .30f)
+                    throw new InvalidOperationException($"{name}: seam {seam}, clearance {clearance}, " +
+                        $"travel {travel}, step {step}, lens to head {minOffset}..{maxOffset}.");
+                results.Add(new { name, samples = count + 1, seam, travel, step, clearance, minOffset, maxOffset });
             }
-            if (!clip.isLooping || count < 2 || seam > .001f || min < -.0005f || max > .003f ||
-                travel < .05f || step > .025f)
-                throw new InvalidOperationException($"Seam {seam}, contact {min}..{max}, travel {travel}, step {step}.");
-            return new { clip.name, count, min, max, seam, travel, step };
+            return results;
         }
         finally
         {

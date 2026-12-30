@@ -51758,16 +51758,11 @@ PrefabInstance:
     m_AddedComponents:
     - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 42e83bcf8a1291f478cccb4a513e416a, type: 3}
       insertIndex: -1
-      addedObject: {fileID: 2049175746}
+      addedObject: {fileID: 2049175748}
   m_SourcePrefab: {fileID: 100100000, guid: 42e83bcf8a1291f478cccb4a513e416a, type: 3}
 --- !u!4 &2049175743 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: 42e83bcf8a1291f478cccb4a513e416a, type: 3}
-  m_PrefabInstance: {fileID: 2049175742}
-  m_PrefabAsset: {fileID: 0}
---- !u!4 &2049175744 stripped
-Transform:
-  m_CorrespondingSourceObject: {fileID: -228661264086077333, guid: 42e83bcf8a1291f478cccb4a513e416a, type: 3}
   m_PrefabInstance: {fileID: 2049175742}
   m_PrefabAsset: {fileID: 0}
 --- !u!1 &2049175745 stripped
@@ -51775,7 +51770,7 @@ GameObject:
   m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: 42e83bcf8a1291f478cccb4a513e416a, type: 3}
   m_PrefabInstance: {fileID: 2049175742}
   m_PrefabAsset: {fileID: 0}
---- !u!114 &2049175746
+--- !u!114 &2049175748
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -51784,11 +51779,10 @@ MonoBehaviour:
   m_GameObject: {fileID: 2049175745}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 5e6a4efb02acb4b469e3886f667bc318, type: 3}
+  m_Script: {fileID: 11500000, guid: a1e20e31e5c455c4d80d6e117413e44f, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::TrashHunter.DealerReaction
+  m_EditorClassIdentifier: Assembly-CSharp::TrashHunter.BrokerReaction
   session: {fileID: 668222708}
-  head: {fileID: 2049175744}
 --- !u!1 &2049225386
 GameObject:
   m_ObjectHideFlags: 0

@@ -163,11 +163,13 @@ public static class CheckSO130
                 await Press(Key.Escape);
                 snapshot.GetType().GetField("home").SetValue(snapshot, stock);
                 await Settle();
-                var broker = ((Transform)Field(room, "pawnshopCounter")).GetComponentInChildren<DealerReaction>();
-                Check(!Active() && Mode(room) == "PawnshopWalk" && broker.GetComponent<Animator>().speed == 1 &&
+                var broker = ((Transform)Field(room, "pawnshopCounter")).GetComponentInChildren<BrokerReaction>();
+                Check(!Active() && Mode(room) == "PawnshopWalk" && broker.GetComponent<Animator>().GetFloat("Attention") == 0 &&
                     Mathf.Abs(((Camera)Field(room, "viewCamera")).transform.position.z + .35f) < .02f,
-                    "Closing the counter restores walking and counting without accepting the order.");
+                    "Closing the counter restores walking and watch inspection without accepting the order.");
                 table = await ApproachCounter(room);
+                var wrist = broker.GetComponentsInChildren<Transform>().Single(x => x.name == "hand_r");
+                var lowered = wrist.position;
                 offer = OrderButton(table);
                 var before = File.ReadAllText(slot);
                 using (BlockWrite()) await Click(offer);
@@ -190,8 +192,9 @@ public static class CheckSO130
                 var head = broker.GetComponentsInChildren<Transform>().Single(x => x.name == "Head");
                 var camera = (Camera)Field(room, "viewCamera");
                 Check(models.Count == 2 && models.All(m => m.activeInHierarchy) &&
+                    broker.GetComponent<Animator>().GetFloat("Attention") == 2 && wrist.position.y > lowered.y + .09f &&
                     Vector3.Angle(head.forward, camera.transform.position - head.position) > 15,
-                    "Both items are on the tray and the broker looks down at them.");
+                    "The broker raises the lens and looks down at the two items on the tray.");
                 Check(!offer.interactable && Caption(offer).Contains(Label(room, "order.single")),
                     "A mixed lot cannot be handed in.");
                 await Click(Rows(table)[4]);
@@ -344,7 +347,7 @@ public static class CheckSO130
             if (!hits)
                 throw new InvalidOperationException($"Counter aim: player {player.transform.position:F3}, camera {camera.transform.position:F3}, " +
                     $"forward {camera.transform.forward:F3}, input E {keyboard.eKey.isPressed}, target {counter.GetComponentInChildren<Collider>().bounds}, hit {hit.collider?.name} at {hit.distance:F3}.");
-            var broker = counter.GetComponentInChildren<DealerReaction>();
+            var broker = counter.GetComponentInChildren<BrokerReaction>();
             var animator = broker.GetComponent<Animator>();
             var head = broker.GetComponentsInChildren<Transform>().Single(x => x.name == "Head");
             var before = camera.transform.position;
@@ -356,8 +359,8 @@ public static class CheckSO130
             var view = counter.GetComponentsInChildren<Transform>().Single(x => x.name == "Counter View");
             Check(Vector3.Distance(camera.transform.position, view.position) < .001f &&
                 Vector3.Distance(before, view.position) > .3f && Quaternion.Angle(camera.transform.rotation, view.rotation) < .01f &&
-                animator.speed == 0 && Vector3.Angle(head.forward, view.position - head.position) < 8,
-                "Clicking the window frames the shelf and interrupts counting to face the visitor.");
+                animator.GetFloat("Attention") == 1 && Vector3.Angle(head.forward, view.position - head.position) < 8,
+                "Clicking the window frames the shelf and lowers the lens to face the visitor.");
             var table = (SaleTableView)Property(Field(shop, "hud"), "SaleTable");
             Canvas.ForceUpdateCanvases();
             var requirements = (Text)Field(table, "emptyTable");

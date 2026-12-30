@@ -143,7 +143,7 @@ try {
             if ($Check -in 'CheckFD240','CheckFD240Recovery','CheckSO180' -and -not (Test-Path -LiteralPath (Join-Path $prepareResult.result.folder 'slot.json'))) {
                 throw 'The first-days route did not create its new slot.'
             }
-            if ($Check -eq 'CheckSO090' -or ($Check -in 'CheckSO130','CheckSO130English' -and $phase -eq 'route')) {
+            if ($Check -eq 'CheckSO090' -or $Check -eq 'CheckSO130' -or ($Check -eq 'CheckSO130English' -and $phase -eq 'route')) {
                 Invoke-Pipeline @('capture','game_view','--','--source','camera','--output-path',"$outputDirectory/pawnshop-$phase.png") | Out-Null
             }
             if ($Check.StartsWith('CheckSO050')) {

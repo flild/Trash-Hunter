@@ -11,7 +11,6 @@ namespace TrashHunter
         private Animator work;
         private float attention;
         private float elapsed;
-        private float inspection;
         private Vector3 eyeTarget;
 
         private void Awake() => work = GetComponent<Animator>();
@@ -27,7 +26,6 @@ namespace TrashHunter
             if (attention == 0f)
             {
                 elapsed = 0f;
-                inspection = 0f;
                 return;
             }
 
@@ -38,9 +36,7 @@ namespace TrashHunter
             var working = head.rotation;
             var toward = Quaternion.LookRotation(eyeTarget - (head.position + Vector3.up * .10f));
             var nod = Mathf.Sin(Mathf.PI * Mathf.InverseLerp(.46f, .94f, elapsed));
-            inspection = Mathf.MoveTowards(inspection, session.ShowingPawnshopItem ? 1f : 0f, Time.deltaTime / .42f);
-            var dip = Mathf.SmoothStep(0f, 19f, inspection);
-            var listening = toward * Quaternion.Euler(1.7f + dip + 4f * nod * nod, 0f, .9f * Mathf.Sin(elapsed * 1.8f));
+            var listening = toward * Quaternion.Euler(1.7f + 4f * nod * nod, 0f, .9f * Mathf.Sin(elapsed * 1.8f));
             var weight = Mathf.SmoothStep(0f, 1f, attention);
             var neck = head.parent;
             neck.rotation = Quaternion.Slerp(Quaternion.identity, listening * Quaternion.Inverse(working),
