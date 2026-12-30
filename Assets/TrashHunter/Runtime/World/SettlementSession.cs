@@ -23,7 +23,7 @@ namespace TrashHunter
             internal bool IsResidential => Location == RunLocation.Search && Yard == SearchYard.Residential;
         }
         private const string TurntableOffer = "trader-turntable-offer";
-        private enum Mode { HomeStock, Trader, Sale, SaleTable, Pause, Continue, Journal, Bench, BenchInspect, BenchDiagnosis, BenchParts, Repair, Backpack, Evidence, Dialogue, Washer, Paint, ResidentialAccess, Cart, Departure, Supplies, Shop, ShopTickets, DebtNotice, Debt, DebtPayment, Defeat, NewGame, HomeWalk, HomePlace, HomeExpansion, BenchExtract, Toolbox, Routes, Workstation, WorkbenchOffer, TraderWalk, PawnshopWalk, RepairShopWalk, RepairShopStock, AppraiserWalk, AppraiserStock, Appraisal }
+        private enum Mode { HomeStock, Trader, Sale, SaleTable, Pause, Continue, Journal, Bench, BenchInspect, BenchDiagnosis, BenchParts, Repair, Backpack, Evidence, Dialogue, Washer, Paint, ResidentialAccess, Cart, Departure, Supplies, Shop, ShopTickets, DebtNotice, DebtCall, Debt, DebtPayment, Defeat, NewGame, HomeWalk, HomePlace, HomeExpansion, BenchExtract, Toolbox, Routes, Workstation, WorkbenchOffer, TraderWalk, PawnshopWalk, RepairShopWalk, RepairShopStock, AppraiserWalk, AppraiserStock, Appraisal }
 
         [SerializeField] private Workbench workbench;
         [SerializeField] private GameObject[] workbenchFurniture = System.Array.Empty<GameObject>();
@@ -206,14 +206,19 @@ namespace TrashHunter
             else
             {
                 ShowStock();
-                if (!AtTrader && state.BeforeFirstDeparture)
-                    hud.ShowFeedback(strings.Get("intro.monologue"), false);
-                else if (!AtTrader && state.AtHome && state.Expedition > 0 &&
-                    state.Snapshot.medicalAidExpedition == state.Expedition)
-                    hud.ShowFeedback(string.Format(strings.Get("survival.medicalAid"), state.Snapshot.medicalAidPaid), false);
-                else if (state.AtHome)
-                    hud.ShowFeedback(EventLeadLabel(), false);
+                if (!state.InDebtCall) ShowArrivalFeedback();
             }
+        }
+
+        private void ShowArrivalFeedback()
+        {
+            if (!state.AtHome) return;
+            if (state.BeforeFirstDeparture)
+                hud.ShowFeedback(strings.Get("intro.monologue"), false);
+            else if (state.Snapshot.medicalAidExpedition == state.Expedition)
+                hud.ShowFeedback(string.Format(strings.Get("survival.medicalAid"), state.Snapshot.medicalAidPaid), false);
+            else
+                hud.ShowFeedback(EventLeadLabel(), false);
         }
 
         private void Update()
@@ -225,7 +230,16 @@ namespace TrashHunter
                 return;
             }
 
-            if (mode is not (Mode.Pause or Mode.Continue or Mode.DebtNotice or Mode.Defeat or Mode.NewGame)) state.TickSurvival(Time.deltaTime);
+            if (mode is (Mode.HomeWalk or Mode.TraderWalk or Mode.PawnshopWalk or Mode.RepairShopWalk or Mode.AppraiserWalk) &&
+                Cursor.lockState == CursorLockMode.Locked && homeCacheFraming == null && homeWater?.HoldingHose != true &&
+                state.TickDebtCall(Time.deltaTime))
+            {
+                EndFreeWalk();
+                state.Save();
+                ShowDebtCall();
+                return;
+            }
+            if (mode is not (Mode.Pause or Mode.Continue or Mode.DebtNotice or Mode.DebtCall or Mode.Defeat or Mode.NewGame)) state.TickSurvival(Time.deltaTime);
             if (keyboard == null || Time.frameCount == dialogueClosedFrame)
             {
                 homeWater?.StopJet();
@@ -259,6 +273,18 @@ namespace TrashHunter
                             ShowStock();
                         }
                         else view.Show(strings.Get("debt.newTitle"), string.Empty, strings.Get("debt.newBody"), strings.Get("debt.confirm"), state.Error, true);
+                    }
+                    break;
+                case Mode.DebtCall:
+                    if (confirm)
+                    {
+                        state.AdvanceDebtCall();
+                        if (state.InDebtCall) ShowDebtCall();
+                        else
+                        {
+                            ShowStock();
+                            if (state.Day == Debt.CollectorsReturn) ShowArrivalFeedback();
+                        }
                     }
                     break;
                 case Mode.DebtNotice:
@@ -610,7 +636,8 @@ namespace TrashHunter
                     mode is Mode.HomeStock or Mode.HomeWalk or Mode.PawnshopWalk or Mode.RepairShopWalk or Mode.AppraiserWalk or Mode.TraderWalk or Mode.Evidence or Mode.Bench or Mode.BenchInspect or Mode.Supplies or Mode.Shop or Mode.ShopTickets,
                     showPanels: mode != Mode.TraderWalk);
                 if (state.HasRun && player != null)
-                    player.PresentSurvival(state.Snapshot, mode != Mode.Pause && hud.SwayEnabled, mode != Mode.Pause && hud.VomitSceneEnabled);
+                    player.PresentSurvival(state.Snapshot, mode is not (Mode.Pause or Mode.DebtCall) && hud.SwayEnabled,
+                        mode is not (Mode.Pause or Mode.DebtCall) && hud.VomitSceneEnabled);
                 if (location == RunLocation.Pawnshop && mode == Mode.SaleTable)
                     counter.Frame(viewCamera);
                 if (mode is Mode.Shop or Mode.ShopTickets)
@@ -2227,7 +2254,7 @@ namespace TrashHunter
             hud.Show(string.Empty, strings.Get("story.stockInspect"), false);
         }
 
-        private string NeedsLabel() => string.Format(strings.Get("survival.needs"), state.Food, state.Water);
+        private string NeedsLabel() => string.Format(strings.Get("survival.needs"), state.Food, state.Water, Survival.Maximum);
 
         private void ShowRoutes(string message = null)
         {
@@ -2364,6 +2391,12 @@ namespace TrashHunter
             if (!run.debtCollectors)
                 return string.Format(strings.Get("debt.bankWarning"), Debt.CollectorsReturn);
             return strings.Get(run.debtStrikes == 0 ? "debt.beatingWarning" : "debt.defeatWarning");
+        }
+
+        private void ShowDebtCall()
+        {
+            mode = Mode.DebtCall;
+            view.ShowDebtCall(state, strings);
         }
 
         private void ShowDebtNotice()
@@ -2546,6 +2579,7 @@ namespace TrashHunter
         internal void ShowStock(string error = null)
         {
             if (state.Defeated) { ShowDefeat(); return; }
+            if (state.InDebtCall) { ShowDebtCall(); return; }
             CloseTableSale();
             hud.Journal.Hide();
             CloseBench();
@@ -3214,7 +3248,9 @@ namespace TrashHunter
 
             if (!state.Save())
             {
-                if (mode == Mode.Paint)
+                if (mode == Mode.DebtCall)
+                    ShowDebtCall();
+                else if (mode == Mode.Paint)
                 {
                     EndPainting();
                     ShowStock();

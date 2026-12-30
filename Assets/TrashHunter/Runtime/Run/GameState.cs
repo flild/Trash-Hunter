@@ -65,8 +65,9 @@ namespace TrashHunter
         internal bool NeedsSleep => current?.needsSleep == true;
         internal bool DebtNoticePending => current?.debtNotice == DebtNotice.Pending;
         internal bool DebtAvailable => current?.debtNotice == DebtNotice.Read;
-        internal bool CanSleep => AtHome && NeedsSleep && !Defeated && !DebtNoticePending;
-        internal bool CanDepart(SearchYard yard) => AtHome && !Defeated && !NeedsSleep && !DebtNoticePending &&
+        internal bool InDebtCall => HasRun && current.debtCall != DebtCall.None;
+        internal bool CanSleep => AtHome && NeedsSleep && !Defeated && !DebtNoticePending && !InDebtCall;
+        internal bool CanDepart(SearchYard yard) => AtHome && !Defeated && !NeedsSleep && !DebtNoticePending && !InDebtCall &&
             Expedition < int.MaxValue && CanVisitYard(yard) && !HasSupplyOverflow;
         internal bool CanEatStarterFood => HasBag && Yard == SearchYard.Starter &&
             current.pileGeneratorVersion < SearchPile.SurvivalVersion && !current.starterMealTaken;
@@ -152,7 +153,7 @@ namespace TrashHunter
             IsItemTest = true;
             current = new RunSnapshot
             {
-                expedition = 1, hasBag = true, player = spawn, survivalInitialized = true, food = 100, water = 100,
+                expedition = 1, hasBag = true, player = spawn, survivalInitialized = true, food = Survival.Maximum, water = Survival.Maximum,
                 home = Array.Empty<HomeItem>(), world = layout.ToArray()
             };
         }
@@ -225,9 +226,27 @@ namespace TrashHunter
             return Publish(next);
         }
 
+        internal bool TickDebtCall(float seconds)
+        {
+            if (InDebtCall) return true;
+            if (current.debtCallSeconds <= 0) return false;
+            current.debtCallSeconds = Mathf.Max(0, current.debtCallSeconds - seconds);
+            if (current.debtCallSeconds > 0) return false;
+            current.debtCall = DebtCall.Incoming;
+            return true;
+        }
+
+        internal bool AdvanceDebtCall()
+        {
+            if (!InDebtCall) return false;
+            var next = current.Copy();
+            next.debtCall = current.debtCall == DebtCall.Incoming ? DebtCall.Answered : DebtCall.None;
+            return Publish(next);
+        }
+
         internal bool PayDebt(bool full)
         {
-            if (!DebtAvailable || Defeated || Location == RunLocation.Search) return false;
+            if (!DebtAvailable || Defeated || InDebtCall || Location == RunLocation.Search) return false;
             var amount = full ? current.debtRemaining : Debt.Payment(current);
             if (amount <= 0 || Balance < amount) return false;
             var next = current.Copy();
@@ -815,6 +834,8 @@ namespace TrashHunter
             if (!CanSleep) return false;
             var next = current.Copy();
             next.needsSleep = false;
+            if (next.debtCollectors)
+                next.debtCallSeconds = Debt.CallDelay(SeedForExpedition(next.runId, next.expedition + 1));
             next.traderTripPaid = false;
             next.pawnshopTripPaid = false;
             next.repairShopTripPaid = false;

@@ -8,7 +8,7 @@ namespace TrashHunter
 {
     public sealed class SearchSession : MonoBehaviour
     {
-        private enum Mode { Search, Paint, Return, Pause, Continue, LoadError, Journal, DebtImpact, DebtEncounter }
+        private enum Mode { Search, Paint, Return, Pause, Continue, LoadError, Journal, DebtImpact, DebtEncounter, DebtCall }
         private enum YardAction { None, Food, Item, OpenPackage, ResumeGrip, DropItem, FuseBox, GripCart, ReleaseCart, Exit, CartMissing, HandsBusy, Climb, InspectItem }
         private enum ItemUse { None, Consume, Television, Lamp, Door, Antenna, Squeeze, Crush, Inspect, TuneRadio, FlipEvidence, Tool, Cache, Mechanical }
         private const float DebtImpactDuration = 2.2f;
@@ -395,6 +395,15 @@ namespace TrashHunter
             if (player == null || !scenes.HasControl)
             {
                 CancelHandPress();
+                return;
+            }
+
+            if (mode == Mode.Search && !bagOpen && !inspecting && held == null && cart?.Pushing != true &&
+                pendingHandAction == YardAction.None && Cursor.lockState == CursorLockMode.Locked &&
+                state.TickDebtCall(Time.deltaTime))
+            {
+                SaveWorld();
+                ShowDebtCall();
                 return;
             }
 
@@ -1379,6 +1388,18 @@ namespace TrashHunter
             var cancel = keyboard.escapeKey.wasPressedThisFrame;
             switch (mode)
             {
+                case Mode.DebtCall:
+                    if (confirm)
+                    {
+                        state.AdvanceDebtCall();
+                        if (state.InDebtCall) hud.Expedition.ShowDebtCall(state, strings);
+                        else
+                        {
+                            foreach (var item in items) item.FreezeWorld(false);
+                            CloseOverlay();
+                        }
+                    }
+                    break;
                 case Mode.DebtEncounter:
                     if (confirm)
                     {
@@ -1394,6 +1415,11 @@ namespace TrashHunter
                     if (confirm)
                     {
                         state.AcknowledgeResume();
+                        if (state.InDebtCall)
+                        {
+                            ShowDebtCall();
+                            break;
+                        }
                         if (state.Snapshot.debtEncounterPending)
                         {
                             StartDebtEncounter();
@@ -1444,6 +1470,16 @@ namespace TrashHunter
                         Application.Quit();
                     break;
             }
+        }
+
+        private void ShowDebtCall()
+        {
+            mode = Mode.DebtCall;
+            foreach (var item in items) item.FreezeWorld(true);
+            hud.Show(string.Empty, string.Empty, false);
+            hud.ShowError(null);
+            hud.Expedition.ShowDebtCall(state, strings);
+            UnlockCursor();
         }
 
         private void StartDebtEncounter()
@@ -1562,7 +1598,8 @@ namespace TrashHunter
 
             if (!SaveWorld())
             {
-                Pause();
+                if (mode == Mode.DebtCall) ShowDebtCall();
+                else Pause();
                 return false;
             }
 

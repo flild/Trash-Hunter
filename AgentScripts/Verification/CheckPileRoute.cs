@@ -218,6 +218,14 @@ public static class CheckGP100Debt
     public static void Restore() => CheckPileRoute.Restore();
 }
 
+public static class CheckGP100DebtCalls
+{
+    public static object PrepareRoute() => CheckPileRoute.Prepare(null);
+    public static Task<object> RunRoute() => CheckPileRoute.Run("route", debt: true, debtCalls: true);
+    public static Task<object> RunResume() => CheckPileRoute.Run("resume", debt: true, debtCalls: true);
+    public static void Restore() => CheckPileRoute.Restore();
+}
+
 public static class CheckGP100DebtEnglish
 {
     public static object PrepareRoute() => CheckPileRoute.Prepare(null, "en");
@@ -603,7 +611,7 @@ internal static class CheckPileRoute
     public static async Task<object> Run(string phase, bool training = false, bool physical = false, bool english = false,
         bool shoeBox = false, bool fuseBox = false, bool cameraPan = false, bool itemTest = false,
         bool fdHome = false, bool fdHomeStart = false, bool fdKiosk = false, bool fdWorkbench = false, bool fdWater = false,
-        bool residential = false, bool legacyWorkshop = false, int eventKind = 0, bool leadOnly = false, bool survival = false, bool yardProbe = false, bool health = false, bool healthEnglish = false, bool shop = false, bool shopEnglish = false, bool debt = false, bool debtEnglish = false, bool homeRoom = false, bool homeRoomEnglish = false, bool homePaintOnly = false, bool appliances = false, bool appliancesEnglish = false, bool placement = false, bool powerLampOnly = false, bool fdInteraction = false, bool fdUse = false, bool fdUseSave = false, bool fdInspection = false, bool fdDay = false, bool fdMorning = false, bool fdTravel = false, bool fdDebtNotice = false)
+        bool residential = false, bool legacyWorkshop = false, int eventKind = 0, bool leadOnly = false, bool survival = false, bool yardProbe = false, bool health = false, bool healthEnglish = false, bool shop = false, bool shopEnglish = false, bool debt = false, bool debtEnglish = false, bool homeRoom = false, bool homeRoomEnglish = false, bool homePaintOnly = false, bool appliances = false, bool appliancesEnglish = false, bool placement = false, bool powerLampOnly = false, bool fdInteraction = false, bool fdUse = false, bool fdUseSave = false, bool fdInspection = false, bool fdDay = false, bool fdMorning = false, bool fdTravel = false, bool fdDebtNotice = false, bool debtCalls = false)
     {
         var folder = Environment.GetEnvironmentVariable(SaveDir);
         if (!Application.isPlaying || folder == null || !folder.StartsWith(Path.GetFullPath("Logs/ItemRoutes/GP010-"), StringComparison.OrdinalIgnoreCase))
@@ -2235,10 +2243,22 @@ internal static class CheckPileRoute
                     Check((bool)game.GetType().GetMethod("Sleep", Members).Invoke(game, null), "The saved sleep opens the next expedition.");
                     await RefreshHome();
                 }
+                async Task OpenDeparture()
+                {
+                    if (Field(home, "mode").ToString() == "HomeWalk")
+                    {
+                        await FocusHome((SearchPlayer)Field(home, "player"), "Door", new Vector3(2.4f, 0, 3f));
+                        await Tap(Key.E);
+                    }
+                    Check(Field(home, "mode").ToString() == "Routes", "Door opens routes");
+                    await Tap(Key.Enter);
+                    Check(Field(home, "mode").ToString() == "Departure" &&
+                        (Number("debtRemaining") == 0 ? DebtText("погашен", "paid") : DebtText("просроч", "overdue")),
+                        "Departure shows debt and overdue amount");
+                }
                 async Task Go()
                 {
-                    await Tap(Key.G);
-                    Check(DebtText("просроч", "overdue"), "Departure shows debt and overdue amount");
+                    await OpenDeparture();
                     await Tap(Key.Enter);
                     debtSearch = await SearchReady();
                     await Frames();
@@ -2250,7 +2270,118 @@ internal static class CheckPileRoute
                     await Frames();
                     await Tap(Key.E);
                     await Tap(Key.Enter);
-                    await RefreshHome();
+                    home = await WaitSettlement("Home");
+                    await Frames();
+                }
+                if (debtCalls)
+                {
+                    float Remaining() => (float)Field(Field(game, "current"), "debtCallSeconds");
+                    string Stage() => Field(Field(game, "current"), "debtCall").ToString();
+                    var delay = debtType.GetMethod("CallDelay", Members | BindingFlags.Static);
+                    float Roll(int seed) => (float)delay.Invoke(null, new object[] {seed});
+                    if (phase == "resume")
+                    {
+                        Check(Field(debtSearch,"mode").ToString() == "Continue" && Stage() == "Answered",
+                            "Cold resume preserves the answered call.");
+                        await Tap(Key.Enter);
+                        Check(DebtText("Помнишь", "Remember") && Stage() == "Answered",
+                            "Continue restores the line without answering again.");
+                        await Tap(Key.Enter);
+                        Check(Field(debtSearch,"mode").ToString() == "Search" && Stage() == "None" &&
+                            Number("debtStrikes") == 0 && !Flag("debtBeaten"), "Resumed call ends without a penalty.");
+                        await Back();
+                        Check(Field(home,"mode").ToString() == "HomeWalk" && Remaining() == 0 && Stage() == "None",
+                            "No further call on the same day after returning from the yard.");
+                        var evening = Clone();
+                        Set(evening, "debtCallSeconds", 80f);
+                        Write(evening);
+                        Check(Pay(true) && Remaining() == 0 && !Flag("debtCollectors"), "Full payment cancels a scheduled call.");
+                        await SleepAfterReturn();
+                        Check(Remaining() == 0 && Stage() == "None", "Cleared debt stays silent after sleep.");
+                        return Report();
+                    }
+
+                    var rolls = Enumerable.Range(0, 10000).Select(Roll).ToArray();
+                    var hits = rolls.Where(value => value > 0).ToArray();
+                    Check(hits.Length is > 450 and < 550 && hits.Min() == 15 && hits.Max() == 120,
+                        $"Daily calls on {hits.Length}/10000 seeds, range {hits.Min()}–{hits.Max()} seconds.");
+                    var day14 = Clone();
+                    MarkNoticeRead(day14);
+                    Set(day14, "expedition", 13);
+                    Set(day14, "debtNextDue", 14L);
+                    Set(day14, "cash", 5000000L);
+                    Set(day14, "hasBag", true);
+                    Set(day14, "food", 100);
+                    Set(day14, "water", 100);
+                    Write(day14);
+                    Check(Pay(true), "Paid off before transfer.");
+                    await Go();
+                    await Back();
+                    Check(game.Expedition == 14 && !Flag("debtCollectors") && Stage() == "None" &&
+                        Field(home, "mode").ToString() == "HomeWalk", "No call on paid-off fourteenth return.");
+
+                    Write(day14);
+                    Check(Pay(false), "Second installment paid on time.");
+                    await Go();
+                    await Back();
+                    Check(Stage() == "Incoming" && !Read(slot)["debtArrears"].Any() &&
+                        DebtText("Входящий вызов", "Incoming call"), "Transfer calls even when current.");
+                    var incoming = File.ReadAllText(slot);
+                    await Tap(Key.Escape);
+                    using (new FileStream(Path.Combine(folder,"slot.pending"),FileMode.Create,FileAccess.ReadWrite,FileShare.None))
+                        await Tap(Key.Enter);
+                    Check(Stage() == "Incoming" && File.ReadAllText(slot) == incoming && game.Error != null,
+                        "Escape and a rejected answer leave the call incoming.");
+                    await Tap(Key.Enter);
+                    Check(Stage() == "Answered" && DebtText("Пропустишь", "Miss a payment"), "On-time threat uses future tense.");
+                    using (new FileStream(Path.Combine(folder,"slot.pending"),FileMode.Create,FileAccess.ReadWrite,FileShare.None))
+                        await Tap(Key.Enter);
+                    Check(Stage() == "Answered" && game.Error != null, "Failed hang-up keeps the line.");
+                    await Tap(Key.Enter);
+                    await Tap(Key.F5);
+                    home = await WaitSettlement("Home");
+                    Check(Stage() == "None" && Field(home,"mode").ToString() == "HomeWalk", "F5 does not replay the call.");
+
+                    // Pick isolated run IDs for day 15, using the same seed function as Sleep.
+                    var seedFor = game.GetType().GetMethod("SeedForExpedition", Members | BindingFlags.Static);
+                    var evening14 = Clone();
+                    foreach (var shouldRing in new[] { false, true })
+                    {
+                        var id = Enumerable.Range(1, 10000).Select(i => new Guid(i, 0, 0, new byte[8]).ToString("N"))
+                            .First(value =>
+                            {
+                                var seconds = Roll((int)seedFor.Invoke(null, new object[] {value, 15}));
+                                return shouldRing ? seconds >= 30 : seconds == 0;
+                            });
+                        Set(evening14, "runId", id);
+                        Write(evening14);
+                        await SleepAfterReturn();
+                        Check((Remaining() > 0) == shouldRing, "Wake-up schedules expected call: " + shouldRing);
+                    }
+                    var scheduled = Read(slot).Value<float>("debtCallSeconds");
+                    await Tap(Key.Escape);
+                    var paused = Remaining();
+                    await Frames(10);
+                    Check(paused < scheduled && Remaining() == paused, "Timer advances during walking and stops in pause.");
+                    await Tap(Key.Escape);
+                    await Tap(Key.F5);
+                    home = await WaitSettlement("Home");
+                    Check(Read(slot).Value<float>("debtCallSeconds") < paused && Remaining() > 0, "F5 stores remaining time.");
+                    await Go();
+                    await Tap(Key.Tab);
+                    Check((bool)Field(debtSearch,"bagOpen"), "Bag opens before call.");
+                    var soon = Clone();
+                    Set(soon, "debtCallSeconds", .05f);
+                    Write(soon);
+                    await Frames(12);
+                    Check(Stage() == "None" && Remaining() == .05f, "Call leaves the open bag alone.");
+                    await Tap(Key.Tab);
+                    await Wait.Until(() => Stage() == "Incoming", because: "walking resumes the timer");
+                    Check(DebtText("Входящий вызов", "Incoming call") && Read(slot).Value<int>("debtCall") != 0,
+                        "Timed call reaches the yard and saves.");
+                    await Tap(Key.Enter);
+                    Check(Stage() == "Answered" && DebtText("Помнишь", "Remember"), "Reminder is distinct from the transfer.");
+                    return Report();
                 }
                 if (phase == "route")
                 {
@@ -2299,13 +2430,31 @@ internal static class CheckPileRoute
                     Set(draft,"cash",10000L);
                     Set(draft,"expedition",9);
                     Set(draft,"hasBag",true);
-                    Set(draft,"food",100);
-                    Set(draft,"water",100);
+                    Check(Number("food") == 0 && Number("water") == 0, "New game still starts at zero.");
+                    var survivalType = typeof(GameState).Assembly.GetType("TrashHunter.Survival", true);
+                    var consume = survivalType.GetMethod("Consume", Members | BindingFlags.Static);
+                    Set(draft,"food",275);
+                    Set(draft,"water",280);
+                    foreach (var portion in new[] { "supply-crackers", "supply-water" })
+                        consume.Invoke(null, new object[] {draft, portion, Type.Missing});
+                    Check((int)Field(draft,"food") == 300 && (int)Field(draft,"water") == 300,
+                        "A meal and a bottle clamp both reserves to 300.");
+                    foreach (var (cash, expected) in new[] { (0L, 90), (320L, 150), (640L, 300) })
+                    {
+                        var aid = Clone();
+                        Set(aid, "cash", cash);
+                        Set(aid, "exhaustedStart", true);
+                        Set(aid, "exhaustedReturns", 1);
+                        survivalType.GetMethod("CompleteExpedition", Members | BindingFlags.Static).Invoke(null, new[] {aid});
+                        Check((int)Field(aid,"food") == expected && (int)Field(aid,"water") == expected,
+                            $"Medical aid restores both reserves to {expected} for {cash}.");
+                    }
                     Set(draft,"debtRevenue",2000L);
                     var stockObject = (object)new HomeItem { expedition = 1, key = "radio-b" };
                     typeof(HomeItem).GetField("brandId", Members).SetValue(stockObject, "radioolly");
                     var stock = (HomeItem)stockObject;
                     Set(draft,"home",new[]{stock});
+                    Set(draft,"hasHomePlayerPose",false);
                     Set(draft,"location",RunLocation.Trader);
                     Write(draft);
                     var sale = game.Trade.Quote(stock);
@@ -2318,8 +2467,12 @@ internal static class CheckPileRoute
                     Set(draft,"location",RunLocation.Home);
                     Write(draft);
                     await RefreshHome();
+                    Check(Read(slot).Value<int>("food") == 300 && Read(slot).Value<int>("water") == 300 &&
+                        DebtText("Еда 300/300", "Food 300/300") && DebtText("Вода 300/300", "Water 300/300"),
+                        "Home HUD and slot show the full reserves.");
                     var before = File.ReadAllText(slot);
-                    await Tap(Key.L);
+                    await FocusHome((SearchPlayer)Field(home, "player"), "Bank Letter", new Vector3(2f, 0, -2f));
+                    await Tap(Key.E);
                     Panel();
                     Check(DebtText("банк", "bank") && VisibleText("5000000"), "Read bank notice exposes the balance and terms");
                     await Tap(Key.Enter);
@@ -2337,6 +2490,8 @@ internal static class CheckPileRoute
                     Write(draft);
                     await Go();
                     var expectedRate = Math.Max(600, (revenueBeforeRoll + 1) / 2);
+                    Check(DebtText("Еда 280/300", "Food 280/300") && DebtText("Вода 275/300", "Water 275/300"),
+                        "Yard HUD shows unchanged travel costs against 300.");
                     Check(game.Expedition == 10 && Number("debtRate") == expectedRate && Number("debtPayment") == expectedRate &&
                         Number("debtRevenue") == 0 && !Flag("debtBeaten"), "Period rolls once from actual sales and rounds half revenue upward");
                     await Back();
@@ -2349,7 +2504,8 @@ internal static class CheckPileRoute
                     await Go();
                     Check(!Flag("debtCollectors") && !Read(slot)["debtArrears"].Any(), "Expedition thirteen is before the second due date.");
                     await Back();
-                    Check(!Flag("debtCollectors"), "The thirteenth return remains with the bank.");
+                    Check(!Flag("debtCollectors") && Field(home,"mode").ToString() == "HomeWalk" &&
+                        !DebtText("Неизвестный номер", "Unknown number"), "Thirteenth return stays with the bank without a call.");
                     await SleepAfterReturn();
                     await Go();
                     Check(game.Expedition == 14 && !Flag("debtCollectors") && !Flag("debtBeaten") &&
@@ -2357,13 +2513,28 @@ internal static class CheckPileRoute
                         Read(slot)["debtArrears"].Single().Value<long>("due") == 14,
                         "The missed second installment is recorded at the bank and the rate does not decrease.");
                     await Back();
-                    Check(Flag("debtCollectors") && DebtText("банк продал", "bank sold") &&
+                    Check(Flag("debtCollectors") &&
                         Read(slot)["debtArrears"].Single().Value<long>("amount") == expectedRate,
                         "The fourteenth return transfers the outstanding debt and preserves bank arrears.");
-                    await SleepAfterReturn();
-                    await Tap(Key.G);
+                    Check(game.Home.Count == 0 && DebtText("Входящий вызов", "Incoming call") &&
+                        DebtText("Ответить", "Answer") && !DebtText("Банк продал", "The bank sold"),
+                        "Empty stock, no phone: incoming call precedes the threat.");
                     Panel();
-                    Check(DebtText("изобьют", "beating"), "First collector departure warns of beating");
+                    var outstanding = Number("debtRemaining");
+                    var balance = game.Balance;
+                    await Tap(Key.Enter);
+                    Check(DebtText("Банк продал", "The bank sold") && DebtText("Срок уже вышел", "already late") &&
+                        DebtText("Положить трубку", "Hang up"), "Answer reveals the overdue threat.");
+                    Panel();
+                    await Tap(Key.Enter);
+                    Check(Field(home,"mode").ToString() == "HomeWalk" && Number("debtRemaining") == outstanding &&
+                        game.Balance == balance && Number("debtStrikes") == 0 && !Flag("debtBeaten"),
+                        "Hanging up returns control without a charge or a strike.");
+                    await SleepAfterReturn();
+                    await OpenDeparture();
+                    Panel();
+                    Check(DebtText("банк продал", "bank sold") && DebtText("изобьют", "beating"),
+                        "Transfer notice and first collector departure warning are intact");
                     before = File.ReadAllText(slot);
                     await Tap(Key.Escape);
                     Check(File.ReadAllText(slot) == before && Number("debtStrikes") == 0, "Cancel departure leaves day, schedule and series intact");
@@ -2394,6 +2565,7 @@ internal static class CheckPileRoute
                     return Report();
                 }
                 Check(game.Expedition == 15 && Flag("debtBeaten") && Flag("debtEncounterPending") && Number("debtStrikes") == 1, "Cold resume retains pending encounter and expedition");
+                Check(Number("food") == 220 && Number("water") == 200, "Cold resume preserves reserves over 100.");
                 foreach (var key in debtComfortKeys) PlayerPrefs.SetInt(key, 0);
                 await Tap(Key.Enter);
                 var resumedHero = (SearchPlayer)Field(debtSearch,"player");
@@ -2407,6 +2579,30 @@ internal static class CheckPileRoute
                 await Back();
                 Check(!Flag("debtBeaten") && Number("debtStrikes") == 1, "Home clears debuff but retains collector series");
                 await SleepAfterReturn();
+                await FocusHome((SearchPlayer)Field(home, "player"), "Door", new Vector3(2.4f, 0, 3f));
+                await Tap(Key.E);
+                var destinations = (System.Collections.IList)Field(home, "routes");
+                for (int i = 1; i < destinations.Count; i++) await Tap(Key.DownArrow);
+                await Tap(Key.Enter);
+                Check(Field(home,"mode").ToString() == "Departure", "Trip to the trader is available.");
+                await Tap(Key.Enter);
+                var shopVisit = await WaitSettlement("Trader");
+                var timed = Clone();
+                Set(timed, "debtCallSeconds", .05f);
+                Write(timed);
+                await Wait.Until(() => Field(shopVisit,"mode").ToString() == "DebtCall", because: "call in the shop");
+                Check(DebtText("Входящий вызов", "Incoming call"), "Trader walk yields to a scheduled call.");
+                game.Dispose();
+                Check((bool)game.GetType().GetMethod("LoadSlot", Members).Invoke(game, null) &&
+                    Field(Field(game, "current"), "debtCall").ToString() == "Incoming", "Incoming stage reloads from disk.");
+                game.GetType().GetMethod("AcknowledgeResume", Members).Invoke(game, null);
+                await Tap(Key.Enter);
+                Check(DebtText("Деньги так и не пришли", "Still no money"), "Late reminder reflects the unpaid installment.");
+                await Tap(Key.Enter);
+                Check(Field(shopVisit,"mode").ToString() == "TraderWalk" && Number("debtStrikes") == 1 &&
+                    !Flag("debtBeaten"), "Shop control returns with the same strike and no new penalty.");
+                await UseTrader("Door");
+                home = await WaitSettlement("Home");
                 var recovered = Clone();
                 Set(recovered,"cash",10000L);
                 Write(recovered);
@@ -2445,14 +2641,14 @@ internal static class CheckPileRoute
                 Set(repeat,"water",100);
                 Write(repeat);
                 await RefreshHome();
-                await Tap(Key.G);
+                await OpenDeparture();
                 Check(DebtText("завершит игру", "ends the game"), "Second collector exit warns of saved game over");
                 await Tap(Key.Escape);
                 var unchanged = File.ReadAllText(slot);
-                await Tap(Key.G);
+                await OpenDeparture();
                 using (new FileStream(Path.Combine(folder,"slot.pending"),FileMode.Create,FileAccess.ReadWrite,FileShare.None)) await Tap(Key.Enter);
                 Check(game.AtHome && !Flag("debtDefeated") && game.Expedition == 15 && File.ReadAllText(slot) == unchanged, "Failed defeat write preserves prior home and day");
-                await Tap(Key.G);
+                await OpenDeparture();
                 await Tap(Key.Enter);
                 Check(game.AtHome && Flag("debtDefeated") && game.Expedition == 16 && DebtText("Игра окончена", "Game over"), "Second exit saves defeat before search");
                 Panel();
@@ -2933,7 +3129,7 @@ internal static class CheckPileRoute
                     await Tap(Key.U);
                     var food = (int)Read(slot)["food"];
                     await Tap(Key.Enter);
-                    Check((int)Read(slot)["food"] == Math.Min(100,food+45) && Stock().Count == 1, "One purchased cracker consumed safely");
+                    Check((int)Read(slot)["food"] == Math.Min(300,food+45) && Stock().Count == 1, "One purchased cracker consumed safely");
                     await Tap(Key.Delete);
                     Check(Stock().Count == 0,"Remaining identical purchase can be discarded separately");
                     await Tap(Key.Escape);
@@ -3044,21 +3240,21 @@ internal static class CheckPileRoute
                         {
                             var draft = copy.Invoke(pending,null);
                             Set(draft,"cash",cash);
-                            Set(draft,"food",70);
+                            Set(draft,"food",210);
                             Write(draft);
                             var before = File.ReadAllText(slot);
                             using (new FileStream(Path.Combine(folder,"slot.pending"),FileMode.Create,FileAccess.ReadWrite,FileShare.None))
                                 Check(!(bool)returnHome.Invoke(game,new object[]{game.Expedition}),"Aid return rejects a failed slot write");
                             Check(File.ReadAllText(slot) == before && game.Balance == cash && game.Bag.Count == 2,"Failed aid keeps cash, cargo and series");
                             Check((bool)returnHome.Invoke(game,new object[]{game.Expedition}),"Controlled return publishes aid");
-                            Check(Needs(cash == 0 ? 70 : 100,cash == 0 ? 30 : 100) && game.Balance == Math.Max(0,cash-600) &&
+                            Check(Needs(cash == 0 ? 210 : 300,cash == 0 ? 90 : 300) && game.Balance == Math.Max(0,cash-640) &&
                                 game.Home.Count == 1 && Read(slot)["supplies"].Count() == 1 && (int)Read(slot)["exhaustedReturns"] == 0,
                                 "Aid floors needs, preserves cargo and charges once (cash " + cash + ")");
                             Check(!(bool)returnHome.Invoke(game,new object[]{game.Expedition}),"Repeated return cannot charge twice");
                             Write(copy.Invoke(pending,null));
                         }
                         await Return();
-                        Check(Needs(50,50) && game.Balance == 0 && game.Home.Count == 1 && (int)Read(slot)["medicalAidPaid"] == 300 &&
+                        Check(Needs(141,141) && game.Balance == 0 && game.Home.Count == 1 && (int)Read(slot)["medicalAidPaid"] == 300 &&
                             (int)Read(slot)["exhaustedReturns"] == 0, "Partial aid through normal return retains loot and resets series");
                         Check(VisibleText("Медпомощь"),"Home shows aid receipt");
                         await Tap(Key.U);
@@ -3082,7 +3278,7 @@ internal static class CheckPileRoute
                         var foodBefore = (int)Read(slot)["food"];
                         var waterBefore = (int)Read(slot)["water"];
                         await Consume(id);
-                        Check(Needs(Math.Min(100,foodBefore+(id == "supply-crackers" ? 45 : 25)),waterBefore) && Remaining("poisonSeconds") > 0 &&
+                        Check(Needs(Math.Min(300,foodBefore+(id == "supply-crackers" ? 45 : 25)),waterBefore) && Remaining("poisonSeconds") > 0 &&
                             Remaining("vomitSeconds") > 0 && Remaining("hallucinationSeconds") > 0,"Poisoning replenishes and preserves both needs during vomiting");
                         Check(VisibleText("Пищевое отравление") && VisibleText("Пищевая галлюцинация"),"HUD identifies effects through text");
                         await Tap(Key.Escape);
@@ -3365,7 +3561,7 @@ internal static class CheckPileRoute
                     Check((bool)game.GetType().GetMethod("Validate",Members).Invoke(game,new[] { legacy }), "Ordinary v43 manifest remains valid unchanged");
                     typeof(GameState).Assembly.GetType("TrashHunter.Survival").GetMethod("InitializeLegacy",Members | BindingFlags.Static).Invoke(null,new[] { legacy });
                     var migrated = JObject.Parse(JsonUtility.ToJson(legacy));
-                    Check((int)migrated["food"] == 100 && (int)migrated["water"] == 100 && migrated["world"].Count() == oldJson["world"].Count(),
+                    Check((int)migrated["food"] == 300 && (int)migrated["water"] == 300 && migrated["world"].Count() == oldJson["world"].Count(),
                         "Current-format runs with legacy survival data receive full needs once and keep their original cargo");
                 }
                 bool Needs(int food, int water) => (int)Read(slot)["food"] == food && (int)Read(slot)["water"] == water;

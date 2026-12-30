@@ -11,6 +11,7 @@ namespace TrashHunter
     }
 
     internal enum DebtNotice { Hidden, Pending, Read }
+    internal enum DebtCall { None, Incoming, Answered }
 
     internal static class Debt
     {
@@ -20,6 +21,14 @@ namespace TrashHunter
         internal const int FirstDue = 10;
         internal const int InstallmentInterval = 4;
         internal const int CollectorsReturn = 14;
+        private const int MaxCallDelay = 120;
+
+        internal static float CallDelay(int seed)
+        {
+            // Separate stream from yard events, leads and loot.
+            var random = new Random(seed ^ 0x4C59140);
+            return random.Next(100) < 5 ? random.Next(15, MaxCallDelay + 1) : 0;
+        }
 
         internal static long Overdue(RunSnapshot run) => run.debtNotice == DebtNotice.Read
             ? run.debtArrears.Sum(payment => payment.amount) +
@@ -43,6 +52,8 @@ namespace TrashHunter
                 run.debtPayment = 0;
                 run.debtRevenue = 0;
                 run.debtCollectors = false;
+                run.debtCallSeconds = 0;
+                run.debtCall = DebtCall.None;
                 run.debtStrikes = 0;
                 run.debtBeaten = false;
                 run.debtEncounterPending = false;
@@ -60,7 +71,10 @@ namespace TrashHunter
             if (run.expedition == IncidentReturn)
                 run.debtNotice = DebtNotice.Pending;
             if (run.expedition == CollectorsReturn && run.debtNotice == DebtNotice.Read && run.debtRemaining > 0)
+            {
                 run.debtCollectors = true;
+                run.debtCall = DebtCall.Incoming;
+            }
             run.debtBeaten = false;
             run.debtEncounterPending = false;
         }
@@ -87,11 +101,19 @@ namespace TrashHunter
                 run.debtBeaten = run.debtStrikes == 1;
                 run.debtEncounterPending = run.debtBeaten;
                 run.debtDefeated = run.debtStrikes >= 2;
+                if (run.debtDefeated) run.debtCallSeconds = 0;
             }
         }
 
         internal static bool Validate(RunSnapshot run)
         {
+            if (!float.IsFinite(run.debtCallSeconds) || run.debtCallSeconds is < 0 or > MaxCallDelay ||
+                run.debtCall is not (DebtCall.None or DebtCall.Incoming or DebtCall.Answered) ||
+                (run.debtCallSeconds > 0 || run.debtCall != DebtCall.None) &&
+                    (!run.debtCollectors || run.debtDefeated || run.expedition < CollectorsReturn) ||
+                run.debtCall != DebtCall.None && (run.debtCallSeconds > 0 || run.debtEncounterPending))
+                return false;
+
             if (run.debtNotice is not (DebtNotice.Hidden or DebtNotice.Pending or DebtNotice.Read) ||
                 run.debtNotice == DebtNotice.Pending &&
                     (run.expedition != IncidentReturn || run.location != RunLocation.Home || !run.needsSleep))

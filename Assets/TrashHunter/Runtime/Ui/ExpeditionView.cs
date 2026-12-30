@@ -43,6 +43,18 @@ namespace TrashHunter
 
         public void Hide() => gameObject.SetActive(false);
 
+        internal void ShowDebtCall(GameState state, UiStrings strings)
+        {
+            var answered = state.Snapshot.debtCall == DebtCall.Answered;
+            var first = state.Day == Debt.CollectorsReturn;
+            var late = state.Snapshot.debtArrears.Length > 0;
+            var threat = first
+                ? late ? "debt.firstCallLate" : "debt.firstCall"
+                : late ? "debt.reminderLate" : "debt.reminder";
+            Show(strings.Get("debt.caller"), string.Empty, strings.Get(answered ? threat : "debt.incoming"),
+                strings.Get(answered ? "debt.hangUp" : "debt.answer"), state.Error, state.Error != null);
+        }
+
         public void Show(string title, string summary, string details, string keys,
             string message = null, bool isWarning = false, bool package = false, bool homeStock = false,
             bool leftPanel = false)

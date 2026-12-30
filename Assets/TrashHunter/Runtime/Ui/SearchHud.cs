@@ -74,7 +74,7 @@ namespace TrashHunter
         private static string NeedsAndEffects(GameState state, UiStrings strings)
         {
             var text = string.Format(strings.Get("calendar.day"), state.Day) + "\n" +
-                string.Format(strings.Get("survival.needs"), state.Food, state.Water);
+                string.Format(strings.Get("survival.needs"), state.Food, state.Water, Survival.Maximum);
             var run = state.Snapshot;
             if (run.exhaustedStart) text += "\n" + strings.Get("survival.exhausted");
             if (run.debtBeaten) text += "\n" + strings.Get("debt.beaten");

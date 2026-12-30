@@ -63,6 +63,8 @@ namespace TrashHunter
         public long debtRevenue;
         public DebtInstallment[] debtArrears = Array.Empty<DebtInstallment>();
         public bool debtCollectors;
+        public float debtCallSeconds;
+        public DebtCall debtCall;
         public int debtStrikes;
         public bool debtBeaten;
         public bool debtEncounterPending;

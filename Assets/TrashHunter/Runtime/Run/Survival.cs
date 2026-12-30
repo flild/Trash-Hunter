@@ -25,7 +25,7 @@ namespace TrashHunter
 
     internal static class Survival
     {
-        internal const int Maximum = 100;
+        internal const int Maximum = 300;
         internal const int StockLimit = 2;
         internal const int YardFoodCost = 20;
         internal const int YardWaterCost = 25;
@@ -136,7 +136,7 @@ namespace TrashHunter
                 if (run.exhaustedReturns >= 2)
                 {
                     var paid = Math.Min(run.cash, MedicalAidPrice);
-                    var recovered = Math.Max(30, (int)((Maximum * paid + MedicalAidPrice - 1) / MedicalAidPrice));
+                    var recovered = Math.Max(Maximum * 30 / 100, (int)((Maximum * paid + MedicalAidPrice - 1) / MedicalAidPrice));
                     run.cash -= paid;
                     run.food = Math.Max(run.food, recovered);
                     run.water = Math.Max(run.water, recovered);
