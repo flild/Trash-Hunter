@@ -11,6 +11,7 @@ namespace TrashHunter
         internal const string Lamp = "desk-lamp-a";
         internal const string Fan = "desk-fan-a";
         internal const string Clock = "alarm-clock-a";
+        internal const string Television = "vintage-crt-a";
         internal const string FoldingLamp = "lamp-power-open";
 
         [SerializeField] private string key;
@@ -60,14 +61,16 @@ namespace TrashHunter
         }
         internal bool HasLiquid => current?.HasLiquid == true;
         internal static bool IsFoldingLamp(string item) => item is FoldingLamp or "lamp-intact" or "lamp-cracked" or "lamp-a";
-        internal static bool Supports(string item) => item is Kettle or Mug or Lamp or Fan or Clock || IsFoldingLamp(item);
-        internal static bool Working(HomeItem item) => !item.IsScrapped && (item.key is Mug or Lamp or "lamp-intact" || item.IsRepaired);
+        internal static bool SupportsStation(string item) => item is Kettle or Mug or Lamp or Fan or Clock || IsFoldingLamp(item);
+        internal static bool Supports(string item) => item == Television || SupportsStation(item);
+        internal static bool Working(HomeItem item) => !item.IsScrapped && (item.key is Mug or Lamp or Television or "lamp-intact" || item.IsRepaired);
         internal static bool Valid(HomeItem item) =>
-            (Supports(item.key) || (!item.installed || item.placed) && item.use == ApplianceUse.Idle) &&
+            (!item.installed || item.placed || SupportsStation(item.key)) &&
             (item.use == ApplianceUse.Idle || Working(item) && (item.key switch
             {
                 Kettle => item.use is ApplianceUse.Water or ApplianceUse.Tea,
                 Mug => item.use == ApplianceUse.Tea,
+                Television => item.placed && item.installed && item.use == ApplianceUse.On,
                 Lamp or FoldingLamp or "lamp-intact" or "lamp-cracked" or "lamp-a" or Clock => item.installed && item.use == ApplianceUse.On,
                 Fan => item.installed && item.use is ApplianceUse.Low or ApplianceUse.High,
                 _ => false
@@ -97,7 +100,8 @@ namespace TrashHunter
                     _ => "appliance.pour"
                 }),
                 Mug => strings.Get(item.HasLiquid ? "appliance.drink" : "appliance.pour"),
-                Lamp or Fan when !powered => strings.Get("appliance.noPower"),
+                Lamp or Fan or Television when !powered => strings.Get("appliance.noPower"),
+                Television => strings.Get(item.use == ApplianceUse.On ? "appliance.tvOff" : "appliance.tvOn"),
                 _ when IsFoldingLamp(key) && !powered => strings.Get("appliance.noPower"),
                 Lamp => strings.Get(item.use == ApplianceUse.On ? "deskLamp.off" : "deskLamp.on"),
                 _ when IsFoldingLamp(key) => strings.Get(item.use == ApplianceUse.On ? "deskLamp.off" : "deskLamp.on"),
@@ -132,6 +136,8 @@ namespace TrashHunter
             LootVisualState.Show(model, stored.key, stored.Dirt, stored.IsRepaired && stored.key != FoldingLamp);
             ItemBrandMount.Show(model, stored.brandId, stored.Dirt, catalog[stored.key].brandMarkingUnreadable);
             if (lamp != null) lamp.SetLight(powered && stored.use == ApplianceUse.On);
+            if (key == Television)
+                model.GetComponent<VintageCRTDisplay>().ShowTestCard(powered && stored.use == ApplianceUse.On);
             if (foldingLampLight != null) foldingLampLight.enabled = powered && stored.use == ApplianceUse.On;
             if (liquid != null) liquid.SetActive(stored.HasLiquid);
             if (hourHand != null)
@@ -151,7 +157,7 @@ namespace TrashHunter
             {
                 model.transform.localRotation = Quaternion.identity;
                 foreach (var behaviour in model.GetComponentsInChildren<MonoBehaviour>(true))
-                    if (behaviour is not LootVisualState and not ItemBrandMount and not DeskLamp and not LavaLampEffect and not MechanicalFind)
+                    if (behaviour is not LootVisualState and not ItemBrandMount and not DeskLamp and not LavaLampEffect and not MechanicalFind and not VintageCRTDisplay)
                         behaviour.enabled = false;
             }
             model.SetActive(true);

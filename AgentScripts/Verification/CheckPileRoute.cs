@@ -325,6 +325,14 @@ public static class CheckGP130Placement
     public static void Restore() => CheckPileRoute.Restore();
 }
 
+public static class CheckLY160
+{
+    public static object PrepareRoute() => CheckFD120Home.Prepare("ru", televisions: true);
+    public static Task<object> RunRoute() => CheckPileRoute.Run("route", fdHome: true, homeTv: true);
+    public static Task<object> RunResume() => CheckPileRoute.Run("resume", fdHome: true, homeTv: true);
+    public static void Restore() => CheckPileRoute.Restore();
+}
+
 public static class CheckFD120Home
 {
     public static object PrepareRoute() => Prepare("ru");
@@ -332,7 +340,7 @@ public static class CheckFD120Home
     public static Task<object> RunResume() => CheckPileRoute.Run("resume", fdHome: true);
     public static void Restore() => CheckPileRoute.Restore();
 
-    internal static object Prepare(string locale)
+    internal static object Prepare(string locale, bool televisions = false)
     {
         var fixture = CheckGP130Placement.PrepareRoute();
         Environment.SetEnvironmentVariable("TRASH_HUNTER_LOCALE", locale);
@@ -349,6 +357,11 @@ public static class CheckFD120Home
         run["hasResidentialAccess"] = false;
         run["supplies"] = new JArray();
         run["home"].Last.AddAfterSelf(new JObject { ["key"] = "spray-paint-blue", ["expedition"] = 4 });
+        if (televisions)
+            run["home"] = new JArray(new[] { 2, 3 }.Select(day => new JObject
+            {
+                ["key"] = "vintage-crt-a", ["brandId"] = "nasvyasi", ["expedition"] = day
+            }));
         var story = JObject.Parse(File.ReadAllText("Assets/TrashHunter/Resources/ChapterStory.json"));
         var lead = story["facts"].Single(fact => (string)fact["id"] == "workshop-lead");
         run["story"] = (long)run["story"] | (long)lead["saveBit"];
@@ -610,7 +623,7 @@ internal static class CheckPileRoute
 
     public static async Task<object> Run(string phase, bool training = false, bool physical = false, bool english = false,
         bool shoeBox = false, bool fuseBox = false, bool cameraPan = false, bool itemTest = false,
-        bool fdHome = false, bool fdHomeStart = false, bool fdKiosk = false, bool fdWorkbench = false, bool fdWater = false,
+        bool fdHome = false, bool fdHomeStart = false, bool fdKiosk = false, bool fdWorkbench = false, bool fdWater = false, bool homeTv = false,
         bool residential = false, bool legacyWorkshop = false, int eventKind = 0, bool leadOnly = false, bool survival = false, bool yardProbe = false, bool health = false, bool healthEnglish = false, bool shop = false, bool shopEnglish = false, bool debt = false, bool debtEnglish = false, bool homeRoom = false, bool homeRoomEnglish = false, bool homePaintOnly = false, bool appliances = false, bool appliancesEnglish = false, bool placement = false, bool powerLampOnly = false, bool fdInteraction = false, bool fdUse = false, bool fdUseSave = false, bool fdInspection = false, bool fdDay = false, bool fdMorning = false, bool fdTravel = false, bool fdDebtNotice = false, bool debtCalls = false)
     {
         var folder = Environment.GetEnvironmentVariable(SaveDir);
@@ -1234,6 +1247,114 @@ internal static class CheckPileRoute
                     $"lock={Cursor.lockState}, keyboard={Keyboard.current?.deviceId}, " +
                     $"mouse={Mouse.current?.deviceId}, gameFocus={Application.isFocused}, " +
                     $"camera={Hero().ViewCamera.transform.position:F2}.");
+                if (homeTv)
+                {
+                    JObject Saved(int day) => Read(slot)["home"].OfType<JObject>().Single(row => (int)row["expedition"] == day);
+                    VintageCRTDisplay Tv(int day) => GameObject.Find("vintage-crt-a home " + day)
+                        .GetComponentInChildren<VintageCRTDisplay>();
+                    bool Card(int day)
+                    {
+                        var tv = Tv(day);
+                        var glass = ((Renderer)Field(tv, "screen")).sharedMaterial;
+                        return glass.HasProperty("_TestCard") && glass.GetFloat("_TestCard") == 1 &&
+                            glass.shader.isSupported && !tv.IsPlaying && tv.GetComponent<UnityEngine.Video.VideoPlayer>() == null;
+                    }
+                    bool Dark(int day) => ((Renderer)Field(Tv(day), "screen")).sharedMaterial == (Material)Field(Tv(day), "screenMaterial");
+                    async Task Stock(int index)
+                    {
+                        await Use("Storage Cabinet", stockStand, "HomeStock");
+                        if ((int)Field(shelter, "selection") != index) await Tap(index == 0 ? Key.UpArrow : Key.DownArrow);
+                        Check((int)Field(shelter, "selection") == index, "Selected TV from day " + (index + 2));
+                    }
+                    async Task StandAt(float x)
+                    {
+                        var stand = new GameObject("LY-160 viewing stand");
+                        stand.transform.position = new Vector3(x, 0, -1.05f);
+                        Hero().Place(stand.transform);
+                        Object.Destroy(stand);
+                        await Frames();
+                    }
+                    async Task Place(int index, float x)
+                    {
+                        await Stock(index);
+                        await Tap(Key.I);
+                        await StandAt(x);
+                        await AimAt(Hero(), new Vector3(x, .01f, -2.35f));
+                        Check(Mode() == "HomePlace" && (bool)Field(Object.FindAnyObjectByType<HomePlacement>(), "canPlace"),
+                            $"TV fits on floor at x={x}, player={Hero().transform.position:F2}");
+                        await Click(1);
+                        Check(Mode() == "HomeStock" && (bool)Saved(index + 2)["placed"], "Placed from stock");
+                        await Tap(Key.Escape);
+                    }
+                    async Task Look(int day)
+                    {
+                        var target = Tv(day).GetComponent<BoxCollider>();
+                        await StandAt(target.bounds.center.x);
+                        await FocusCollider(Hero(), target);
+                    }
+                    async Task Power()
+                    {
+                        await Focus("Power Switch", new Vector3(-1.9f, 0, -.35f));
+                        await Tap(Key.E);
+                    }
+                    if (phase == "resume")
+                    {
+                        Check(Card(2) && Dark(3) && Mathf.Abs((float)Saved(2)["homePosition"]["x"] + 1) < .1f,
+                            "Cold start restores relocated TV, test card and independent dark set");
+                        await Look(2);
+                        await Tap(Key.E);
+                        Check(Dark(2) && (int)Saved(2)["use"] == 0, "Restored set switches off");
+                        await Tap(Key.E);
+                        await Stock(0);
+                        await Tap(Key.X);
+                        Check((bool?)Saved(2)["placed"] != true && (int)Saved(2)["use"] == 0, "Removing a lit TV resets its switch");
+                        await Tap(Key.Escape);
+                        await Place(0, 0);
+                        Check(Dark(2) && Dark(3), "Reinstalled set starts dark");
+                        return Report();
+                    }
+                    await Place(0, 0);
+                    await Place(1, 1);
+                    await Look(2);
+                    Check(Dark(2) && Dark(3) && VisibleText("Включить телевизор") && VisibleText("осмотреть"),
+                        "Existing stock starts dark with E and Q available");
+                    using (new FileStream(Path.Combine(folder, "slot.pending"), FileMode.Create, FileAccess.ReadWrite, FileShare.None))
+                        await Tap(Key.E);
+                    Check(Dark(2) && (int)Saved(2)["use"] == 0, "Rejected write leaves switch and screen unchanged");
+                    await Tap(Key.E);
+                    Check(Card(2) && Dark(3) && (int)Saved(2)["use"] == 3 && VisibleText("Выключить телевизор"),
+                        "E lights only the aimed glass without starting a film");
+                    var model = Tv(2).transform;
+                    var rest = (model.position, model.rotation, model.localScale);
+                    await Tap(Key.Q);
+                    Check(Card(2) && VisibleText("Закончить осмотр") && !VisibleText("Включено") &&
+                        model.position != rest.position, "Q inspects the lit set without feedback behind its title");
+                    ScreenCapture.CaptureScreenshot(Path.Combine(folder, "ly160-inspection.png"));
+                    await Frames();
+                    var front = model.rotation;
+                    InputSystem.QueueDeltaStateEvent(mouse.delta, new Vector2(30, 0));
+                    await Frames();
+                    Check(Quaternion.Angle(front, model.rotation) > 5, "Mouse rotates the inspected TV");
+                    await Tap(Key.E);
+                    Check(Dark(2), "Switch off during inspection");
+                    await Tap(Key.E);
+                    await Tap(Key.Q);
+                    Check(Card(2) && model.position == rest.position && model.rotation == rest.rotation && model.localScale == rest.localScale,
+                        "Q restores transform with switch on");
+                    await Power();
+                    await Look(2);
+                    Check(Dark(2) && VisibleText("Нет питания розеток"), "Breaker cuts power");
+                    await Tap(Key.E);
+                    Check(Dark(2) && (int)Saved(2)["use"] == 3, "No power preserves the switch");
+                    await Power();
+                    Check(Card(2) && Dark(3), "Power restores only the switched-on set");
+                    await Place(0, -1);
+                    await Look(2);
+                    Check(Card(2) && Dark(3) && (int)Saved(2)["use"] == 3, "Moving the TV preserves its state");
+                    ScreenCapture.CaptureScreenshot(Path.Combine(folder, "ly160-floor.png"));
+                    await Frames();
+                    return Report();
+                }
                 if (phase == "resume")
                 {
                     var save = Read(slot);

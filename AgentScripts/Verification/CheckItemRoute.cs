@@ -2114,12 +2114,12 @@ internal static class CheckItemRoute
                 await Tap(Key.R);
                 Check(view.GetComponent<VintageCRTDisplay>().IsPlaying &&
                     view.GetComponentInChildren<VideoPlayer>(true) != null,
-                    "R starts the looping cartoon while the television is aimed at");
+                    "R starts the looping puppet show while the television is aimed at");
                 await Tap(Key.R);
                 Check(!view.GetComponent<VintageCRTDisplay>().IsPlaying &&
                     view.GetComponentInChildren<VideoPlayer>(true).targetTexture == null &&
                     view.GetComponentInChildren<VideoPlayer>(true).clip == null,
-                    "R stops the cartoon while the television is aimed at");
+                    "R stops the puppet show while the television is aimed at");
             }
             if (item == Lamp)
             {

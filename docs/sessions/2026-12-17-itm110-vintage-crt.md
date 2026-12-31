@@ -24,8 +24,9 @@ SHA-256 после ITM-110:
 [`AuthorVintageCRT.Install`](../../AgentScripts/Authoring/AuthorVintageCRT.cs).
 Экран по R запускает и останавливает бесшумный зацикленный 30-секундный
 фрагмент Big Buck Bunny. Материал и RenderTexture создаются при запуске фильма
-и освобождаются при остановке. Правообладатель и лицензия CC BY 3.0 указаны
-в [уведомлениях](../THIRD_PARTY_NOTICES.md#фрагмент-мультфильма-big-buck-bunny).
+и освобождаются при остановке. В прежних сборках использовался фрагмент
+© 2008 Blender Foundation, www.bigbuckbunny.org, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/).
+В [LY-160](2026-12-31-ly160-crt.md) он заменён оригинальной кукольной передачей.
 
 В LootCatalog телевизор введён для обеих раскладок с версии 42; `PileSelection`
 исключает его из партий более ранних версий по `introducedInPile`.

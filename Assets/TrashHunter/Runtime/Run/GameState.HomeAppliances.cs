@@ -9,7 +9,7 @@ namespace TrashHunter
     {
         internal bool ToggleAppliancePlacement(HomeItem item)
         {
-            if (!AtHome || Defeated || !HomeAppliance.Supports(item.key) || item.placed) return false;
+            if (!AtHome || Defeated || !HomeAppliance.SupportsStation(item.key) || item.placed) return false;
             var index = Array.IndexOf(current.home, item);
             if (index < 0) return false;
             var next = current.Copy();
@@ -36,7 +36,7 @@ namespace TrashHunter
         {
             Error = null;
             message = "appliance.notInstalled";
-            if (!AtHome || Defeated || !HomeAppliance.Supports(key)) return false;
+            if (!AtHome || Defeated || !HomeAppliance.SupportsStation(key)) return false;
             var index = Array.FindIndex(current.home, item => item.installed && !item.placed && item.key == key);
             return UseApplianceAt(index, discard, out message);
         }

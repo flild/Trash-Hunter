@@ -124,6 +124,13 @@ LightStairwell.cs и проверки остаются в проекте.
 - `Logs/LY150/PlaceCollectors.cs` — импорт, сборка и измерения постановки в Editor, перенесён из `AgentScripts/Authoring/PlaceCollectors.cs`.
 - Кадры и изолированные слоты штатного runner остаются под Logs/ItemRoutes.
 
+## Локальные проверки LY-160
+
+- `Logs/LY160/puppet.py` — авторская сцена и монтаж кукольной передачи Blender.
+- `Logs/LY160/stage.bmp` и `Logs/LY160/tape/000.bmp`–`215.bmp` — рендер и 216 кадров для кодирования.
+- `Logs/LY160/PuppetShow.mp4` — исходная копия ролика для импорта в Editor.
+- Кадры и изолированные слоты штатного runner остаются под Logs/ItemRoutes.
+
 ## Используемые существующие файлы — сохранить
 
 `AGENTS.md`, `docs/README.md`, `docs/PROJECT_STATE.md`, `docs/NEXT_SESSION.md`,

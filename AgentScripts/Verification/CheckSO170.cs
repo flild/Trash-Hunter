@@ -156,8 +156,17 @@ public static class CheckSO170
             {
                 await Press(Key.R);
                 await Film();
+                var show = tv.GetComponent<VideoPlayer>();
+                Check(show.clip.name == "PuppetShow" && show.clip.audioTrackCount == 0 &&
+                    Math.Abs(show.clip.length - 18) < .1 && show.targetTexture.width == 400 && show.targetTexture.height == 300,
+                    "Silent 18-second puppet show uses the full 4:3 film buffer.");
                 await Pause(2.4);
                 Check(!Scheduled() && Elapsed() < 0 && !Seen(), "Only film before the observed eye.");
+                ScreenCapture.CaptureScreenshot(Path.Combine(folder, "stage.png"));
+                await Wait.Until(() => show.time > 14, timeoutMs: 18000, because: "last shot of the puppet");
+                ScreenCapture.CaptureScreenshot(Path.Combine(folder, "closeup.png"));
+                await Wait.Until(() => show.time < 2 && show.frame > 0, timeoutMs: 8000, because: "loop to the stage");
+                Check(show.isPlaying && !Scheduled(), "The show loops to the wide shot without another draw.");
                 await Press(Key.R);
                 Check(!tv.IsPlaying && screen.sharedMaterial == off && !tv.GetComponent<VideoPlayer>().targetTexture,
                     "R restores unlit glass and releases the film buffer.");

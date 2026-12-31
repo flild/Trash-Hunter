@@ -18,7 +18,7 @@ public static class AuthorVintageCRT
     private const string Folder = Items + "/VintageCRT";
     private const string ModelPath = Folder + "/Export/VintageCRT.fbx";
     private const string PrefabPath = Folder + "/Prefabs/VintageCRT.prefab";
-    private const string FilmPath = Folder + "/Video/BigBuckBunny_320x180.mp4";
+    private const string FilmPath = Folder + "/Video/PuppetShow.mp4";
     private const string MarksPath = Items + "/ItemBrandMarks/Export/ItemBrandMarks.fbx";
     private static readonly Vector3 ColliderSize = new(.476f, .641f, .331f);
 

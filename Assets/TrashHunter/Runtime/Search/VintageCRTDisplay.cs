@@ -18,7 +18,27 @@ namespace TrashHunter
         private float seconds;
         private bool scheduled;
 
-        public bool IsPlaying => runtimeMaterial != null;
+        public bool IsPlaying => texture != null;
+
+        private void LightScreen()
+        {
+            runtimeMaterial = new Material(Resources.Load<Shader>("CrtBroadcast")) { name = "Vintage CRT playing screen" };
+            // The cabinet uses an atlas. Project the whole picture across the curved glass instead.
+            var bounds = screen.localBounds;
+            runtimeMaterial.SetVector("_Glass", new Vector4(-1 / bounds.size.x, 1 / bounds.size.z,
+                bounds.max.x / bounds.size.x, -bounds.min.z / bounds.size.z));
+            screen.sharedMaterial = runtimeMaterial;
+        }
+
+        internal void ShowTestCard(bool on)
+        {
+            if (!on) Stop();
+            else if (runtimeMaterial == null)
+            {
+                LightScreen();
+                runtimeMaterial.SetFloat("_TestCard", 1f);
+            }
+        }
 
         internal void Toggle(bool stoneIdolSeen)
         {
@@ -32,17 +52,13 @@ namespace TrashHunter
                 return;
 
             player ??= gameObject.AddComponent<VideoPlayer>();
-            texture ??= new RenderTexture(320, 180, 0, RenderTextureFormat.ARGB32)
+            texture ??= new RenderTexture((int)film.width, (int)film.height, 0, RenderTextureFormat.ARGB32)
             {
                 name = "Vintage CRT film buffer",
                 filterMode = FilterMode.Bilinear,
                 wrapMode = TextureWrapMode.Clamp
             };
-            runtimeMaterial = new Material(Resources.Load<Shader>("CrtBroadcast")) { name = "Vintage CRT playing screen" };
-            // The cabinet uses an atlas. Project the whole picture across the curved glass instead.
-            var bounds = screen.localBounds;
-            runtimeMaterial.SetVector("_Glass", new Vector4(-1 / bounds.size.x, 1 / bounds.size.z,
-                bounds.max.x / bounds.size.x, -bounds.min.z / bounds.size.z));
+            LightScreen();
             runtimeMaterial.mainTexture = texture;
             seconds = 0;
             scheduled = stoneIdolSeen && Random.Range(0, 4) == 0;
@@ -51,7 +67,6 @@ namespace TrashHunter
                 runtimeMaterial.SetTexture("_Room", Resources.Load<Texture2D>("CrtShelter"));
                 runtimeMaterial.SetTexture("_Visitor", Resources.Load<Texture2D>("CrtVisitor"));
             }
-            screen.sharedMaterial = runtimeMaterial;
             player.playOnAwake = false;
             player.isLooping = true;
             player.source = VideoSource.VideoClip;
@@ -77,7 +92,7 @@ namespace TrashHunter
 
         private void Stop()
         {
-            if (!IsPlaying) return;
+            if (runtimeMaterial == null) return;
             scheduled = false;
             if (player != null)
             {
@@ -88,6 +103,7 @@ namespace TrashHunter
             if (screen != null) screen.sharedMaterial = screenMaterial;
             DestroyRuntime(runtimeMaterial);
             runtimeMaterial = null;
+            if (texture == null) return;
             texture.Release();
             DestroyRuntime(texture);
             texture = null;

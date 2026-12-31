@@ -1067,9 +1067,7 @@ namespace TrashHunter
                 if (HomeAppliance.Supports(appliance.Key) && appliance.Item is { } item &&
                     (interact || appliance.HasLiquid && keyboard.xKey.wasPressedThisFrame))
                 {
-                    var success = state.UseAppliance(item, keyboard.xKey.wasPressedThisFrame, out var message);
-                    if (success) ApplyHomeFixtures();
-                    hud.ShowFeedback(state.Error ?? strings.Get(message), !success);
+                    UseHomeAppliance(item, keyboard.xKey.wasPressedThisFrame);
                 }
                 return;
             }
@@ -1165,6 +1163,18 @@ namespace TrashHunter
             }
         }
 
+        private void UseHomeAppliance(HomeItem item, bool discard)
+        {
+            var success = state.UseAppliance(item, discard, out var message);
+            if (success) ApplyHomeFixtures();
+            if (item.key == HomeAppliance.Television && homeCacheFraming != null)
+            {
+                homeCacheNotice = success ? null : state.Error ?? strings.Get(message);
+                return;
+            }
+            hud.ShowFeedback(state.Error ?? strings.Get(message), !success);
+        }
+
         private bool UpdateHomeCache(Keyboard keyboard, HomeAppliance appliance, string walkControls)
         {
             if (appliance.Item is not { } item) return false;
@@ -1204,8 +1214,9 @@ namespace TrashHunter
                 return true;
             }
 
-            if (MechanicalFind.Supports(item.key))
+            if (item.key == HomeAppliance.Television || MechanicalFind.Supports(item.key))
             {
+                bool television = item.key == HomeAppliance.Television;
                 hud.Show(appliance.Prompt(strings), strings.Get("story.inspectKey") + "\n" + walkControls,
                     true, worldTarget: true);
                 if (keyboard.qKey.wasPressedThisFrame)
@@ -1214,8 +1225,15 @@ namespace TrashHunter
                     homeCacheFraming = new WorkbenchInspection(appliance.Model.transform, viewCamera);
                     var entry = catalog[item.key];
                     hud.Inspection.ShowItem(state, strings, entry, item.brandId, Describe(item, entry, entry.condition, true));
-                    ShowMechanicalControls(appliance.Model.GetComponent<MechanicalFind>(), false);
+                    if (television)
+                    {
+                        hud.ShowError(null);
+                        homeCacheFraming.SetRotation(Quaternion.Euler(entry.inspectionEuler));
+                        ShowTelevisionControls();
+                    }
+                    else ShowMechanicalControls(appliance.Model.GetComponent<MechanicalFind>(), false);
                 }
+                else if (television && interact) UseHomeAppliance(item, false);
                 return true;
             }
 
@@ -1278,6 +1296,9 @@ namespace TrashHunter
             return true;
         }
 
+        private void ShowTelevisionControls() =>
+            hud.Show(homeCacheNotice ?? inspectedCache.Prompt(strings), strings.Get("cache.rotate") + "\n" + strings.Get("cache.finish"), false);
+
         private void UpdateSmallCacheInspection(Keyboard keyboard, Mouse mouse)
         {
             if (keyboard.qKey.wasPressedThisFrame || inspectedCache.Item is not { } item)
@@ -1300,6 +1321,12 @@ namespace TrashHunter
             }
 
             homeCacheFraming.Move(delta, false, mouse?.scroll.ReadValue().y ?? 0f);
+            if (item.key == HomeAppliance.Television)
+            {
+                if (keyboard.eKey.wasPressedThisFrame) UseHomeAppliance(item, false);
+                ShowTelevisionControls();
+                return;
+            }
             if (inspectedCache.Model.TryGetComponent<MechanicalFind>(out var mechanical))
             {
                 if (UseMechanical(keyboard, mechanical, item, player.Capture(false), out var updated))
