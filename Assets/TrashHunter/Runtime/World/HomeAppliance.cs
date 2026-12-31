@@ -11,6 +11,7 @@ namespace TrashHunter
         internal const string Lamp = "desk-lamp-a";
         internal const string Fan = "desk-fan-a";
         internal const string Clock = "alarm-clock-a";
+        internal const string Vcr = "vcr-a";
         internal const string Television = "vintage-crt-a";
         internal const string FoldingLamp = "lamp-power-open";
 
@@ -19,6 +20,7 @@ namespace TrashHunter
         private GameObject model;
         private HomeItem? current;
         private bool powered;
+        private HomeItem? videoPartner;
         private DeskLamp lamp;
         private Light foldingLampLight;
         private Transform blades;
@@ -89,6 +91,7 @@ namespace TrashHunter
         internal string Prompt(UiStrings strings)
         {
             if (current is not { } item) return string.Empty;
+            if (key == Vcr && !Working(item)) return strings.Get("appliance.vcrBroken");
             if (!Supports(key)) return strings.ItemName(item.key, item.key);
             if (!Working(item)) return strings.Get("appliance.broken");
             return key switch
@@ -118,9 +121,27 @@ namespace TrashHunter
             };
         }
 
-        internal void Apply(HomeItem? item, bool power, LootCatalog catalog)
+        internal string VideoHint(UiStrings strings)
+        {
+            if (key is not (Television or Vcr) || current is not { } item) return string.Empty;
+            if (videoPartner is not { } partner)
+                return strings.Get(key == Television ? "appliance.needVcr" : "appliance.needTv");
+
+            var tv = key == Television ? item : partner;
+            var vcr = key == Vcr ? item : partner;
+            var name = string.Format(strings.Get("stock.item"), strings.ItemName(partner.key, partner.key), partner.expedition);
+            var connection = string.Format(strings.Get("appliance.connected"), name);
+            if (!Working(vcr))
+                return key == Vcr ? connection : connection + " · " + strings.Get("appliance.flapBroken");
+            var status = !powered ? "appliance.noPower" : tv.use != ApplianceUse.On
+                ? "appliance.tvIsOff" : "appliance.videoReady";
+            return connection + " · " + strings.Get(status);
+        }
+
+        internal void Apply(HomeItem? item, bool power, LootCatalog catalog, HomeItem? partner = null)
         {
             current = item;
+            videoPartner = partner;
             powered = power;
             if (item == null)
             {

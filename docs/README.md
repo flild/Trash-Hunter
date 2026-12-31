@@ -21,7 +21,8 @@
 [LY-130, ссора у подъезда](sessions/2026-12-30-ly130-neighbours.md) ·
 [LY-140, звонки коллекторов и шкалы до 300](sessions/2026-12-31-ly140-calls.md) ·
 [LY-150, встреча с коллекторами](sessions/2026-12-31-ly150-collectors.md) ·
-[LY-160, домашний ЭЛТ и кукольная передача](sessions/2026-12-31-ly160-crt.md).
+[LY-160, домашний ЭЛТ и кукольная передача](sessions/2026-12-31-ly160-crt.md) ·
+[LY-170, подключение видеомагнитофона](sessions/2026-12-31-ly170-vcr.md).
 [Старт](NEXT_SESSION.md) · [план](relay/PLAN.md) · [контекст](relay/CONTEXT.md) ·
 [передача](relay/HANDOFF.md) · [учёт файлов](relay/FILES.md) ·
 [отчёт](sessions/2026-12-29-living-yards.md) · [после LY](design/FUTURE_RELAYS.md#после-живых-дворов).

@@ -57,6 +57,7 @@ namespace TrashHunter
         {
             ApplyExpansion(state);
             var remaining = new HashSet<HomeItem>(views.Keys);
+            var pairs = state.HomeVideoPairs();
             bool power = !state.Snapshot.homeRoom.HasFlag(HomeRoomState.PowerOff);
             foreach (var item in state.Home.Concat(state.HomeCacheFinds))
             {
@@ -75,7 +76,7 @@ namespace TrashHunter
                     views.Add(item, view);
                 }
                 view.transform.SetPositionAndRotation(item.homePosition, Rotation(item.homeQuarterTurns));
-                view.Apply(item, power, catalog);
+                view.Apply(item, power, catalog, pairs.TryGetValue(item, out var partner) ? partner : null);
                 view.gameObject.SetActive(preview == null || !item.Equals(selected));
             }
             foreach (var item in remaining)

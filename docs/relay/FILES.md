@@ -131,6 +131,18 @@ LightStairwell.cs и проверки остаются в проекте.
 - `Logs/LY160/PuppetShow.mp4` — исходная копия ролика для импорта в Editor.
 - Кадры и изолированные слоты штатного runner остаются под Logs/ItemRoutes.
 
+## Локальные проверки LY-170
+
+Копии до изменения подсказок в существующем HUD и логики связи
+- `Temp/restore/LY170/HomeAppliance.cs`
+- `Temp/restore/LY170/HomePlacement.cs`
+- `Temp/restore/LY170/GameState.HomeAppliances.cs`
+- `Temp/restore/LY170/SettlementSession.cs`
+- `Temp/restore/LY170/ru.json`
+- `Temp/restore/LY170/en.json`
+
+Слоты и журналы штатного runner остаются под Logs/ItemRoutes.
+
 ## Используемые существующие файлы — сохранить
 
 `AGENTS.md`, `docs/README.md`, `docs/PROJECT_STATE.md`, `docs/NEXT_SESSION.md`,

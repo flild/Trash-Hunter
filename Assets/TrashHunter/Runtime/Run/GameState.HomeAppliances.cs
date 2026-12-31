@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 
 namespace TrashHunter
@@ -7,6 +8,33 @@ namespace TrashHunter
 
     public sealed partial class GameState
     {
+        internal const float VideoRange = 1.5f;
+
+        internal Dictionary<HomeItem, HomeItem> HomeVideoPairs()
+        {
+            // Use saved positions, never the temporary inspection or placement transforms.
+            var recorders = current.home.Where(item => item.placed && item.key == HomeAppliance.Vcr).ToArray();
+            var candidates =
+                from tv in current.home
+                where tv.placed && tv.key == HomeAppliance.Television
+                from vcr in recorders
+                let distanceSquared = (tv.homePosition - vcr.homePosition).sqrMagnitude
+                where distanceSquared <= VideoRange * VideoRange
+                orderby distanceSquared, Math.Min(tv.expedition, vcr.expedition),
+                    Math.Max(tv.expedition, vcr.expedition), tv.expedition
+                select (tv, vcr);
+
+            // A broken recorder still occupies its TV. Power only affects use.
+            var pairs = new Dictionary<HomeItem, HomeItem>();
+            foreach (var (tv, vcr) in candidates)
+            {
+                if (pairs.ContainsKey(tv) || pairs.ContainsKey(vcr)) continue;
+                pairs.Add(tv, vcr);
+                pairs.Add(vcr, tv);
+            }
+            return pairs;
+        }
+
         internal bool ToggleAppliancePlacement(HomeItem item)
         {
             if (!AtHome || Defeated || !HomeAppliance.SupportsStation(item.key) || item.placed) return false;

@@ -333,6 +333,22 @@ public static class CheckLY160
     public static void Restore() => CheckPileRoute.Restore();
 }
 
+public static class CheckLY170
+{
+    public static object PrepareRoute() => CheckFD120Home.Prepare("ru", televisions: true, recorders: true);
+    public static Task<object> RunRoute() => CheckPileRoute.Run("route", fdHome: true, homeTv: true, videoPairs: true);
+    public static Task<object> RunResume() => CheckPileRoute.Run("resume", fdHome: true, homeTv: true, videoPairs: true);
+    public static void Restore() => CheckPileRoute.Restore();
+}
+
+public static class CheckLY170English
+{
+    public static object PrepareRoute() => CheckFD120Home.Prepare("en", televisions: true, recorders: true);
+    public static Task<object> RunRoute() => CheckLY170.RunRoute();
+    public static Task<object> RunResume() => CheckLY170.RunResume();
+    public static void Restore() => CheckPileRoute.Restore();
+}
+
 public static class CheckFD120Home
 {
     public static object PrepareRoute() => Prepare("ru");
@@ -340,7 +356,7 @@ public static class CheckFD120Home
     public static Task<object> RunResume() => CheckPileRoute.Run("resume", fdHome: true);
     public static void Restore() => CheckPileRoute.Restore();
 
-    internal static object Prepare(string locale, bool televisions = false)
+    internal static object Prepare(string locale, bool televisions = false, bool recorders = false)
     {
         var fixture = CheckGP130Placement.PrepareRoute();
         Environment.SetEnvironmentVariable("TRASH_HUNTER_LOCALE", locale);
@@ -362,6 +378,18 @@ public static class CheckFD120Home
             {
                 ["key"] = "vintage-crt-a", ["brandId"] = "nasvyasi", ["expedition"] = day
             }));
+        if (recorders)
+        {
+            // Exact distance tie at the limit. The earlier, broken VCR comes last in stock.
+            var stock = (JArray)run["home"];
+            stock.Add(new JObject { ["key"] = "vcr-a", ["brandId"] = "jivisi", ["expedition"] = 4, ["work"] = 6 });
+            stock.Add(new JObject { ["key"] = "vcr-a", ["brandId"] = "jivisi", ["expedition"] = 1 });
+            foreach (var (index, x) in new[] { (0, 0f), (2, 1.5f), (3, -1.5f) })
+            {
+                stock[index]["placed"] = stock[index]["installed"] = true;
+                stock[index]["homePosition"] = new JObject { ["x"] = x, ["y"] = 0, ["z"] = -2.35f };
+            }
+        }
         var story = JObject.Parse(File.ReadAllText("Assets/TrashHunter/Resources/ChapterStory.json"));
         var lead = story["facts"].Single(fact => (string)fact["id"] == "workshop-lead");
         run["story"] = (long)run["story"] | (long)lead["saveBit"];
@@ -623,7 +651,7 @@ internal static class CheckPileRoute
 
     public static async Task<object> Run(string phase, bool training = false, bool physical = false, bool english = false,
         bool shoeBox = false, bool fuseBox = false, bool cameraPan = false, bool itemTest = false,
-        bool fdHome = false, bool fdHomeStart = false, bool fdKiosk = false, bool fdWorkbench = false, bool fdWater = false, bool homeTv = false,
+        bool fdHome = false, bool fdHomeStart = false, bool fdKiosk = false, bool fdWorkbench = false, bool fdWater = false, bool homeTv = false, bool videoPairs = false,
         bool residential = false, bool legacyWorkshop = false, int eventKind = 0, bool leadOnly = false, bool survival = false, bool yardProbe = false, bool health = false, bool healthEnglish = false, bool shop = false, bool shopEnglish = false, bool debt = false, bool debtEnglish = false, bool homeRoom = false, bool homeRoomEnglish = false, bool homePaintOnly = false, bool appliances = false, bool appliancesEnglish = false, bool placement = false, bool powerLampOnly = false, bool fdInteraction = false, bool fdUse = false, bool fdUseSave = false, bool fdInspection = false, bool fdDay = false, bool fdMorning = false, bool fdTravel = false, bool fdDebtNotice = false, bool debtCalls = false)
     {
         var folder = Environment.GetEnvironmentVariable(SaveDir);
@@ -1263,8 +1291,10 @@ internal static class CheckPileRoute
                     async Task Stock(int index)
                     {
                         await Use("Storage Cabinet", stockStand, "HomeStock");
-                        if ((int)Field(shelter, "selection") != index) await Tap(index == 0 ? Key.UpArrow : Key.DownArrow);
-                        Check((int)Field(shelter, "selection") == index, "Selected TV from day " + (index + 2));
+                        var delta = index - (int)Field(shelter, "selection");
+                        for (int step = 0; step < Math.Abs(delta); step++)
+                            await Tap(delta < 0 ? Key.UpArrow : Key.DownArrow);
+                        Check((int)Field(shelter, "selection") == index, "Selected " + game.Home[index].key);
                     }
                     async Task StandAt(float x)
                     {
@@ -1281,9 +1311,9 @@ internal static class CheckPileRoute
                         await StandAt(x);
                         await AimAt(Hero(), new Vector3(x, .01f, -2.35f));
                         Check(Mode() == "HomePlace" && (bool)Field(Object.FindAnyObjectByType<HomePlacement>(), "canPlace"),
-                            $"TV fits on floor at x={x}, player={Hero().transform.position:F2}");
+                            $"{game.Home[index].key} fits on floor at x={x}, player={Hero().transform.position:F2}");
                         await Click(1);
-                        Check(Mode() == "HomeStock" && (bool)Saved(index + 2)["placed"], "Placed from stock");
+                        Check(Mode() == "HomeStock" && (bool)Saved(game.Home[index].expedition)["placed"], "Placed from stock");
                         await Tap(Key.Escape);
                     }
                     async Task Look(int day)
@@ -1296,6 +1326,92 @@ internal static class CheckPileRoute
                     {
                         await Focus("Power Switch", new Vector3(-1.9f, 0, -.35f));
                         await Tap(Key.E);
+                    }
+                    if (videoPairs)
+                    {
+                        async Task Remove(int index)
+                        {
+                            await Stock(index);
+                            await Tap(Key.X);
+                            Check((bool?)Saved(game.Home[index].expedition)["placed"] != true, "Removed " + game.Home[index].key);
+                            await Tap(Key.Escape);
+                        }
+
+                        async Task VerifyLink(int day, int? other, string status = null)
+                        {
+                            var item = game.Home.Single(row => row.expedition == day);
+                            var view = GameObject.Find(item.key + " home " + day).GetComponent<HomeAppliance>();
+                            var shape = view.GetComponentInChildren<BoxCollider>();
+                            await StandAt(shape.bounds.center.x);
+                            await FocusCollider(Hero(), shape);
+                            var hud = Object.FindAnyObjectByType<SearchHud>();
+                            var hint = (UnityEngine.UI.Text)Field(hud, "nearbyAction");
+                            var prompt = (UnityEngine.UI.Text)Field(hud, "prompt");
+                            var partner = (HomeItem?)Field(view, "videoPartner");
+                            var expected = other.HasValue ? Copy($"(вылазка {other})", $"(trip {other})") : Copy("1,5 м", "1.5 m");
+                            Check(partner?.expedition == other && hint.isActiveAndEnabled && hint.text.Contains(expected) &&
+                                (status == null || hint.text.Contains(status) || prompt.text.Contains(status)),
+                                $"Day {day} expects {expected} {status}, sees {prompt.text} / {hint.text}");
+                            foreach (var label in new[] { hint, prompt })
+                                Check(label.preferredWidth <= label.rectTransform.rect.width + 1 &&
+                                    label.preferredHeight <= label.rectTransform.rect.height + 1,
+                                    $"Fits {label.name}: {label.preferredWidth}/{label.rectTransform.rect.width}");
+                        }
+
+                        var ready = Copy("Готов к работе", "Ready");
+                        var fault = Copy("Сломана заслонка", "Broken tape slot flap");
+                        var repair = Copy("нужен мастер", "needs repair");
+                        if (phase == "resume")
+                        {
+                            await VerifyLink(2, 4, ready);
+                            await VerifyLink(4, 2, ready);
+                            await VerifyLink(3, 1, fault);
+                            await VerifyLink(1, 3, repair);
+                            Check(Card(2) && Dark(3), "Cold start retains independent TV switches");
+                            await Remove(0);
+                            await VerifyLink(4, null);
+                            await VerifyLink(3, 1, fault);
+                            await Remove(3);
+                            await VerifyLink(3, null);
+                            return Report();
+                        }
+
+                        await VerifyLink(2, 1, fault);
+                        await Tap(Key.E);
+                        Check(Card(2), "Broken VCR leaves the test card available");
+                        await VerifyLink(1, 2, repair);
+                        await VerifyLink(4, null);
+                        await Remove(3);
+                        await VerifyLink(2, 4, ready);
+                        await VerifyLink(4, 2, ready);
+                        await Power();
+                        await VerifyLink(4, 2, Copy("Нет питания розеток", "Outlets have no power"));
+                        Check(Dark(2), "Power cut leaves the connection intact");
+                        await Power();
+                        await Place(0, -.25f);
+                        await VerifyLink(2, null);
+                        await VerifyLink(4, null);
+                        await Place(2, .75f);
+                        await VerifyLink(4, 2, ready);
+                        await Place(3, -.8f);
+                        await VerifyLink(2, 1, fault);
+                        await VerifyLink(4, null);
+                        await Place(1, -1.45f);
+                        await VerifyLink(1, 2, repair);
+                        await VerifyLink(3, null);
+                        await Place(0, 0);
+                        await VerifyLink(3, 1, fault);
+                        await VerifyLink(2, 4, ready);
+                        await Tap(Key.Q);
+                        await Tap(Key.Q);
+                        await VerifyLink(4, 2, ready);
+                        await VerifyLink(2, 4, ready);
+                        await Tap(Key.E);
+                        await VerifyLink(4, 2, Copy("Телевизор выключен", "TV is off"));
+                        await Look(2);
+                        await Tap(Key.E);
+                        Check(Card(2) && Dark(3), "Only the repaired pair is ready, no film started");
+                        return Report();
                     }
                     if (phase == "resume")
                     {

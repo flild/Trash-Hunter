@@ -1063,7 +1063,7 @@ namespace TrashHunter
                     return;
 
                 hud.Show(appliance.Prompt(strings), appliance.HasLiquid && !usingHose ? strings.Get("appliance.walkLiquid") : controls,
-                    true, worldTarget: true);
+                    true, nearby: appliance.VideoHint(strings), worldTarget: true);
                 if (HomeAppliance.Supports(appliance.Key) && appliance.Item is { } item &&
                     (interact || appliance.HasLiquid && keyboard.xKey.wasPressedThisFrame))
                 {
@@ -1218,7 +1218,7 @@ namespace TrashHunter
             {
                 bool television = item.key == HomeAppliance.Television;
                 hud.Show(appliance.Prompt(strings), strings.Get("story.inspectKey") + "\n" + walkControls,
-                    true, worldTarget: true);
+                    true, nearby: appliance.VideoHint(strings), worldTarget: true);
                 if (keyboard.qKey.wasPressedThisFrame)
                 {
                     inspectedCache = appliance;
