@@ -16,6 +16,7 @@ namespace TrashHunter
         public bool needsSleep;
         // Armed at brewing, consumed on return from the next expedition.
         public bool teaBonusPending;
+        public bool nextTapeBirthday;
         public bool traderTripPaid;
         public bool pawnshopTripPaid;
         public bool repairShopTripPaid;
@@ -137,11 +138,15 @@ namespace TrashHunter
         public bool placed;
     }
 
+    // Missing in older slots, including trips that were already in progress.
+    internal enum TapeRecording { Legacy, RainYard, Birthday }
+
     [Serializable]
     internal struct WorldItem
     {
         public string key;
         public string brandId;
+        public TapeRecording recording;
         public bool rareSeries;
         public DirtLevel dirt;
         public Vector3 position;
@@ -202,6 +207,7 @@ namespace TrashHunter
         [SerializeField] internal Vector3 homePosition;
         [SerializeField] internal int homeQuarterTurns;
         [SerializeField] internal ApplianceUse use;
+        [SerializeField] internal TapeRecording recording;
         // A recorder references the original stock item. Zero is an empty deck.
         [SerializeField] internal int tapeExpedition;
         [SerializeField] internal int tapeFrame;

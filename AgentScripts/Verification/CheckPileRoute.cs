@@ -333,6 +333,14 @@ public static class CheckLY160
     public static void Restore() => CheckPileRoute.Restore();
 }
 
+public static class CheckLY190
+{
+    public static object PrepareRoute() => CheckFD120Home.Prepare("ru", televisions: true, recorders: true, tapes: true, yardTape: true);
+    public static Task<object> RunRoute() => CheckPileRoute.Run("route", fdHome: true, homeTv: true, homeTape: true, yardTape: true);
+    public static Task<object> RunResume() => CheckPileRoute.Run("resume", fdHome: true, homeTv: true, homeTape: true, yardTape: true);
+    public static void Restore() => CheckPileRoute.Restore();
+}
+
 public static class CheckLY180
 {
     public static object PrepareRoute() => CheckFD120Home.Prepare("ru", televisions: true, recorders: true, tapes: true);
@@ -372,7 +380,7 @@ public static class CheckFD120Home
     public static Task<object> RunResume() => CheckPileRoute.Run("resume", fdHome: true);
     public static void Restore() => CheckPileRoute.Restore();
 
-    internal static object Prepare(string locale, bool televisions = false, bool recorders = false, bool tapes = false)
+    internal static object Prepare(string locale, bool televisions = false, bool recorders = false, bool tapes = false, bool yardTape = false)
     {
         var fixture = CheckGP130Placement.PrepareRoute();
         Environment.SetEnvironmentVariable("TRASH_HUNTER_LOCALE", locale);
@@ -402,9 +410,10 @@ public static class CheckFD120Home
             stock.Add(new JObject { ["key"] = "vcr-a", ["brandId"] = "jivisi", ["expedition"] = 1 });
             if (tapes)
             {
-                run["expedition"] = 6;
+                run["expedition"] = yardTape ? 5 : 6;
+                if (yardTape) run["runId"] = new Guid(33, 0, 0, new byte[8]).ToString("N");
                 stock.Add(new JObject { ["key"] = "vhs-tape-a", ["expedition"] = 5 });
-                stock.Add(new JObject { ["key"] = "vhs-tape-a", ["expedition"] = 6 });
+                if (!yardTape) stock.Add(new JObject { ["key"] = "vhs-tape-a", ["expedition"] = 6 });
             }
             foreach (var (index, x) in new[] { (0, 0f), (2, 1.5f), (3, -1.5f) })
             {
@@ -673,7 +682,7 @@ internal static class CheckPileRoute
 
     public static async Task<object> Run(string phase, bool training = false, bool physical = false, bool english = false,
         bool shoeBox = false, bool fuseBox = false, bool cameraPan = false, bool itemTest = false,
-        bool fdHome = false, bool fdHomeStart = false, bool fdKiosk = false, bool fdWorkbench = false, bool fdWater = false, bool homeTv = false, bool videoPairs = false, bool homeTape = false,
+        bool fdHome = false, bool fdHomeStart = false, bool fdKiosk = false, bool fdWorkbench = false, bool fdWater = false, bool homeTv = false, bool videoPairs = false, bool homeTape = false, bool yardTape = false,
         bool residential = false, bool legacyWorkshop = false, int eventKind = 0, bool leadOnly = false, bool survival = false, bool yardProbe = false, bool health = false, bool healthEnglish = false, bool shop = false, bool shopEnglish = false, bool debt = false, bool debtEnglish = false, bool homeRoom = false, bool homeRoomEnglish = false, bool homePaintOnly = false, bool appliances = false, bool appliancesEnglish = false, bool placement = false, bool powerLampOnly = false, bool fdInteraction = false, bool fdUse = false, bool fdUseSave = false, bool fdInspection = false, bool fdDay = false, bool fdMorning = false, bool fdTravel = false, bool fdDebtNotice = false, bool debtCalls = false)
     {
         var folder = Environment.GetEnvironmentVariable(SaveDir);
@@ -1352,7 +1361,7 @@ internal static class CheckPileRoute
                     if (homeTape)
                     {
                         var deck = game.Home[2];
-                        var tape = game.Home[5];
+                        var tape = new HomeItem { key = "vhs-tape-a", expedition = 6 };
                         int Loaded() => (int?)Saved(4)["tapeExpedition"] ?? 0;
                         int Position() => (int?)Saved(4)["tapeFrame"] ?? 0;
                         bool Unique() => game.Home.Count(item => item.key == tape.key) == 2 &&
@@ -1367,7 +1376,7 @@ internal static class CheckPileRoute
                             Check(label.isActiveAndEnabled && label.preferredWidth <= label.rectTransform.rect.width + 1,
                                 $"Deck {day}: {label.text} ({label.preferredWidth}/{label.rectTransform.rect.width})");
                         }
-                        async Task Play(int after)
+                        async Task Play(int after, string film = "Birthday")
                         {
                             await Deck();
                             Check(VisibleText(Copy("E  Пуск", "E  Play")), "Linked and ready before play");
@@ -1375,20 +1384,20 @@ internal static class CheckPileRoute
                             await Wait.Until(() => Video() != null && Video().isPlaying && Video().frame >= after,
                                 timeoutMs: 12000, because: "VHS advances past frame " + after);
                             var video = Video();
-                            Check(video.clip.name == "Birthday" && video.clip.frameCount == 144 &&
+                            Check(video.clip.name == film && video.clip.frameCount == 144 &&
                                 video.clip.audioTrackCount == 0 && !video.isLooping &&
                                 video.targetTexture == ((Renderer)Field(Tv(2), "screen")).sharedMaterial.mainTexture,
-                                $"Birthday on glass, frame {video.frame}, no audio");
+                                $"{film} on glass, frame {video.frame}, no audio");
                         }
-                        async Task Insert()
+                        async Task Insert(int trip = 6)
                         {
                             await Deck();
                             await Tap(Key.E);
-                            Check(Mode() == "TapeChoice" && VisibleText(Copy("вылазка 6", "trip 6")), "Two stock tapes by trip");
+                            Check(Mode() == "TapeChoice" && VisibleText(Copy($"вылазка {trip}", $"trip {trip}")), "Two stock tapes by trip");
                             FitPanel();
                             await Tap(Key.DownArrow);
                             await Tap(Key.Enter);
-                            Check(Walking() && Loaded() == 6 && Unique(), "Second tape loaded exactly once");
+                            Check(Walking() && Loaded() == trip && game.Home.Count(item => item.key == tape.key && item.expedition == trip) == 1, "Second tape loaded exactly once");
                         }
                         async Task Trader()
                         {
@@ -1398,6 +1407,93 @@ internal static class CheckPileRoute
                             Check(DepartingFor("Trader"), "Trader selected");
                             await Tap(Key.Enter);
                             shelter = await WaitSettlement("Trader");
+                        }
+
+                        if (yardTape)
+                        {
+                            const string id = "vhs-tape-a";
+                            bool NextBirthday() => Read(slot).Value<bool>("nextTapeBirthday");
+                            async Task Collect(int trip, int recording)
+                            {
+                                await Use("Door", doorStand, "Routes");
+                                await RouteIndex(0);
+                                await Tap(Key.Enter);
+                                Check(DepartingFor("Search", "Service"), "First yard");
+                                await Tap(Key.Enter);
+                                var visit = await SearchReady();
+                                JObject WorldTape() => Read(slot)["world"].OfType<JObject>().Single(row => (string)row["key"] == id);
+                                Check(game.Expedition == trip && WorldTape().Value<int>("recording") == recording,
+                                    $"Trip {trip} generated recording {recording}");
+                                bool InvokeGame(string method, object arg) =>
+                                    (bool)game.GetType().GetMethod(method, Members).Invoke(game, new[] { arg });
+                                Check(InvokeGame("Take", id) && InvokeGame("Pack", new BagPlacement(0, 0, 4, 3, false)) &&
+                                    WorldTape().Value<bool>("packed") && WorldTape().Value<int>("recording") == recording,
+                                    "Same recording packed in backpack");
+                                using (new FileStream(Path.Combine(folder, "slot.pending"), FileMode.Create, FileAccess.ReadWrite, FileShare.None))
+                                    Check(!InvokeGame("ReturnHome", trip) && NextBirthday() == (recording == 2) &&
+                                        game.Home.All(item => item.expedition != trip), "Failed return leaves sequence and stock intact");
+                                ((SearchPlayer)Field(visit, "player")).Place((Transform)Field(visit, "exit"));
+                                await Frames();
+                                await Tap(Key.E);
+                                Check(Field(visit, "mode").ToString() == "Return", "Confirm return");
+                                await Tap(Key.Enter);
+                                shelter = await WaitSettlement("Home");
+                                Check(Saved(trip).Value<int>("recording") == recording && NextBirthday() == (recording == 1) &&
+                                    Read(slot).Value<bool>("needsSleep"), "Delivery advances sequence once");
+                                await Focus("Thin Mattress", bedStand);
+                                await Tap(Key.E);
+                                Check(!Read(slot).Value<bool>("needsSleep") && Saved(trip).Value<int>("recording") == recording &&
+                                    NextBirthday() == (recording == 1), "Next day keeps tape and sequence");
+                            }
+
+                            if (phase == "route")
+                            {
+                                await Stock(3);
+                                await Tap(Key.X);
+                                await Tap(Key.Escape);
+                                await Look(2);
+                                await Tap(Key.E);
+                                await Deck();
+                                await Tap(Key.E);
+                                await Tap(Key.Enter);
+                                Check(Loaded() == 5 && !NextBirthday(), "Pre-LY190 tape in old stock");
+                                await Play(10);
+                                await Tap(Key.X);
+                                await Collect(6, 1);
+                                await Insert();
+                                await Play(86, "RainYard");
+                                await Look(2);
+                                await Tap(Key.Q);
+                                ScreenCapture.CaptureScreenshot(Path.Combine(folder, "ly190-tv.png"));
+                                await Frames(4);
+                                await Tap(Key.Q);
+                                await Deck();
+                                await Tap(Key.E);
+                                Check(Loaded() == 6 && Position() >= 86 && NextBirthday(), $"Yard paused at {Position()}");
+                                return Report();
+                            }
+
+                            var resumeAt = Position();
+                            Check(Card(2) && Loaded() == 6 && resumeAt >= 86 && NextBirthday() &&
+                                Saved(6).Value<int>("recording") == 1, "Reload kept recording, deck and sequence");
+                            await Play(0, "RainYard");
+                            Check(Video().frame >= resumeAt - 1, $"Resumed at {Video().frame} from {resumeAt}");
+                            await Wait.Until(() => !Tv(2).IsPlaying, timeoutMs: 18000, because: "Yard tape ends");
+                            Check(Position() == 0 && Loaded() == 6, "Yard rewinds");
+                            await Play(1, "RainYard");
+                            Check(Video().frame < 20, "Same recording from start");
+                            await Tap(Key.X);
+                            await Trader();
+                            Check(game.Sell(game.Quote(tape)) && !game.Home.Contains(tape) && NextBirthday(),
+                                "Selling the first new tape keeps the sequence");
+                            await UseTrader("Door");
+                            shelter = await WaitSettlement("Home");
+                            await Collect(7, 2);
+                            await Insert(7);
+                            await Play(10);
+                            await Tap(Key.X);
+                            Check(!NextBirthday() && Loaded() == 0, "Next delivery will be the yard again");
+                            return Report();
                         }
 
                         if (phase == "resume")

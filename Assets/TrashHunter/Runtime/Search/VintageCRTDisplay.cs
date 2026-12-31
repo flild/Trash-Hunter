@@ -65,7 +65,9 @@ namespace TrashHunter
                 return true;
             }
 
-            var clip = Resources.Load<VideoClip>("Birthday");
+            var loaded = new HomeItem { key = HomeAppliance.Tape, expedition = deck.tapeExpedition };
+            if (!state.TryGetHomeItem(loaded, out var tape)) return false;
+            var clip = Resources.Load<VideoClip>(tape.recording == TapeRecording.RainYard ? "RainYard" : "Birthday");
             if (clip == null) return false;
             Stop();
             home = state;

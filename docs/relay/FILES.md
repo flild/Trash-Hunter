@@ -151,6 +151,13 @@ LightStairwell.cs и проверки остаются в проекте.
 
 Слоты и журналы runner остаются под Logs/ItemRoutes.
 
+## Локальные проверки LY-190
+
+- `Logs/LY190/yard.py` — авторская сцена и монтаж записи в Blender.
+- `Logs/LY190/frame.bmp`, `Logs/LY190/tape/000.bmp`–`143.bmp` и `Logs/LY190/RainYard.mp4` — рендер, кадры и ролик до импорта.
+
+Слоты и журналы runner остаются под Logs/ItemRoutes.
+
 ## Используемые существующие файлы — сохранить
 
 `AGENTS.md`, `docs/README.md`, `docs/PROJECT_STATE.md`, `docs/NEXT_SESSION.md`,

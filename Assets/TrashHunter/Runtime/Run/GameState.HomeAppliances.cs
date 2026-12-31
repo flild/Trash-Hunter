@@ -41,6 +41,10 @@ namespace TrashHunter
         internal bool AvailableTape(HomeItem item) => item.key == HomeAppliance.Tape &&
             !item.installed && !item.IsScrapped && !TapeLoaded(item);
 
+        private static bool ValidRecording(string key, TapeRecording recording) =>
+            recording == TapeRecording.Legacy ||
+            key == HomeAppliance.Tape && recording is TapeRecording.RainYard or TapeRecording.Birthday;
+
         private static bool ValidTapes(HomeItem[] stock)
         {
             var loaded = new HashSet<int>();

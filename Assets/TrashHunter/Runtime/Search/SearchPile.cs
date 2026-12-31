@@ -51,6 +51,10 @@ namespace TrashHunter
             var layout = GenerateLayout(run, rules, questFind, evidence, forcedClass);
             if (run.pileGeneratorVersion >= SeriesVersion)
                 AssignSeries(layout, run.pileSeed);
+            // At most one VHS per pile. Only bringing it home advances the sequence.
+            var tape = System.Array.FindIndex(layout, item => item.key == HomeAppliance.Tape);
+            if (tape >= 0)
+                layout[tape].recording = run.nextTapeBirthday ? TapeRecording.Birthday : TapeRecording.RainYard;
             return layout;
         }
 

@@ -792,10 +792,13 @@ namespace TrashHunter
                         Survival.Collect(next, item);
                         continue;
                     }
+                    if (item.key == HomeAppliance.Tape && item.recording != TapeRecording.Legacy)
+                        next.nextTapeBirthday = item.recording == TapeRecording.RainYard;
                     unpacked.Add(new HomeItem
                     {
                         expedition = Expedition,
                         key = item.key,
+                        recording = item.recording,
                         brandId = item.brandId,
                         dirt = item.dirt,
                         cache = item.cache,
@@ -1526,6 +1529,7 @@ namespace TrashHunter
                 (!item.teaBonus || !item.IsScrapped && string.IsNullOrEmpty(item.partSource)) &&
                 (!(item.rareSeries || item.seriesChecked) || catalog[item.key].modelId == "sv17") &&
                 (!item.seriesChecked || data.appraiserUnlocked) &&
+                ValidRecording(item.key, item.recording) &&
                 MechanicalFind.ValidTally(item.key, item.tally) &&
                 item.ticket.ValidFor(item.key) && (item.key != LotteryTicket.Id || item.expedition >= LotteryTicket.FirstExpedition) &&
                 ValidCache(item.key, item.cache) && catalog[item.key].AcceptsBrand(item.brandId) && ValidPartSource(item) && ValidHomeWork(item, catalog[item.key]) && HomeAppliance.Valid(item) && ValidHomePlacement(item, data.homeExpansion);
@@ -1560,6 +1564,7 @@ namespace TrashHunter
                     Mathf.Abs(Quaternion.Dot(r, r) - 1f) > 0.02f || !catalog[item.key].AcceptsBrand(item.brandId) ||
                     !ValidDirt(item.dirt, catalog[item.key]) || !ValidCache(item.key, item.cache) || !item.ticket.ValidFor(item.key) ||
                     item.rareSeries && catalog[item.key].modelId != "sv17" ||
+                    !ValidRecording(item.key, item.recording) ||
                     !MechanicalFind.ValidTally(item.key, item.tally))
                     return false;
                 var isPackage = catalog.PackageKeys.Contains(item.key);

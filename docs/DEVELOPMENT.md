@@ -92,6 +92,27 @@ Survey использует отдельное состояние перед ш�
 денег, еда/вода, выручка взносного периода и платёж со сроком. До письма
 отображаются начальные значения полей слота. [Отчёт и ограничения](sessions/2026-12-28-so180-acceptance.md).
 
+## Проверка двух записей VHS LY-190
+
+~~~powershell
+.\AgentScripts\Verification\RunItemRoute.ps1 -Check CheckLY190 -RunTimeoutSeconds 160 -SetupTimeoutSeconds 75
+~~~
+
+[Маршрут](../AgentScripts/Verification/CheckPileRoute.cs) начинает с VHS вылазки 5
+без поля записи. При начальном значении 33 в runId обычный генератор даёт
+кассеты в вылазках 6 и 7. Проверить просмотр старой, доставку новой, сон,
+воспроизведение на ЭЛТ и паузу. В resume сверить кадр, конец, повтор, продажу
+и вторую доставку. Кадр осмотра — `ly190-tv.png` в папке слота.
+
+В слоте 13 у WorldItem и HomeItem поле `recording` хранит TapeRecording.
+Ноль у старой VHS означает день рождения и не участвует в чередовании.
+У остальных предметов допустим только ноль. SearchPile.Generate назначает
+1 ([двор](../Assets/TrashHunter/Resources/RainYard.mp4)) или 2
+([день рождения](../Assets/TrashHunter/Resources/Birthday.mp4)) по
+`nextTapeBirthday` без расходования случайных чисел. GameState.ReturnHome
+сохраняет выбор вместе с вещью и меняет очередь в той же операции записи.
+VintageCRTDisplay.ToggleTape ищет VHS по ссылке аппарата при запуске.
+
 ## Проверка домашней VHS LY-180
 
 ~~~powershell
@@ -108,7 +129,7 @@ VHS вылазок 5 и 6. Проверить отказ записи и выб�
 
 В формате 13 у HomeItem видеомагнитофона `tapeExpedition` указывает на
 `vhs-tape-a` в том же массиве home. Ноль означает пустой аппарат.
-`tapeFrame` — позиция в [Birthday.mp4](../Assets/TrashHunter/Resources/Birthday.mp4).
+`tapeFrame` — позиция в [записи выбранной VHS](#проверка-двух-записей-vhs-ly-190).
 При замене ролика сверить число кадров с VintageCRTDisplay.TapeFrames.
 Кадр обновляется в памяти, попадает в обычные сохранения, при ручной паузе
 и в конце выполняется Save. Признак воспроизведения в слот не входит.
