@@ -202,6 +202,9 @@ namespace TrashHunter
         [SerializeField] internal Vector3 homePosition;
         [SerializeField] internal int homeQuarterTurns;
         [SerializeField] internal ApplianceUse use;
+        // A recorder references the original stock item. Zero is an empty deck.
+        [SerializeField] internal int tapeExpedition;
+        [SerializeField] internal int tapeFrame;
 
         internal bool HasLiquid => use is ApplianceUse.Water or ApplianceUse.Tea;
 

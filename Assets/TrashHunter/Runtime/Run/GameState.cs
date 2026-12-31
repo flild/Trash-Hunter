@@ -1167,10 +1167,11 @@ namespace TrashHunter
             var remaining = new List<HomeItem>(current.home.Length);
             foreach (var item in current.home)
             {
-                if (item.IsDirty && !item.HasLiquid && selection.Contains(item))
+                if (item.IsDirty && !item.HasLiquid && !TapeLoaded(item) && selection.Contains(item))
                 {
                     var stored = item;
                     stored.installed = false;
+                    stored.tapeExpedition = stored.tapeFrame = 0;
                     stored.placed = false;
                     stored.homePosition = default;
                     stored.homeQuarterTurns = 0;
@@ -1263,6 +1264,7 @@ namespace TrashHunter
             if (item.key is StoneIdol.Id or LotteryTicket.Id)
                 return "sale.table.unsellable";
 
+            if (TapeLoaded(item)) return "appliance.tapeLoaded";
             return TryGetHomeItem(item, out var stored) && stored.HasLiquid
                 ? "appliance.emptyBeforeSale" : Story.SaleBlock(current, item.key);
         }
@@ -1497,15 +1499,17 @@ namespace TrashHunter
             var stored = new HashSet<HomeItem>();
             data.homeCacheFinds ??= Array.Empty<HomeItem>();
             if (data.homeExpansion is < 0 or > 2) return false;
+            if (!ValidTapes(data.home)) return false;
             var installed = new HashSet<string>();
             foreach (var item in data.home)
                 if (!ValidStoredItem(item) || item.installed && !item.placed && !installed.Add(item.key))
                     return false;
             foreach (var item in data.washerLoad)
-                if (!item.IsDirty || item.installed || item.placed || item.use != ApplianceUse.Idle || !ValidStoredItem(item))
+                if (!item.IsDirty || item.installed || item.placed || item.tapeExpedition != 0 || item.tapeFrame != 0 ||
+                    item.use != ApplianceUse.Idle || !ValidStoredItem(item))
                     return false;
             foreach (var item in data.homeCacheFinds)
-                if (!item.placed || !item.installed || item.cache.closed ||
+                if (!item.placed || !item.installed || item.cache.closed || item.tapeExpedition != 0 || item.tapeFrame != 0 ||
                     !ItemCache.IsFind(item.key) && !ValidCacheContents(FridgeDoors.ItemId, item.key) ||
                     !ValidStoredItem(item, cacheDrop: true))
                     return false;

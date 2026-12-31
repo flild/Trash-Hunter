@@ -333,6 +333,22 @@ public static class CheckLY160
     public static void Restore() => CheckPileRoute.Restore();
 }
 
+public static class CheckLY180
+{
+    public static object PrepareRoute() => CheckFD120Home.Prepare("ru", televisions: true, recorders: true, tapes: true);
+    public static Task<object> RunRoute() => CheckPileRoute.Run("route", fdHome: true, homeTv: true, homeTape: true);
+    public static Task<object> RunResume() => CheckPileRoute.Run("resume", fdHome: true, homeTv: true, homeTape: true);
+    public static void Restore() => CheckPileRoute.Restore();
+}
+
+public static class CheckLY180English
+{
+    public static object PrepareRoute() => CheckFD120Home.Prepare("en", televisions: true, recorders: true, tapes: true);
+    public static Task<object> RunRoute() => CheckLY180.RunRoute();
+    public static Task<object> RunResume() => CheckLY180.RunResume();
+    public static void Restore() => CheckPileRoute.Restore();
+}
+
 public static class CheckLY170
 {
     public static object PrepareRoute() => CheckFD120Home.Prepare("ru", televisions: true, recorders: true);
@@ -356,7 +372,7 @@ public static class CheckFD120Home
     public static Task<object> RunResume() => CheckPileRoute.Run("resume", fdHome: true);
     public static void Restore() => CheckPileRoute.Restore();
 
-    internal static object Prepare(string locale, bool televisions = false, bool recorders = false)
+    internal static object Prepare(string locale, bool televisions = false, bool recorders = false, bool tapes = false)
     {
         var fixture = CheckGP130Placement.PrepareRoute();
         Environment.SetEnvironmentVariable("TRASH_HUNTER_LOCALE", locale);
@@ -384,6 +400,12 @@ public static class CheckFD120Home
             var stock = (JArray)run["home"];
             stock.Add(new JObject { ["key"] = "vcr-a", ["brandId"] = "jivisi", ["expedition"] = 4, ["work"] = 6 });
             stock.Add(new JObject { ["key"] = "vcr-a", ["brandId"] = "jivisi", ["expedition"] = 1 });
+            if (tapes)
+            {
+                run["expedition"] = 6;
+                stock.Add(new JObject { ["key"] = "vhs-tape-a", ["expedition"] = 5 });
+                stock.Add(new JObject { ["key"] = "vhs-tape-a", ["expedition"] = 6 });
+            }
             foreach (var (index, x) in new[] { (0, 0f), (2, 1.5f), (3, -1.5f) })
             {
                 stock[index]["placed"] = stock[index]["installed"] = true;
@@ -651,7 +673,7 @@ internal static class CheckPileRoute
 
     public static async Task<object> Run(string phase, bool training = false, bool physical = false, bool english = false,
         bool shoeBox = false, bool fuseBox = false, bool cameraPan = false, bool itemTest = false,
-        bool fdHome = false, bool fdHomeStart = false, bool fdKiosk = false, bool fdWorkbench = false, bool fdWater = false, bool homeTv = false, bool videoPairs = false,
+        bool fdHome = false, bool fdHomeStart = false, bool fdKiosk = false, bool fdWorkbench = false, bool fdWater = false, bool homeTv = false, bool videoPairs = false, bool homeTape = false,
         bool residential = false, bool legacyWorkshop = false, int eventKind = 0, bool leadOnly = false, bool survival = false, bool yardProbe = false, bool health = false, bool healthEnglish = false, bool shop = false, bool shopEnglish = false, bool debt = false, bool debtEnglish = false, bool homeRoom = false, bool homeRoomEnglish = false, bool homePaintOnly = false, bool appliances = false, bool appliancesEnglish = false, bool placement = false, bool powerLampOnly = false, bool fdInteraction = false, bool fdUse = false, bool fdUseSave = false, bool fdInspection = false, bool fdDay = false, bool fdMorning = false, bool fdTravel = false, bool fdDebtNotice = false, bool debtCalls = false)
     {
         var folder = Environment.GetEnvironmentVariable(SaveDir);
@@ -1326,6 +1348,156 @@ internal static class CheckPileRoute
                     {
                         await Focus("Power Switch", new Vector3(-1.9f, 0, -.35f));
                         await Tap(Key.E);
+                    }
+                    if (homeTape)
+                    {
+                        var deck = game.Home[2];
+                        var tape = game.Home[5];
+                        int Loaded() => (int?)Saved(4)["tapeExpedition"] ?? 0;
+                        int Position() => (int?)Saved(4)["tapeFrame"] ?? 0;
+                        bool Unique() => game.Home.Count(item => item.key == tape.key) == 2 &&
+                            game.Home.Count(item => item.Equals(tape)) == 1;
+                        UnityEngine.Video.VideoPlayer Video() => Tv(2).GetComponent<UnityEngine.Video.VideoPlayer>();
+                        async Task Deck(int day = 4)
+                        {
+                            var shape = GameObject.Find("vcr-a home " + day).GetComponentInChildren<BoxCollider>();
+                            await StandAt(shape.bounds.center.x);
+                            await FocusCollider(Hero(), shape);
+                            var label = (UnityEngine.UI.Text)Field(Object.FindAnyObjectByType<SearchHud>(), "prompt");
+                            Check(label.isActiveAndEnabled && label.preferredWidth <= label.rectTransform.rect.width + 1,
+                                $"Deck {day}: {label.text} ({label.preferredWidth}/{label.rectTransform.rect.width})");
+                        }
+                        async Task Play(int after)
+                        {
+                            await Deck();
+                            Check(VisibleText(Copy("E  Пуск", "E  Play")), "Linked and ready before play");
+                            await Tap(Key.E);
+                            await Wait.Until(() => Video() != null && Video().isPlaying && Video().frame >= after,
+                                timeoutMs: 12000, because: "VHS advances past frame " + after);
+                            var video = Video();
+                            Check(video.clip.name == "Birthday" && video.clip.frameCount == 144 &&
+                                video.clip.audioTrackCount == 0 && !video.isLooping &&
+                                video.targetTexture == ((Renderer)Field(Tv(2), "screen")).sharedMaterial.mainTexture,
+                                $"Birthday on glass, frame {video.frame}, no audio");
+                        }
+                        async Task Insert()
+                        {
+                            await Deck();
+                            await Tap(Key.E);
+                            Check(Mode() == "TapeChoice" && VisibleText(Copy("вылазка 6", "trip 6")), "Two stock tapes by trip");
+                            FitPanel();
+                            await Tap(Key.DownArrow);
+                            await Tap(Key.Enter);
+                            Check(Walking() && Loaded() == 6 && Unique(), "Second tape loaded exactly once");
+                        }
+                        async Task Trader()
+                        {
+                            await Use("Door", doorStand, "Routes");
+                            await RouteIndex(4);
+                            await Tap(Key.Enter);
+                            Check(DepartingFor("Trader"), "Trader selected");
+                            await Tap(Key.Enter);
+                            shelter = await WaitSettlement("Trader");
+                        }
+
+                        if (phase == "resume")
+                        {
+                            var savedFrame = Position();
+                            Check(Unique() && Loaded() == 6 && savedFrame > 0 && Card(2), "Reload keeps the tape paused");
+                            await Play(0);
+                            Check(Video().frame >= savedFrame - 1, $"Resumed near {savedFrame}, got {Video().frame}");
+                            await Wait.Until(() => !Tv(2).IsPlaying, timeoutMs: 20000, because: "End of tape");
+                            Check(Position() == 0 && Loaded() == 6 && Unique(), "End rewinds without ejecting");
+                            await Play(1);
+                            Check(Video().frame < 20, "Replay from start");
+                            await Tap(Key.X);
+                            Check(Loaded() == 0 && !Tv(2).IsPlaying && Unique(), "X ejects during playback");
+                            await Insert();
+                            await Stock(2);
+                            await Tap(Key.X);
+                            Check(!((bool)Saved(4)["placed"]) && Loaded() == 0 && Unique(), "Removing deck releases tape");
+                            await Tap(Key.Escape);
+                            await Place(2, 1);
+                            await Insert();
+                            await Trader();
+                            var cashBefore = game.Balance;
+                            Check(!game.Sell(game.Quote(tape)) && game.Balance == cashBefore && Unique(), "Cannot sell inserted VHS");
+                            Check(game.Sell(game.Quote(game.Home[0])) && Loaded() == 6 && Unique(), "Selling TV keeps tape loaded");
+                            var sale = game.Quote(deck);
+                            using (new FileStream(Path.Combine(folder, "slot.pending"), FileMode.Create, FileAccess.ReadWrite, FileShare.None))
+                                Check(!game.Sell(sale) && Loaded() == 6 && Unique(), "Failed sale keeps tape in deck");
+                            Check(game.Sell(sale) && !game.Home.Contains(deck) && Unique(), "Deck sold, original tape remains");
+                            Check(game.Sell(game.Quote(tape)) && !game.Home.Contains(tape) &&
+                                game.Home.Count(item => item.key == tape.key) == 1, "Only released copy sold");
+                            return Report();
+                        }
+
+                        await Deck(1);
+                        await Tap(Key.E);
+                        Check(Walking(), "Broken flap blocks insertion");
+                        await Stock(3);
+                        await Tap(Key.X);
+                        await Tap(Key.Escape);
+                        await Look(2);
+                        await Tap(Key.E);
+                        await Deck();
+                        await Tap(Key.E);
+                        Check(Mode() == "TapeChoice", "Choose tape at repaired deck");
+                        await Tap(Key.Escape);
+                        Check(Loaded() == 0 && Unique(), "Cancel leaves deck empty");
+                        await Tap(Key.E);
+                        using (new FileStream(Path.Combine(folder, "slot.pending"), FileMode.Create, FileAccess.ReadWrite, FileShare.None))
+                            await Tap(Key.Enter);
+                        Check(Mode() == "TapeChoice" && Loaded() == 0 && Unique(), "Failed insertion has no side effects");
+                        await Tap(Key.Escape);
+                        await Insert();
+                        await Stock(5);
+                        await Tap(Key.I);
+                        Check(Mode() == "HomeStock" && !((bool)Saved(6)["placed"]), "Inserted tape cannot be placed");
+                        await Tap(Key.Escape);
+                        await Play(15);
+                        await Tap(Key.E);
+                        var paused = Video().frame;
+                        await Frames(6);
+                        Check(!Video().isPlaying && Video().frame == paused && Math.Abs(Position() - paused) <= 2,
+                            $"Paused at {paused}, saved {Position()}");
+                        await Play((int)paused + 3);
+                        await Look(2);
+                        await Tap(Key.Q);
+                        ScreenCapture.CaptureScreenshot(Path.Combine(folder, "ly180-tv.png"));
+                        await Frames();
+                        await Tap(Key.Q);
+                        Check(Video().isPlaying, "Walking and inspecting do not stop playback");
+                        await Tap(Key.E);
+                        Check(Dark(2) && Position() > paused, "Switch off saves progress");
+                        await Tap(Key.E);
+                        Check(!Tv(2).IsPlaying, "Switch on waits for E at deck");
+                        await Play(Position() + 2);
+                        await Power();
+                        var lostPower = Position();
+                        Check(Dark(2) && lostPower > paused, "Outlets off pause the tape");
+                        await Power();
+                        Check(!Tv(2).IsPlaying && Position() == lostPower, "No automatic restart after power loss");
+                        await Play(lostPower + 1);
+                        await Place(0, -.75f);
+                        Check(Loaded() == 6 && !Tv(2).IsPlaying && Position() > lostPower, "Moving TV breaks pair and pauses");
+                        await Stock(0);
+                        await Tap(Key.X);
+                        await Tap(Key.Escape);
+                        Check(Loaded() == 6 && Unique(), "Removing TV retains the loaded tape");
+                        await Place(0, .25f);
+                        await Look(2);
+                        await Tap(Key.E);
+                        await Play(Position() + 1);
+                        await Trader();
+                        var departureFrame = Position();
+                        await UseTrader("Door");
+                        shelter = await WaitSettlement("Home");
+                        Check(departureFrame > 0 && Card(2) && Loaded() == 6, "Travel pauses and preserves progress");
+                        await Play(departureFrame + 2);
+                        await Tap(Key.E);
+                        Check(Position() > departureFrame && Unique(), "Slot ready for independent resume");
+                        return Report();
                     }
                     if (videoPairs)
                     {

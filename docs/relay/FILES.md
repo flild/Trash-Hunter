@@ -143,6 +143,14 @@ LightStairwell.cs и проверки остаются в проекте.
 
 Слоты и журналы штатного runner остаются под Logs/ItemRoutes.
 
+## Локальные проверки LY-180
+
+- `Logs/LY180/birthday.py` — авторская сцена и монтаж записи в Blender.
+- `Logs/LY180/frame.bmp`, `Logs/LY180/tape/000.bmp`–`143.bmp` и `Logs/LY180/Birthday.mp4` — рендер, кадры и копия ролика до импорта.
+- `Temp/restore/LY180/SettlementSession.cs`, `Temp/restore/LY180/HomeAppliance.cs`, `Temp/restore/LY180/ru.json`, `Temp/restore/LY180/en.json` — копии до изменения управления и подсказок.
+
+Слоты и журналы runner остаются под Logs/ItemRoutes.
+
 ## Используемые существующие файлы — сохранить
 
 `AGENTS.md`, `docs/README.md`, `docs/PROJECT_STATE.md`, `docs/NEXT_SESSION.md`,

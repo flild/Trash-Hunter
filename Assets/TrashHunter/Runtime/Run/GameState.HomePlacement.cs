@@ -28,7 +28,7 @@ namespace TrashHunter
             var index = Array.IndexOf(current.home, selected);
             if (index < 0) return false;
             var item = current.home[index];
-            if (item.IsScrapped) return false;
+            if (item.IsScrapped || TapeLoaded(item)) return false;
             item.placed = item.installed = true;
             item.homePosition = position;
             item.homeQuarterTurns = quarterTurns;
@@ -45,6 +45,7 @@ namespace TrashHunter
             if (index < 0 || !current.home[index].installed) return false;
             var item = current.home[index];
             item.placed = item.installed = false;
+            item.tapeExpedition = item.tapeFrame = 0;
             item.homePosition = default;
             item.homeQuarterTurns = 0;
             if (!item.HasLiquid) item.use = ApplianceUse.Idle;

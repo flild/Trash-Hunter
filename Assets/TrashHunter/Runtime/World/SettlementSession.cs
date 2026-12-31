@@ -23,7 +23,7 @@ namespace TrashHunter
             internal bool IsResidential => Location == RunLocation.Search && Yard == SearchYard.Residential;
         }
         private const string TurntableOffer = "trader-turntable-offer";
-        private enum Mode { HomeStock, Trader, Sale, SaleTable, Pause, Continue, Journal, Bench, BenchInspect, BenchDiagnosis, BenchParts, Repair, Backpack, Evidence, Dialogue, Washer, Paint, ResidentialAccess, Cart, Departure, Supplies, Shop, ShopTickets, DebtNotice, DebtCall, Debt, DebtPayment, Defeat, NewGame, HomeWalk, HomePlace, HomeExpansion, BenchExtract, Toolbox, Routes, Workstation, WorkbenchOffer, TraderWalk, PawnshopWalk, RepairShopWalk, RepairShopStock, AppraiserWalk, AppraiserStock, Appraisal }
+        private enum Mode { HomeStock, TapeChoice, Trader, Sale, SaleTable, Pause, Continue, Journal, Bench, BenchInspect, BenchDiagnosis, BenchParts, Repair, Backpack, Evidence, Dialogue, Washer, Paint, ResidentialAccess, Cart, Departure, Supplies, Shop, ShopTickets, DebtNotice, DebtCall, Debt, DebtPayment, Defeat, NewGame, HomeWalk, HomePlace, HomeExpansion, BenchExtract, Toolbox, Routes, Workstation, WorkbenchOffer, TraderWalk, PawnshopWalk, RepairShopWalk, RepairShopStock, AppraiserWalk, AppraiserStock, Appraisal }
 
         [SerializeField] private Workbench workbench;
         [SerializeField] private GameObject[] workbenchFurniture = System.Array.Empty<GameObject>();
@@ -320,6 +320,15 @@ namespace TrashHunter
                     break;
                 case Mode.Paint:
                     UpdatePainting(keyboard);
+                    break;
+                case Mode.TapeChoice:
+                    if (cancel) ShowStock();
+                    else if (TryMoveSelection(keyboard, ref tapeSelection, tapes.Count)) ShowTapes();
+                    else if (confirm && tapes.Count > 0)
+                    {
+                        if (state.ChangeTape(tapeDeck, tapes[tapeSelection])) ShowStock();
+                        else ShowTapes();
+                    }
                     break;
                 case Mode.HomeWalk:
                     UpdateHomeWalk(keyboard);
@@ -708,7 +717,7 @@ namespace TrashHunter
                     BeginHomePlacement();
                 else if (keyboard.xKey.wasPressedThisFrame && state.Home[selection].installed)
                 {
-                    state.RemoveHomePlacement(state.Home[selection]);
+                    if (state.RemoveHomePlacement(state.Home[selection])) ApplyHomeAppliances();
                     ShowHomeStock();
                 }
                 else if (keyboard.rKey.wasPressedThisFrame && (SelectedPaint != SprayColor.None || SelectedExtinguisher || SelectedFuel != null))
@@ -719,7 +728,8 @@ namespace TrashHunter
         }
 
         private bool CanPlaceSelected => state.Home.Count > 0 && homePlacement != null &&
-            !state.Home[selection].IsScrapped && homePlacement.Supports(state.Home[selection].key);
+            !state.Home[selection].IsScrapped && !state.TapeLoaded(state.Home[selection]) &&
+            homePlacement.Supports(state.Home[selection].key);
 
         private bool CanStageRinse => CanPlaceSelected && homeWater != null &&
             state.Home[selection] is { IsDirty: true, installed: false };
@@ -1163,6 +1173,55 @@ namespace TrashHunter
             }
         }
 
+        private readonly List<HomeItem> tapes = new();
+        private int tapeSelection;
+        private HomeItem tapeDeck;
+
+        private void ShowTapes()
+        {
+            mode = Mode.TapeChoice;
+            view.Show(strings.Get("appliance.chooseTape"), string.Empty,
+                StockRows(tapes, tapeSelection, "appliance.noTapes"),
+                strings.Get(tapes.Count == 0 ? "trade.cancel" : "appliance.insertControls"),
+                state.Error, state.Error != null, homeStock: true);
+        }
+
+        private void UpdateRecorder(Keyboard keyboard, HomeAppliance appliance, HomeItem deck, string controls)
+        {
+            var loaded = deck.tapeExpedition != 0;
+            var screen = homePlacement.ScreenFor(appliance);
+            var prompt = strings.Get("appliance.chooseTape");
+            if (loaded)
+            {
+                prompt = string.Format(strings.Get("stock.item"), "VHS", deck.tapeExpedition);
+                if (appliance.ReadyForTape)
+                    prompt += " · " + strings.Get(screen.RunningTape ? "appliance.pauseTape" : "appliance.playTape");
+                prompt += " · " + strings.Get("appliance.eject");
+            }
+            hud.Show(prompt, controls, true, nearby: appliance.VideoHint(strings), worldTarget: true);
+            if (loaded && keyboard.xKey.wasPressedThisFrame)
+            {
+                if (state.ChangeTape(deck, null)) ApplyHomeAppliances();
+                else hud.ShowError(state.Error);
+            }
+            else if (keyboard.eKey.wasPressedThisFrame)
+            {
+                if (loaded)
+                {
+                    if (appliance.ReadyForTape && !screen.ToggleTape(state, deck))
+                        hud.ShowError(state.Error ?? strings.Get("appliance.tapeError"));
+                    return;
+                }
+                EndFreeWalk();
+                tapeDeck = deck;
+                tapeSelection = 0;
+                tapes.Clear();
+                foreach (var item in state.Home)
+                    if (state.AvailableTape(item)) tapes.Add(item);
+                ShowTapes();
+            }
+        }
+
         private void UseHomeAppliance(HomeItem item, bool discard)
         {
             var success = state.UseAppliance(item, discard, out var message);
@@ -1179,6 +1238,11 @@ namespace TrashHunter
         {
             if (appliance.Item is not { } item) return false;
             var interact = keyboard.eKey.wasPressedThisFrame;
+            if (item.key == HomeAppliance.Vcr && HomeAppliance.Working(item))
+            {
+                UpdateRecorder(keyboard, appliance, item, walkControls);
+                return true;
+            }
             if (state.IsHomeCacheFind(item))
             {
                 hud.Show(appliance.Prompt(strings), strings.Get("cache.pickUp") + "\n" + walkControls, true, worldTarget: true);
@@ -1411,6 +1475,11 @@ namespace TrashHunter
         private void OpenBench()
         {
             benchItem = state.Home[selection];
+            if (state.TapeLoaded(benchItem))
+            {
+                ShowStock(strings.Get("appliance.tapeLoaded"));
+                return;
+            }
             waitForBenchClick = Mouse.current?.leftButton.isPressed == true;
             mode = Mode.Bench;
             workbench.Focus(viewCamera);
@@ -2761,7 +2830,7 @@ namespace TrashHunter
             washerSelection.Clear();
             washerCandidates.Clear();
             foreach (var item in state.Home)
-                if (item.IsDirty && !item.HasLiquid)
+                if (item.IsDirty && !item.HasLiquid && !state.TapeLoaded(item))
                     washerCandidates.Add(item);
             ShowWasher(message);
         }
@@ -2882,6 +2951,7 @@ namespace TrashHunter
                     _ => null
                 };
             if (feature != null) label += $" · {strings.Get(feature)}";
+            if (state.TapeLoaded(item)) label += " · " + strings.Get("appliance.tapeLoaded");
             if (item.installed) label += " · " + strings.Get(item.placed ? "placement.placed" : "appliance.installed");
             if (item.HasLiquid) label += " · " + strings.Get(HomeAppliance.StateLabel(item.use));
             return label;
@@ -3245,6 +3315,7 @@ namespace TrashHunter
             CloseBench();
             CloseDialogue();
             counter?.Hide();
+            homePlacement?.PauseTapes();
             mode = Mode.Pause;
             view.Show(strings.Get("pause.title"), string.Empty,
                 strings.Get(location switch

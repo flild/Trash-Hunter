@@ -17,6 +17,10 @@ namespace TrashHunter
         private static readonly int Elapsed = Shader.PropertyToID("_Elapsed");
         private float seconds;
         private bool scheduled;
+        internal const int TapeFrames = 144;
+        private GameState home;
+        private HomeItem recorder;
+        internal bool RunningTape { get; private set; }
 
         public bool IsPlaying => texture != null;
 
@@ -30,14 +34,83 @@ namespace TrashHunter
             screen.sharedMaterial = runtimeMaterial;
         }
 
-        internal void ShowTestCard(bool on)
+        internal void ShowHome(bool on, HomeItem? partner)
         {
-            if (!on) Stop();
-            else if (runtimeMaterial == null)
+            if (!on)
+            {
+                Stop();
+                return;
+            }
+            if (home != null && (partner is not { } deck || !deck.Equals(recorder) ||
+                deck.tapeExpedition != recorder.tapeExpedition)) Stop();
+            if (runtimeMaterial == null)
             {
                 LightScreen();
                 runtimeMaterial.SetFloat("_TestCard", 1f);
             }
+        }
+
+        internal bool ToggleTape(GameState state, HomeItem deck)
+        {
+            if (!state.TryGetHomeItem(deck, out deck) || deck.tapeExpedition == 0) return false;
+            if (RunningTape)
+            {
+                PauseTape();
+                return state.Save();
+            }
+            if (home != null)
+            {
+                RunningTape = true;
+                if (player.isPrepared) player.Play();
+                return true;
+            }
+
+            var clip = Resources.Load<VideoClip>("Birthday");
+            if (clip == null) return false;
+            Stop();
+            home = state;
+            recorder = deck;
+            RunningTape = true;
+            SetUpPlayer(clip, false);
+            player.prepareCompleted += BeginTape;
+            player.loopPointReached += FinishTape;
+            player.errorReceived += TapeError;
+            player.Prepare();
+            return true;
+        }
+
+        private void BeginTape(VideoPlayer source)
+        {
+            if (recorder.tapeFrame > 0) source.frame = recorder.tapeFrame;
+            if (RunningTape) source.Play();
+        }
+
+        private void Update()
+        {
+            if (RunningTape && player.frame >= 0)
+                home.RecordTapeFrame(recorder, Mathf.Min((int)player.frame, TapeFrames - 1));
+        }
+
+        internal void PauseTape()
+        {
+            if (!RunningTape) return;
+            if (player.isPrepared) player.Pause();
+            RunningTape = false;
+        }
+
+        private void FinishTape(VideoPlayer source)
+        {
+            home.RecordTapeFrame(recorder, 0);
+            home.Save();
+            Stop();
+            ShowHome(true, null);
+        }
+
+        private void TapeError(VideoPlayer source, string message)
+        {
+            Debug.LogWarning(message, this);
+            Stop();
+            ShowHome(true, null);
         }
 
         internal void Toggle(bool stoneIdolSeen)
@@ -51,15 +124,7 @@ namespace TrashHunter
             if (film == null || screen == null)
                 return;
 
-            player ??= gameObject.AddComponent<VideoPlayer>();
-            texture ??= new RenderTexture((int)film.width, (int)film.height, 0, RenderTextureFormat.ARGB32)
-            {
-                name = "Vintage CRT film buffer",
-                filterMode = FilterMode.Bilinear,
-                wrapMode = TextureWrapMode.Clamp
-            };
-            LightScreen();
-            runtimeMaterial.mainTexture = texture;
+            SetUpPlayer(film, true);
             seconds = 0;
             scheduled = stoneIdolSeen && Random.Range(0, 4) == 0;
             if (scheduled)
@@ -67,14 +132,27 @@ namespace TrashHunter
                 runtimeMaterial.SetTexture("_Room", Resources.Load<Texture2D>("CrtShelter"));
                 runtimeMaterial.SetTexture("_Visitor", Resources.Load<Texture2D>("CrtVisitor"));
             }
+            player.Play();
+        }
+
+        private void SetUpPlayer(VideoClip clip, bool loop)
+        {
+            player ??= gameObject.AddComponent<VideoPlayer>();
+            texture = new RenderTexture((int)clip.width, (int)clip.height, 0, RenderTextureFormat.ARGB32)
+            {
+                name = "Vintage CRT film buffer",
+                filterMode = FilterMode.Bilinear,
+                wrapMode = TextureWrapMode.Clamp
+            };
+            LightScreen();
+            runtimeMaterial.mainTexture = texture;
             player.playOnAwake = false;
-            player.isLooping = true;
+            player.isLooping = loop;
             player.source = VideoSource.VideoClip;
-            player.clip = film;
+            player.clip = clip;
             player.renderMode = VideoRenderMode.RenderTexture;
             player.targetTexture = texture;
             player.audioOutputMode = VideoAudioOutputMode.None;
-            player.Play();
         }
 
         internal void AdvanceBroadcast(float deltaTime)
@@ -96,6 +174,11 @@ namespace TrashHunter
             scheduled = false;
             if (player != null)
             {
+                RunningTape = false;
+                home = null;
+                player.prepareCompleted -= BeginTape;
+                player.loopPointReached -= FinishTape;
+                player.errorReceived -= TapeError;
                 player.Stop();
                 player.targetTexture = null;
                 player.clip = null;

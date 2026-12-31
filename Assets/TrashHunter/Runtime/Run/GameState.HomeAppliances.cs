@@ -35,6 +35,59 @@ namespace TrashHunter
             return pairs;
         }
 
+        internal bool TapeLoaded(HomeItem tape) => tape.key == HomeAppliance.Tape &&
+            Array.Exists(current.home, deck => deck.tapeExpedition == tape.expedition);
+
+        internal bool AvailableTape(HomeItem item) => item.key == HomeAppliance.Tape &&
+            !item.installed && !item.IsScrapped && !TapeLoaded(item);
+
+        private static bool ValidTapes(HomeItem[] stock)
+        {
+            var loaded = new HashSet<int>();
+            foreach (var deck in stock)
+            {
+                if (deck.tapeExpedition == 0 && deck.tapeFrame == 0) continue;
+                if (deck.key != HomeAppliance.Vcr || !deck.placed || !HomeAppliance.Working(deck) ||
+                    deck.tapeFrame is < 0 or >= VintageCRTDisplay.TapeFrames || deck.tapeExpedition <= 0 ||
+                    !loaded.Add(deck.tapeExpedition) ||
+                    !Array.Exists(stock, tape => tape.key == HomeAppliance.Tape &&
+                        tape.expedition == deck.tapeExpedition && !tape.installed && !tape.IsScrapped))
+                    return false;
+            }
+            return true;
+        }
+
+        internal bool ChangeTape(HomeItem recorder, HomeItem? selection)
+        {
+            Error = null;
+            if (!AtHome || Defeated || recorder.key != HomeAppliance.Vcr ||
+                !TryGetHomeItem(recorder, out var deck) || !deck.placed || !HomeAppliance.Working(deck))
+                return false;
+            if (selection is { } item)
+            {
+                if (deck.tapeExpedition != 0 || !TryGetHomeItem(item, out var tape) || !AvailableTape(tape))
+                    return false;
+                deck.tapeExpedition = tape.expedition;
+            }
+            else
+            {
+                if (deck.tapeExpedition == 0) return false;
+                deck.tapeExpedition = 0;
+            }
+            deck.tapeFrame = 0;
+            var next = current.Copy();
+            next.SetHomeItem(Array.IndexOf(current.home, deck), deck);
+            return Publish(next);
+        }
+
+        // Like the player's pose, the frame is included in the next normal save.
+        internal void RecordTapeFrame(HomeItem deck, int frame)
+        {
+            var index = Array.IndexOf(current.home, deck);
+            if (index >= 0 && current.home[index].tapeExpedition == deck.tapeExpedition)
+                current.home[index].tapeFrame = frame;
+        }
+
         internal bool ToggleAppliancePlacement(HomeItem item)
         {
             if (!AtHome || Defeated || !HomeAppliance.SupportsStation(item.key) || item.placed) return false;

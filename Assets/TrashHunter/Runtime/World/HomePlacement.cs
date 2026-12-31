@@ -88,6 +88,17 @@ namespace TrashHunter
             Physics.SyncTransforms();
         }
 
+        internal VintageCRTDisplay ScreenFor(HomeAppliance deck) =>
+            deck.VideoPartner is { } tv && views.TryGetValue(tv, out var screen)
+                ? screen.Model.GetComponent<VintageCRTDisplay>() : null;
+
+        internal void PauseTapes()
+        {
+            foreach (var view in views.Values)
+                if (view.Key == HomeAppliance.Television)
+                    view.Model.GetComponent<VintageCRTDisplay>().PauseTape();
+        }
+
         internal bool TryFindCacheDrop(string key, Transform view, out Vector3 floorPoint)
         {
             if (ItemCache.IsFind(key))

@@ -11,6 +11,7 @@ namespace TrashHunter
         internal const string Lamp = "desk-lamp-a";
         internal const string Fan = "desk-fan-a";
         internal const string Clock = "alarm-clock-a";
+        internal const string Tape = "vhs-tape-a";
         internal const string Vcr = "vcr-a";
         internal const string Television = "vintage-crt-a";
         internal const string FoldingLamp = "lamp-power-open";
@@ -39,6 +40,9 @@ namespace TrashHunter
         internal FridgeDoors Fridge => model.GetComponent<FridgeDoors>();
         internal string Key => key;
         internal HomeItem? Item => current;
+        internal HomeItem? VideoPartner => videoPartner;
+        internal bool ReadyForTape => key == Vcr && powered && videoPartner?.use == ApplianceUse.On &&
+            current is { } item && Working(item);
         internal void ShowCount(HomeItem item, MechanicalFind find)
         {
             current = item;
@@ -158,7 +162,7 @@ namespace TrashHunter
             ItemBrandMount.Show(model, stored.brandId, stored.Dirt, catalog[stored.key].brandMarkingUnreadable);
             if (lamp != null) lamp.SetLight(powered && stored.use == ApplianceUse.On);
             if (key == Television)
-                model.GetComponent<VintageCRTDisplay>().ShowTestCard(powered && stored.use == ApplianceUse.On);
+                model.GetComponent<VintageCRTDisplay>().ShowHome(powered && stored.use == ApplianceUse.On, partner);
             if (foldingLampLight != null) foldingLampLight.enabled = powered && stored.use == ApplianceUse.On;
             if (liquid != null) liquid.SetActive(stored.HasLiquid);
             if (hourHand != null)
