@@ -818,6 +818,7 @@ namespace TrashHunter
             next.heldInWorld = false;
             next.location = RunLocation.Home;
             next.needsSleep = true;
+            next.windowShadowPending = RollWindowShadow(next.pileSeed, next.stoneIdolSeen);
             next.recoverySupplies = false;
             next.secondYard = false;
             next.residentialYard = false;
@@ -832,11 +833,23 @@ namespace TrashHunter
             return Publish(next);
         }
 
+        internal static bool RollWindowShadow(int seed, bool idolSeen) =>
+            idolSeen && new System.Random(seed ^ 0x57494E44).Next(20) == 0;
+
+        internal bool ConsumeWindowShadow()
+        {
+            if (!AtHome || !current.windowShadowPending || InDebtCall) return false;
+            var next = current.Copy();
+            next.windowShadowPending = false;
+            return Publish(next);
+        }
+
         internal bool Sleep()
         {
             if (!CanSleep) return false;
             var next = current.Copy();
             next.needsSleep = false;
+            next.windowShadowPending = false;
             if (next.debtCollectors)
                 next.debtCallSeconds = Debt.CallDelay(SeedForExpedition(next.runId, next.expedition + 1));
             next.traderTripPaid = false;
@@ -867,6 +880,7 @@ namespace TrashHunter
                 else next.traderTripPaid = true;
             }
             next.location = destination;
+            next.windowShadowPending = false;
             next.player = default;
             next.hasHomePlayerPose = false;
             return Publish(next);
@@ -1461,6 +1475,7 @@ namespace TrashHunter
                 data.heldQuarterTurns is < 0 or > 3 || data.expedition < 0 || data.cash < 0 || data.home == null || data.world == null ||
                 data.needsSleep && (data.expedition == 0 || data.location == RunLocation.Search) ||
                 data.stoneIdolSeen && (!data.hasSold || data.expedition < StoneIdol.FirstDay) ||
+                data.windowShadowPending && (!data.stoneIdolSeen || !data.needsSleep || data.location != RunLocation.Home) ||
                 data.recoverySupplies && (data.expedition <= 1 || data.location != RunLocation.Search ||
                     data.pileGeneratorVersion < SearchPile.SurvivalVersion) ||
                 !CarrierAvailable(data, data.carrier) || !Finite(data.cart.position) || !float.IsFinite(data.cart.yaw) ||

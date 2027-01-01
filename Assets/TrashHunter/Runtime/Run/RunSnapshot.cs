@@ -72,6 +72,7 @@ namespace TrashHunter
         public bool debtDefeated;
         public bool hasSold;
         public bool stoneIdolSeen;
+        public bool windowShadowPending;
         public bool secondYard;
         public bool residentialYard;
         public bool starterYard;

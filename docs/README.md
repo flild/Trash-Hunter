@@ -25,7 +25,8 @@
 [LY-170, подключение видеомагнитофона](sessions/2026-12-31-ly170-vcr.md) ·
 [LY-180, домашняя VHS](sessions/2026-12-31-ly180-vhs.md) ·
 [LY-190, вторая запись из двора](sessions/2026-12-31-ly190-yard-tape.md) ·
-[LY-200, тревожный двор](sessions/2027-01-01-ly200-crows.md).
+[LY-200, тревожный двор](sessions/2027-01-01-ly200-crows.md) ·
+[LY-210, тень за матовым окном](sessions/2027-01-01-ly210-window.md).
 [Старт](NEXT_SESSION.md) · [план](relay/PLAN.md) · [контекст](relay/CONTEXT.md) ·
 [передача](relay/HANDOFF.md) · [учёт файлов](relay/FILES.md) ·
 [отчёт](sessions/2026-12-29-living-yards.md) · [после LY](design/FUTURE_RELAYS.md#после-живых-дворов).

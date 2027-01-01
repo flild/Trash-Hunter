@@ -57,6 +57,8 @@ namespace TrashHunter
         private GameObject handCan;
         private PlayerPose freeWalkPose;
         private PlayerPose walkSpawn;
+        private HomeWindowShadow windowShadow;
+        private bool windowChecked;
         private Vector3 playerCameraOffset;
         private float receiptUntil;
         private HomeItem benchItem;
@@ -239,6 +241,7 @@ namespace TrashHunter
                 ShowDebtCall();
                 return;
             }
+            if (location == RunLocation.Home) UpdateWindowShadow();
             if (mode is not (Mode.Pause or Mode.Continue or Mode.DebtNotice or Mode.DebtCall or Mode.Defeat or Mode.NewGame)) state.TickSurvival(Time.deltaTime);
             if (keyboard == null || Time.frameCount == dialogueClosedFrame)
             {
@@ -993,6 +996,30 @@ namespace TrashHunter
                 Cursor.visible = false;
             }
             hud.Inspection.Hide();
+        }
+
+        private void UpdateWindowShadow()
+        {
+            if (windowChecked && windowShadow == null) return;
+            bool walking = mode == Mode.HomeWalk && Cursor.lockState == CursorLockMode.Locked;
+            if (!windowChecked)
+            {
+                if (!walking) return;
+                windowChecked = true;
+                // Commit even a comfort skip. A failed write must never start a replayable effect.
+                if (!state.Snapshot.windowShadowPending || !state.ConsumeWindowShadow()) return;
+            }
+            if (hud.HallucinationImageEnabled && hud.HallucinationSoundEnabled)
+            {
+                if (mode == Mode.Pause) return;
+                if (walking && homePlacement?.Window != null)
+                {
+                    windowShadow ??= new HomeWindowShadow(homePlacement.Window);
+                    if (windowShadow.Advance(Time.deltaTime)) return;
+                }
+            }
+            windowShadow?.Stop();
+            windowShadow = null;
         }
 
         private void UpdateHomeWalk(Keyboard keyboard)
@@ -3371,6 +3398,10 @@ namespace TrashHunter
             return true;
         }
 
-        private void OnDestroy() => Application.wantsToQuit -= SaveBeforeQuit;
+        private void OnDestroy()
+        {
+            windowShadow?.Stop();
+            Application.wantsToQuit -= SaveBeforeQuit;
+        }
     }
 }

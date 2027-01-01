@@ -333,6 +333,14 @@ public static class CheckLY160
     public static void Restore() => CheckPileRoute.Restore();
 }
 
+public static class CheckLY210
+{
+    public static object PrepareRoute() => CheckFD120Home.Prepare("ru", televisions: true, recorders: true, window: true);
+    public static Task<object> RunRoute() => CheckPileRoute.Run("route", fdHome: true, homeTv: true, window: true);
+    public static Task<object> RunResume() => CheckPileRoute.Run("resume", fdHome: true, homeTv: true, window: true);
+    public static void Restore() => CheckPileRoute.Restore();
+}
+
 public static class CheckLY190
 {
     public static object PrepareRoute() => CheckFD120Home.Prepare("ru", televisions: true, recorders: true, tapes: true, yardTape: true);
@@ -380,7 +388,7 @@ public static class CheckFD120Home
     public static Task<object> RunResume() => CheckPileRoute.Run("resume", fdHome: true);
     public static void Restore() => CheckPileRoute.Restore();
 
-    internal static object Prepare(string locale, bool televisions = false, bool recorders = false, bool tapes = false, bool yardTape = false)
+    internal static object Prepare(string locale, bool televisions = false, bool recorders = false, bool tapes = false, bool yardTape = false, bool window = false)
     {
         var fixture = CheckGP130Placement.PrepareRoute();
         Environment.SetEnvironmentVariable("TRASH_HUNTER_LOCALE", locale);
@@ -420,6 +428,18 @@ public static class CheckFD120Home
                 stock[index]["placed"] = stock[index]["installed"] = true;
                 stock[index]["homePosition"] = new JObject { ["x"] = x, ["y"] = 0, ["z"] = -2.35f };
             }
+        }
+        if (window)
+        {
+            run["expedition"] = 5;
+            run["hasSold"] = run["stoneIdolSeen"] = run["needsSleep"] = run["windowShadowPending"] = true;
+            run["food"] = run["water"] = 200;
+            var flags = BindingFlags.Static | BindingFlags.NonPublic;
+            var seed = typeof(GameState).GetMethod("SeedForExpedition", flags);
+            var roll = typeof(GameState).GetMethod("RollWindowShadow", flags);
+            bool Hit(string id, int day) => (bool)roll.Invoke(null, new[] { seed.Invoke(null, new object[] { id, day }), true });
+            run["runId"] = Enumerable.Range(1, 10000).Select(i => new Guid(i, 0, 0, new byte[8]).ToString("N"))
+                .First(id => !Hit(id, 6) && Hit(id, 7));
         }
         var story = JObject.Parse(File.ReadAllText("Assets/TrashHunter/Resources/ChapterStory.json"));
         var lead = story["facts"].Single(fact => (string)fact["id"] == "workshop-lead");
@@ -682,7 +702,7 @@ internal static class CheckPileRoute
 
     public static async Task<object> Run(string phase, bool training = false, bool physical = false, bool english = false,
         bool shoeBox = false, bool fuseBox = false, bool cameraPan = false, bool itemTest = false,
-        bool fdHome = false, bool fdHomeStart = false, bool fdKiosk = false, bool fdWorkbench = false, bool fdWater = false, bool homeTv = false, bool videoPairs = false, bool homeTape = false, bool yardTape = false,
+        bool fdHome = false, bool fdHomeStart = false, bool fdKiosk = false, bool fdWorkbench = false, bool fdWater = false, bool homeTv = false, bool videoPairs = false, bool homeTape = false, bool yardTape = false, bool window = false,
         bool residential = false, bool legacyWorkshop = false, int eventKind = 0, bool leadOnly = false, bool survival = false, bool yardProbe = false, bool health = false, bool healthEnglish = false, bool shop = false, bool shopEnglish = false, bool debt = false, bool debtEnglish = false, bool homeRoom = false, bool homeRoomEnglish = false, bool homePaintOnly = false, bool appliances = false, bool appliancesEnglish = false, bool placement = false, bool powerLampOnly = false, bool fdInteraction = false, bool fdUse = false, bool fdUseSave = false, bool fdInspection = false, bool fdDay = false, bool fdMorning = false, bool fdTravel = false, bool fdDebtNotice = false, bool debtCalls = false)
     {
         var folder = Environment.GetEnvironmentVariable(SaveDir);
@@ -700,8 +720,9 @@ internal static class CheckPileRoute
         Keyboard keyboard = null;
         Mouse mouse = null;
         var started = 0;
-        var debtComfortKeys = new[] { "TrashHunter.Sway", "TrashHunter.ExhaustionDim" };
-        var debtComfort = debt ? debtComfortKeys.Select(key => (PlayerPrefs.HasKey(key), PlayerPrefs.GetInt(key, 1))).ToArray() : null;
+        var comfortKeys = window ? new[] { "TrashHunter.HallucinationImage", "TrashHunter.HallucinationSound" }
+            : new[] { "TrashHunter.Sway", "TrashHunter.ExhaustionDim" };
+        var savedComfort = debt || window ? comfortKeys.Select(key => (PlayerPrefs.HasKey(key), PlayerPrefs.GetInt(key, 1))).ToArray() : null;
 
         try
         {
@@ -1300,7 +1321,16 @@ internal static class CheckPileRoute
                 if (!fdHomeStart)
                 {
                     Check(Mode() == "Continue", "Cold start offers slot continuation.");
-                    await Tap(Key.Enter);
+                    if (window) foreach (var key in comfortKeys) PlayerPrefs.SetInt(key, 1);
+                    if (window && phase == "route")
+                    {
+                        Check(Read(slot).Value<bool>("windowShadowPending"), "Continue waits with the event pending.");
+                        using (new FileStream(Path.Combine(folder, "slot.pending"), FileMode.Create, FileAccess.ReadWrite, FileShare.None))
+                            await Tap(Key.Enter);
+                        Check(game.Error != null && Read(slot).Value<bool>("windowShadowPending") &&
+                            Field(shelter, "windowShadow") == null, "Failed consumption cannot show the shadow.");
+                    }
+                    else await Tap(Key.Enter);
                 }
                 Check(Walking(), $"Home opens with the first-person camera and locked cursor. Mode={Mode()}, " +
                     $"lock={Cursor.lockState}, keyboard={Keyboard.current?.deviceId}, " +
@@ -1357,6 +1387,162 @@ internal static class CheckPileRoute
                     {
                         await Focus("Power Switch", new Vector3(-1.9f, 0, -.35f));
                         await Tap(Key.E);
+                    }
+                    if (window)
+                    {
+                        Renderer Pane() => GameObject.Find("Frosted panes").GetComponent<Renderer>();
+                        Light Spill() => GameObject.Find("Cool window fill").GetComponent<Light>();
+                        bool Active() => Field(shelter, "windowShadow") != null && Pane().HasPropertyBlock();
+                        bool Pending() => Read(slot).Value<bool>("windowShadowPending");
+                        float full = Spill().intensity;
+                        bool Restored() => !Active() && !Pane().HasPropertyBlock() && Mathf.Approximately(Spill().intensity, full);
+                        void Wall(int level)
+                        {
+                            var panes = Object.FindObjectsByType<Renderer>().Where(r => r.name == "Frosted panes").ToArray();
+                            Check(panes.Length == 1 && Mathf.Abs(Pane().transform.position.z + 4.87f + 5f * level) < .01f &&
+                                Spill().transform.parent == Pane().transform.parent, $"Single window and light at level {level}.");
+                        }
+                        async Task Reload()
+                        {
+                            var previous = shelter;
+                            await Tap(Key.F5);
+                            shelter = await WaitSettlement("Home");
+                            Check(shelter != previous, "F5 activated a new settlement session.");
+                            await Frames();
+                        }
+                        async Task Return(int day)
+                        {
+                            await Focus("Thin Mattress", bedStand);
+                            await Tap(Key.E);
+                            await Use("Door", doorStand, "Routes");
+                            await RouteIndex(0);
+                            await Tap(Key.Enter);
+                            Check(DepartingFor("Search", "Service"), "Service yard selected.");
+                            await Tap(Key.Enter);
+                            var visit = await SearchReady();
+                            ((SearchPlayer)Field(visit, "player")).Place((Transform)Field(visit, "exit"));
+                            await Frames();
+                            await Tap(Key.E);
+                            Check(Field(visit, "mode").ToString() == "Return", "Confirm return.");
+                            await Tap(Key.Enter);
+                            shelter = await WaitSettlement("Home");
+                            await Frames();
+                            Check(Walking() && game.Expedition == day && Read(slot).Value<bool>("needsSleep"), $"Home after trip {day}.");
+                        }
+                        async Task PendingVisit(bool call = false)
+                        {
+                            var draft = Read(slot);
+                            draft["windowShadowPending"] = true;
+                            if (call)
+                            {
+                                draft["expedition"] = 14;
+                                draft["debtNotice"] = 2;
+                                draft["debtCollectors"] = true;
+                                draft["debtCall"] = 1;
+                            }
+                            var next = JsonUtility.FromJson(draft.ToString(Formatting.None), Field(game, "current").GetType());
+                            // Commit and transition together. An incoming call intercepts F5 in the current scene.
+                            var coordinator = Field(shelter, "scenes");
+                            Func<bool> publish = () => (bool)typeof(GameState).GetMethod("Publish", Members).Invoke(game, new[] { next });
+                            var previous = shelter;
+                            Check((bool)coordinator.GetType().GetMethod("SaveAndTravel", Members).Invoke(coordinator, new object[] { publish }),
+                                "Pending fixture committed with transition. " + game.Error);
+                            shelter = await WaitSettlement("Home");
+                            await Frames();
+                            Check(shelter != previous, "Fixture loaded in a new room.");
+                        }
+                        Wall(0);
+                        if (phase == "route")
+                        {
+                            var roll = typeof(GameState).GetMethod("RollWindowShadow", Members | BindingFlags.Static);
+                            bool Hit(int seed, bool seen) => (bool)roll.Invoke(null, new object[] { seed, seen });
+                            var seeds = Enumerable.Range(0, 10000).ToArray();
+                            int hits = seeds.Count(s => Hit(s, true));
+                            Check(hits is > 450 and < 550 && seeds.All(s => !Hit(s, false)), $"Shadow after observation: {hits}/10000, before: 0.");
+                            await Reload();
+                            Check(Walking() && Active() && !Pending(), "Pending visit starts only after successful write.");
+                            await Stock(1);
+                            Check(Restored() && !Pending(), "Cabinet interrupts the shadow without blocking stock.");
+                            await Tap(Key.Escape);
+                            await Return(6);
+                            Check(Restored() && !Pending(), "Ordinary visit.");
+                            await Return(7);
+                            Check(Active() && !Pending(), "Rare visit, already consumed on disk.");
+                            var before = Read(Path.Combine(folder, "slot.backup.json"));
+                            Check(before.Value<bool>("windowShadowPending"), "Return saved the pending event before the first frame.");
+                            var start = Time.time - (float)Field(Field(shelter, "windowShadow"), "time");
+                            await StandAt(1.52f);
+                            await AimAt(Hero(), Pane().bounds.center);
+                            var properties = new MaterialPropertyBlock();
+                            float Offset()
+                            {
+                                Pane().GetPropertyBlock(properties);
+                                return properties.GetVector("_BaseMap_ST").z;
+                            }
+                            await Wait.Until(() => Time.time - start >= 1.4f);
+                            float approach = Offset();
+                            await Wait.Until(() => Time.time - start >= 2.6f);
+                            float stopped = Offset();
+                            Check(Active() && Walking() && Spill().intensity < full * .2f, "Darkest point during free walk.");
+                            ScreenCapture.CaptureScreenshot(Path.Combine(folder, "ly210-shadow.png"));
+                            await Wait.Until(() => Time.time - start >= 3.3f);
+                            Check(approach > stopped + .2f && Mathf.Approximately(stopped, Offset()), "Shadow crosses and holds still.");
+                            await Wait.Until(() => Time.time - start >= 4.5f);
+                            Check(Offset() > stopped + .2f, "Shadow reverses direction.");
+                            var position = Hero().transform.position;
+                            await MoveKeys(Key.W, 10);
+                            Check(Active() && Vector3.Distance(position, Hero().transform.position) > .02f, "Walk during retreat.");
+                            await Wait.Until(() => !Active());
+                            float elapsed = Time.time - start;
+                            Check(Restored() && elapsed is >= 5.5f and < 6f, $"Light and glass restored after {elapsed:F2}s.");
+                            ScreenCapture.CaptureScreenshot(Path.Combine(folder, "ly210-clear.png"));
+                            await Frames(5);
+                            await Reload();
+                            var after = Read(slot);
+                            Check(Restored() && !Pending() && new[] { "cash", "expedition", "needsSleep", "food", "water",
+                                "exhaustedReturns", "poisonSeconds", "vomitSeconds", "hallucinationSeconds", "boostSeconds",
+                                "medicalAidPaid", "story", "home", "homeRoom" }.All(k => JToken.DeepEquals(before[k], after[k])),
+                                "F5 keeps day, money, health, facts and stock, no repeat.");
+                            await Look(2);
+                            await Tap(Key.E);
+                            Check(Card(2), "CRT still works.");
+                            await Tap(Key.E);
+                            Check(Dark(2), "CRT turns off.");
+                            return Report();
+                        }
+                        Check(Restored() && !Pending(), "Cold resume does not repeat the event.");
+                        foreach (var key in new[] { Key.V, Key.A })
+                        {
+                            await Tap(Key.Escape);
+                            await Tap(key);
+                            await Tap(Key.Escape);
+                            await PendingVisit();
+                            Check(Restored() && !Pending(), $"Disabled {key} skips both glass and light.");
+                            await Tap(Key.Escape);
+                            await Tap(key);
+                            await Tap(Key.Escape);
+                            Check(Restored(), $"Restoring {key} cannot replay.");
+                        }
+                        for (int level = 1; level <= 2; level++)
+                        {
+                            await Use(level == 1 ? "Front Wall" : "End Wall", new Vector3(0, 0, -3.6f - (level - 1) * 5), "HomeExpansion");
+                            await Tap(Key.Enter);
+                            Wall(level);
+                            await PendingVisit(level == 2);
+                            Wall(level);
+                            if (level == 2)
+                            {
+                                Check(Mode() == "DebtCall" && Pending() && Restored(), "Incoming call has priority.");
+                                await Tap(Key.Enter);
+                                Check(Mode() == "DebtCall" && Pending() && Restored(), "Wait through the line.");
+                                await Tap(Key.Enter);
+                            }
+                            await Frames();
+                            Check(Walking() && Active() && !Pending(), $"Shadow on extended wall {level}.");
+                            await Reload();
+                            Check(Restored() && !Pending(), "F5 during the episode ends it for good.");
+                        }
+                        return Report();
                     }
                     if (homeTape)
                     {
@@ -2890,7 +3076,7 @@ internal static class CheckPileRoute
                 }
                 if (phase == "route")
                 {
-                    foreach (var key in debtComfortKeys) PlayerPrefs.SetInt(key, 1);
+                    foreach (var key in comfortKeys) PlayerPrefs.SetInt(key, 1);
                     Check(Number("debtRemaining") == 5000000 && Number("debtPayment") == 600 && Number("debtNextDue") == 10 && Number("debtNotice") == 0, "New run records an unrevealed debt and the first due date");
                     var legacyFolder = Path.Combine(folder, "format12");
                     Directory.CreateDirectory(legacyFolder);
@@ -3107,8 +3293,8 @@ internal static class CheckPileRoute
                 var originalPosition = resumedHero.ViewCamera.transform.localPosition;
                 for (int pass = 0; pass < 3; pass++)
                 {
-                    PlayerPrefs.SetInt(debtComfortKeys[0], pass == 1 ? 1 : 0);
-                    PlayerPrefs.SetInt(debtComfortKeys[1], pass == 0 ? 1 : 0);
+                    PlayerPrefs.SetInt(comfortKeys[0], pass == 1 ? 1 : 0);
+                    PlayerPrefs.SetInt(comfortKeys[1], pass == 0 ? 1 : 0);
                     if (pass == 0) await Tap(Key.Enter);
                     else debtSearch.GetType().GetMethod("StartDebtEncounter", Members).Invoke(debtSearch, null);
                     await Frames();
@@ -6141,12 +6327,12 @@ internal static class CheckPileRoute
             if (oldKeyboard?.added == true && oldKeyboard.enabled) oldKeyboard.MakeCurrent();
             settings.backgroundBehavior = background;
             settings.editorInputBehaviorInPlayMode = input;
-            if (debtComfort != null)
+            if (savedComfort != null)
             {
-                for (var i = 0; i < debtComfortKeys.Length; i++)
+                for (var i = 0; i < comfortKeys.Length; i++)
                 {
-                    if (debtComfort[i].Item1) PlayerPrefs.SetInt(debtComfortKeys[i], debtComfort[i].Item2);
-                    else PlayerPrefs.DeleteKey(debtComfortKeys[i]);
+                    if (savedComfort[i].Item1) PlayerPrefs.SetInt(comfortKeys[i], savedComfort[i].Item2);
+                    else PlayerPrefs.DeleteKey(comfortKeys[i]);
                 }
                 PlayerPrefs.Save();
             }

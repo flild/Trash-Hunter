@@ -31,6 +31,7 @@ namespace TrashHunter
         private int quarterTurns;
         private Material ghostMaterial;
         private bool canPlace;
+        internal Transform Window { get; private set; }
 
         private static string SourceKey(string key) => key == "lamp-power-open" ? "lamp-intact" : key;
 
@@ -43,9 +44,18 @@ namespace TrashHunter
 
         internal void ApplyExpansion(GameState state)
         {
+            // All three end walls have the same size and local axes.
+            if (Window == null && barriers.Length != 0)
+                Window = barriers[0].transform.Find("High frosted window");
+            int level = state.Snapshot.homeExpansion;
+            if (Window != null)
+            {
+                var wall = level == 0 ? barriers[0].transform : sections[level - 1].transform.Find("End Wall");
+                if (Window.parent != wall) Window.SetParent(wall, false);
+            }
             for (int i = 0; i < sections.Length; i++)
             {
-                bool open = state.Snapshot.homeExpansion > i;
+                bool open = level > i;
                 sections[i].SetActive(open);
                 barriers[i].SetActive(!open);
                 sectionLights[i].enabled = open && !state.Snapshot.homeRoom.HasFlag(HomeRoomState.LightOff);
