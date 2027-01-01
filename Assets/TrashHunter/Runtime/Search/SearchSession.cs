@@ -43,6 +43,7 @@ namespace TrashHunter
         private LootCatalog catalog;
         private SearchPile pile;
         private SearchPlayer player;
+        internal bool CrowsWatchPlayer { get; private set; }
         internal SearchPlayer ActivePlayer => player && scenes.HasControl && mode == Mode.Search ? player : null;
         private SearchCart cart;
         private SearchHud hud;
@@ -346,6 +347,7 @@ namespace TrashHunter
         private void ApplySnapshot()
         {
             DressYard(state.Snapshot.pileSeed);
+            CrowsWatchPlayer = CrowFlight.Roll(state.Snapshot.pileSeed, state.Yard, state.Snapshot.stoneIdolSeen);
             if (balconyResident && RollResident(state.Snapshot.pileSeed, state.Expedition, state.Yard))
                 StartCoroutine(ShowResidents(balconyResident));
             else if (arguingNeighbours && RollArgument(state.Snapshot.pileSeed, state.Expedition, state.Yard))

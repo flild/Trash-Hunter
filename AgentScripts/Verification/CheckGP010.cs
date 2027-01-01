@@ -25,6 +25,63 @@ public static class CheckGP010
     public static string Inspect() => InspectYards(false);
     public static string InspectAllYards() => InspectYards(true);
 
+    public static object InspectCrows()
+    {
+        if (EditorApplication.isPlayingOrWillChangePlaymode)
+            throw new InvalidOperationException("Run in Edit Mode.");
+        var yard = Enum.Parse(Runtime("SearchYard"), "Workshop");
+        bool Roll(int seed, object target, bool seen) => (bool)Call(typeof(CrowFlight), "Roll", seed, target, seen);
+        var seeds = Enumerable.Range(1, 4096).Select(i => unchecked(i * 1597334677)).ToArray();
+        var watching = seeds.Where(s => Roll(s, yard, true)).ToArray();
+        if (watching.Length is < 165 or > 245 || !watching.SequenceEqual(seeds.Where(s => Roll(s, yard, true))) ||
+            seeds.Any(s => Roll(s, yard, false)) || Enum.GetValues(yard.GetType()).Cast<object>()
+                .Any(y => !y.Equals(yard) && watching.Any(s => Roll(s, y, true))))
+            throw new Exception("Check gaze frequency, repeatability, observation and yard.");
+
+        var scene = SceneManager.GetSceneByName("SecondYard");
+        bool loaded = scene.isLoaded;
+        if (loaded && scene.isDirty) throw new InvalidOperationException("SecondYard has unsaved changes.");
+        if (!loaded) scene = EditorSceneManager.OpenScene("Assets/TrashHunter/Scenes/SecondYard.unity", OpenSceneMode.Additive);
+        try
+        {
+            var session = scene.GetRootGameObjects().SelectMany(r => r.GetComponentsInChildren<SearchSession>(true)).Single();
+            var loot = Call(Runtime("LootCatalog"), "Load");
+            var story = Call(Runtime("StoryCatalog"), "Load", loot);
+            using var state = (GameState)Activator.CreateInstance(typeof(GameState), Members, null,
+                new[] { loot, Call(Runtime("QuestCatalog"), "Load", loot), story }, null);
+            typeof(GameState).GetProperty("IsItemTest", Members).SetValue(state, true);
+            foreach (var item in (SearchItem[])Get(session, "items")) Call(item, "CacheLayout");
+            var pile = Call(session, "PreparePile", loot);
+            var fixture = JObject.Parse((string)JObject.Parse(File.ReadAllText("AgentScripts/Fixtures/gp070-departure.json"))["payload"]);
+            fixture["story"] = 7;
+            var results = new List<string>();
+            foreach (var (seed, kind) in new[] { (6142, "None"), (6247, "Move"), (6315, "WorkshopClosed"), (6117, "PickedOver") })
+            {
+                fixture["runId"] = (seed - 6 * 1009).ToString("x8") + "f1be47fe8490f649f7dfaf77";
+                string Generate(bool seen)
+                {
+                    fixture["stoneIdolSeen"] = seen;
+                    var run = JsonUtility.FromJson(fixture.ToString(), Runtime("RunSnapshot"));
+                    Set(state, "current", run);
+                    if (!(bool)Call(state, "Validate", run) || Roll(seed, yard, seen) != seen)
+                        throw new Exception($"Invalid fixture or gaze for {seed}.");
+                    var trip = Call(state, "PrepareDeparture", 5, pile, Get(run, "player"), yard);
+                    if (trip == null || !(bool)Call(state, "Validate", trip) || (int)Get(trip, "pileSeed") != seed ||
+                        Get(trip, "pileEvent").ToString() != kind || (bool)Get(trip, "stoneIdolSeen") != seen ||
+                        (int)Get(trip, "story") != 7 || !((Array)Get(trip, "world")).Cast<object>().Any(i => Id(i) == "batch-recorder"))
+                        throw new Exception($"Invalid trip {seed}: {state.Error}");
+                    Set(trip, "utcTicks", 0L);
+                    Set(trip, "stoneIdolSeen", false);
+                    return JsonUtility.ToJson(trip);
+                }
+                if (Generate(false) != Generate(true)) throw new Exception($"Different trips for seed {seed}.");
+                results.Add($"{seed} {kind}");
+            }
+            return new { visits = seeds.Length, hits = watching.Length, results };
+        }
+        finally { if (!loaded) EditorSceneManager.CloseScene(scene, true); }
+    }
+
     public static object InspectStairwell()
     {
         if (EditorApplication.isPlayingOrWillChangePlaymode || SceneManager.sceneCount != 1 ||

@@ -16,6 +16,10 @@ namespace TrashHunter
         private const float Push = .20f, Air = 1.36f, Settle = .24f;
         private const float Duration = Push + Air + Settle;
 
+        internal static bool Roll(int seed, SearchYard yard, bool idolSeen) =>
+            idolSeen && yard == SearchYard.Workshop && new System.Random(seed ^ 0x34615C79).Next(20) == 0;
+
+        private Transform[] watchingHeads;
         private Bird first, second;
         private bool armed, away, flying;
         private float clock;
@@ -26,8 +30,39 @@ namespace TrashHunter
             second = new Bird(follower, followerPerch);
         }
 
+        private void FreezeFlock()
+        {
+            var crows = GetComponentsInChildren<CrowIdle>();
+            watchingHeads = new Transform[crows.Length];
+            for (int i = 0; i < crows.Length; i++)
+            {
+                var crow = crows[i];
+                crow.GetComponent<Animator>().enabled = false;
+                // Face the yard on the same sloping cable, including the normally reversed bird.
+                if (crow.transform.forward.z > 0) crow.transform.Rotate(0, 180, 0);
+                var bones = crow.GetComponentInChildren<SkinnedMeshRenderer>().bones;
+                watchingHeads[i] = System.Array.Find(bones, bone => bone.name == "Head");
+            }
+        }
+
         private void LateUpdate()
         {
+            if (session.CrowsWatchPlayer)
+            {
+                if (watchingHeads == null) FreezeFlock();
+                var viewer = session.ActivePlayer;
+                if (!viewer) return;
+                var target = viewer.ViewCamera.transform.position;
+                foreach (var head in watchingHeads)
+                {
+                    // Local -Y points along the beak. Keep the crown upright even under the cable.
+                    var look = Quaternion.LookRotation(target - head.position, Vector3.up + .35f * Vector3.back);
+                    head.rotation = Quaternion.RotateTowards(head.rotation,
+                        look * Quaternion.Euler(-90, 0, 0), 180f * Time.deltaTime);
+                }
+                return;
+            }
+
             if (!flying)
             {
                 var player = session.ActivePlayer;

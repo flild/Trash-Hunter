@@ -31,6 +31,13 @@ public static class CheckYardContainerWorkshop
     public static void Restore() => CheckYardContainer.Restore();
 }
 
+public static class CheckYardContainerCrows
+{
+    public static object PrepareRoute() => CheckYardContainer.Prepare("SecondYard", watching: true);
+    public static Task<object> RunRoute() => CheckYardContainer.Run("SecondYard", verifyLight: true, watching: true);
+    public static void Restore() => CheckYardContainer.Restore();
+}
+
 public static class CheckYardContainerResidential
 {
     public static object PrepareRoute() => CheckYardContainer.Prepare("ResidentialYard");
@@ -94,7 +101,7 @@ public static class CheckYardContainer
     private const string RestoreKey = "TrashHunter.YardContainerRoute";
     private const BindingFlags Members = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
 
-    public static object Prepare(string scene, bool useCart = false, bool stairwell = false, bool moving = false, bool argument = false)
+    public static object Prepare(string scene, bool useCart = false, bool stairwell = false, bool moving = false, bool argument = false, bool watching = false)
     {
         if (EditorApplication.isPlayingOrWillChangePlaymode ||
             Environment.GetCommandLineArgs().Any(arg => arg is "-trash-hunter-save-dir" or "-trash-hunter-locale"))
@@ -103,14 +110,20 @@ public static class CheckYardContainer
         var fixture = scene switch
         {
             "ResidentialYard" => "gp070-departure",
-            "SecondYard" => "gp010-SecondYard",
+            "SecondYard" => watching ? "gp070-departure" : "gp010-SecondYard",
             _ => "gp010-ContainerSearch"
         };
         var envelope = JObject.Parse(File.ReadAllText("AgentScripts/Fixtures/" + fixture + ".json"));
-        if (scene == "ResidentialYard" || useCart)
+        if (scene == "ResidentialYard" || useCart || watching)
         {
             var payload = JObject.Parse((string)envelope["payload"]);
-            if (useCart)
+            if (watching)
+            {
+                payload["story"] = 7;
+                payload["stoneIdolSeen"] = true;
+                payload["runId"] = (6247 - 6 * 1009).ToString("x8") + "f1be47fe8490f649f7dfaf77";
+            }
+            else if (useCart)
             {
                 payload["hasCart"] = true;
                 payload["carrier"] = 3;
@@ -157,7 +170,7 @@ public static class CheckYardContainer
         SessionState.EraseString(RestoreKey);
     }
 
-    public static async Task<object> Run(string scene, bool verifyLight = false, bool verifyCart = false, bool moving = false, bool argument = false)
+    public static async Task<object> Run(string scene, bool verifyLight = false, bool verifyCart = false, bool moving = false, bool argument = false, bool watching = false)
     {
         var folder = Environment.GetEnvironmentVariable(SaveDir);
         if (!Application.isPlaying || folder == null ||
@@ -179,13 +192,14 @@ public static class CheckYardContainer
         var started = Time.frameCount;
         try
         {
-            if (scene == "ResidentialYard")
+            if (scene == "ResidentialYard" || watching)
             {
                 SettlementSession home = null;
                 await Wait.Until(() => (home = Object.FindAnyObjectByType<SettlementSession>()) != null && HasControl(home));
                 await Tap(Key.Enter);
                 var coordinator = Field(home, "scenes");
-                coordinator.GetType().GetMethod("DepartResidential", Members).Invoke(coordinator, null);
+                if (watching) coordinator.GetType().GetMethod("Depart", Members).Invoke(coordinator, new object[] { true });
+                else coordinator.GetType().GetMethod("DepartResidential", Members).Invoke(coordinator, null);
             }
             SearchSession session = null;
             await Wait.Until(() =>
@@ -299,7 +313,11 @@ public static class CheckYardContainer
                 return new { phase = "route", scene, checks, folder, passed = checks.Count, frames = Time.frameCount - started };
             }
 
-            if (verifyLight && scene == "SecondYard")
+            if (watching)
+            {
+                await WatchFlock();
+            }
+            else if (verifyLight && scene == "SecondYard")
             {
                 var birds = session.gameObject.scene.GetRootGameObjects()
                     .SelectMany(root => root.GetComponentsInChildren<CrowIdle>(true))
@@ -341,25 +359,13 @@ public static class CheckYardContainer
                 await WalkBesideSkip(Key.W, 5.2f);
                 await FollowPair(true, false);
 
-                var old = session;
                 var savedAt = player.transform.position;
-                await Tap(Key.F5);
-                await Wait.Until(() => old == null && (session = Object.FindAnyObjectByType<SearchSession>()) && HasControl(session));
-                if (!marker) marker = new GameObject("Container view position");
-                player = (SearchPlayer)Field(session, "player");
-                view = player.ViewCamera.transform;
-                state = (GameState)Field(session, "state");
-                if (Field(session, "mode").ToString() == "Continue") await Tap(Key.Enter);
-                if (Cursor.lockState != CursorLockMode.Locked) await MouseButtons(1);
+                await ReloadByWire();
                 await Frames(90);
                 var restored = Object.FindObjectsByType<CrowIdle>().OrderBy(b => b.transform.position.x).ToArray();
                 Check(session.gameObject.scene.name == scene && Vector3.Distance(savedAt, player.transform.position) < .15f &&
                     restored.Length == 5 && restored.Select(b => b.transform.position).SequenceEqual(homeSeats),
                     $"F5 reload near the wire, player {player.transform.position:F2}, original five seats.");
-                await Tap(Key.F);
-                beam = view.Find("Player Flashlight")?.GetComponent<Light>();
-                Check(beam && beam.enabled, "Flashlight works after reload.");
-                await Tap(Key.F);
 
                 bool Seated(bool away) => birds.Select((bird, i) => bird.transform.position ==
                     (away && i >= 3 ? destination[i - 3] : homeSeats[i])).All(b => b);
@@ -554,8 +560,79 @@ public static class CheckYardContainer
                 await Wait.Until(() => Object.FindAnyObjectByType<SettlementSession>() is { } home &&
                     home.gameObject.scene.name == "Home" && HasControl(home));
                 Check(state.AtHome, "Confirm returns to shelter.");
+                if (watching)
+                    Check(!Object.FindAnyObjectByType<CrowFlight>() && (int)Field(Field(state, "current"), "story") == 7 &&
+                        (bool)Field(Field(state, "current"), "stoneIdolSeen"), "Flock gone, facts and idol observation retained.");
             }
             return new { phase = "route", scene, checks, folder, passed = checks.Count, frames = Time.frameCount - started };
+
+            async Task ReloadByWire()
+            {
+                var old = session;
+                await Tap(Key.F5);
+                await Wait.Until(() => old == null && (session = Object.FindAnyObjectByType<SearchSession>()) && HasControl(session));
+                if (!marker) marker = new GameObject("Container view position");
+                player = (SearchPlayer)Field(session, "player");
+                view = player.ViewCamera.transform;
+                state = (GameState)Field(session, "state");
+                if (Field(session, "mode").ToString() == "Continue") await Tap(Key.Enter);
+                if (Cursor.lockState != CursorLockMode.Locked) await MouseButtons(1);
+                await Tap(Key.F);
+                beam = view.Find("Player Flashlight")?.GetComponent<Light>();
+                Check(beam && beam.enabled, "Flashlight works after reload.");
+                await Tap(Key.F);
+            }
+
+            async Task WatchFlock()
+            {
+                CrowIdle[] Birds() => Object.FindObjectsByType<CrowIdle>().OrderBy(c => c.transform.position.x).ToArray();
+                var birds = Birds();
+                var seats = birds.Select(c => c.transform.position).ToArray();
+                string[] Finds() => ((SearchItem[])Field(session, "items")).Where(i => i.gameObject.activeInHierarchy)
+                    .Select(i => i.Id).OrderBy(id => id).ToArray();
+                var goods = Finds();
+                Check(goods.Contains("batch-recorder") && seats.Length == 5, "Recorder and five crows present.");
+                Quaternion[] Gaze(string phase)
+                {
+                    var run = Field(state, "current");
+                    Check(state.Expedition == 6 && (int)Field(run, "pileSeed") == 6247 &&
+                        Field(run, "pileEvent").ToString() == "Move" && (int)Field(run, "story") == 7 &&
+                        (bool)Field(run, "stoneIdolSeen") && goods.SequenceEqual(Finds()), phase + ": moving day, same finds and facts.");
+                    Check(birds.Select(c => c.transform.position).SequenceEqual(seats) &&
+                        birds.All(c => !c.GetComponent<Animator>().enabled && !c.GetComponentInChildren<Collider>(true)) &&
+                        !(bool)Field(birds[0].GetComponentInParent<CrowFlight>(), "flying"), phase + ": all five still on the wire.");
+                    var heads = birds.Select(c => c.GetComponentInChildren<SkinnedMeshRenderer>().bones.Single(b => b.name == "Head")).ToArray();
+                    float error = heads.Max(h => Vector3.Angle(-h.up, view.position - h.position));
+                    Check(error < 2, $"{phase}: worst gaze error {error:F2} degrees at {view.position:F2}.");
+                    return heads.Select(h => h.rotation).ToArray();
+                }
+
+                await WatchWire(new Vector3(-3.55f, 0, -3.04f), "wire-wide");
+                var left = Gaze("Wide");
+                await WatchWire(new Vector3(3.2f, 0, 4.3f), "wire-near");
+                var right = Gaze("Right");
+                Check(left.Zip(right, Quaternion.Angle).All(turn => turn > 15), "Each head followed to the right.");
+                marker.transform.SetPositionAndRotation(new Vector3(3.1f, 0, 2.7f), Quaternion.Euler(-46, 0, 0));
+                player.Place(marker.transform);
+                await Frames();
+                await WalkBesideSkip(Key.W, 5.2f);
+                await AimAt(new Vector3(1.34f, 5.2f, 7.55f));
+                var until = Time.time + 2.5f;
+                await Wait.Until(() => Time.time >= until);
+                Gaze("Inside takeoff range");
+                await Capture("watching");
+                var savedAt = player.transform.position;
+                await ReloadByWire();
+                birds = Birds();
+                until = Time.time + 1;
+                await Wait.Until(() => Time.time >= until);
+                Check(Vector3.Distance(savedAt, player.transform.position) < .15f, "Reloaded beside the wire.");
+                Gaze("F5");
+                await AimAt(view.position + Vector3.forward);
+                await WalkBesideSkip(Key.S, 2.7f);
+                await Frames(45);
+                Gaze("Retreat");
+            }
 
             async Task WatchArgument()
             {

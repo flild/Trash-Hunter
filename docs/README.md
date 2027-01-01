@@ -6,7 +6,7 @@
 
 ## Порядок чтения
 
-31.12.2026 · [«Живые дворы»](BACKLOG.md#живые-дворы) · [LY-010, ворона для SecondYard](sessions/2026-12-29-ly010-crow.md) ·
+01.01.2027 · [«Живые дворы»](BACKLOG.md#живые-дворы) · [LY-010, ворона для SecondYard](sessions/2026-12-29-ly010-crow.md) ·
 [LY-020, пять ворон на проводе](sessions/2026-12-29-ly020-flock.md) ·
 [LY-030, перелёт двух ворон](sessions/2026-12-29-ly030-flight.md) ·
 [LY-040, бельё и балконы](sessions/2026-12-29-ly040-yards.md) ·
@@ -24,7 +24,8 @@
 [LY-160, домашний ЭЛТ и кукольная передача](sessions/2026-12-31-ly160-crt.md) ·
 [LY-170, подключение видеомагнитофона](sessions/2026-12-31-ly170-vcr.md) ·
 [LY-180, домашняя VHS](sessions/2026-12-31-ly180-vhs.md) ·
-[LY-190, вторая запись из двора](sessions/2026-12-31-ly190-yard-tape.md).
+[LY-190, вторая запись из двора](sessions/2026-12-31-ly190-yard-tape.md) ·
+[LY-200, тревожный двор](sessions/2027-01-01-ly200-crows.md).
 [Старт](NEXT_SESSION.md) · [план](relay/PLAN.md) · [контекст](relay/CONTEXT.md) ·
 [передача](relay/HANDOFF.md) · [учёт файлов](relay/FILES.md) ·
 [отчёт](sessions/2026-12-29-living-yards.md) · [после LY](design/FUTURE_RELAYS.md#после-живых-дворов).

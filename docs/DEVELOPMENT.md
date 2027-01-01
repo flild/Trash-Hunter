@@ -92,6 +92,24 @@ Survey использует отдельное состояние перед ш�
 денег, еда/вода, выручка взносного периода и платёж со сроком. До письма
 отображаются начальные значения полей слота. [Отчёт и ограничения](sessions/2026-12-28-so180-acceptance.md).
 
+## Проверка тревожного двора LY-200
+
+В Edit Mode с сохранённой сценой. [InspectCrows](../AgentScripts/Verification/CheckGP010.cs)
+сверяет розыгрыш, дворы и пары снимков шестого рейса при разных событиях добычи.
+[Маршруты](../AgentScripts/Verification/CheckYardContainer.cs) используют временные
+слоты, виртуальный ввод и F5. Для редкого варианта в копии gp070-departure
+заданы сведения о дворе, наблюдение глаза и runId для pileSeed 6247.
+Сверить положение всех птиц, направление клювов, диктофон, обыск и уход домой.
+Кадры и замеры wire-wide и wire-near остаются под Logs/ItemRoutes.
+
+~~~powershell
+$flags = @('--caller','plugin','--skill','unity-pipeline','--project-path','F:\UnityProjects\Trash-Hunter','--format','json')
+unity command script run @flags -- --file AgentScripts/Verification/CheckGP010.cs --entry CheckGP010.InspectCrows
+.\AgentScripts\Verification\RunItemRoute.ps1 -Check CheckYardContainerCrows -Phases route -RunTimeoutSeconds 90 -SetupTimeoutSeconds 60
+.\AgentScripts\Verification\RunItemRoute.ps1 -Check CheckFD210Workshop -Phases route -RunTimeoutSeconds 90 -SetupTimeoutSeconds 60
+unity command console status @flags
+~~~
+
 ## Проверка двух записей VHS LY-190
 
 ~~~powershell

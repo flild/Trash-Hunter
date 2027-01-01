@@ -158,6 +158,11 @@ LightStairwell.cs и проверки остаются в проекте.
 
 Слоты и журналы runner остаются под Logs/ItemRoutes.
 
+## Локальные проверки LY-200
+
+Штатные слоты, кадры и журналы в `Logs/ItemRoutes/`.
+[Итоговые прогоны](../sessions/2027-01-01-ly200-crows.md). Дополнительных временных файлов нет.
+
 ## Используемые существующие файлы — сохранить
 
 `AGENTS.md`, `docs/README.md`, `docs/PROJECT_STATE.md`, `docs/NEXT_SESSION.md`,
