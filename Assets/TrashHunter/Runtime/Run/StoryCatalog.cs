@@ -88,6 +88,7 @@ namespace TrashHunter
         private readonly Dictionary<string, StoryFact> facts = new(StringComparer.Ordinal);
         private readonly Dictionary<string, StoryEvidence> evidence = new(StringComparer.Ordinal);
         private readonly StoryFact[] factsInOrder;
+        private readonly StoryEvidence[] evidenceInOrder;
         private readonly StoryJournalGoal[] journalGoals;
         private readonly StoryCondition secondYard;
         private readonly int knownBits;
@@ -95,6 +96,7 @@ namespace TrashHunter
         private StoryCatalog(Data data, LootCatalog loot)
         {
             factsInOrder = data.facts;
+            evidenceInOrder = data.evidence;
             for (var i = 0; i < data.facts.Length; i++)
             {
                 var fact = data.facts[i];
@@ -176,7 +178,7 @@ namespace TrashHunter
         }
 
         internal IEnumerable<StoryFact> Facts => factsInOrder;
-        internal IEnumerable<StoryEvidence> EvidenceRules => evidence.Values;
+        internal IEnumerable<StoryEvidence> EvidenceRules => evidenceInOrder;
         internal IReadOnlyList<StoryJournalGoal> JournalGoals => journalGoals;
 
         internal string JournalGoal(RunSnapshot run)
@@ -220,7 +222,8 @@ namespace TrashHunter
         {
             if (run.residentialYard || run.starterYard)
                 return null;
-            foreach (var rule in evidence.Values)
+            // One place per visit. Chapter order gives new leads priority over repeat finds.
+            foreach (var rule in evidenceInOrder)
             {
                 if (rule.secondYard == run.secondYard && rule.spawn?.Allows(run) != false &&
                     !Array.Exists(run.home, item => item.key == rule.item))

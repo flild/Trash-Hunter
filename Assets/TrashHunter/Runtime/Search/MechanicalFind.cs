@@ -26,16 +26,6 @@ namespace TrashHunter
 
         internal static bool Supports(string id) => id is Tape or Counter;
         internal static GameObject Prefab(string id) => Resources.Load<GameObject>("MechanicalFinds/" + id);
-        internal static GameObject DisplayOn(string id, Transform parent, Bounds worktop)
-        {
-            var model = Instantiate(Prefab(id), parent, false);
-            var box = model.GetComponent<BoxCollider>();
-            model.transform.SetPositionAndRotation(new Vector3(worktop.center.x,
-                worktop.max.y + box.size.y * .5f - box.center.y, worktop.center.z), Quaternion.identity);
-            model.GetComponent<SearchItem>().enabled = false;
-            box.enabled = false;
-            return model;
-        }
         internal static bool ValidTally(string id, int value) => id == Counter ? value is >= 0 and < CounterCapacity : value == 0;
         internal bool IsTape => blade != null;
         internal bool Extended { get; private set; }

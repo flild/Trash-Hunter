@@ -223,6 +223,16 @@ namespace TrashHunter
                     Instantiate(ItemCache.FindPrefab(id), transform, false).GetComponent<SearchItem>()))
                     .Append(Instantiate(LotteryTicket.Prefab(), transform, false).GetComponent<SearchItem>()).ToArray();
             }
+            // The route sheet and recorder use the same ledge, one per visit.
+            if (gameObject.scene.name == "SecondYard")
+            {
+                var recorder = items.First(item => item.Id == "batch-recorder");
+                var sheet = Instantiate(SearchItem.DisplayPrefab(SearchItem.ShiftSheet), transform, false).GetComponent<SearchItem>();
+                var drop = (recorder.GetComponent<BoxCollider>().size.y - sheet.GetComponent<BoxCollider>().size.y) * .5f;
+                sheet.transform.SetPositionAndRotation(recorder.transform.position - Vector3.up * drop, recorder.transform.rotation);
+                sheet.CacheLayout();
+                items = items.Append(sheet).ToArray();
+            }
             var views = items.ToDictionary(item => item.Id, StringComparer.Ordinal);
             foreach (var item in items)
             {

@@ -23,7 +23,7 @@ namespace TrashHunter
             framing = new InspectionFraming(model, camera, .78f, idol != null ? StoneIdol.InspectionFit : .45f);
             if (idol != null)
                 model.rotation = camera.transform.rotation * idol.InspectionFront;
-            else if (model.GetComponent<SearchItem>() is { Id: LotteryTicket.Id })
+            else if (model.GetComponent<SearchItem>() is { Id: LotteryTicket.Id or SearchItem.ShiftSheet })
                 model.rotation = camera.transform.rotation * LotteryTicket.InspectionFront;
             else if (model.TryGetComponent<MechanicalFind>(out _))
                 model.rotation = camera.transform.rotation * MechanicalFind.InspectionFront;

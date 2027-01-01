@@ -100,6 +100,7 @@
     {"id": "metal-cabinet", "baseValue": 0, "outsideTiers": true},
     {"id": "search-sack", "baseValue": 0, "outsideTiers": true},
     {"id": "cardboard-box", "baseValue": 0, "outsideTiers": true},
+    {"id": "shift-sheet", "baseValue": 90, "outsideTiers": true},
     {"id": "home-tag", "baseValue": 100, "outsideTiers": true},
     {"id": "stone-idol", "baseValue": 0, "outsideTiers": true},
     {"id": "cache-cash", "baseValue": 0, "outsideTiers": true},
@@ -1423,6 +1424,17 @@
       "packingEuler": {"x": 0, "y": 0, "z": 0},
       "optionalLayout": true,
       "contents": []
+    },
+    {
+      "id": "shift-sheet", "priceState": "intact",
+      "modelId": "shift-sheet",
+      "name": "Сменный лист 17-Б",
+      "tier": 1,
+      "condition": "",
+      "size": { "x": 1, "y": 1 },
+      "packingShape": ["#####", "#####", "#####"],
+      "packingEuler": {"x": 0, "y": 0, "z": 0},
+      "optionalLayout": true
     },
     {
       "id": "home-tag", "priceState": "intact",

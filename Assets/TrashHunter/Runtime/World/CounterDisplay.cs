@@ -21,7 +21,7 @@ namespace TrashHunter
         [SerializeField] private Material safetyPaint;
 
         private GameObject displayed;
-        private readonly Dictionary<string, GameObject> mechanicalModels = new();
+        private readonly Dictionary<string, GameObject> prefabModels = new();
         private readonly List<GameObject> tableModels = new();
         private Vector3 stockPosition;
         private Quaternion stockRotation;
@@ -130,12 +130,12 @@ namespace TrashHunter
                 }
             }
 
-            if (MechanicalFind.Supports(key))
+            if (key == SearchItem.ShiftSheet || MechanicalFind.Supports(key))
             {
-                if (!mechanicalModels.TryGetValue(key, out var view))
+                if (!prefabModels.TryGetValue(key, out var view))
                 {
-                    view = MechanicalFind.DisplayOn(key, transform, surface.bounds);
-                    mechanicalModels.Add(key, view);
+                    view = SearchItem.DisplayOn(key, transform, surface.bounds);
+                    prefabModels.Add(key, view);
                 }
                 model = new Model { key = key, view = view, lampShell = Array.Empty<Renderer>() };
                 return true;

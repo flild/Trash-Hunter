@@ -333,6 +333,41 @@ public static class CheckLY160
     public static void Restore() => CheckPileRoute.Restore();
 }
 
+public static class CheckLY220
+{
+    public static object PrepareRoute() => Prepare("ru");
+    public static Task<object> RunRoute() => CheckPileRoute.Run("route", fdHome: true, shiftSheet: true);
+    public static Task<object> RunResume() => CheckPileRoute.Run("resume", fdHome: true, shiftSheet: true);
+    public static void Restore() => CheckPileRoute.Restore();
+
+    internal static object Prepare(string locale)
+    {
+        var fixture = CheckPileRoute.Prepare("GP070Departure", locale);
+        var path = Path.Combine(Environment.GetEnvironmentVariable("TRASH_HUNTER_EDITOR_SAVE_DIR"), "slot.json");
+        var envelope = JObject.Parse(File.ReadAllText(path));
+        var run = JObject.Parse((string)envelope["payload"]);
+        run["story"] = 31;
+        run["home"] = new JArray();
+        run["supplies"] = new JArray();
+        run["food"] = run["water"] = 100;
+        run["cash"] = 3000;
+        var json = run.ToString(Formatting.None);
+        using var checksum = System.Security.Cryptography.SHA256.Create();
+        envelope["payload"] = json;
+        envelope["checksum"] = Convert.ToBase64String(checksum.ComputeHash(System.Text.Encoding.UTF8.GetBytes(json)));
+        File.WriteAllText(path, envelope.ToString(Formatting.None));
+        return fixture;
+    }
+}
+
+public static class CheckLY220English
+{
+    public static object PrepareRoute() => CheckLY220.Prepare("en");
+    public static Task<object> RunRoute() => CheckLY220.RunRoute();
+    public static Task<object> RunResume() => CheckLY220.RunResume();
+    public static void Restore() => CheckLY220.Restore();
+}
+
 public static class CheckLY210
 {
     public static object PrepareRoute() => CheckFD120Home.Prepare("ru", televisions: true, recorders: true, window: true);
@@ -702,7 +737,7 @@ internal static class CheckPileRoute
 
     public static async Task<object> Run(string phase, bool training = false, bool physical = false, bool english = false,
         bool shoeBox = false, bool fuseBox = false, bool cameraPan = false, bool itemTest = false,
-        bool fdHome = false, bool fdHomeStart = false, bool fdKiosk = false, bool fdWorkbench = false, bool fdWater = false, bool homeTv = false, bool videoPairs = false, bool homeTape = false, bool yardTape = false, bool window = false,
+        bool fdHome = false, bool fdHomeStart = false, bool fdKiosk = false, bool fdWorkbench = false, bool fdWater = false, bool homeTv = false, bool videoPairs = false, bool homeTape = false, bool yardTape = false, bool window = false, bool shiftSheet = false,
         bool residential = false, bool legacyWorkshop = false, int eventKind = 0, bool leadOnly = false, bool survival = false, bool yardProbe = false, bool health = false, bool healthEnglish = false, bool shop = false, bool shopEnglish = false, bool debt = false, bool debtEnglish = false, bool homeRoom = false, bool homeRoomEnglish = false, bool homePaintOnly = false, bool appliances = false, bool appliancesEnglish = false, bool placement = false, bool powerLampOnly = false, bool fdInteraction = false, bool fdUse = false, bool fdUseSave = false, bool fdInspection = false, bool fdDay = false, bool fdMorning = false, bool fdTravel = false, bool fdDebtNotice = false, bool debtCalls = false)
     {
         var folder = Environment.GetEnvironmentVariable(SaveDir);
@@ -1336,6 +1371,134 @@ internal static class CheckPileRoute
                     $"lock={Cursor.lockState}, keyboard={Keyboard.current?.deviceId}, " +
                     $"mouse={Mouse.current?.deviceId}, gameFocus={Application.isFocused}, " +
                     $"camera={Hero().ViewCamera.transform.position:F2}.");
+                if (shiftSheet)
+                {
+                    const string id = "shift-sheet";
+                    var story = typeof(GameState).GetProperty("Story", Members).GetValue(game);
+                    var current = Field(game, "current");
+                    string Spawn(int facts, bool workshop = true)
+                    {
+                        var sample = Read(slot);
+                        sample["story"] = facts;
+                        sample["secondYard"] = workshop;
+                        var snapshot = JsonUtility.FromJson(sample.ToString(Formatting.None), current.GetType());
+                        return (string)story.GetType().GetMethod("ExpeditionEvidence", Members).Invoke(story, new[] { snapshot });
+                    }
+                    int Facts() => Read(slot).Value<int>("story");
+                    async Task Journal(bool read)
+                    {
+                        await Use("Shelter Journal", deskStand, "Journal");
+                        var labels = Object.FindAnyObjectByType<SearchHud>().GetComponentsInChildren<UnityEngine.UI.Text>();
+                        var body = labels.Single(label => label.text.Contains(Copy("Рейс 17-Б.", "Run 17-Б."))).text;
+                        Check(labels.Any(label => label.text == (read
+                            ? Copy("Найдите старый сортировочный пункт.", "Find the old sorting station.")
+                            : Copy("Проверьте первую отметку рейса 17-Б во дворе мастерских.", "Check the first stop on run 17-Б in the workshop yard."))) &&
+                            body.Split(new[] { Copy("Мой почерк!", "My handwriting!") }, StringSplitOptions.None).Length == (read ? 2 : 1),
+                            $"Journal keeps transcript, correct goal and {(read ? "one" : "no")} plant entry.");
+                        await Tap(Key.Escape);
+                    }
+                    async Task<SearchSession> Visit(bool read = false)
+                    {
+                        if (Read(slot).Value<bool>("needsSleep"))
+                        {
+                            await Focus("Thin Mattress", bedStand);
+                            await Tap(Key.E);
+                        }
+                        await Use("Door", doorStand, "Routes");
+                        await RouteIndex(2);
+                        await Tap(Key.Enter);
+                        Check(DepartingFor("Search", "Workshop"), "Workshop selected.");
+                        await Tap(Key.Enter);
+                        var yard = await SearchReady();
+                        await Frames(15);
+                        var keys = Read(slot)["world"].Select(row => (string)row["key"]).ToArray();
+                        Check(keys.Contains(id) != read && keys.Contains("batch-recorder") == read,
+                            "One story slot, sheet before reading and recorder afterwards.");
+                        return yard;
+                    }
+                    async Task Leave(SearchSession yard)
+                    {
+                        ((SearchPlayer)Field(yard, "player")).Place((Transform)Field(yard, "exit"));
+                        await Frames();
+                        await Tap(Key.E);
+                        await Tap(Key.Enter);
+                        shelter = await WaitSettlement("Home");
+                        await Frames();
+                    }
+                    if (phase == "resume")
+                    {
+                        Check(Facts() == 63 && game.Home.Count == 0, "Fact survives sale and cold start.");
+                        await Journal(true);
+                        await Visit(true);
+                        return Report();
+                    }
+
+                    Check(Facts() == 31 && Spawn(15) == "batch-recorder" && Spawn(31, false) == null && Spawn(31) == id,
+                        "Before transcript only recorder, after transcript only workshop gives sheet.");
+                    await Journal(false);
+                    var firstVisit = await Visit();
+                    await Leave(firstVisit);
+                    Check(Facts() == 31 && game.Home.Count == 0, "Skipping leaves fact unknown.");
+                    var visit = await Visit();
+                    var visitor = (SearchPlayer)Field(visit, "player");
+                    var paper = Object.FindObjectsByType<SearchItem>().Single(i => i.Id == id);
+                    visitor.Place((Transform)Field(visit, "inside"));
+                    await Frames();
+                    await FocusCollider(visitor, paper.GetComponent<BoxCollider>(), 3f);
+                    await Tap(Key.E);
+                    Check(game.HeldItemId == id && Facts() == 31, "Pickup alone does not read the sheet.");
+                    if (englishHome)
+                    {
+                        await Tap(Key.Q);
+                        await Frames(18);
+                        Check(Facts() == 63 && VisibleText("My handwriting!"), "Read at the bin.");
+                        ScreenCapture.CaptureScreenshot(Path.Combine(folder, "ly220-yard.png"));
+                        await Frames();
+                    }
+                    await Tap(Key.Tab);
+                    var grid = (RectTransform)Object.FindAnyObjectByType<SearchHud>().Bag.transform.Find("BagPanel/BagGrid");
+                    Canvas.ForceUpdateCanvases();
+                    await Click(1, RectTransformUtility.WorldToScreenPoint(null, grid.TransformPoint(
+                        new Vector3(BagView.CellSize * .5f, -BagView.CellSize * .5f))));
+                    Check(game.Bag.TryGetPlacement(id, out _), "Fits waist bag.");
+                    await Tap(Key.Tab);
+                    await Leave(visit);
+                    var sheet = game.Home.Single(i => i.key == id);
+                    Check(Spawn(31) != id, "No duplicate while stored.");
+                    await Use("Door", doorStand, "Routes");
+                    await RouteIndex(4);
+                    await Tap(Key.Enter);
+                    Check(DepartingFor("Trader"), "Trader selected.");
+                    await Tap(Key.Enter);
+                    await WaitSettlement("Trader");
+                    await UseTrader("Counter Top");
+                    if (!englishHome)
+                    {
+                        Check(!game.Sell(game.Quote(sheet)) && Facts() == 31, "Unread sheet cannot be sold.");
+                        using (new FileStream(Path.Combine(folder, "slot.pending"), FileMode.Create, FileAccess.ReadWrite, FileShare.None))
+                            await Tap(Key.Q);
+                        Check(Facts() == 31 && game.Error != null, "Failed inspection write leaves fact unknown.");
+                        await Tap(Key.Escape);
+                        await UseTrader("Counter Top");
+                    }
+                    await Tap(Key.Q);
+                    await Frames(12);
+                    Check(Facts() == 63 && VisibleText(Copy("Мой почерк!", "My handwriting!")), "Inspection records one plant fact.");
+                    ScreenCapture.CaptureScreenshot(Path.Combine(folder, "ly220-counter.png"));
+                    await Frames();
+                    await Tap(Key.Escape);
+                    await UseTrader("Counter Top");
+                    await Tap(Key.Q);
+                    Check(VisibleText(Copy("Мой почерк!", "My handwriting!")), "Repeat inspection shows the same evidence.");
+                    await Tap(Key.Escape);
+                    var before = game.Balance;
+                    Check(game.Sell(game.Quote(sheet)) && game.Balance == before + 90 && Facts() == 63, "Sold once after repeat inspection.");
+                    await UseTrader("Door");
+                    shelter = await WaitSettlement("Home");
+                    await Frames();
+                    await Journal(true);
+                    return Report();
+                }
                 if (homeTv)
                 {
                     JObject Saved(int day) => Read(slot)["home"].OfType<JObject>().Single(row => (int)row["expedition"] == day);

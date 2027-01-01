@@ -4,7 +4,8 @@
     { "id": "tag-batch", "saveBit": 2, "textKey": "story.batch" },
     { "id": "workshop-lead", "saveBit": 4, "textKey": "story.directions" },
     { "id": "recorder-batch", "saveBit": 8, "textKey": "story.recorder" },
-    { "id": "recorder-recording", "saveBit": 16, "textKey": "story.recording" }
+    { "id": "recorder-recording", "saveBit": 16, "textKey": "story.recording" },
+    { "id": "recycling-plant", "saveBit": 32, "textKey": "story.recycling" }
   ],
   "evidence": [
     {
@@ -17,6 +18,15 @@
       "saleRequiresFacts": ["house-address", "tag-batch"]
     },
     {
+      "item": "shift-sheet",
+      "secondYard": true,
+      "frontFact": "recycling-plant",
+      "inspectionPitch": -90,
+      "spawn": { "requiresFacts": ["recorder-recording"], "excludesFacts": ["recycling-plant"] },
+      "saleBlockKey": "story.saleSheetBlocked",
+      "saleRequiresFacts": ["recycling-plant"]
+    },
+    {
       "item": "batch-recorder",
       "secondYard": true,
       "frontFact": "recorder-batch",
@@ -27,6 +37,7 @@
   ],
   "secondYard": { "requiresFacts": ["workshop-lead"] },
   "journalGoals": [
+    { "textKey": "story.goal.shiftSheet", "condition": { "requiresFacts": ["recorder-recording"], "excludesFacts": ["recycling-plant"] } },
     { "textKey": "story.goal.sortingPoint", "condition": { "requiresFacts": ["recorder-recording"] } },
     { "textKey": "", "condition": { "requiresFacts": ["recorder-batch"] } },
     { "textKey": "story.goal.workshopYard", "condition": { "requiresFacts": ["workshop-lead"] } },

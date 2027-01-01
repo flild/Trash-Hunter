@@ -8,6 +8,22 @@ namespace TrashHunter
     [RequireComponent(typeof(Rigidbody), typeof(BoxCollider))]
     public sealed class SearchItem : MonoBehaviour
     {
+        internal const string ShiftSheet = "shift-sheet";
+        internal static GameObject DisplayPrefab(string id) => id == ShiftSheet
+            ? Resources.Load<GameObject>("ShiftSheet/" + ShiftSheet)
+            : MechanicalFind.Prefab(id);
+
+        internal static GameObject DisplayOn(string id, Transform parent, Bounds worktop)
+        {
+            var model = Instantiate(DisplayPrefab(id), parent, false);
+            var box = model.GetComponent<BoxCollider>();
+            model.transform.SetPositionAndRotation(new Vector3(worktop.center.x,
+                worktop.max.y + box.size.y * .5f - box.center.y, worktop.center.z), Quaternion.identity);
+            model.GetComponent<SearchItem>().enabled = false;
+            box.enabled = false;
+            return model;
+        }
+
         private const float MaximumPullForce = 450f;
         private const float MaximumThrowImpulse = 9f;
         private static readonly int BaseColor = Shader.PropertyToID("_BaseColor");

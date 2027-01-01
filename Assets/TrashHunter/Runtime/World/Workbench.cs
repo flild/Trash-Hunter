@@ -30,6 +30,7 @@ namespace TrashHunter
         private static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
         private GameObject displayed;
         private GameObject ticketModel;
+        private GameObject shiftSheetModel;
         private GameObject tapeMeasureModel;
         private GameObject handCounterModel;
         private Quaternion displayRotation;
@@ -371,8 +372,9 @@ namespace TrashHunter
                 "lamp-cracked" or "lamp-a" => item.IsRepaired || item.IsScrapped ? repairedLamp : crackedLamp,
                 "turntable-rp07" => turntable,
                 LotteryTicket.Id => TicketModel(),
-                MechanicalFind.Tape => MechanicalModel(MechanicalFind.Tape, ref tapeMeasureModel),
-                MechanicalFind.Counter => MechanicalModel(MechanicalFind.Counter, ref handCounterModel),
+                SearchItem.ShiftSheet => PrefabModel(item.key, ref shiftSheetModel),
+                MechanicalFind.Tape => PrefabModel(MechanicalFind.Tape, ref tapeMeasureModel),
+                MechanicalFind.Counter => PrefabModel(MechanicalFind.Counter, ref handCounterModel),
                 _ => FindStockModel(item.key)
             };
             if (displayed != model)
@@ -435,9 +437,9 @@ namespace TrashHunter
             return ticketModel;
         }
 
-        private GameObject MechanicalModel(string id, ref GameObject model)
+        private GameObject PrefabModel(string id, ref GameObject model)
         {
-            if (model == null) model = MechanicalFind.DisplayOn(id, transform, surface.bounds);
+            if (model == null) model = SearchItem.DisplayOn(id, transform, surface.bounds);
             return model;
         }
 

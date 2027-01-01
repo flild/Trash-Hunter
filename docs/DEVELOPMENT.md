@@ -92,6 +92,30 @@ Survey использует отдельное состояние перед ш�
 денег, еда/вода, выручка взносного периода и платёж со сроком. До письма
 отображаются начальные значения полей слота. [Отчёт и ограничения](sessions/2026-12-28-so180-acceptance.md).
 
+## Проверка сменного листа LY-220
+
+В Edit Mode выполнить [диагностику главы](#диагностика-сюжетных-данных)
+и `python AgentScripts/Authoring/Pricing.py audit`. Затем по очереди запустить
+
+~~~powershell
+.\AgentScripts\Verification\RunItemRoute.ps1 -Check CheckLY220 -RunTimeoutSeconds 160 -SetupTimeoutSeconds 75
+.\AgentScripts\Verification\RunItemRoute.ps1 -Check CheckLY220English -Phases route -RunTimeoutSeconds 160 -SetupTimeoutSeconds 75
+~~~
+
+[CheckPileRoute](../AgentScripts/Verification/CheckPileRoute.cs) готовит копию
+gp070-departure с пятью известными фактами, пустым запасом и значениями еды
+и воды по 100. На копиях снимка проверяет порог и другой двор. В игре открывает
+журнал, дважды ездит в мастерские, пропускает лист и выносит его в поясной
+сумке. На RU проверяет отказ продажи, отказ сохранения у прилавка и повтор
+осмотра, на EN читает уже в баке. После продажи на RU запускает продолжение,
+сверяет журнал и следующую вылазку. Кадры лежат в папке проверочного слота.
+
+Для повторного создания модели при изменении оформления запустить
+[BuildShiftSheet.py](../AgentScripts/Authoring/BuildShiftSheet.py) с Pillow
+под Windows, затем через Pipeline `script run` вызвать `AuthorShiftSheet.Install`
+из [AuthorShiftSheet.cs](../AgentScripts/Authoring/AuthorShiftSheet.cs).
+Готовый префаб уже находится в Resources/ShiftSheet.
+
 ## Проверка тени за окном LY-210
 
 ~~~powershell
