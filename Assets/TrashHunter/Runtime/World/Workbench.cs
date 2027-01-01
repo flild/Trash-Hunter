@@ -31,6 +31,7 @@ namespace TrashHunter
         private GameObject displayed;
         private GameObject ticketModel;
         private GameObject shiftSheetModel;
+        private GameObject childhoodPhotoModel;
         private GameObject tapeMeasureModel;
         private GameObject handCounterModel;
         private Quaternion displayRotation;
@@ -373,6 +374,7 @@ namespace TrashHunter
                 "turntable-rp07" => turntable,
                 LotteryTicket.Id => TicketModel(),
                 SearchItem.ShiftSheet => PrefabModel(item.key, ref shiftSheetModel),
+                SearchItem.ChildhoodPhoto => PrefabModel(item.key, ref childhoodPhotoModel),
                 MechanicalFind.Tape => PrefabModel(MechanicalFind.Tape, ref tapeMeasureModel),
                 MechanicalFind.Counter => PrefabModel(MechanicalFind.Counter, ref handCounterModel),
                 _ => FindStockModel(item.key)

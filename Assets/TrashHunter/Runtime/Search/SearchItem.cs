@@ -9,9 +9,16 @@ namespace TrashHunter
     public sealed class SearchItem : MonoBehaviour
     {
         internal const string ShiftSheet = "shift-sheet";
-        internal static GameObject DisplayPrefab(string id) => id == ShiftSheet
-            ? Resources.Load<GameObject>("ShiftSheet/" + ShiftSheet)
-            : MechanicalFind.Prefab(id);
+        internal const string ChildhoodPhoto = "childhood-photo";
+        internal static bool HasDisplayPrefab(string id) =>
+            id is ShiftSheet or ChildhoodPhoto || MechanicalFind.Supports(id);
+
+        internal static GameObject DisplayPrefab(string id) => id switch
+        {
+            ShiftSheet => Resources.Load<GameObject>("ShiftSheet/" + ShiftSheet),
+            ChildhoodPhoto => Resources.Load<GameObject>("ChildhoodPhoto/" + ChildhoodPhoto),
+            _ => MechanicalFind.Prefab(id)
+        };
 
         internal static GameObject DisplayOn(string id, Transform parent, Bounds worktop)
         {

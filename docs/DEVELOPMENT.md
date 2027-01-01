@@ -92,6 +92,32 @@ Survey использует отдельное состояние перед ш�
 денег, еда/вода, выручка взносного периода и платёж со сроком. До письма
 отображаются начальные значения полей слота. [Отчёт и ограничения](sessions/2026-12-28-so180-acceptance.md).
 
+## Проверка детской фотографии LY-230
+
+В Edit Mode выполнить [диагностику главы](#диагностика-сюжетных-данных)
+и `python AgentScripts/Authoring/Pricing.py audit`. Затем по очереди запустить
+
+~~~powershell
+.\AgentScripts\Verification\RunItemRoute.ps1 -Check CheckLY230 -RunTimeoutSeconds 160 -SetupTimeoutSeconds 75
+.\AgentScripts\Verification\RunItemRoute.ps1 -Check CheckLY230English -Phases route -RunTimeoutSeconds 160 -SetupTimeoutSeconds 75
+~~~
+
+[CheckPileRoute](../AgentScripts/Verification/CheckPileRoute.cs) начинает с копии
+GP070Departure с маской 63 после чтения листа. На копиях снимка проверяет
+порядок вещдоков. Два визита в мастерские проверяют пропуск, подбор и вынос.
+На RU проверяет запрет продажи, отказ записи, осмотр у старьёвщика и
+продолжение после продажи. На EN читает в баке. Общая проверка LY-220
+после листа теперь ожидает цель о партии 17-Б и фотографию.
+
+Для изменения постановки открыть [FirstBall.blend](../Assets/TrashHunter/Content/Models/Childhood/Source~/FirstBall.blend)
+в Blender. У каждого героя своя коллекция со скелетом. Сохранить рендер
+камеры 720×368 в `Logs/LY230/yard.png`. Из корня проекта в Windows PowerShell
+запустить [PrintChildhoodPhoto.ps1](../AgentScripts/Authoring/PrintChildhoodPhoto.ps1)
+и в Edit Mode через Pipeline `script run` вызвать `AuthorShiftSheet.InstallPhoto`
+из [AuthorShiftSheet.cs](../AgentScripts/Authoring/AuthorShiftSheet.cs).
+Для материала отдельного FBX с UV палитры используется
+[AuthorHero.Install](../AgentScripts/Authoring/AuthorHero.cs). Ассеты уже созданы.
+
 ## Проверка сменного листа LY-220
 
 В Edit Mode выполнить [диагностику главы](#диагностика-сюжетных-данных)

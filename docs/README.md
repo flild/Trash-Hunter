@@ -27,7 +27,8 @@
 [LY-190, вторая запись из двора](sessions/2026-12-31-ly190-yard-tape.md) ·
 [LY-200, тревожный двор](sessions/2027-01-01-ly200-crows.md) ·
 [LY-210, тень за матовым окном](sessions/2027-01-01-ly210-window.md) ·
-[LY-220, сменный лист 17-Б](sessions/2027-01-01-ly220-sheet.md).
+[LY-220, сменный лист 17-Б](sessions/2027-01-01-ly220-sheet.md) ·
+[LY-230, друг детства](sessions/2027-01-01-ly230-photo.md).
 [Старт](NEXT_SESSION.md) · [план](relay/PLAN.md) · [контекст](relay/CONTEXT.md) ·
 [передача](relay/HANDOFF.md) · [учёт файлов](relay/FILES.md) ·
 [отчёт](sessions/2026-12-29-living-yards.md) · [после LY](design/FUTURE_RELAYS.md#после-живых-дворов).

@@ -130,7 +130,7 @@ namespace TrashHunter
                 }
             }
 
-            if (key == SearchItem.ShiftSheet || MechanicalFind.Supports(key))
+            if (SearchItem.HasDisplayPrefab(key))
             {
                 if (!prefabModels.TryGetValue(key, out var view))
                 {

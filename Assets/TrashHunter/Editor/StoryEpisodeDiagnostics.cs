@@ -22,7 +22,8 @@ namespace TrashHunter.Authoring
             ("workshop-lead", 4),
             ("recorder-batch", 8),
             ("recorder-recording", 16),
-            ("recycling-plant", 32)
+            ("recycling-plant", 32),
+            ("childhood-friend", 64)
         };
 
         public static string Check() => Check(StoryEpisodeDocument.ResourceFolder);

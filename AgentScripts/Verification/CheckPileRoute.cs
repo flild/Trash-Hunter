@@ -336,17 +336,17 @@ public static class CheckLY160
 public static class CheckLY220
 {
     public static object PrepareRoute() => Prepare("ru");
-    public static Task<object> RunRoute() => CheckPileRoute.Run("route", fdHome: true, shiftSheet: true);
-    public static Task<object> RunResume() => CheckPileRoute.Run("resume", fdHome: true, shiftSheet: true);
+    public static Task<object> RunRoute() => CheckPileRoute.Run("route", fdHome: true, workshopPaper: "shift-sheet");
+    public static Task<object> RunResume() => CheckPileRoute.Run("resume", fdHome: true, workshopPaper: "shift-sheet");
     public static void Restore() => CheckPileRoute.Restore();
 
-    internal static object Prepare(string locale)
+    internal static object Prepare(string locale, int facts = 31)
     {
         var fixture = CheckPileRoute.Prepare("GP070Departure", locale);
         var path = Path.Combine(Environment.GetEnvironmentVariable("TRASH_HUNTER_EDITOR_SAVE_DIR"), "slot.json");
         var envelope = JObject.Parse(File.ReadAllText(path));
         var run = JObject.Parse((string)envelope["payload"]);
-        run["story"] = 31;
+        run["story"] = facts;
         run["home"] = new JArray();
         run["supplies"] = new JArray();
         run["food"] = run["water"] = 100;
@@ -358,6 +358,22 @@ public static class CheckLY220
         File.WriteAllText(path, envelope.ToString(Formatting.None));
         return fixture;
     }
+}
+
+public static class CheckLY230
+{
+    public static object PrepareRoute() => CheckLY220.Prepare("ru", 63);
+    public static Task<object> RunRoute() => CheckPileRoute.Run("route", fdHome: true, workshopPaper: "childhood-photo");
+    public static Task<object> RunResume() => CheckPileRoute.Run("resume", fdHome: true, workshopPaper: "childhood-photo");
+    public static void Restore() => CheckPileRoute.Restore();
+}
+
+public static class CheckLY230English
+{
+    public static object PrepareRoute() => CheckLY220.Prepare("en", 63);
+    public static Task<object> RunRoute() => CheckLY230.RunRoute();
+    public static Task<object> RunResume() => CheckLY230.RunResume();
+    public static void Restore() => CheckPileRoute.Restore();
 }
 
 public static class CheckLY220English
@@ -737,7 +753,7 @@ internal static class CheckPileRoute
 
     public static async Task<object> Run(string phase, bool training = false, bool physical = false, bool english = false,
         bool shoeBox = false, bool fuseBox = false, bool cameraPan = false, bool itemTest = false,
-        bool fdHome = false, bool fdHomeStart = false, bool fdKiosk = false, bool fdWorkbench = false, bool fdWater = false, bool homeTv = false, bool videoPairs = false, bool homeTape = false, bool yardTape = false, bool window = false, bool shiftSheet = false,
+        bool fdHome = false, bool fdHomeStart = false, bool fdKiosk = false, bool fdWorkbench = false, bool fdWater = false, bool homeTv = false, bool videoPairs = false, bool homeTape = false, bool yardTape = false, bool window = false, string workshopPaper = null,
         bool residential = false, bool legacyWorkshop = false, int eventKind = 0, bool leadOnly = false, bool survival = false, bool yardProbe = false, bool health = false, bool healthEnglish = false, bool shop = false, bool shopEnglish = false, bool debt = false, bool debtEnglish = false, bool homeRoom = false, bool homeRoomEnglish = false, bool homePaintOnly = false, bool appliances = false, bool appliancesEnglish = false, bool placement = false, bool powerLampOnly = false, bool fdInteraction = false, bool fdUse = false, bool fdUseSave = false, bool fdInspection = false, bool fdDay = false, bool fdMorning = false, bool fdTravel = false, bool fdDebtNotice = false, bool debtCalls = false)
     {
         var folder = Environment.GetEnvironmentVariable(SaveDir);
@@ -1371,9 +1387,17 @@ internal static class CheckPileRoute
                     $"lock={Cursor.lockState}, keyboard={Keyboard.current?.deviceId}, " +
                     $"mouse={Mouse.current?.deviceId}, gameFocus={Application.isFocused}, " +
                     $"camera={Hero().ViewCamera.transform.position:F2}.");
-                if (shiftSheet)
+                if (workshopPaper != null)
                 {
-                    const string id = "shift-sheet";
+                    var id = workshopPaper;
+                    var photo = id == "childhood-photo";
+                    var unread = photo ? 63 : 31;
+                    var studied = photo ? 127 : 63;
+                    var next = photo ? "batch-recorder" : "childhood-photo";
+                    var plantText = Copy("Мой почерк!", "My handwriting!");
+                    var friendText = Copy("лучшим другом детства", "best friend");
+                    var detail = photo ? friendText : plantText;
+                    var shot = photo ? "ly230" : "ly220";
                     var story = typeof(GameState).GetProperty("Story", Members).GetValue(game);
                     var current = Field(game, "current");
                     string Spawn(int facts, bool workshop = true)
@@ -1390,11 +1414,17 @@ internal static class CheckPileRoute
                         await Use("Shelter Journal", deskStand, "Journal");
                         var labels = Object.FindAnyObjectByType<SearchHud>().GetComponentsInChildren<UnityEngine.UI.Text>();
                         var body = labels.Single(label => label.text.Contains(Copy("Рейс 17-Б.", "Run 17-Б."))).text;
-                        Check(labels.Any(label => label.text == (read
+                        var goal = photo && read
                             ? Copy("Найдите старый сортировочный пункт.", "Find the old sorting station.")
-                            : Copy("Проверьте первую отметку рейса 17-Б во дворе мастерских.", "Check the first stop on run 17-Б in the workshop yard."))) &&
-                            body.Split(new[] { Copy("Мой почерк!", "My handwriting!") }, StringSplitOptions.None).Length == (read ? 2 : 1),
-                            $"Journal keeps transcript, correct goal and {(read ? "one" : "no")} plant entry.");
+                            : photo || read
+                                ? Copy("Ещё раз проверьте вещи из партии 17-Б во дворе мастерских.", "Check the workshop yard again for items from batch 17-Б.")
+                                : Copy("Проверьте первую отметку рейса 17-Б во дворе мастерских.", "Check the first stop on run 17-Б in the workshop yard.");
+                        int Count(string part) => body.Split(new[] { part }, StringSplitOptions.None).Length - 1;
+                        Check(labels.Any(label => label.text == goal) && Count(plantText) == (photo || read ? 1 : 0) &&
+                            Count(friendText) == (photo && read ? 1 : 0), "Journal goal and unique facts match the current step.");
+                        if (photo && read)
+                            Check(body.IndexOf(plantText, StringComparison.Ordinal) < body.IndexOf(friendText, StringComparison.Ordinal) &&
+                                body.Contains(Copy("вместе открыли", "together")), "Friendship and shared business follow the plant.");
                         await Tap(Key.Escape);
                     }
                     async Task<SearchSession> Visit(bool read = false)
@@ -1412,8 +1442,8 @@ internal static class CheckPileRoute
                         var yard = await SearchReady();
                         await Frames(15);
                         var keys = Read(slot)["world"].Select(row => (string)row["key"]).ToArray();
-                        Check(keys.Contains(id) != read && keys.Contains("batch-recorder") == read,
-                            "One story slot, sheet before reading and recorder afterwards.");
+                        Check(keys.Count(k => k is "shift-sheet" or "childhood-photo" or "batch-recorder") == 1 && keys.Contains(read ? next : id),
+                            "One story slot, expected evidence for this step.");
                         return yard;
                     }
                     async Task Leave(SearchSession yard)
@@ -1427,18 +1457,42 @@ internal static class CheckPileRoute
                     }
                     if (phase == "resume")
                     {
-                        Check(Facts() == 63 && game.Home.Count == 0, "Fact survives sale and cold start.");
+                        Check(Facts() == studied && game.Home.Count == 0, "Fact survives sale and cold start.");
                         await Journal(true);
                         await Visit(true);
                         return Report();
                     }
 
-                    Check(Facts() == 31 && Spawn(15) == "batch-recorder" && Spawn(31, false) == null && Spawn(31) == id,
-                        "Before transcript only recorder, after transcript only workshop gives sheet.");
+                    Check(Facts() == unread && Spawn(15) == "batch-recorder" && Spawn(31) == "shift-sheet" && Spawn(63) == "childhood-photo" &&
+                        Spawn(127) == "batch-recorder" && Spawn(unread, false) == null,
+                        "Workshop sequence is recorder, sheet, photo, recorder.");
                     await Journal(false);
                     var firstVisit = await Visit();
+                    if (photo && englishHome)
+                    {
+                        var observer = (SearchPlayer)Field(firstVisit, "player");
+                        var hero = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>(
+                            "Assets/TrashHunter/Content/Models/Childhood/HeroAdult.fbx"));
+                        try
+                        {
+                            var skin = hero.GetComponentInChildren<SkinnedMeshRenderer>();
+                            // The FBX faces local -Z. Its vertex data is Editor-only.
+                            var forward = Quaternion.AngleAxis(32f, Vector3.up) * observer.transform.forward;
+                            var spot = observer.transform.position + forward * 2.7f;
+                            Check(Physics.Raycast(spot + Vector3.up, Vector3.down, out var floor, 3f),
+                                "Ground beside the pallets.");
+                            hero.transform.SetPositionAndRotation(floor.point, Quaternion.LookRotation(forward));
+                            await AimAt(observer, floor.point + Vector3.up * .94f);
+                            await Frames(8);
+                            Check(skin.isVisible && skin.bones.Length > 0 && skin.sharedMaterial.mainTexture,
+                                "Temporary adult model visible with palette and skeleton.");
+                            ScreenCapture.CaptureScreenshot(Path.Combine(folder, "ly230-hero.png"));
+                            await Frames();
+                        }
+                        finally { Object.Destroy(hero); }
+                    }
                     await Leave(firstVisit);
-                    Check(Facts() == 31 && game.Home.Count == 0, "Skipping leaves fact unknown.");
+                    Check(Facts() == unread && game.Home.Count == 0, "Skipping leaves fact unknown.");
                     var visit = await Visit();
                     var visitor = (SearchPlayer)Field(visit, "player");
                     var paper = Object.FindObjectsByType<SearchItem>().Single(i => i.Id == id);
@@ -1446,13 +1500,13 @@ internal static class CheckPileRoute
                     await Frames();
                     await FocusCollider(visitor, paper.GetComponent<BoxCollider>(), 3f);
                     await Tap(Key.E);
-                    Check(game.HeldItemId == id && Facts() == 31, "Pickup alone does not read the sheet.");
+                    Check(game.HeldItemId == id && Facts() == unread, "Pickup alone does not read the evidence.");
                     if (englishHome)
                     {
                         await Tap(Key.Q);
                         await Frames(18);
-                        Check(Facts() == 63 && VisibleText("My handwriting!"), "Read at the bin.");
-                        ScreenCapture.CaptureScreenshot(Path.Combine(folder, "ly220-yard.png"));
+                        Check(Facts() == studied && VisibleText(detail), "Read at the bin.");
+                        ScreenCapture.CaptureScreenshot(Path.Combine(folder, shot + "-yard.png"));
                         await Frames();
                     }
                     await Tap(Key.Tab);
@@ -1463,8 +1517,8 @@ internal static class CheckPileRoute
                     Check(game.Bag.TryGetPlacement(id, out _), "Fits waist bag.");
                     await Tap(Key.Tab);
                     await Leave(visit);
-                    var sheet = game.Home.Single(i => i.key == id);
-                    Check(Spawn(31) != id, "No duplicate while stored.");
+                    var paperAtHome = game.Home.Single(i => i.key == id);
+                    Check(Spawn(unread) != id, "No duplicate while stored.");
                     await Use("Door", doorStand, "Routes");
                     await RouteIndex(4);
                     await Tap(Key.Enter);
@@ -1474,25 +1528,27 @@ internal static class CheckPileRoute
                     await UseTrader("Counter Top");
                     if (!englishHome)
                     {
-                        Check(!game.Sell(game.Quote(sheet)) && Facts() == 31, "Unread sheet cannot be sold.");
+                        var block = (string)typeof(GameState).GetMethod("SaleBlock", Members).Invoke(game, new object[] { paperAtHome });
+                        Check(block == (photo ? "story.salePhotoBlocked" : "story.saleSheetBlocked"), "Explains the sale restriction.");
+                        Check(!game.Sell(game.Quote(paperAtHome)) && Facts() == unread, "Unread evidence cannot be sold.");
                         using (new FileStream(Path.Combine(folder, "slot.pending"), FileMode.Create, FileAccess.ReadWrite, FileShare.None))
                             await Tap(Key.Q);
-                        Check(Facts() == 31 && game.Error != null, "Failed inspection write leaves fact unknown.");
+                        Check(Facts() == unread && game.Error != null, "Failed inspection write leaves fact unknown.");
                         await Tap(Key.Escape);
                         await UseTrader("Counter Top");
                     }
                     await Tap(Key.Q);
                     await Frames(12);
-                    Check(Facts() == 63 && VisibleText(Copy("Мой почерк!", "My handwriting!")), "Inspection records one plant fact.");
-                    ScreenCapture.CaptureScreenshot(Path.Combine(folder, "ly220-counter.png"));
+                    Check(Facts() == studied && VisibleText(detail), "Inspection records one fact.");
+                    ScreenCapture.CaptureScreenshot(Path.Combine(folder, shot + "-counter.png"));
                     await Frames();
                     await Tap(Key.Escape);
                     await UseTrader("Counter Top");
                     await Tap(Key.Q);
-                    Check(VisibleText(Copy("Мой почерк!", "My handwriting!")), "Repeat inspection shows the same evidence.");
+                    Check(VisibleText(detail), "Repeat inspection shows the same evidence.");
                     await Tap(Key.Escape);
                     var before = game.Balance;
-                    Check(game.Sell(game.Quote(sheet)) && game.Balance == before + 90 && Facts() == 63, "Sold once after repeat inspection.");
+                    Check(game.Sell(game.Quote(paperAtHome)) && game.Balance == before + (photo ? 50 : 90) && Facts() == studied, "Sold once after repeat inspection.");
                     await UseTrader("Door");
                     shelter = await WaitSettlement("Home");
                     await Frames();

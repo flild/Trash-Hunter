@@ -5,7 +5,8 @@
     { "id": "workshop-lead", "saveBit": 4, "textKey": "story.directions" },
     { "id": "recorder-batch", "saveBit": 8, "textKey": "story.recorder" },
     { "id": "recorder-recording", "saveBit": 16, "textKey": "story.recording" },
-    { "id": "recycling-plant", "saveBit": 32, "textKey": "story.recycling" }
+    { "id": "recycling-plant", "saveBit": 32, "textKey": "story.recycling" },
+    { "id": "childhood-friend", "saveBit": 64, "textKey": "story.friend" }
   ],
   "evidence": [
     {
@@ -27,6 +28,15 @@
       "saleRequiresFacts": ["recycling-plant"]
     },
     {
+      "item": "childhood-photo",
+      "secondYard": true,
+      "frontFact": "childhood-friend",
+      "inspectionPitch": -90,
+      "spawn": { "requiresFacts": ["recycling-plant"], "excludesFacts": ["childhood-friend"] },
+      "saleBlockKey": "story.salePhotoBlocked",
+      "saleRequiresFacts": ["childhood-friend"]
+    },
+    {
       "item": "batch-recorder",
       "secondYard": true,
       "frontFact": "recorder-batch",
@@ -38,6 +48,7 @@
   "secondYard": { "requiresFacts": ["workshop-lead"] },
   "journalGoals": [
     { "textKey": "story.goal.shiftSheet", "condition": { "requiresFacts": ["recorder-recording"], "excludesFacts": ["recycling-plant"] } },
+    { "textKey": "story.goal.photo", "condition": { "requiresFacts": ["recycling-plant"], "excludesFacts": ["childhood-friend"] } },
     { "textKey": "story.goal.sortingPoint", "condition": { "requiresFacts": ["recorder-recording"] } },
     { "textKey": "", "condition": { "requiresFacts": ["recorder-batch"] } },
     { "textKey": "story.goal.workshopYard", "condition": { "requiresFacts": ["workshop-lead"] } },

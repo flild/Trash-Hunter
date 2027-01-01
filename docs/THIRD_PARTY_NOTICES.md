@@ -1,5 +1,14 @@
 # Уведомления о сторонних компонентах
 
+## Герой и друг детства
+
+Для [сцены снимка](../Assets/TrashHunter/Content/Models/Childhood/Source~/FirstBall.blend)
+и [взрослого героя](../Assets/TrashHunter/Content/Models/Childhood/HeroAdult.fbx)
+использована [та же мужская основа Quaternius](#старьёвщик) из архива
+Standard 15861669, август 2025, CC0 1.0. Сверены SHA-256 исходника и
+`License_Standard.txt`. Изменены пропорции, одежда и лица. Позы, двор,
+бутылки и оформление снимка созданы для игры. Анимации не включены.
+
 ## Старьёвщик
 
 - [Universal Base Characters](https://quaternius.com/packs/universalbasecharacters.html),
